@@ -56,7 +56,7 @@ description: 给安卓 → 鸿蒙（ArkTS）迁移经验配「已核实的平台
 
 | # | 步骤 | 做什么 | 工具 / 任务书 | 规则 |
 |---|---|---|---|---|
-| 0 | 同步文档 | 把 OpenHarmony 文档最新 master 同步到本机目录；打印的提交号和日期填进这一批文件的 `sdk.docs_commit`、`sdk.docs_date`。几个人共用一个同步目录时，协调的人开工前拉一次，写的人只跑 `--show` | `sync_ohdocs.py <文档同步目录>` | N1 |
+| 0 | 同步文档 | 把 OpenHarmony 文档最新 master 同步到本机目录；打印的提交号和日期填进这一批文件的 `sdk.docs_commit`、`sdk.docs_date`。几个人共用一个同步目录时，协调的人开工前拉一次，写的人只跑 `--show`；宿主（如自动归并）在任务里给了同步目录的，由宿主起跑前拉好，会话里所有人都只跑 `--show`、不再拉 | `sync_ohdocs.py <文档同步目录>` | N1 |
 | 1 | 读正文 | 读这条经验的正文（入口 ① 读临时导出，入口 ② 读库里的 `memory/`）；改句的原句从这份文件里逐字取 | — | V1 |
 | 2 | 收候选 | 脚本从来源卡收；打印的编号就是「用到的候选」的下标。再读来源卡被引的结论，另列脚本收不到的平台事实（「卡补」） | `candidates.py` | C1–C7 |
 | 3 | 逐条核实并补查 | 逐步过正文，列出要用的平台事实；用得上的候选回来源重核（沿用并复核），缺的自己查（新查）；核不到的进 unverified，和正文对不上的进 doubts。读全用工具：文档取整节，安卓资源查全部限定目录和整条 parent 链、库比最旧最新两版，鸿蒙声明列出同名的每一处 | `ohdocs_section.py`、`android_res.py`、`dts_lookup.py`、`ohdocs_link.py` | V0–V11、N2、N3 |
@@ -73,7 +73,7 @@ description: 给安卓 → 鸿蒙（ArkTS）迁移经验配「已核实的平台
 
 ## 并入经验库
 
-1. 知识文件拷进 `knowledge/lessons/`；已有同名文件的（旧格式）替换。
+1. 知识文件拷进 `knowledge/lessons/`；已有同名文件的（旧格式）替换。条目超过 24 条的经验另交的排序文件（`rank/lesson-<id>.json`）不并入库：库里没有程序读它，留在产出目录，并入记录里写明在哪。
 2. **改句进正文（默认全部发布）：** `scripts/publish_plan.py --store <store> --knowledge <仓库的 knowledge/> --out <提案.json>` 取 store 里有未发布改句的经验的全部字段，把改句套进对应字段（每处 `before` 在这条经验的各字段里合起来恰好一处，否则报出、不生成提案），`evidence`、`requires`、`topic`、`status` 原样；再 `apply`、`lint`、`export --link-cards`（`references/tools.md` 第 7 节的注意事项）。发布以后知识文件里的改句原样留着，渲染和检查脚本认它「已发布」，不再套、不报错。默认全部发布的理由：交出去的经验只有一个说法，直接读阅读包的人和下一次归并看到的也是改过的正文。要上机才能定的不写成改句（进 `device_todo`）。
 3. 跑 `scripts/gate.py check`（入口 ① 必跑；入口 ② 用 `--lessons` 给这批的经验号），再跑仓库的 `knowledge/check.py`（不加 `--legacy-ok`，留作评测的应用名用 `--app-name` 传）和 `knowledge/render.py`（重渲染 `knowledge/rendered/`）；`knowledge/README.md` 的覆盖表用 `scripts/gate.py readme --repo <仓库>` 重生成，并入记录加一行。
 

@@ -25,7 +25,7 @@ py -3.12 -B -X utf8 scripts/gate.py readme --repo <仓库>
 py -3.12 -B -X utf8 scripts/publish_plan.py --store <store> --knowledge <仓库的 knowledge/> --out <提案.json> [--lessons <经验号> …]
 ```
 
-每个脚本 `--help` 打印用法。版本号、经验号可以写 8 位以上的前缀。
+`scripts/` 下每个脚本 `--help` 打印用法；仓库一侧的 `knowledge/render.py`、`knowledge/check.py` 也认 `--help`，在仓库根目录跑，`render.py` 要读同目录上一级的 `memory/`，先 export 再渲染。版本号、经验号可以写 8 位以上的前缀。
 
 - `gate.py plan`：对照 `--base` 和 HEAD 两个快照，把变了的经验分成新增 / 正文改了 / 只补来源（topic 变了的标「换了目录」）/ 退役，列出每条现有知识文件的格式（没有 / 旧格式 / 新格式及 `verified_on`）和该做什么（入口 ① 的 1–3）。只读；退出码 0，参数或 store 读不了时 2。
 - `gate.py check`：入口 ① 的门槛。对象是新增和正文改了、现在 active 的经验（入口 ② 用 `--lessons` 指定）：知识文件在、新格式、`verified_on` 不早于 `--since`（默认 = base 之后第一个快照的 `created_at` 换成本机时区的日期）；对着 `--memory` 的正文没有未发布的改句（判法同 `render.py` 的 `published`）；`check.py --require-new --memory …` 加透传选项退出码 0；`shadow/exclude.json`（仓库里有才核）的经验都在 HEAD 里且 active。`--memory` 给 `export` 的输出目录本身（里面直接是 `index.md` 和各主题目录）。退出码 0 = 全过，1 = 有没过的（输出里逐项写明），2 = 参数或 store 读不了。输出的几行可以直接贴进 REPORT.md。

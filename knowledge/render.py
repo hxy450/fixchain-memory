@@ -20,7 +20,8 @@
   python knowledge/render.py                 渲染全部，写到 knowledge/rendered/<主题>/<id>.md（每次重写，多余的旧文件删掉）
   python knowledge/render.py lesson-<id>     把一条打印到标准输出（id 可写前 8 位以上）
   python knowledge/render.py --check         只核对，不写文件
-有问题时退出码 1。只用标准库，路径都相对仓库根。
+  python knowledge/render.py --help          打印这段说明
+有问题时退出码 1，这时不删 knowledge/rendered/ 里的旧文件（比如 memory/ 还没导出就跑了）。只用标准库，路径都相对仓库根。
 """
 import json
 import re
@@ -220,6 +221,9 @@ def resolve(raw, LP):
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    if "--help" in argv or "-h" in argv:
+        print(__doc__)
+        return 0
     LP = lib_paths()
     args = [a for a in argv if not a.startswith("--")]
     if args:
@@ -250,7 +254,7 @@ def main(argv):
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(text + "\n", encoding="utf-8", newline="\n")
             written.add(out.resolve())
-    if not only_check and OUT.is_dir():
+    if not only_check and OUT.is_dir() and not problems:   # 有问题（如 memory/ 还没导出）时不删旧文件
         for p in sorted(OUT.rglob("*.md")):
             if p.resolve() not in written:
                 p.unlink()
