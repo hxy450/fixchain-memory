@@ -1,6 +1,6 @@
 # process/spec-handoff
 
-规格、已生成代码等二手输入与源码之间的交接：规格条目的写法（含增量对齐时点击入口的导航契约、页面入口与对接点只取该页实际绑定）、沿 helper/DAO/适配器委托链与继承的共享基类追到最终实现、按 feature 切分归属时的跨 feature 契约、上游产物缺值时如何收口、概括出错、照搬前核对与冲突回报（含对齐既有页面骨架），多模块同名布局的解析，源端并存新旧两套实现时的行为基准，AndroidManifest 中 application 与 activity 属性（含未声明时的缺省）写入规格，合成快照清单的可信度，生成期无法核验结论的置信标注，Application 初始化链注册的接收器与监听写入规格，从窗口与控件封装类提取按触发源或状态分叉的可见行为，平台差异决策只收敛确实做不到的那一步；源码默认值为符号常量时先解析定义再写值
+规格、已生成代码等二手输入与源码之间的交接：规格条目的写法（含增量对齐时点击入口的导航契约、页面入口与对接点只取该页实际绑定）、沿 helper/DAO/适配器委托链与继承的共享基类追到最终实现、按 feature 切分归属时的跨 feature 契约、上游产物缺值时如何收口、概括出错、照搬前核对与冲突回报（含对齐既有页面骨架），多模块同名布局的解析，源端并存新旧两套实现时的行为基准，AndroidManifest 中 application 与 activity 属性（含未声明时的缺省）写入规格，合成快照清单的可信度，生成期无法核验结论的置信标注，Application 初始化链注册的接收器与监听写入规格，从窗口与控件封装类提取按触发源或状态分叉的可见行为，平台差异决策只收敛确实做不到的那一步；源码默认值为符号常量时先解析定义再写值；源端 JNI 包装的可移植 C/C++ 库先评估 N-API 移植再考虑平台 Kit
 
 [上一级](../index.md)
 
@@ -56,6 +56,10 @@
 - [源端并存新旧两套实现时，以当前构建启用或目标页对应的实现为行为基准](lesson-2e8ffecce25935dda502.lesson.md)
   - 时机：规格提取与实现阶段，同一能力在源码中有新旧两套实现（构建开关二选一，或新旧页面并存），需要确定行为断言与时序规则时
   - 情境：源码以 buildConfigField、manifestPlaceholders 等开关在两套实现间择一，或旧版与新版页面并存且各有生命周期与竞态规则；两者在若干路径上行为不同，目标只建一套。
+- [源端经 JNI 调用可移植的 C/C++ 库时先评估同版本库经 N-API 移植，平台 Kit 少字段或只出位图不等于平台无对等](lesson-0177694efbba32ffe842.lesson.md)
+  - 时机：规格提取与平台映射阶段，为源应用依赖的 JNI 包装 C/C++ 库（识码、条码编码、编解码等）选择鸿蒙实现，并判定能力差异记为 HARD 还是 HARD-DIV 时
+  - 情境：build.gradle 依赖一个 JNI 包装的开源 C/C++ 库（坐标与版本写在构建脚本里，如 zxing-cpp），源端结果模型或导出由它产出：识码的原始字节、码制、纠错级别、版本、掩码、序列与 GTIN，编码的位图之外还有按码元矩阵生成的 SVG 与文本；候选鸿蒙平台 Kit（如 ScanKit 的 detectBarcode、generateBarcode.createBarcode）只返回文本、码制、位置或 PixelMap，而 SDK 带 native 工具链（CMake、N-API 头文件）。
+  - 例外：决策台账里有经用户批准、写明受影响字段与页面的范围裁剪
 - [源端行为经 helper、DAO、适配器或子组件层层委托时，追到最终实现再写规格与代码，不以调用点推断](lesson-4606ccc434e247d4a240.lesson.md)
   - 时机：规格提取与页面、数据层实现阶段，源端调用点只是一行委托（Activity 调 DialogHelper.showXxx、Repository 经 DAO 调 Helper、Fragment 的分页适配器再建 item 适配器、Compose 页面把整块列表交给另一文件的子 Composable）时；增量迁移源端经公共构建器新注册的条目、列出目标端需要登记的全部位置时；规格提取阶段枚举列表多选、上下文菜单等由页面所继承的共享基类提供的行为与状态机时
   - 情境：源端真正的布局、点击时序、数据来源、选中样式或空列表分支写在被委托的方法、类或子组件里：调用点只剩 DialogHelper.showXxxDialog(ctx) { 回调 }、repository.queryByDay → dao → DateHelper、CalendarViewPageAdapter(R.layout.item) → CalendarAdapter，或 DeviceList(...) 一类带参数的子 Composable 调用（其 LazyColumn 按分区渲染，列表为空时显示内联空态）；规格按页面类或所有权切分，锚点只列到调用方。也包括 Compose 页面调用项目自定义组件（如图片组件 XxxImage(...)），形状、裁剪与填充方式写在组件定义里，调用点只给尺寸。 也包括 Compose 页面把规格选择等交互交给共享弹层组件，选中切换、数量步进与按钮可用条件写在组件定义里。 也包括源端条目经公共构建器注册（如 buildXxxIndex(...)），构建器为每个条目统一附加说明链接、图标或回调等隐式能力，目标端把这些能力拆成分散在多个文件、按 key 登记的白名单或映射表。也包括页面 Adapter/Fragment 继承共享基类，基类用代码创建 UI（startActionMode 的标题、关闭键、溢出菜单）并登记返回键回调，布局 XML 与子类只能看到消费点（标志位、计数）；或规格锚点列出 EmptyViewHandler 一类辅助类，挂载规则写在其中。
@@ -68,7 +72,7 @@
   - 时机：规格提取阶段写阈值、列表范围、过滤条件、复制/变换类或持久化类验收条目并标注源码出处时；写“点击 X 进入 Y”的导航条目与对接点时
   - 情境：规格作者依赖预生成参考文档或源码片段写验收条目，并以“源码文件:行号”标注出处；读取可能被截断，或只读了参考文档的目录。也包括源端对同类数据维护多组独立集合（如按页面分别写入的两组收藏），规格按页面拆成多个功能分别写条目。也包括验收条目写“点击 X 进入 Y；源：某 Fragment”，规格作者只做了声明级检索、没有展开监听器函数体；同页有多个入口（Banner 进静态详情、列表子按钮按名称查询后进实时页），规格因存在详情页补出“列表项 → 详情”。
 - [规格提取把 AndroidManifest 声明（含未声明的平台缺省）解析成实际行为与鸿蒙目标值并指派实现：未声明 screenOrientation 时 EntryAbility 写 orientation: auto_rotation_restricted；未声明 windowSoftInputMode 时按是否含可滚动视图取 RESIZE/OFFSET，并写出首屏焦点与是否弹键盘；“默认”不能作目标值](lesson-c1d7ec16bb02aa152c33.lesson.md)
-  - 时机：规格提取阶段，为每个 Activity 整理全屏、方向、软键盘等窗口行为，并整理 application 级属性（备份等）时；把“横竖屏双布局”“默认弹出”这类结论写进决策账本或页面规格时
+  - 时机：规格提取阶段，为每个 Activity 整理全屏、方向、软键盘等窗口行为，并整理 application 级属性（备份等）时；把“横竖屏双布局”“默认弹出”这类结论写进决策账本或页面规格时；收尾写 module.json5 的 EntryAbility 时（账本或规格已记“保留方向与可变窗口”，派工却只列权限与 Want 过滤器）
   - 情境：窗口方向（如 screenOrientation=sensorLandscape）只声明在 AndroidManifest，Java 源码只见全屏标志一类调用；页面规格模板与元数据可能没有方向字段。也包括 application 显式 allowBackup=false，activity 未声明 screenOrientation、windowSoftInputMode 而依赖平台缺省；界面图谱把它们记为 unspecified/unknown，功能基线与计划都没有对应任务，目标备份配置保持模板值。 也包括各 activity 未声明 screenOrientation、源有 layout-land/values-land，规格只写“横竖屏双布局全支持”，module.json5 的 abilities 没有 orientation；以及未声明 windowSoftInputMode、布局含 EditText 和 ListView/ScrollView（或 Activity 继承 ListActivity），规格只写“无 windowSoftInputMode（默认弹出）”。
   - 例外：第 2 步的“可滚动视图”指安卓登记的滚动容器，不是能滚动的视图都算：显式写了 android:isScrollContainer 的按它；没写时开了竖直滚动条的才算，ListView、GridView、ScrollView 的平台样式开了竖直滚动条、RecyclerView 构造时自己登记，都算；androidx 的 NestedScrollView 不自己登记、库里也没有默认样式，布局和应用主题都没给它开竖直滚动条（android:scrollbars="vertical"）或 isScrollContainer 时不算，这时安卓取 adjustPan，目标写 OFFSET；窗口带全屏标志（FLAG_FULLSCREEN，主题 windowFullscreen 或代码设置）时，安卓忽略 adjustResize、窗口保持全屏不缩小，按“含可滚动视图取 RESIZE”推出的目标值不成立；这类页不写 RESIZE，源端实际表现上机看过再定目标值；源码在运行时调 setRequestedOrientation 时，以运行时设的方向为准写目标值（锁定值按第 1 步写进入页设方向、离开恢复），不按“未声明即随系统旋转”写 auto_rotation_restricted
 - [规格提取时为每个导航目的地写页面入参契约：参数名、类型、是否可空或默认值与源端读取方式，不只留深链占位](lesson-f4d335605b44a60116b9.lesson.md)

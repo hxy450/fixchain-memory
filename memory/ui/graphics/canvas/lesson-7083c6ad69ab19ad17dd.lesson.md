@@ -1,6 +1,6 @@
 # 按 Android px 公式移植自绘 View 时先定画布上下文单位：用 LengthMetricsUnit.PX 构造，让字号、测宽、几何与触点同域，dp 常量与 vp 输入在边界换算
 
-ID：`lesson-7083c6ad69ab19ad17dd` · 版本：5
+ID：`lesson-7083c6ad69ab19ad17dd` · 版本：6
 
 [本主题](index.md)
 
@@ -10,7 +10,7 @@ ID：`lesson-7083c6ad69ab19ad17dd` · 版本：5
 
 ## 适用情境
 
-源端是 Android 自定义 View：onSizeChanged 给出 int px 尺寸，Paint.setTextSize/measureText 在 px 域推导字号与派生间距，drawable 圆角等常量以 dp 声明，位图资源的固有尺寸（getIntrinsicWidth/Height）也作为 px 量进入格宽、边界等公式；目标用 ArkUI Canvas 逐式移植，规格或已有代码对画布单位的表述不一致（字体串写 px、映射写 vp、触点写 px 域）。
+源端是 Android 自定义 View：onSizeChanged 给出 int px 尺寸，Paint.setTextSize/measureText 在 px 域推导字号与派生间距，drawable 圆角等常量以 dp 声明，位图资源的固有尺寸（getIntrinsicWidth/Height）也作为 px 量进入格宽、边界等公式；目标用 ArkUI Canvas 逐式移植，规格或已有代码对画布单位的表述不一致（字体串写 px、映射写 vp、触点写 px 域）。 也包括源端 ImageView/ScalingImageView 以 ScaleType.MATRIX 把位图矩形 (0,0,w,h) 映射到视图，目标在默认 vp 的 Canvas 上用 transform/scale 复现这一像素域矩阵再 drawImage PixelMap。
 
 ## 原因
 
@@ -27,12 +27,14 @@ CanvasRenderingContext2D 默认按 vp 解释坐标与尺寸参数（字号按字
 
 - 单位仍有疑问时，在目标设备打印一次 ctx.width 与组件尺寸、同字号的 measureText 结果，对照源端 px 值确认所在域。
 
-来源支持：3 张卡 · 已知 2 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
+来源支持：4 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
 
 ## 来源（按需复核）
 
 - [case-0543bbad1d6bc5c2cfde](../../../../store/cases/case-0543bbad1d6bc5c2cfde/d3eef0f964c6a1921498778e19200e2b60945e44a46892ab5072b86c0abd5e4f.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:5
   卡片版本：`d3eef0f964c6a1921498778e19200e2b60945e44a46892ab5072b86c0abd5e4f`
+- [case-57f4bba7252f6a5ba3c7](../../../../store/cases/case-57f4bba7252f6a5ba3c7/66acefcc0468ba3ca01a0e59f694d6bc56c0f90ad3d476864399c089126c1303.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`66acefcc0468ba3ca01a0e59f694d6bc56c0f90ad3d476864399c089126c1303`
 - [case-86f59bc73c08b834ff40](../../../../store/cases/case-86f59bc73c08b834ff40/b0f6109bdca6d5c257540cbfe998d9a7288701674601bbf6442c7241bdc45d04.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:6
   卡片版本：`b0f6109bdca6d5c257540cbfe998d9a7288701674601bbf6442c7241bdc45d04`
 - [case-caa0a4c6289286b0e6ba](../../../../store/cases/case-caa0a4c6289286b0e6ba/b624132bc14cc2155a05833b935147b64bcfa0f884e37d7ede212a5e2200f31f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4

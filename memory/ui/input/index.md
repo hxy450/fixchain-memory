@@ -1,6 +1,6 @@
 # ui/input
 
-输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange，受控勾选框接异步 ViewModel 时的本地控件值；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题
+输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange，受控勾选框接异步 ViewModel 时的本地控件值；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题；Spinner 转 Select 时选中索引与按钮文字分别绑定
 
 [上一级](../index.md)
 
@@ -27,6 +27,9 @@
   - 时机：规格提取与界面实现阶段，为源端 EditText.setError（含 AppCompatEditText）写转换决策并落实校验失败提示时
   - 情境：源端校验失败时对输入框调用 setError(文案)，没有自定义错误视图；目标为 ArkUI TextInput，候选是 TextInput.errorMessage、输入框下方的行内红字或自绘气泡；规格可能写成“实时校验”或“HarmonyOS 自带错误提示”。
   - 例外：源端用 Material TextInputLayout.setError（框下常显错误文字）而不是 EditText.setError：按该控件的呈现实现；源端调两参的 setError(文案, 图标) 时，错误图标用源端给的 drawable，不换成平台 indicator_input_error；出错期间错误图标暂占该框末端的复合图位置，框原有的末端图标（drawableEnd/Right）在错误清除后恢复，目标叠错误图标时不删掉原末端图标；源端在文本变化回调（TextWatcher）里调用 setError 时，源端本来就是边输入边校验，照源端在输入时重设错误，不按「输入即清」处理
+- [Spinner 转 ArkUI Select 时同时绑定 selected(索引) 与 value(该项文字)：只设 selected 时按钮不显示当前选项](lesson-2cefa7995528999d02d3.lesson.md)
+  - 时机：界面实现阶段，把 Android Spinner 下拉选择器转换为 ArkUI Select 并绑定当前选中状态时
+  - 情境：源页面用 Spinner 加 ArrayAdapter（如 simple_spinner_item），以 setSelection 或偏好恢复确定当前项，折叠态直接显示选中项文字；目标 Select 的选中项由页面状态里的索引驱动。
 - [受控值含文本与选区（TextFieldValue）时，选区经 TextAreaController.setTextSelection 落到输入框](lesson-bc79621b279ff82517ab.lesson.md)
   - 时机：公共组件实现阶段，把 Compose 受控输入组件（格式工具栏、插入链接、插图回填）转成 ArkUI 共享组件时
   - 情境：源组件以 TextFieldValue 同时回写文本与选区（工具栏加粗、插入链接后光标落到末尾）；目标 ArkUI TextArea/TextInput 的选区只能经 controller 设置，组件内另有 @Local 记录选区。

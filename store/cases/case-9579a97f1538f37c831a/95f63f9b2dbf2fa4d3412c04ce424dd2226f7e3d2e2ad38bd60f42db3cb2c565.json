@@ -1,0 +1,315 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-9579a97f1538f37c831a",
+  "created_at": "2026-11-29T21:24:14.060025+00:00",
+  "migration_key": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+  "title": "把安卓分享接收 intent-filter 按 MIME 直译成鸿蒙 skills 与 Want 参数，系统分享面板列不出本应用",
+  "when": "入口与能力映射阶段：规格映射、Want 归一化与 module.json5 skills 声明时，把安卓 ACTION_SEND/VIEW + mimeType 的分享接收入口迁移到鸿蒙",
+  "description": "源 AndroidManifest 用 intent-filter（ACTION_SEND/ACTION_VIEW + mimeType text/*、image/*）把页面注册为系统分享或打开目标，代码从 EXTRA_TEXT、EXTRA_STREAM 或 data 读取内容；鸿蒙端需要出现在系统分享面板并接收图片、文本或链接。",
+  "summary": "安卓 Manifest 中 CameraActivity 以 ACTION_SEND + text/*、PickActivity 以 ACTION_SEND/VIEW + image/* 注册为分享目标；\n规格作者写前读到了这些 intent-filter（01a1db67…:L124-L127），a2h-spec 模板也要求实现映射中引用平台 API、跨端传值的行写明值域契约，\n并引用 SDK d.ts、knowledge-verifier 结论或参考条目三者之一（同转录 L21-L24）。F001 规格却只把它写成\n「Intent/Bundle扫描输入与输出 → typed ScanEntryRequest + Ability Want/Navigation」，契约列只引 feature-base，\n并以「目标caller互通需真实平台验证」挂起；F001-wire-pick-input、AC42/AC43 仍是安卓的 SEND EXTRA_STREAM / VIEW data / image/* 语义\n（01a1db67…:L163-L166）。规格没有写出鸿蒙系统分享按 skills.uris 的 UTD（general.image 等）与 maxFileSupported 发现目标应用、\n数据经 Share Kit systemShare.getSharedData 的 SharedRecord 交付。偏差首先在源到规格的平台映射处形成。\nF007 worker 写前读到安卓 handleSendText（EXTRA_TEXT→EXTRA_STREAM）和 F001 exports「Root/F007 须校验 SEND text/* 与 SEND/VIEW image/*」；\n它读的 arkts-system-capabilities 只讲发起分享面板（ShareController/SharedData），没有讲作为接收方怎么做。它没有核对鸿蒙分享接收机制，\n就写出同步 normalizeWant：按 want.type 前缀分支，从 SDK 中不存在的 ohos.want.params.text/stream 键和安卓 extras 别名取内容\n（01a1dc29…:L122-L134），并在 exports 把「sendData/viewData/view + 安卓 SEND/VIEW 兼容名、MIME text/* 或 image/*、ohos.want.params.text/stream」\n登记为原生 Want 格式（同转录 L343-L346）。\ngroup closer 按派工第 9 项「接受的 text/image SEND/VIEW 须遵循安装 schema 与实际归一化生产者」，读到上述 exports、F001 对接点、\nManifest 与 normalizeWant；安装 schema 虽列出 uris 可填 utd、maxFileSupported，但未说明分享面板按 UTD 匹配。closer 在 23:28 写入\nsendData + android.intent.action.SEND、uris [{type:text/*},{type:image/*}] 的 skill（01a1dc5e…:L16-L19、L39-L42、L81-L84、L132-L135、L160-L171）。\ncloser 的输出与收到的输入一致，本卡不另推定其独立失职。batch closer 按同步签名在 RootHost 调用 normalizeWant（01a1dc40…:L116-L120、L167-L170）。\n后续 resume 的 F007 worker 把流参数改为 SDK 的 ability.params.stream 并拆分 SEND/VIEW，但仍未接 Share Kit。快照 ed6b135a 保留了以上状态。\n另外，生成期 F003 worker 为核对发送 action 做网络检索时，官方 Share Kit 文档已返回目标应用需在 sendData skill 中穷举 UTD（如 general.image），\n但它只用于发送侧，没有交给入口的负责方（01a1dc13…:L802-L806）。\n返修 fix 13（02f2fc6）从鸿蒙「文件」预览 PNG→分享→全部，复现应用不在目标列表。修复新增 sendData skill：file scheme 的 utd general.image、\ngeneral.text、general.hyperlink，maxFileSupported 1；normalizeWant 改为 async，sendData 先经 systemShare.getSharedData 取单条记录，\n用 uniformTypeDescriptor 判断图片或文本，失败时回退直接 Want；RootHost 改为 await。双端外部分享后都进入裁剪并识码\n（repair 转录 L1977-L1988、L2065-L2068、L2210-L2218）。\n",
+  "recommendations": [
+    "规格提取阶段：源 Manifest 把页面注册为分享目标（ACTION_SEND/VIEW + mimeType）时，实现映射要写明鸿蒙接收契约：module.json5 skills 用 ohos.want.action.sendData，uris 逐项写 utd（本例为 general.image、general.text、general.hyperlink）和 maxFileSupported；数据在 onCreate/onNewWant 里经 systemShare.getSharedData(want) 的 SharedRecord（utd/uri/content）取得。契约要引用 SDK d.ts 或官方文档，不用「需真实平台验证」代替。",
+    "Want 归一化实现阶段：区分系统分享面板（Share Kit 记录，异步取数，用 uniformTypeDescriptor 的 belongsTo 判断图片或文本）和直接 Want 调用（type + uri 或参数）。参数键只用 SDK 定义的常量（如 wantConstant.Params），不自拟 ohos.want.params.* 键；取数是异步的，入口归一化接口和调用方都要 await。",
+    "module.json5 声明阶段：不要把安卓 mimeType 直译成 uris.type 作为分享面板的唯一匹配条件。为系统分享单独声明带 utd + maxFileSupported 的 sendData skill，MIME skill 留给直接 Want。检查方法：在系统文件管理器预览一张 PNG→分享→全部，确认本应用出现在目标列表，点选后进入原有裁剪/识码流程。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/binary-eye/harmony/entry/src/main/module.json5",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/binary-eye/android/app/src/main/AndroidManifest.xml",
+          "at": "2026-11-14T18:54:08.855Z",
+          "reason": "正常输入：规格作者读取 Manifest，回执包含 CameraActivity 的 ACTION_SEND + text/* 与 PickActivity 的 ACTION_SEND/VIEW + image/* intent-filter（label decode_barcode），足以确定应用是系统分享目标（rollout-2026-11-14T13-52-13-01a1db67…:L124-L127）。"
+        },
+        {
+          "key": "01a1db67-2720-7941-b4e7-654f242bb70e",
+          "at": "2026-11-14T19:06:34.817Z",
+          "reason": "规格作者已读到分享目标 intent-filter 和模板「平台 API 跨端传值行须写契约并引用 SDK/核验/参考」的要求，写 F001 时却只映射为 typed ScanEntryRequest + Ability Want/Navigation，契约只引 feature-base，并写「目标caller互通需真实平台验证」；对接点和 AC43 只写安卓 SEND EXTRA_STREAM/VIEW data/image/*，没有鸿蒙 UTD 注册与 Share Kit 取数（同转录 L163-L166）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/baseline/features/F001-scan.md",
+          "at": "2026-11-14T23:23:43.043Z",
+          "reason": "交付桥梁：closer grep F001 对接点，回执中的 F001-wire-pick-input 仍写「ACTION_SEND/ACTION_VIEW都校验image/*」，没有鸿蒙分享接收机制（rollout-2026-11-14T18-22-23-01a1dc5e…:L81-L84）。"
+        },
+        {
+          "key": "01a1dc29-7296-70b1-babf-9431079306cc",
+          "at": "2026-11-14T22:39:57.890Z",
+          "reason": "F007 worker 未核对鸿蒙分享接收机制，在 exports 中把原生 Want 格式定为 sendData/viewData/view + 安卓 SEND/VIEW 兼容名、MIME text/* 或 image/*、ohos.want.params.text/stream，即按安卓 MIME/extras 直译（rollout-2026-11-14T17-24-26-01a1dc29…:L343-L346）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/execution/units/slice-07-f007/exports.md",
+          "at": "2026-11-14T23:22:51.560Z",
+          "reason": "交付桥梁：closer 读取全部 exports，回执含上述「Native Want formats mapped」段（rollout-2026-11-14T18-22-23-01a1dc5e…:L39-L42）。"
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/execution/group-01-task.md",
+          "at": "2026-11-14T23:22:30.387Z",
+          "reason": "派工输入：第 9 项要求 binaryeye/markusfisch 链接与「accepted text/image SEND/VIEW」的 Want filter 遵循安装 schema 与实际归一化生产者，没有提到 UTD 或 Share Kit（同转录 L16-L19）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/toolchains/modulecheck/module.json",
+          "at": "2026-11-14T23:27:18.993Z",
+          "reason": "正常输入：安装 schema 回执显示 skills.uris 可用 type，也可用 utd（uniform file type）与 maxFileSupported（可接收的最大文件数），但未说明系统分享面板按 UTD 匹配；只算提示，不足以单独纠正上游 MIME 模型（同转录 L160-L163）。"
+        },
+        {
+          "key": "01a1dc5e-8221-7423-a033-bb6dee54ff0e",
+          "at": "2026-11-14T23:28:06.114Z",
+          "reason": "传递与落地：按 exports、对接点和 normalizeWant 的 MIME 模型写入 sendData + android.intent.action.SEND、uris [{type:text/*},{type:image/*}]，没有 utd/maxFileSupported（同转录 L132-L135、L167-L171）。该片段原样保留到 ed6b135a，fix 13 才补上 UTD skill。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "规格作者在 PowerShell 中 Get-Content AndroidManifest.xml，回执含 CameraActivity/PickActivity 的 SEND/VIEW mimeType intent-filter；这是写 F001 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T13-52-13-01a1db67-2720-7941-b4e7-654f242bb70e.jsonl",
+              "line": 124
+            },
+            {
+              "source": "generation/rollout-2026-11-14T13-52-13-01a1db67-2720-7941-b4e7-654f242bb70e.jsonl",
+              "line": 127
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 8,
+          "force": true,
+          "reason": "closer 用 rg 取 F001-scan.md 的「对接点」段，回执含 F001-wire-pick-input 的 ACTION_SEND/ACTION_VIEW 校验 image/*；早于其 module.json5 写入。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 81
+            },
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 84
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 8,
+          "force": true,
+          "reason": "closer 用 Get-Content 读取七个 slice exports（含 slice-07-f007/exports.md），回执含 Native Want formats mapped 段。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 39
+            },
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 42
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": 8,
+          "force": true,
+          "reason": "closer 首个调用 Get-Content 读取 group-01-task.md，回执含第 9 项 Want filter 须遵循安装 schema 与实际归一化生产者。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 16
+            },
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 7,
+          "to": 8,
+          "force": true,
+          "reason": "closer 用 Get-Content 读取安装 SDK 的 modulecheck/module.json 第 1624 行起的片段，回执含 skills.uris 的 type、utd、maxFileSupported 定义。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 160
+            },
+            {
+              "source": "generation/rollout-2026-11-14T18-22-23-01a1dc5e-8221-7423-a033-bb6dee54ff0e.jsonl",
+              "line": 163
+            }
+          ]
+        },
+        {
+          "from": 8,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/binary-eye/harmony/entry/src/main/ets/services/forwarding/DeepLinkService.ets",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/binary-eye/harmony/spec/execution/units/slice-01-f001/exports.md",
+          "at": "2026-11-14T22:25:12.431Z",
+          "reason": "上游交接：F001 exports 要求 Root/F007 校验源 SEND text/* 与 SEND/VIEW image/*，并转交真实 URI；只有安卓语义，没有鸿蒙 Share Kit 取数（rollout-2026-11-14T17-24-26-01a1dc29…:L52-L56）。"
+        },
+        {
+          "key": "C:/m/binary-eye/android/app/src/main/kotlin/de/markusfisch/android/binaryeye/activity/CameraActivity.kt",
+          "at": "2026-11-14T22:28:15.897Z",
+          "reason": "正常输入：回执给出 handleSendText 先取非空 EXTRA_TEXT、再读 EXTRA_STREAM（同转录 L122-L125），足以确定要接收的内容，但不是鸿蒙的取数方式。"
+        },
+        {
+          "key": "01a1dc29-7296-70b1-babf-9431079306cc",
+          "at": "2026-11-14T22:29:50.189Z",
+          "reason": "F007 worker 写 DeepLinkService 时把安卓 extras 直译成同步 normalizeWant：按 want.type 前缀判断，从自拟的 ohos.want.params.text/stream 和 android.intent.extra.* 读取，没有 systemShare.getSharedData（同转录 L131-L134）。后续 resume 只把流键换成 SDK 的 ability.params.stream，仍无 Share Kit，fix 13 补上 readSystemShare。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "F007 worker 用 Get-Content 读取 base-1、slice-01-f001、slice-05-f005 exports，回执含 F001 要求 Root/F007 校验 SEND text/* 与 SEND/VIEW image/*。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-24-26-01a1dc29-7296-70b1-babf-9431079306cc.jsonl",
+              "line": 52
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-24-26-01a1dc29-7296-70b1-babf-9431079306cc.jsonl",
+              "line": 56
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "F007 worker 用 rg/Get-Content 读取 CameraActivity.kt 的 EXTRA_/handleSendText 片段，回执含 EXTRA_TEXT 与 EXTRA_STREAM 读取；早于其写 DeepLinkService。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-24-26-01a1dc29-7296-70b1-babf-9431079306cc.jsonl",
+              "line": 122
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-24-26-01a1dc29-7296-70b1-babf-9431079306cc.jsonl",
+              "line": 125
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/binary-eye/harmony/entry/src/main/ets/navigation/RootHost.ets",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "summary": "RootHost 本身没有独立偏差：batch closer 读到 DeepLinkService 的同步签名 normalizeWant(want): ForwardEntry 后，按同步调用接线。\n同步签名来自 F007 worker 把分享数据当作 Want 字段直接读取；Share Kit 的 getSharedData 是异步的，fix 13 因此把调用改成 await。\n",
+      "nodes": [
+        {
+          "key": "01a1dc29-7296-70b1-babf-9431079306cc",
+          "at": "2026-11-14T22:29:50.189Z",
+          "reason": "偏差来源：DeepLinkService 以同步 normalizeWant 从 Want 的 type/参数取分享内容，没有走异步的 Share Kit 取数（rollout-2026-11-14T17-24-26-01a1dc29…:L131-L134）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/entry/src/main/ets/services/forwarding/DeepLinkService.ets",
+          "at": "2026-11-14T22:50:48.352Z",
+          "reason": "交付桥梁：batch closer grep DeepLinkService，回执含 normalizeWant(want: Want): ForwardEntry 的同步定义（rollout-2026-11-14T17-49-06-01a1dc40…:L116-L120）。"
+        },
+        {
+          "key": "01a1dc40-089f-7a13-9ec5-5a55a3ce7a6e",
+          "at": "2026-11-14T22:53:35.257Z",
+          "reason": "传递：按读到的同步签名写 const normalized = this.composition.deepLinks.normalizeWant(want)（同转录 L167-L170）；本卡不推定其独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "batch closer 用 rg 读取 DeepLinkService.ets 中 encodeLink/ForwardEntry 附近片段，回执含同步 normalizeWant(want: Want): ForwardEntry；早于其写 RootHost。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-49-06-01a1dc40-089f-7a13-9ec5-5a55a3ce7a6e.jsonl",
+              "line": 116
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-49-06-01a1dc40-089f-7a13-9ec5-5a55a3ce7a6e.jsonl",
+              "line": 120
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "job": "issue-9579a97f1538f37c831a",
+  "metadata": {
+    "migration": {
+      "id": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+      "project": "Binary Eye"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-56b5dff868fa4d85836d",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "784bb682-f605-4e58-a538-389aab79e18f"
+      ]
+    }
+  },
+  "revision": "95f63f9b2dbf2fa4d3412c04ce424dd2226f7e3d2e2ad38bd60f42db3cb2c565"
+}

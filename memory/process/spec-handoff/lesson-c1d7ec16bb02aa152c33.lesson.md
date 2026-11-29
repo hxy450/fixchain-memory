@@ -1,12 +1,12 @@
 # 规格提取把 AndroidManifest 声明（含未声明的平台缺省）解析成实际行为与鸿蒙目标值并指派实现：未声明 screenOrientation 时 EntryAbility 写 orientation: auto_rotation_restricted；未声明 windowSoftInputMode 时按是否含可滚动视图取 RESIZE/OFFSET，并写出首屏焦点与是否弹键盘；“默认”不能作目标值
 
-ID：`lesson-c1d7ec16bb02aa152c33` · 版本：7
+ID：`lesson-c1d7ec16bb02aa152c33` · 版本：8
 
 [本主题](index.md)
 
 ## 何时使用
 
-规格提取阶段，为每个 Activity 整理全屏、方向、软键盘等窗口行为，并整理 application 级属性（备份等）时；把“横竖屏双布局”“默认弹出”这类结论写进决策账本或页面规格时
+规格提取阶段，为每个 Activity 整理全屏、方向、软键盘等窗口行为，并整理 application 级属性（备份等）时；把“横竖屏双布局”“默认弹出”这类结论写进决策账本或页面规格时；收尾写 module.json5 的 EntryAbility 时（账本或规格已记“保留方向与可变窗口”，派工却只列权限与 Want 过滤器）
 
 ## 适用情境
 
@@ -32,7 +32,7 @@ ID：`lesson-c1d7ec16bb02aa152c33` · 版本：7
 
 - 解除旋转锁并转 90°，窗口宽高互换、横屏分支出现；点输入框弹出键盘时顶部内容不被推出屏幕、内容区收缩。
 
-来源支持：8 张卡 · 已知 5 次迁移（部分未记录） · 已知 5 个应用（部分未记录）
+来源支持：9 张卡 · 已知 6 次迁移（部分未记录） · 已知 6 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -48,6 +48,8 @@ ID：`lesson-c1d7ec16bb02aa152c33` · 版本：7
   卡片版本：`046d153609e514c96c8ac794b93cd997929d8ad22fdd4eccfacad64a1203b61d`
 - [case-c6c056189eaa36176e28](../../../store/cases/case-c6c056189eaa36176e28/2cb68533b47b0adbcc44f6714eab0ed4eee48b603073820527988ebacca82229.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`2cb68533b47b0adbcc44f6714eab0ed4eee48b603073820527988ebacca82229`
+- [case-c81e2e50e89080535314](../../../store/cases/case-c81e2e50e89080535314/301e3ebf718dbc5fa08f67267e7ad7bb4b4116c84a13d8da22a5654990df6a39.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`301e3ebf718dbc5fa08f67267e7ad7bb4b4116c84a13d8da22a5654990df6a39`
 - [case-c96bdbf4d2e0fb58e797](../../../store/cases/case-c96bdbf4d2e0fb58e797/690e3e8044afac976d280680a439898d1d9c1767283cf4bcd2d13a82c3977cf3.json) · 结论：diagnosis, recommendation:1, recommendation:3
   卡片版本：`690e3e8044afac976d280680a439898d1d9c1767283cf4bcd2d13a82c3977cf3`
 - [case-cc22f6cc1041c8cc1129](../../../store/cases/case-cc22f6cc1041c8cc1129/ec6e60182fe19865967b7c173312ac2be6c4dbf45c87407c6da85b673b5778f3.json) · 结论：recommendation:4

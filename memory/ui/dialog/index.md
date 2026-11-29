@@ -1,6 +1,6 @@
 # ui/dialog
 
-弹窗：V2 页面可用的弹窗载体、源端真弹窗不以页面叠层充当、按源 Dialog 类型选择呈现形态（路由约束不改变弹窗形态）、弹窗内二级选择器的层级、按源布局还原弹窗内容、源 Dialog 用 setView 注入自定义内容时的承载方式，ComponentContent 弹窗回调的取值时机，源端每次调用新建的对话框按调用独立实例，页内对话框的打开触发点；源端委托共享详情弹窗与分享弹层时复用目标共享组件，依附式弹窗的宿主页归属，展开后才加载数据的弹层；页内覆层承载 Activity 级 Dialog 时的挂载层级与按钮行定高；锚定下拉（PopupWindow showAsDropDown、框架 ActionBar 溢出面板，含子菜单箭头与标题头）的弹出容器，同页多个工具面板逐个选择形态；源端应用内分享面板的形态与逐渠道映射，第三方 Helper 按配置对象渲染的弹窗；页内遮罩承载对话框时的无障碍模态（显示期间隐藏背景）；弹窗外观与窗口几何、半模态 bindSheet 见子主题；Compose DropdownMenu、cascade 级联与居中 Popup 菜单的锚点、遮罩与原地切层
+弹窗：V2 页面可用的弹窗载体、源端真弹窗不以页面叠层充当、按源 Dialog 类型选择呈现形态（路由约束不改变弹窗形态）、弹窗内二级选择器的层级、按源布局还原弹窗内容、源 Dialog 用 setView 注入自定义内容时的承载方式，ComponentContent 弹窗回调的取值时机，源端每次调用新建的对话框按调用独立实例，页内对话框的打开触发点；源端委托共享详情弹窗与分享弹层时复用目标共享组件，依附式弹窗的宿主页归属，展开后才加载数据的弹层；页内覆层承载 Activity 级 Dialog 时的挂载层级与按钮行定高；锚定下拉（PopupWindow showAsDropDown、框架 ActionBar 溢出面板，含子菜单箭头与标题头）的弹出容器，同页多个工具面板逐个选择形态；源端应用内分享面板的形态与逐渠道映射，第三方 Helper 按配置对象渲染的弹窗；页内遮罩承载对话框时的无障碍模态（显示期间隐藏背景）；弹窗外观与窗口几何、半模态 bindSheet 见子主题；Compose DropdownMenu、cascade 级联与居中 Popup 菜单的锚点、遮罩与原地切层；openCustomDialog 构建器读取的当前编辑项与关闭路径的状态清理
 
 [上一级](../index.md)
 
@@ -20,6 +20,9 @@
 - [Compose DropdownMenu、cascade 级联菜单与居中 Popup 菜单按源形态还原：锚定或居中、无变暗遮罩、子菜单在同一菜单内原地切层](lesson-b1006cf9981e5ff9bb2d.lesson.md)
   - 时机：规格映射与界面实现阶段，为 Compose 下拉菜单、级联子菜单、居中操作菜单与偏好行的下拉菜单确定弹出形态时
   - 情境：源端用 Material3 DropdownMenu、me.saket.cascade CascadeDropdownMenu、基于 Popup 的居中级联菜单或 compose-preference 的 DROPDOWN_MENU：菜单放在触发按钮所在 Box 内锚定弹出或屏幕居中弹出，不带变暗遮罩，点外与返回关闭，带 children 的项在同一菜单内切换到子层并有返回 Header；目标用 bindMenu 或自绘层。
+- [openCustomDialog 的 builder 把正在编辑的对象作为参数或非响应式快照传入，关闭路径不同步清空它读取的 @Local 状态](lesson-e9f54ff976ee960e542d.lesson.md)
+  - 时机：界面实现阶段，用 openCustomDialog 的 builder 实现带输入框或选项列表的设置/编辑弹窗，并编写保存、取消后的关闭与状态清理时
+  - 情境：源端 PreferenceDialogFragmentCompat、DialogPreference 等含 EditText 或单选/多选列表的偏好弹窗迁到 ArkUI，用 promptAction.openCustomDialog 的 builder 渲染当前编辑项；保存或取消时调 closeCustomDialog，并把组件里记录当前项的状态重置为 undefined。
 - [promptAction.showDialog 的按钮 color 填有效颜色（源对话框按钮的主题色资源），不用空串占位](lesson-94481d856393e497172f.lesson.md)
   - 时机：界面实现阶段，用 promptAction.showDialog / showActionMenu 迁移源端 AlertDialog 一类系统对话框的按钮参数时
   - 情境：源端用 MaterialAlertDialogBuilder 等系统对话框，按钮颜色取主题默认；目标用 UIContext.getPromptAction().showDialog，其按钮类型要求每个按钮同时给出 text 与 color（string | Resource）。

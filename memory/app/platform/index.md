@@ -1,6 +1,6 @@
 # app/platform
 
-系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）
+系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）；拉起系统联系人编辑器（addContactViaUI）的入参形状
 
 [上一级](../index.md)
 
@@ -17,6 +17,9 @@
 - [Android 前台服务改用扩展能力承载时，先在项目 SDK 确认基类导出；module.json5 extensionAbilities 的 type 与基类成对，backgroundModes 只写在 UIAbility](lesson-16c24b9a44153d703f04.lesson.md)
   - 时机：后台服务迁移的规格、实现与编译/安装修复阶段，为源端 Foreground Service 选择承载类并在 module.json5 登记扩展能力时；因编译错误更换扩展基类时
   - 情境：源端以 Service/LifecycleService 加 startForeground 承载长任务；目标准备用扩展能力类承载并在 module.json5 extensionAbilities 注册；规格、决策或文件头注释凭经验写了 ServiceExtensionAbility、type=service 或 backgroundModes，生成批次可能不能编译。
+- [contact.addContactViaUI 入参按官方示例写成 contact.Contact 对象字面量、只给有值字段赋数组；没有可预填字段时另行构造](lesson-811bc6f288184fe87f7a.lesson.md)
+  - 时机：系统能力实现阶段，为 contact.addContactViaUI 这类拉起系统编辑器的接口构造入参对象时
+  - 情境：源端用 ACTION_INSERT_OR_EDIT 一类 Intent 加 extras 把名片字段交给系统联系人编辑器；目标改用 contact.addContactViaUI，SDK d.ts 把 Contact、Name、PhoneNumber、Email 声明为 class，Contact 的字段全部可选，Name.fullName、PhoneNumber.phoneNumber、Email.email 为必填；输入既有带姓名、电话、邮箱的名片，也有没有可预填字段、源端只打开空白表单的名片（如空 MECARD）。
 - [workScheduler 的 WorkInfo 至少设一个触发条件：源端为过校验设的占位约束不能直接删，改用可满足的条件](lesson-0209c9301fab579b4f0d.lesson.md)
   - 时机：规格提取、平台 API 查证与实现阶段，把 Android JobScheduler/WorkManager 后台任务映射为 HarmonyOS workScheduler 的 WorkInfo 契约并调用 startWork 时
   - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。
@@ -69,7 +72,7 @@
   - 例外：源端在别的用户动作（如打开提醒设置、首次启动）请求权限时，按源端时点，不挪到保存后
 - [源端拉起系统能力前的可用性预检、权限申请与无接收方回退逐段落成目标显式步骤，不用 pick/startAbility 的 catch 代替](lesson-4b5903a870344121e97e.lesson.md)
   - 时机：规格提取与服务层实现阶段，把源端拉起相机、外部应用或隐式 Intent 前的能力检查、权限申请与失败回退翻译为目标契约和代码时
-  - 情境：源方法在 startActivity 或拍照前先用 IntentChecker.isAvailable、PackageManager.hasSystemFeature、resolveActivity 判可用，经权限工具申请运行时权限，无接收方时走回退（如 geo: 打不开改走网页地图）或提示；目标用 cameraPicker、startAbility/openLink 的隐式 Want 等实现，参考样例只给“调用 + catch”。目标改用 cameraPicker 这类由用户在系统界面确认的 picker 时，平台不要求应用申请相机权限；源端的权限申请与拒绝分支这时不是第 1 步的必做段，按第 4 步在规格里写明取舍，预检与回退两段仍要落成显式步骤。
+  - 情境：源方法在 startActivity 或拍照前先用 IntentChecker.isAvailable、PackageManager.hasSystemFeature、resolveActivity 判可用，经权限工具申请运行时权限，无接收方时走回退（如 geo: 打不开改走网页地图）或提示；目标用 cameraPicker、startAbility/openLink 的隐式 Want 等实现，参考样例只给“调用 + catch”。目标改用 cameraPicker 这类由用户在系统界面确认的 picker 时，平台不要求应用申请相机权限；源端的权限申请与拒绝分支这时不是第 1 步的必做段，按第 4 步在规格里写明取舍，预检与回退两段仍要落成显式步骤。 也包括源端对任意未知文本先 startActivity 静默探测（捕获 ActivityNotFoundException、失败时没有任何界面），失败再弹应用自己的回退（如搜索引擎选择）；目标用 viewData 隐式 Want 加 startAbility 做同一探测，被探测文本可能没有 URI scheme。
 - [源端通知迁到 NotificationRequest：按钮与每次构建用不同 requestCode，正文不给空串，builder 默认 largeIcon 照填（smallIcon 系统生成）](lesson-716d06e75b7c2102c36c.lesson.md)
   - 时机：实现阶段，把源端通知构造（多个 PendingIntent 动作按钮、可为 null 的 setContentText、helper 里 builder 预设的图标）映射为 wantAgent.getWantAgent 与 NotificationRequest 时
   - 情境：源端每次构建通知都给按钮取不同的 requestCode（如逐次取 elapsedRealtime），按钮 Intent 载荷随运行状态变化；部分通知（完成通知、没有文本的步骤）contentText 为 null。目标用 WantAgentInfo（wants、operationType、requestCode、wantAgentFlags）与 NotificationBasicContent（title、text）发布。 源端通知 helper 的 builder 先设默认 smallIcon/largeIcon，再由调用方按需覆盖。

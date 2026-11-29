@@ -1,0 +1,203 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-553196c98b85ba038953",
+  "created_at": "2026-11-29T21:20:27.168218+00:00",
+  "migration_key": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+  "title": "把可移植的原生识码库映射成平台扫码Kit，按平台差异放弃原始字节与码元元数据",
+  "when": "规格提取阶段，为源应用依赖的三方原生库（JNI包装的C/C++库）选择鸿蒙目标实现，并判定能力差异记为HARD还是HARD-DIV时",
+  "description": "Android源经JNI调用可移植的C/C++识码库（如zxing-cpp）得到rawBytes、码制、纠错级别、版本、掩码、symbol、序列与GTIN等结果，并由结果页、历史和导出消费；鸿蒙平台Kit（ScanKit detectBarcode/customScan）只返回文本、码制和位置，而SDK的native工具链可经N-API编译同一C/C++库。",
+  "summary": "写前实际收到：根代理在规格阶段读到 app/build.gradle 的 implementation 'com.github.markusfisch:zxing-cpp:v3.1.1.3'\n（生成根 L51-L54），Scan.kt 的 Result.toScan 逐项传递 rawBytes、format、ecLevel、version、dataMask、symbol、\nsequence 与 GTIN，且非文本内容 text 置空、按原字节显示（L141-L144），以及 a2h-spec 模板的\n“原生 / GPU / 桥接原语 → NAPI 方案或占位归属”和“HARD（实现难但行为等价，如 NAPI 重写）| HARD-DIV（平台无对等能力）”\n（L134-L137）。这些输入足以说明：源端识码引擎是可在 N-API 下编译的本地 C++ 库，换成平台 Kit 之前应先评估同库原生移植。\n本次输出却把“平台 Kit 字段不全”当成“平台无对等能力”：根代理 18:50 写 feature-base 跨栈映射时把\n“CameraX + ZXing-C++”直接映射为“ScanKit customScan + XComponent”，并把 symbol/raw 元信息留给 feature 级\nHARD/HARD-DIV 处理（L928）；c4-02 读到该映射与 api-inventory 中 zxing-cpp local JNI 后（c4-02 L94-L97），\n在 F001 写下 PD-C6-F001-01（HARD-DIV：BarcodeReader + ScanKit 平台适配器），supersede 了 F001-AC08\n“保留 decoder 真实 rawBytes/format/位置与 meta”等源 AC，规定 raw/symbol/EC/version/dataMask/sequence/GTIN\n缺失即保留 undefined，只附一句“如实现可等价的原生移植，才可替换该 PD”而未评估这条路（c4-02 L163）。\n根代理随后在 platform-api-evidence.md 写“固定依赖范围内没有证据支持承诺另接未安装的 ZXing 原生桥…用 HARD-DIV”\n（L1081），把 feature-base 改为“不承诺没有源码或依赖证据的原生桥”（L1438），并按 default-policy 批准该 PD；\n整个过程未核 SDK native/CMake 工具链，也未核依赖坐标对应的上游源码。偏差位于源依赖到规格映射/差异分级这一环。\n传递：exec_slice_01 写前读了 ledger 的 PD-C6-F001-01 与 F001 的 PD 段（exec_slice_01 L680-L683、L845-L848），\n按规格写 BarcodeReader：getCapabilities 报 metadataFields: []、四个 try* 为 false，decodeImage 把 PixelMap\n打成 PNG 交 detectBarcode.decode，normalizeResult 只构造 new Scan(originalValue, undefined, format)（L866-L868）。\n该实现忠实于规格，本链不另推定其独立失职。片段在生成快照 ed6b135a 原样保留（blob fe3d349，fix 05 前未改）。\n后果：图库识码能识出 URL，但结果页缺纠错级别、版本、掩码与原始字节；二进制内容只剩 ScanKit 字符串。\n返修 fix 06（feb9d5b）在 fix 04 建立的 N-API 模块中接入与安卓同版本的 ZXing-C++ decode：decodeImage 改为\nreadRgba → taskpool → 原生 decode，填入 raw、ecLevel、version、dataMask、sequence、GTIN、symbol 与角点，\n能力改报 READABLE_FORMATS 与元数据字段；双端同图显示 QR Code、纠错 L、版本 2、掩模 4（返修 L1169-L1172、L1293、L1306）。\n相机帧路径 decodeFrame 仍用 ScanKit，本卡只归因图片识码这一目标。\n",
+  "recommendations": [
+    "规格提取时，源依赖是JNI包装的可移植C/C++库（本例zxing-cpp v3.1.1.3）时，先按跨栈映射基线“原生/桥接原语→NAPI”评估同库移植：核对依赖坐标对应的上游源码与版本、SDK native工具链（CMake、N-API头文件）是否可用，再决定是否改用平台Kit；平台Kit字段不全不等于平台无对等能力，不直接定为HARD-DIV。",
+    "改用平台Kit替代识码/编解码库前，把源结果模型被下游读取的字段（本例rawBytes、format、ecLevel、version、dataMask、symbol、sequence、GTIN）与Kit返回字段逐项对照；会丢失结果页可见或持久化的数据时，优先选能保留这些字段的实现，确需差异则在PD中写明受影响页面与字段，并作为待确认缺口，而不是按default-policy直接批准。",
+    "运行边界不允许获取依赖源码时，把它记为输入约束造成的缺口（受影响功能、字段与可行的N-API移植路线），不写成已批准的平台差异，以便后续用户或返修决定。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "entry/src/main/ets/services/scan/BarcodeReader.ets",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/binary-eye/android/app/build.gradle",
+          "at": "2026-11-14T18:19:24.722Z",
+          "reason": "正常输入：根代理Get-Content回执含implementation 'com.github.markusfisch:zxing-cpp:v3.1.1.3'，说明识码引擎是本地JNI包装的C++库（rollout-2026-11-14T13-18-43-01a1db48...jsonl L51-L54）。"
+        },
+        {
+          "key": "C:/m/binary-eye/android/app/src/main/kotlin/de/markusfisch/android/binaryeye/database/Scan.kt",
+          "at": "2026-11-14T18:21:13.889Z",
+          "reason": "正常输入：回执含Result.toScan，逐项把rawBytes、format、ecLevel、version、dataMask、symbol、sequence与GTIN写入Scan，非文本内容text置空按原字节显示；足以说明这些字段是源结果契约（同转录L141-L144）。"
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/.agents/skills/a2h-spec/templates/feature-base-template.md",
+          "at": "2026-11-14T18:21:06.825Z",
+          "reason": "正常输入：同一次读取返回feature-base与feature-spec模板，跨栈映射基线写“原生 / GPU / 桥接原语 → NAPI 方案或占位归属”，难度分级把NAPI重写列为HARD（行为等价），HARD-DIV仅用于平台无对等能力（同转录L134-L137）。"
+        },
+        {
+          "key": "rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+          "at": "2026-11-14T18:50:12.813Z",
+          "reason": "已收到上述输入，写feature-base跨栈映射时把“CameraX + ZXing-C++”映射为“ScanKit customScan + XComponent”，symbol/raw元信息交给feature级HARD/HARD-DIV（L928）；未按模板评估zxing-cpp的NAPI移植。之后又在platform-api-evidence.md写“固定依赖范围内没有证据支持承诺另接未安装的ZXing原生桥…用HARD-DIV”（L1081），并以default-policy批准PD。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/baseline/feature-base.md",
+          "at": "2026-11-14T18:53:37.011Z",
+          "reason": "交付桥梁：c4-02读取回执含“CameraX + ZXing-C++ | ScanKit customScan + XComponent、源码算法/必要桥接”和“全量源码制与 symbol/raw 元信息…剩余映射由 feature 的 HARD/HARD-DIV 契约与决策逐项处理”，同次还返回api-inventory中zxing-cpp local JNI（rollout-2026-11-14T13-52-13-01a1db67...jsonl L94-L97）。"
+        },
+        {
+          "key": "rollout-2026-11-14T13-52-13-01a1db67-2720-7941-b4e7-654f242bb70e.jsonl",
+          "at": "2026-11-14T19:06:34.792Z",
+          "reason": "c4-02读到ScanKit映射、源CameraActivity结果链与模板HARD/HARD-DIV定义后，Write F001：PD-C6-F001-01定为HARD-DIV“BarcodeReader + ScanKit平台适配器”，supersede F001-AC06/07/08/47，数据流写“缺raw/symbol不合成”，仅附“如实现可等价的原生移植，才可替换该PD”而未评估（同转录L163）。feature级取舍在此把元数据缺失固定为规格。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/baseline/features/F001-scan.md",
+          "at": "2026-11-14T20:56:06.434Z",
+          "reason": "交付桥梁：exec_slice_01的读取回执含PD-C6-F001-01替代数据流“仅真实成功时输出Scan，缺raw/symbol不合成”及“ScanKit不是ZXing-C++的完整语义替身”（rollout-2026-11-14T15-48-03-01a1dbd1...jsonl L845-L848）；此前还读了ledger中已批准的同名PD（L680-L683）。"
+        },
+        {
+          "key": "rollout-2026-11-14T15-48-03-01a1dbd1-35e1-7cd3-a735-754e655d32ab.jsonl",
+          "at": "2026-11-14T20:57:45.682Z",
+          "reason": "按规格Add File BarcodeReader：metadataFields: []、supportsTry*均false，decodeImage把PixelMap打包PNG交detectBarcode.decode，normalizeResult只写new Scan(result.originalValue, undefined, format)（同转录L866-L868）。本链确认规格传递到目标，不另推定其独立失职；该片段在ed6b135a保留至fix 06。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "根代理exec中Get-Content '../android/app/build.gradle'，回执返回implementation 'com.github.markusfisch:zxing-cpp:v3.1.1.3'；这是写feature-base映射前对源依赖的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 51
+            },
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 54
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "根代理exec中Get-Content Scan.kt全文，回执返回Result.toScan逐项传递rawBytes、format、ecLevel、version、dataMask、symbol、sequence与GTIN；支持映射前已知源结果契约。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 141
+            },
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 144
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "根代理exec中Get-Content a2h-spec的feature-base-template.md与feature-spec-template.md，回执返回“原生 / GPU / 桥接原语 → NAPI 方案或占位归属”及HARD（NAPI重写、行为等价）/HARD-DIV（平台无对等能力）定义。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 134
+            },
+            {
+              "source": "generation/rollout-2026-11-14T13-18-43-01a1db48-7a75-7ad0-b334-66116563a7e1.jsonl",
+              "line": 137
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "c4-02 exec中Get-Content -Raw spec/baseline/feature-base.md（同次读api-inventory.json），回执含CameraX + ZXing-C++→ScanKit映射与symbol/raw元信息交feature级HARD/HARD-DIV的行；早于其F001写入。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T13-52-13-01a1db67-2720-7941-b4e7-654f242bb70e.jsonl",
+              "line": 94
+            },
+            {
+              "source": "generation/rollout-2026-11-14T13-52-13-01a1db67-2720-7941-b4e7-654f242bb70e.jsonl",
+              "line": 97
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": 8,
+          "force": true,
+          "reason": "exec_slice_01 exec中Get-Content F001-scan.md | Select-String 'PD-C6-F001-01|...' -Context，回执返回PD-C6-F001-01替代数据流“缺raw/symbol不合成”及“ScanKit不是ZXing-C++的完整语义替身”；早于BarcodeReader写入。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T15-48-03-01a1dbd1-35e1-7cd3-a735-754e655d32ab.jsonl",
+              "line": 845
+            },
+            {
+              "source": "generation/rollout-2026-11-14T15-48-03-01a1dbd1-35e1-7cd3-a735-754e655d32ab.jsonl",
+              "line": 848
+            }
+          ]
+        },
+        {
+          "from": 8,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "生成运行边界写明只用当前Android源码、当前工程、已安装固定工具和公开官方文档；zxing-cpp的C++源码不在本地Android仓（只有JitPack坐标和预编译的app/libs/zxingcpp-release.aar），返修是从上游仓库克隆同一标签（返修 L556-L561）。是否允许生成阶段获取该依赖源码未见明确裁定；本卡归因的是规格未评估原生移植、把可移植库的缺口当平台差异批准，而非断言生成方必须联网取码。"
+  ],
+  "unresolved_targets": [],
+  "job": "issue-553196c98b85ba038953",
+  "metadata": {
+    "migration": {
+      "id": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+      "project": "Binary Eye"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-56b5dff868fa4d85836d",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "784bb682-f605-4e58-a538-389aab79e18f"
+      ]
+    }
+  },
+  "revision": "26026a76872209bf85ab6525fe10976dd57648ac9c935dfd8a6b0784d7b9f471"
+}

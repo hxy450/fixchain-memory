@@ -1,6 +1,6 @@
 # intent-filter 逐条映射为 module.json5 skills：有对应 action 的不合并，载荷键不自造，源端没有的不加
 
-ID：`lesson-a23ad0b53c75e49ca117` · 版本：3
+ID：`lesson-a23ad0b53c75e49ca117` · 版本：4
 
 [本主题](index.md)
 
@@ -23,7 +23,7 @@ skills 是本应用受理外部 Want 的过滤器：合并或漏登的 intent-fi
 3. 只为源 manifest 里有对应 intent-filter 的入口写 skill；参考文档或笔记要求“调用某系统能力须声明某 entity/action”（如拉起系统相机）时，先用 SDK d.ts 或官方文档复核，调用系统能力不需要本应用声明受理同类 Want。
 4. 入口分发照抄源端前置条件：源端在初始化或验密门受理之后才处理 Intent 的，目标把落库、分享保存等动作放在同一道门之后，不在 EntryAbility 冷启分发里直接执行。
 
-来源支持：2 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：3 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -31,3 +31,5 @@ skills 是本应用受理外部 Want 的过滤器：合并或漏登的 intent-fi
   卡片版本：`2ade3fdd01461c5e4f873065bd1e346afa5af190779a7155e307793998f58319`
 - [case-7b71b27d8bbbbbd73267](../../../store/cases/case-7b71b27d8bbbbbd73267/eae79498ed3c968868f59d3c0d5142443209228899494c6d32604f7e84767fc3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
   卡片版本：`eae79498ed3c968868f59d3c0d5142443209228899494c6d32604f7e84767fc3`
+- [case-9579a97f1538f37c831a](../../../store/cases/case-9579a97f1538f37c831a/95f63f9b2dbf2fa4d3412c04ce424dd2226f7e3d2e2ad38bd60f42db3cb2c565.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`95f63f9b2dbf2fa4d3412c04ce424dd2226f7e3d2e2ad38bd60f42db3cb2c565`

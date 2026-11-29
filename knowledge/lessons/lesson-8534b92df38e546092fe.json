@@ -1,11 +1,11 @@
 {
  "id": "lesson-8534b92df38e546092fe",
  "sdk": {
-  "verified_on": "2026-11-22",
-  "docs_commit": "e42bd18a89ff75e48e3effdf3d58748376c2caec",
-  "docs_date": "2026-11-21",
+  "verified_on": "2026-11-29",
+  "docs_commit": "3ff2f7202ccb217a53040119a5ea6f1db897d842",
+  "docs_date": "2026-11-28",
   "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
-  "android": "android-36.1 的源码"
+  "android": "android-36.1 的源码；MediaProvider 取 AOSP platform/packages/providers/MediaProvider 的 android-10.0.0_r47、android-11.0.0_r48、android-12.0.0_r34、android-12.1.0_r27、android-13.0.0_r84、android-14.0.0_r75、android-15.0.0_r36、android-16.0.0_r4 与 main；Android 10 框架 FileUtils 取 AOSP platform/frameworks/base 的 android-10.0.0_r47"
  },
  "changes": [
   {
@@ -26,22 +26,22 @@
   },
   {
    "step": "适用情境 / 做法第 2 步",
-   "fact": "Intent.EXTRA_ALLOW_MULTIPLE 是布尔 extra，应用没有往 Intent 里放这个 extra 时按 false；为 true 时实现可以让用户选择并返回多项，这个 extra 本身不带数量上限",
+   "fact": "Intent.EXTRA_ALLOW_MULTIPLE（\"android.intent.extra.ALLOW_MULTIPLE\"）是布尔 extra，配合 ACTION_GET_CONTENT、ACTION_OPEN_DOCUMENT 使用，应用没有往 Intent 里放这个 extra 时按 false；为 true 时实现可以让用户选择并返回多项，多项放在结果 Intent 的 getClipData() 里；这个 extra 本身不带数量上限",
    "source": "android.content.Intent#EXTRA_ALLOW_MULTIPLE",
    "kind": "安卓平台",
    "origin": "沿用并复核"
   },
   {
    "step": "做法第 3 步",
-   "fact": "java.util.zip.ZipOutputStream 没有调 setMethod、条目也没设 method 时，按 DEFLATED（压缩）写条目",
-   "source": "java.util.zip.ZipOutputStream#method；java.util.zip.ZipOutputStream#putNextEntry",
+   "fact": "java.util.zip.ZipOutputStream 没有调 setMethod、条目也没设 method 时，按 DEFLATED（压缩）写条目；压缩器是构造时建的 Deflater(Deflater.DEFAULT_COMPRESSION, nowrap = true)，没调 setLevel 时按默认级别（DEFAULT_COMPRESSION = -1）输出不带 zlib 头尾的原始 deflate 流；条目没设时间时 putNextEntry 填当前时间",
+   "source": "java.util.zip.ZipOutputStream#method；java.util.zip.ZipOutputStream#putNextEntry；java.util.zip.ZipOutputStream#ZipOutputStream；java.util.zip.Deflater#DEFAULT_COMPRESSION",
    "kind": "安卓平台",
    "origin": "沿用并复核"
   },
   {
    "step": "做法第 3 步",
-   "fact": "ZipOutputStream 写 DEFLATED 条目且事先没给出大小、压缩后大小和 CRC 时，通用标志置 8（使用数据描述符）；条目名按 UTF-8 编码时再或上 USE_UTF8（0x800），两者合起来是 0x0808",
-   "source": "java.util.zip.ZipOutputStream#putNextEntry；java.util.zip.ZipConstants64#USE_UTF8",
+   "fact": "ZipOutputStream 写 DEFLATED 条目时，只要大小、压缩后大小、CRC 有一项没事先给出（或压缩后大小不是显式设的），通用标志置 8（这三项写在条目数据之后的数据描述符里）；ZipOutputStream 的字符集是 UTF-8（只传输出流的构造即是）时再或上 USE_UTF8（0x800），两者合起来是 0x0808；STORED 条目不置 8，必须事先给出大小和 CRC（否则抛 ZipException），UTF-8 时标志为 0x0800",
+   "source": "java.util.zip.ZipOutputStream#putNextEntry；java.util.zip.ZipOutputStream#closeEntry；java.util.zip.ZipConstants64#USE_UTF8；java.util.zip.ZipCoder#get",
    "kind": "安卓平台",
    "origin": "沿用并复核"
   },
@@ -54,8 +54,8 @@
   },
   {
    "step": "做法第 3 步",
-   "fact": "安卓上 FileInputStream 经 libcore 的 IoBridge.open 打开文件，路径是目录时以 EISDIR 报错（Java 不允许读目录），打开即失败",
-   "source": "java.io.FileInputStream#FileInputStream；libcore.io.IoBridge#open",
+   "fact": "安卓上 FileInputStream(File) 经 libcore 的 IoBridge.open 以只读打开文件，路径是目录时 open(2) 本身成功、随后按 fstat 判出是目录而报 EISDIR（Java 不允许读目录），构造函数抛 FileNotFoundException（消息为「<路径>: open failed: EISDIR (Is a directory)」，cause 是 ErrnoException），打开即失败",
+   "source": "java.io.FileInputStream#FileInputStream；libcore.io.IoBridge#open；android.system.ErrnoException#getMessage",
    "kind": "安卓平台",
    "origin": "沿用并复核"
   },
@@ -65,8 +65,52 @@
    "source": "卡里修好并验证过（case-ce5d3e2da2846b40767d）",
    "kind": "卡里验证",
    "origin": "沿用并复核"
+  },
+  {
+   "step": "适用情境 / 做法第 5 步",
+   "fact": "安卓经 ContentResolver.insert 写 MediaStore、调用方没在 ContentValues 里给 DATA（由 MediaProvider 按 RELATIVE_PATH 与 DISPLAY_NAME 生成路径）时，MediaProvider 按 DISPLAY_NAME 建文件，名字以 '.' 开头的在前面补 '_'（让文件不成为隐藏文件），'.json' 落盘为 '_.json'。Android 11 起这一分支只补 '_'；经 FUSE 按文件路径直接创建的文件不走这一步、不补 '_'。Android 10 的实现补 '_' 之后还对整个名字做 FAT 非法字符替换。Android 10 至 16 各版最后一个发布标签与 AOSP main 都如此，Android 9 及以前未核",
+   "source": "https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/util/FileUtils.java，sanitizeDisplayName、sanitizeValues；https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/MediaProvider.java，ensureFileColumns；https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-10.0.0_r47/src/com/android/providers/media/MediaProvider.java，sanitizeDisplayName；卡里上机实测（case-eaf6c7c2bea69214fb5c，Android API 35 以 DISPLAY_NAME “.json” 写入下载目录得 Download/_.json）",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 5 步",
+   "fact": "同一写入路径上，不以 '.' 开头的 DISPLAY_NAME 里 FAT 不允许的字符（0x00–0x1F 控制字符、双引号、星号、斜杠、冒号、小于号、大于号、问号、反斜杠、竖线和 0x7F）都换成 '_'，UTF-8 超过 255 字节时从中间删字并插入 '...'（Android 10 用框架 android.os.FileUtils 的这套规则，Android 11 起用 MediaProvider 自带的同一套）；DISPLAY_NAME 为空时以当前时间的毫秒数作名字。Android 10 至 16 各版最后一个发布标签与 AOSP main 都如此",
+   "source": "https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/util/FileUtils.java，buildValidFatFilename、isValidFatFilenameChar；https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/MediaProvider.java，ensureFileColumns；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r47/core/java/android/os/FileUtils.java，buildValidFatFilename",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 5 步",
+   "fact": "同一写入路径上（insert 走 buildUniqueFile）：DISPLAY_NAME 的扩展名映射不回 MIME_TYPE、也不等于 MimeTypeMap 给这个 MIME 的扩展名时，整个名字当主名、再追加这个 MIME 的扩展名（如 example + text/plain → example.txt）；MIME_TYPE 为 application/octet-stream、或 MimeTypeMap 查不到这个 MIME 的扩展名时，名字原样保留、不追加；目录里已有同名文件时依次试 “名字 (1).扩展名” 到 “(31)”（DCIM 下符合相机命名的按编号另排），都已存在时 MediaProvider 抛 IllegalStateException（Failed to build unique file）。Android 11 至 16 各版最后一个发布标签与 AOSP main 如此；Android 10 用框架 android.os.FileUtils 的同一套扩展名规则，同名时试到 “(32)”，DCIM 下不另排",
+   "source": "https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/util/FileUtils.java，buildUniqueFile、splitFileName、buildUniqueNameIterator；https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-15.0.0_r36/src/com/android/providers/media/MediaProvider.java，ensureFileColumns；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r47/core/java/android/os/FileUtils.java，splitFileName、buildUniqueFileWithExtension；https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-10.0.0_r47/src/com/android/providers/media/MediaProvider.java，ensureFileColumns",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 5 步",
+   "fact": "DocumentSaveOptions.newFileNames?: Array<string>（从 @kit.CoreFileKit 导入 picker；首段 @since 9）是拉起保存界面时预填的文件名，不传时由用户在界面里自行输入；声明和文档都没有写对文件名格式的要求（是否接受只有扩展名的名字没有写）；pickerMode 设为 DOWNLOAD 时 newFileNames、defaultFilePathUri、fileSuffixChoices 都不生效",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-picker.md，DocumentSaveOptions；鸿蒙 SDK 的 ets/api/@ohos.file.picker.d.ts，DocumentSaveOptions.newFileNames",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 5 步",
+   "fact": "picker.DocumentViewPicker 的 save(option?: DocumentSaveOptions): Promise<Array<string>>（构造用 new picker.DocumentViewPicker(context)，context 只支持 UIAbilityContext）拉起系统保存界面，用户保存后返回所存文件的 URI 数组，调用失败时 reject BusinessError；Picker 默认先预置空文件再返回 URI（autoCreateEmptyFile 默认 true；API 23 起可设 false 只返回 URI，这一项的系统能力是 SystemCapability.FileManagement.UserFileService.FolderSelection）",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-picker.md，save；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-picker.md，DocumentSaveOptions；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/save-user-file.md，保存文档类文件；鸿蒙 SDK 的 ets/api/@ohos.file.picker.d.ts，DocumentViewPicker.save",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "Pura 90 模拟器的系统文件管理器保存界面：newFileNames 预填只有扩展名的 “.json” 时，界面显示 “.json” 并提示 Enter a complete file name，不手动输入完整文件名就保存不了；预填 “_.json” 时可以直接保存并写出文件。真机上没有对照",
+   "source": "卡里上机实测（case-eaf6c7c2bea69214fb5c，模拟器上走默认文件名导出）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
   }
  ],
- "device_todo": [],
- "dropped_notes": 0
+ "device_todo": [
+  "真机上 DocumentViewPicker.save 的保存界面在 newFileNames 预填只有扩展名的名字（如 .json）时，是否和 Pura 90 模拟器的系统文件管理器一样不接受、提示输入完整文件名"
+ ],
+ "dropped_notes": 1
 }
