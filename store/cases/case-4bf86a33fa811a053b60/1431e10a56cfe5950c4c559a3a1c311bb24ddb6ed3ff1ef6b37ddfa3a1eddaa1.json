@@ -1,0 +1,170 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-4bf86a33fa811a053b60",
+  "created_at": "2026-11-29T14:17:04.967387+00:00",
+  "migration_key": "architecture-samples-01a1cfcf-6335-7d12-81dd-93c52fc40f66",
+  "title": "把 ModalNavigationDrawer 默认的侧滑/拖动交互漏成只靠按钮打开、打开后左滑关闭",
+  "when": "页面规格提取阶段填写抽屉/侧栏面板的触发入口与关闭方式时；以及界面实现阶段为条件挂载的抽屉绑定手势时",
+  "description": "源端使用 Compose ModalNavigationDrawer（或 DrawerLayout 等侧滑抽屉）且未传 gesturesEnabled=false，源码里看不到显式手势代码，打开/关闭的拖动行为来自框架默认值；目标端用 Stack 覆盖层或自绘侧栏，而非自带手势的系统容器。",
+  "summary": "规格作者（spec 阶段 b2_01_pages）写前读到 util/TodoDrawer.kt：AppModalDrawer 直接调用\nModalNavigationDrawer(drawerState, drawerContent){content()}，未传 gesturesEnabled；\nmaterial3 的默认值是 gesturesEnabled=true，整页 anchoredDraggable，闭合时正文右滑可拉出、\n拖动按半宽阈值或 400dp/s 速度决定开合。它同时读了分页 spec 模板，面板段要求\n「触发入口与输入：控件/事件」「取消与关闭：按钮、返回、遮罩、手势」。\n但写出的 page_0001_TodoActivity.md「导航抽屉」只写了触发入口「Tasks 或 Statistics 顶栏 Open Drawer」、\n关闭方式「遮罩/返回等」，状态接口里 drawerVisible 的来源也只写「打开/遮罩/返回与入口点击」；\n框架默认的侧滑打开与拖动归位整段丢失。偏差最先出现在源码到规格这一环：框架默认交互没有写进规格。\n页面转换者（execute 阶段 execute_ui0001_r1）写前读到的就是这份漏了手势的规格，同时也读了同一份\nTodoDrawer.kt 源码。它按 ui-migration-pitfalls P-31 把抽屉做成 if (drawerVisible) 条件挂载的覆盖层，\n又自行给已打开的抽屉加了 PanGesture，只在 onActionEnd 判断 offsetX<0 时调用 onDismiss。\n说明它意识到抽屉有手势，但只补了「打开后左滑关闭」这一半：闭合态的抽屉已经卸载，正文上没有任何\n手势，因此右滑拉不出抽屉；关闭也只在松手时判断，不跟手、不按阈值归位。\n这段代码从生成写入（13:38Z）到 execute-end 未变，后续 shell 接线只把 drawerVisible 换成\nnavigation.drawerVisible；fix 26 只改 Back，未动手势。\nfix 40（ea5f8b07，保留到 FINAL）删除只绑在打开态抽屉上的左滑关闭，改在根 Stack 上用\npriorityGesture(PanGesture Horizontal) 跟踪水平拖动（仅根页面、导航栈为空时生效）。\n拖动中挂载 0.32 透明度遮罩并 translate 抽屉，松手按 Material3 DrawerState 的半宽阈值或\n400 速度决定开合，再用 animateTo 256ms FastOutSlowIn 归位。\n后来 base-6 组件实现者为取视觉值下载并读过 material3 1.3.1 NavigationDrawer.kt\n（01a1d001-69c8 L392-L395，含 gesturesEnabled 与 anchoredDraggable），\n但它只写 NavDrawer 组件，没有回到 TodoPage 补手势；这一步只是错过了补救机会，本卡不把它算作偏差起点。\n",
+  "recommendations": [
+    "规格提取时，对 ModalNavigationDrawer、DrawerLayout、BottomSheet 这类自带手势的容器，先查实际依赖版本里构造参数的默认值（如 gesturesEnabled 默认 true、anchoredDraggable、阈值与速度）。把这些隐式交互写进「触发入口」和「取消与关闭」：本例应写「顶栏 Open Drawer、根页正文水平右滑」与「遮罩、返回、左滑拖动，按半宽或速度归位」。",
+    "规格自检时，逐项对照模板「控件/事件」「手势」两个占位；源码没写手势参数时，按框架默认值填，不能因为看不到代码就省略。",
+    "实现条件挂载的抽屉时，把手势分成两种状态核对：闭合态的抽屉已卸载，打开手势必须绑在常驻的正文或根容器上；打开态再处理跟手拖动和松手归位。只在打开态的抽屉上判断 offsetX 等于只做了一半。",
+    "落地前在根页面分别从闭合态右滑、从打开态左滑短拖和快速轻扫，确认两种状态都能开合、拖动跟手，导航栈非空时不触发。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/architecture-samples/harmony/entry/src/main/ets/pages/TodoPage.ets",
+        "since": "2026-11-12T21:35:43-05:00",
+        "at": "2026-11-14T06:07:25-05:00"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/architecture-samples/android/app/src/main/java/com/example/android/architecture/blueprints/todoapp/util/TodoDrawer.kt",
+          "at": "2026-11-12T12:55:28.598Z",
+          "reason": "正常输入：规格作者带行号读取的源码中，AppModalDrawer 在 L62-L63 直接调用 ModalNavigationDrawer(drawerState = drawerState, drawerContent = …)，没有传 gesturesEnabled。按 material3 默认值，正文可右滑拉出抽屉、可拖动关闭；结合组件名即可确定这项交互（01a1cfd3 转录 L126 调用、L129 回执）。"
+        },
+        {
+          "key": "C:/m/architecture-samples/harmony/.agents/skills/a2h-spec/templates/page-spec-template.md",
+          "at": "2026-11-12T12:55:07.327Z",
+          "reason": "正常输入：分页 spec 模板的「页内弹窗 / 面板」段要求填写「触发入口与输入：show 调用方、控件/事件」和「取消与关闭：按钮、返回、遮罩、手势」，明确提示要写手势（01a1cfd3 转录 L99 调用、L102 回执）。"
+        },
+        {
+          "key": "01a1cfd3-619c-7c01-b8d2-e6c3722bea42",
+          "at": "2026-11-12T12:57:13.656Z",
+          "reason": "规格作者 b2_01_pages 读过上述源码和模板，apply_patch 写出的 page_0001_TodoActivity.md「导航抽屉」只写触发入口「Tasks 或 Statistics 顶栏 Open Drawer」、关闭「遮罩/返回等」，drawerVisible 的来源写成「打开/遮罩/返回与入口点击」。ModalNavigationDrawer 默认的侧滑打开和拖动开合没有进入规格，源码到规格在此遗漏（同转录 L155 写入、L158 回执）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/architecture-samples/harmony/spec/baseline/ui/page_0001_TodoActivity.md",
+          "at": "2026-11-12T13:36:14.420Z",
+          "reason": "交付桥梁：页面转换者读取 facts.md 和本规格，回执里的「导航抽屉」段仍是「触发入口：顶栏 Open Drawer」「取消与关闭：遮罩/返回等」，没有任何滑动手势（01a1cff8 转录 L201 调用、L204 回执）。"
+        },
+        {
+          "key": "C:/m/architecture-samples/android/app/src/main/java/com/example/android/architecture/blueprints/todoapp/util/TodoDrawer.kt",
+          "at": "2026-11-12T13:36:22.652Z",
+          "reason": "正常输入：页面转换者也直接读过源码，回执同样是未禁用手势的 ModalNavigationDrawer(drawerState, drawerContent){content()}。它因此有机会按源码默认行为补上规格漏掉的侧滑交互（01a1cff8 转录 L208 调用、L211 回执）。"
+        },
+        {
+          "key": "01a1cff8-f0f9-7ef2-900e-eacc8fc60b49",
+          "at": "2026-11-12T13:38:28.254Z",
+          "reason": "页面转换者 execute_ui0001_r1 按规格只接了顶栏 onOpenDrawer，把抽屉做成 if (drawerVisible) 条件挂载，只给已打开的抽屉加了 PanGesture，onActionEnd 中 offsetX<0 才 onDismiss；正文没有任何手势。它补了源码默认手势中的「左滑关闭」一半，但漏了闭合态右滑打开和跟手拖动、按阈值归位；转换报告也写着「Closed drawer is unmounted… A leftward pan closes the drawer」（同转录 L292 写入、L295 回执；L321 报告）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "规格作者的 exec 以 $taskSrc='../android/app/src/main/java/.../todoapp'（cwd 为 harmony）循环 Get-Content 包括 util/TodoDrawer.kt，回执带行号返回 AppModalDrawer 调用 ModalNavigationDrawer(drawerState, drawerContent) 且未传 gesturesEnabled；这是写规格前的真实源码读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T07-54-59-01a1cfd3-619c-7c01-b8d2-e6c3722bea42.jsonl",
+              "line": 126
+            },
+            {
+              "source": "generation/rollout-2026-11-12T07-54-59-01a1cfd3-619c-7c01-b8d2-e6c3722bea42.jsonl",
+              "line": 129
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "规格作者的 exec 以 Get-Content -Raw 读取 .agents/skills/a2h-spec/templates/page-spec-template.md，回执返回面板段「触发入口与输入：控件/事件」「取消与关闭：按钮、返回、遮罩、手势」；这是写规格前收到的模板要求。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T07-54-59-01a1cfd3-619c-7c01-b8d2-e6c3722bea42.jsonl",
+              "line": 99
+            },
+            {
+              "source": "generation/rollout-2026-11-12T07-54-59-01a1cfd3-619c-7c01-b8d2-e6c3722bea42.jsonl",
+              "line": 102
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 6,
+          "force": true,
+          "reason": "页面转换者的 exec 读取 spec/execution/units/ui-page_0001/facts.md 与 spec/baseline/ui/page_0001_TodoActivity.md，回执中「导航抽屉」段只列顶栏 Open Drawer 与遮罩/返回关闭；这是写 TodoPage 前对规格的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T08-36-00-01a1cff8-f0f9-7ef2-900e-eacc8fc60b49.jsonl",
+              "line": 201
+            },
+            {
+              "source": "generation/rollout-2026-11-12T08-36-00-01a1cff8-f0f9-7ef2-900e-eacc8fc60b49.jsonl",
+              "line": 204
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "页面转换者的 exec 以绝对路径 Get-Content 读取 util/TodoDrawer.kt，回执返回未禁用手势的 ModalNavigationDrawer(drawerState, drawerContent){content()}；这是写 TodoPage 前对源码的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T08-36-00-01a1cff8-f0f9-7ef2-900e-eacc8fc60b49.jsonl",
+              "line": 208
+            },
+            {
+              "source": "generation/rollout-2026-11-12T08-36-00-01a1cff8-f0f9-7ef2-900e-eacc8fc60b49.jsonl",
+              "line": 211
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "job": "issue-4bf86a33fa811a053b60",
+  "metadata": {
+    "migration": {
+      "id": "architecture-samples-01a1cfcf-6335-7d12-81dd-93c52fc40f66",
+      "project": "Architecture Samples"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6-astra",
+        "gpt-6.1-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0"
+      ]
+    },
+    "source_set_id": "sources-e07a86480c795d84e29f",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "1376722a-1e48-491e-8554-3b748a90785f"
+      ]
+    }
+  },
+  "revision": "1431e10a56cfe5950c4c559a3a1c311bb24ddb6ed3ff1ef6b37ddfa3a1eddaa1"
+}

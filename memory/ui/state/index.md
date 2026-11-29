@@ -106,4 +106,4 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [页面直接读共享 @ObservedV2 模型的 @Trace 字段，不复制成 @Local 快照再手动同步](lesson-08c38f950b69e991607d.lesson.md)
   - 时机：功能接线与页面实现阶段，把页面显示状态接到 @ObservedV2 模型或共享 store，且模型会被其他页面、异步加载或服务回调改写时
   - 情境：目标端用 @ObservedV2 + @Trace 模型（AppStorageV2.connect 或单例 getter 取得）承载共享状态：源端由一个根状态持有者驱动多个屏幕，拆成 Navigation 下多个页面后由子页修改模型；或源端 Flow/StateFlow 持续推送列表与加载态，目标由异步加载、BLE/消息回调整体重新赋值 store 的 @Trace 字段，页面是 @ComponentV2 子组件。
-  - 例外：需要与模型解耦的纯界面态（弹窗开关、未提交的输入草稿）仍放在页面 @Local；用 @Local 或 @Param 持有模型实例本身（引用，如 @Local store = 取共享实例的 getter）不算快照，保留；要改的是把 @Trace 字段的值或由它过滤、派生出的列表拷进 @Local——派生结果改在 build 或它调用的方法里现算
+  - 例外：需要与模型解耦的纯界面态（弹窗开关、未提交的输入草稿）仍放在页面 @Local；用 @Local 或 @Param 持有模型实例本身（引用，如 @Local store = 取共享实例的 getter）不算快照，保留；要改的是把 @Trace 字段的值或由它过滤、派生出的列表拷进 @Local——派生结果改在 build 或它调用的方法里现算；原生自持选中态的 Checkbox、Toggle 接异步 ViewModel、onChange 直接发业务命令时，控件值放页面 @Local，只在业务字段真变化时从模型同步（见 ui/input 受控勾选框一条）；这是吸收控件自身状态的界面值，不是业务快照，模型仍是唯一真源。

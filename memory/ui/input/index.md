@@ -1,6 +1,6 @@
 # ui/input
 
-输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题
+输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange，受控勾选框接异步 ViewModel 时的本地控件值；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题
 
 [上一级](../index.md)
 
@@ -30,6 +30,10 @@
 - [受控值含文本与选区（TextFieldValue）时，选区经 TextAreaController.setTextSelection 落到输入框](lesson-bc79621b279ff82517ab.lesson.md)
   - 时机：公共组件实现阶段，把 Compose 受控输入组件（格式工具栏、插入链接、插图回填）转成 ArkUI 共享组件时
   - 情境：源组件以 TextFieldValue 同时回写文本与选区（工具栏加粗、插入链接后光标落到末尾）；目标 ArkUI TextArea/TextInput 的选区只能经 controller 设置，组件内另有 @Local 记录选区。
+- [受控勾选框接异步 ViewModel 时 Checkbox 用页面本地控件值：select 读整份被替换的状态会经 onChange 发出反向命令](lesson-636341d350fb02035c61.lesson.md)
+  - 时机：界面实现与功能接线阶段，把源端受控勾选框或开关（Compose Checkbox(checked, onCheckedChange)、Switch）映射为 ArkUI Checkbox/Toggle，并把 select 与 onChange 接到异步 ViewModel 时
+  - 情境：源端选中值完全由 VM 状态驱动，点击只上报意图；目标 Checkbox 自己持有选中态，select 读自一份每次发布都被整体替换的 VM 状态，VM 完成命令后先发布提示、loading 等中间态再异步重读数据，onChange 直接下发业务写命令。
+  - 例外：控件位于以业务字段为键的列表项里（键含完成状态），只改提示的发布不会重建该项、也不重新下发 select 时，不会回放旧值；onChange 仍只把真实切换当命令
 - [把同页多组表单收集为执行请求时，按源执行方法实际读取的控件为每个模式设独立字段，不因同名复用其他表单的槽位](lesson-dee3401b34b8fab1a0fb.lesson.md)
   - 时机：功能实现阶段，把 Android Activity 上多组输入表单的字段收集为服务层执行请求、接到写入或计算方法时
   - 情境：源 Activity 在同一页面持有多组语义相近的输入控件（写块的扇区/块与值块的扇区/块、值块数值与另一模式的数值），各执行方法分别读取自己表单的控件；目标由页面收集参数构造一个请求对象交给共享服务，页面已为各表单建了独立状态。

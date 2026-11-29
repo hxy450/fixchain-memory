@@ -1,6 +1,6 @@
 # 向 @BuilderParam 槽传内容时用箭头闭包只调用 @Builder：不传 this.xxx 方法引用，也不在闭包里直接实例化自定义组件
 
-ID：`lesson-7d643db6ab406ae64c77` · 版本：6
+ID：`lesson-7d643db6ab406ae64c77` · 版本：7
 
 [本主题](index.md)
 
@@ -16,6 +16,7 @@ ID：`lesson-7d643db6ab406ae64c77` · 版本：6
 
 - @BuilderParam 带参数时（如 row: (item: T) => void），箭头闭包要保留同样的参数列表并原样转交：row: (item: T) => { this.rowBuilder(item) }；不要写成无参的 () => { this.rowBuilder() }——无参函数能赋给带参类型，编译照常通过，参数却被丢掉。
 - 只管以 this.xxx 传入的成员 @Builder；直接传全局 @Builder 函数（不经 this）不涉及 this 改绑，不必为此改成闭包。
+- 向 bindMenu、bindContextMenu、bindSheet 等组件属性方法的 CustomBuilder 参数传 @Builder 时不按本条包箭头闭包：直接写 this.xxx() 或 this.xxx（见本主题 bindMenu 一条）；在已观察的工具链中箭头闭包会被原样传入，菜单不弹出。
 
 ## 原因
 
@@ -33,7 +34,7 @@ ID：`lesson-7d643db6ab406ae64c77` · 版本：6
 
 - 不确定时查编译中间产物：出现 this.xxx.bind(this)()，且该 builder 内部调用了与子组件成员同名的 this.yyy() 或读取页面独有的状态，即有错绑风险。
 
-来源支持：5 张卡 · 5 次迁移 · 4 个应用
+来源支持：6 张卡 · 6 次迁移 · 5 个应用
 
 ## 来源（按需复核）
 
@@ -47,3 +48,5 @@ ID：`lesson-7d643db6ab406ae64c77` · 版本：6
   卡片版本：`b45088a666c525a38b412ae81d73c335245dc4f9969f972d5b772297f6fe3503`
 - [case-b8d8ad7f9c0873897c26](../../../store/cases/case-b8d8ad7f9c0873897c26/3bc74737cff1755a33aa1985782369d843f50b34ad9cb8848d9572d9cb9e5ef0.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`3bc74737cff1755a33aa1985782369d843f50b34ad9cb8848d9572d9cb9e5ef0`
+- [case-cab75c5ad6ac4efaafe9](../../../store/cases/case-cab75c5ad6ac4efaafe9/19da734c16c30c2c867702201ec8776009802df2651ba716c865440df782e5a3.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`19da734c16c30c2c867702201ec8776009802df2651ba716c865440df782e5a3`

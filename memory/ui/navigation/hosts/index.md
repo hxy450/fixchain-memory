@@ -1,6 +1,6 @@
 # ui/navigation/hosts
 
-Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工具栏、包住导航宿主的 SideBarContainer 抽屉壳的内置控制按钮）、嵌入页取栈、单 Activity 壳内 loadChildFragment 子页的壳内回退栈与嵌入承载、半透明卡片式 Activity 的透明 DIALOG 路由、路由跳板和跨页面共享生命周期，外部入口（推送、快捷方式）宿主导航执行器的可用性守卫；NavHost 四向自定义转场到 customNavContentTransition 与页面绑定，导航目的地内 LocalLifecycleOwner 的 ON_STOP/ON_RESUME 接到 onHidden/onShown；Activity 切换转场（overridePendingTransition(0,0) 与未调用时的主题默认窗口动画）；单容器 Fragment 事务（replace+addToBackStack、popBackStack、finish）与 Activity/Fragment 生命周期回调到 NavPathStack、NavDestination 的映射
+Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工具栏、包住导航宿主的 SideBarContainer 抽屉壳的内置控制按钮，自绘抽屉对源端默认侧滑与拖动归位的承接）、嵌入页取栈、单 Activity 壳内 loadChildFragment 子页的壳内回退栈与嵌入承载、半透明卡片式 Activity 的透明 DIALOG 路由、路由跳板和跨页面共享生命周期，外部入口（推送、快捷方式）宿主导航执行器的可用性守卫；NavHost 四向自定义转场到 customNavContentTransition 与页面绑定，导航目的地内 LocalLifecycleOwner 的 ON_STOP/ON_RESUME 接到 onHidden/onShown；Activity 切换转场（overridePendingTransition(0,0) 与未调用时的主题默认窗口动画）；单容器 Fragment 事务（replace+addToBackStack、popBackStack、finish）与 Activity/Fragment 生命周期回调到 NavPathStack、NavDestination 的映射
 
 [上一级](../index.md)
 
@@ -53,6 +53,10 @@ Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工
   - 时机：界面实现阶段，把源页面工具栏（标题、动作按钮、有无返回键）落成 NavDestination 系统标题栏或页内头部时；验证或返修发现自定义标题槽运行期为空时
   - 情境：源页面头部是自定义工具栏（如 Ionic iOS 模式的 IonToolbar：居中图标加标题、slot=end 一组图标按钮、没有 IonBackButton），目标页是 Navigation 下 push 的 NavDestination，需要在系统标题栏 title/menus 的 CustomBuilder 槽与 hideTitleBar(true) 后在内容区自绘头部之间选择。
   - 例外：源头部与系统标题栏语义一致（有返回键、普通文本标题、无自定义动作区）时，直接用 .title() 字符串标题；源工具栏有返回键（上箭头），只是标题居中或带右侧动作而改用页内头部时，头部里要画出这个返回键并接到出栈：hideTitleBar(true) 会把系统标题栏连同其中的返回键一起隐藏，「不附加返回键」只针对源端本来没有返回键的页面。
+- [源端 ModalNavigationDrawer/DrawerLayout 未关手势时，写全并实现正文侧滑打开与拖动归位，打开手势绑在常驻根容器](lesson-5249cdea779741d6e957.lesson.md)
+  - 时机：页面规格提取阶段填写抽屉面板的触发入口与关闭方式时，以及界面实现阶段用覆盖层或条件挂载实现抽屉并绑定手势时
+  - 情境：源端用 Compose ModalNavigationDrawer（未传 gesturesEnabled = false）或 DrawerLayout（未调用 setDrawerLockMode 锁定）承载导航抽屉，源码里没有手势代码，侧滑打开、跟手拖动与松手归位来自框架默认；目标用 Stack 覆盖层或自绘侧栏，而不是自带手势的系统容器。
+  - 例外：源端传了 gesturesEnabled = false 或用 setDrawerLockMode 锁定抽屉时，不做侧滑打开与拖动，其余开合方式照源端在该配置下的行为保留：ModalNavigationDrawer 在 gesturesEnabled = false 时点遮罩也不关闭；DrawerLayout 锁定后自身的返回处理不再关闭抽屉（它本身持有焦点收到返回键时，只要有抽屉可见就把返回键吞掉），点遮罩在 LOCK_MODE_LOCKED_CLOSED 下仍关闭、在 LOCK_MODE_LOCKED_OPEN 下不关闭
 - [源端一个 Composable 内多屏共享的清理，拆成多页面后归属外层生命周期，切屏不释放](lesson-2ed8c21943925bf0ae9a.lesson.md)
   - 时机：规格提取与计划阶段，把源端 DisposableEffect/onDispose 等清理映射成目标多页面的生命周期契约时；实现阶段把共享服务的 stop/dispose 挂到页面回调时
   - 情境：源端单 Activity 在同一个 Composable 里用状态变量切换多个屏幕，播放器等资源和 DisposableEffect 清理挂在这个外层 Composable；目标端拆成 Navigation 下的多个页面，共享服务需要重新确定由哪一层、在什么时机停止和释放。
