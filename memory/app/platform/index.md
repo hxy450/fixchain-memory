@@ -8,7 +8,7 @@
 
 - [AlarmManager 到点通知改用代理提醒时，按 reminderAgentManager 自身接口落实按钮路由、贪睡与发布失败回退](lesson-5990184d75275f4df4ff.lesson.md)
   - 时机：规格提取与服务实现阶段，把 AlarmManager 定时加自绘通知（按钮各带 PendingIntent）映射到 reminderAgentManager 或 notificationManager，并决定按钮路由、贪睡间隔、失败回退与到点副作用时；源端按钮只关闭或按固定间隔贪睡时用代理提醒自带按钮即可，不在此列
-  - 情境：源端用精确闹钟到点后自绘通知，按钮各带 PendingIntent（贪睡按偏好分钟重挂、改期弹选择器），到点在接收器里执行副作用并链式重挂下一次（如按 RRULE），动作可能经无 UI 的透明 Activity 分派；目标拟交系统代理提醒托管：reminderAgentManager.ActionButton 只有 title/titleResource/type，按钮级 wantAgent 只在 notificationManager 的 NotificationActionButton 上，ReminderRequest 提供 snoozeTimes/timeInterval 与提醒级 wantAgent，publishReminder 有条数上限与失败码，到点不回调应用。
+  - 情境：源端用精确闹钟到点后自绘通知，按钮各带 PendingIntent（贪睡按偏好分钟重挂、改期弹选择器），到点在接收器里执行副作用并链式重挂下一次（如按 RRULE），动作可能经无 UI 的透明 Activity 分派；目标拟交系统代理提醒托管：reminderAgentManager.ActionButton 只有 title/titleResource/type，按钮级 wantAgent 只在 notificationManager 的 NotificationActionButton 上，ReminderRequest 提供 snoozeTimes/timeInterval 与提醒级 wantAgent，publishReminder 有条数上限与失败码，到点不回调应用。也包括构建为 unsigned、未开通代理提醒权益的包，规格却把代理提醒定为源端应用自发到点通知的唯一通路、发布失败只“显式反馈”。
   - 例外：源端按钮只做关闭，或只按固定、偏好间隔贪睡而不带别的参数时，代理提醒自带的关闭型、贪睡型按钮（贪睡间隔由 timeInterval 给）已经对上，不必改走本地通知的按钮 wantAgent；点通知本体打开应用的跳转由提醒级 wantAgent 承载即可。只有源端按钮要各自路由或带参数（如弹选择器改期、带记录参数）时，才按本条换承载方式。
 - [Android 依赖厂商 SDK（地图、登录、支付、账号等）时，先查鸿蒙系统 Kit 与厂商 ohpm 包，再在 Kit、厂商包、H5 与受控降级之间取舍；查证前不写“鸿蒙无等价”](lesson-e9890889e591196c3d0d.lesson.md)
   - 时机：规格提取与迁移规划阶段，为三方 SDK 作依赖决策、判断是否“鸿蒙无等价”、为对应切片绑定 SDK 文档类 skill 时；实现阶段遇到规格要求的 SDK 能力而工程里还没有 SDK 时
@@ -17,6 +17,9 @@
 - [Android 前台服务改用扩展能力承载时，先在项目 SDK 确认基类导出；module.json5 extensionAbilities 的 type 与基类成对，backgroundModes 只写在 UIAbility](lesson-16c24b9a44153d703f04.lesson.md)
   - 时机：后台服务迁移的规格、实现与编译/安装修复阶段，为源端 Foreground Service 选择承载类并在 module.json5 登记扩展能力时；因编译错误更换扩展基类时
   - 情境：源端以 Service/LifecycleService 加 startForeground 承载长任务；目标准备用扩展能力类承载并在 module.json5 extensionAbilities 注册；规格、决策或文件头注释凭经验写了 ServiceExtensionAbility、type=service 或 backgroundModes，生成批次可能不能编译。
+- [workScheduler 的 WorkInfo 至少设一个触发条件：源端为过校验设的占位约束不能直接删，改用可满足的条件](lesson-0209c9301fab579b4f0d.lesson.md)
+  - 时机：规格提取、平台 API 查证与实现阶段，把 Android JobScheduler/WorkManager 后台任务映射为 HarmonyOS workScheduler 的 WorkInfo 契约并调用 startWork 时
+  - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。
 - [代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递缺口变成保存前拒绝](lesson-d8355536bfc9e5d67059.lesson.md)
   - 时机：执行阶段遇到平台提醒能力缺口时：编排者写平台缺口决策、实现者安排提醒新增或编辑流程中保存与系统调度的先后和能力检查位置时
   - 情境：源端提醒先写库再调度，AlarmManager 到点后由应用自己算下一次；目标 reminderAgentManager 的 ReminderRequest 只能原生表达部分固定周期（如按星期的 daysOfWeek），应用被杀后不能自行重排任意间隔；功能规格要求各单位的自定义重复都能保存，调度失败时保留提醒并显示原因。
@@ -60,6 +63,10 @@
 - [源端“先读当前系统值、再按位移增量写回”的手势（如亮度）分别映射读写两侧；异步读取在页面就绪时预读基线](lesson-33791daf74fc4298779e.lesson.md)
   - 时机：界面实现阶段，把源端按下时读取窗口亮度等系统值、移动时按增量写回的手势迁到鸿蒙时
   - 情境：源端手势在 ACTION_DOWN 读取窗口当前亮度，未覆写时回退系统亮度设置，移动时按位移增量写回窗口；规格只给出写入接口（setWindowBrightness），读取侧要实现者确定。
+- [源端在保存带提醒的新任务后请求通知权限时，目标在同一保存后时点请求授权；拒绝码 1600004、1700001 归为未授权而非系统故障](lesson-1f90c20cca7c21b2bd22.lesson.md)
+  - 时机：提醒与通知授权的规格提取和实现阶段，决定何时调用 requestEnableNotification、以及如何分类授权与提醒发布的拒绝结果时
+  - 情境：Android 在新建任务保存成功并刷新列表后，仅当任务有提醒时间才调用通知或精确闹钟权限检查（checkForPermissions 一类），拒绝后任务保留；目标把权限业务划给提醒模块，任务模块只经保存后端口接线；HarmonyOS 用 notificationManager.requestEnableNotification 请求授权、reminderAgentManager.publishReminder 发布提醒。
+  - 例外：源端在别的用户动作（如打开提醒设置、首次启动）请求权限时，按源端时点，不挪到保存后
 - [源端拉起系统能力前的可用性预检、权限申请与无接收方回退逐段落成目标显式步骤，不用 pick/startAbility 的 catch 代替](lesson-4b5903a870344121e97e.lesson.md)
   - 时机：规格提取与服务层实现阶段，把源端拉起相机、外部应用或隐式 Intent 前的能力检查、权限申请与失败回退翻译为目标契约和代码时
   - 情境：源方法在 startActivity 或拍照前先用 IntentChecker.isAvailable、PackageManager.hasSystemFeature、resolveActivity 判可用，经权限工具申请运行时权限，无接收方时走回退（如 geo: 打不开改走网页地图）或提示；目标用 cameraPicker、startAbility/openLink 的隐式 Want 等实现，参考样例只给“调用 + catch”。目标改用 cameraPicker 这类由用户在系统界面确认的 picker 时，平台不要求应用申请相机权限；源端的权限申请与拒绝分支这时不是第 1 步的必做段，按第 4 步在规格里写明取舍，预检与回退两段仍要落成显式步骤。

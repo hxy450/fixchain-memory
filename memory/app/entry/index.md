@@ -19,6 +19,9 @@
 - [onCreate 里 setContent 挂的 Compose 组合副作用晚于 onCreate 其后的全部语句执行：读写先后按运行顺序定，不按源码行号](lesson-97966205ebe707e2e535.lesson.md)
   - 时机：规格提取阶段确定源端 onCreate 语句与 setContent 内组合副作用对同一状态的读写先后、首启边界样例时；实现阶段排列首启或配置变化重放里的读写次序，或在契约注释里规定先后时
   - 情境：源 Activity 在 onCreate 中 setContent 挂载 Compose 内容，组合内用 LifecycleEventEffect(ON_CREATE)、LaunchedEffect、DisposableEffect 读取持久计数或状态，而 onCreate 在 setContent 之后还有写同一状态的语句（如启动计数自增）；目标要显式排列首启或重放里的读写次序，上游规格或契约注释可能只凭行号写“先判后增”。
+- [入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参数）识别通知点击，不用 want.uri 是否 undefined 区分普通启动](lesson-093cd8135633a73be55c.lesson.md)
+  - 时机：入口实现阶段，在 UIAbility 的 onCreate/onNewWant 解析器里区分提醒（通知）点击入口与普通桌面启动，并决定何时弹失效提示时
+  - 情境：源端只在启动 Intent 带专用 extra（如通知任务 ID）时进入通知分支；目标让提醒 WantAgent 带自定义 URI（如 &lt;scheme&gt;://reminder/&lt;id&gt;）与参数打开同一个 EntryAbility，每次 onCreate/onNewWant 都调用解析器，判为无效的入口会弹提示或面板。
 - [只经桌面快捷方式或通知点击进入的页面：module.json5 快捷方式声明、EntryAbility 的 Want 分支与目标页参数都要有确定写者](lesson-c46f182cf1d01a97e05f.lesson.md)
   - 时机：规格拆分、切片实现与入口接线阶段，迁移源端只由外部 Intent（桌面快捷方式、本地通知点击）进入的页面时
   - 情境：源端页面由静态或动态 shortcut、通知 PendingIntent 携带 extras（如 shortId、通知渠道）进入；目标规格把入口配置定为 module.json5 静态声明；页面与切片 worker 的写域不含 module.json5 和 EntryAbility。EntryAbility 的 onCreate、onNewWant 对点桌面图标的普通启动和其他入口同样触发（某些系统场景下实例已存在时也会触发 onNewWant），加快捷方式、通知分支时只认带源端 extras 键的 Want；不带这些键的 Want 照原有启动流程（启动页分流、首页或留在当前页）走，已有的其他 Want 分支原样保留。

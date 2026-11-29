@@ -1,6 +1,6 @@
 # 向 @BuilderParam 槽传内容时用箭头闭包只调用 @Builder：不传 this.xxx 方法引用，也不在闭包里直接实例化自定义组件
 
-ID：`lesson-7d643db6ab406ae64c77` · 版本：5
+ID：`lesson-7d643db6ab406ae64c77` · 版本：6
 
 [本主题](index.md)
 
@@ -33,7 +33,7 @@ ID：`lesson-7d643db6ab406ae64c77` · 版本：5
 
 - 不确定时查编译中间产物：出现 this.xxx.bind(this)()，且该 builder 内部调用了与子组件成员同名的 this.yyy() 或读取页面独有的状态，即有错绑风险。
 
-来源支持：4 张卡 · 4 次迁移 · 3 个应用
+来源支持：5 张卡 · 5 次迁移 · 4 个应用
 
 ## 来源（按需复核）
 
@@ -45,3 +45,5 @@ ID：`lesson-7d643db6ab406ae64c77` · 版本：5
   卡片版本：`028227e450d45569fe3c8b9efacbef2e92aee69aa7688829b8eedea1f6d07af6`
 - [case-8081ee8b9265d77fd5a8](../../../store/cases/case-8081ee8b9265d77fd5a8/b45088a666c525a38b412ae81d73c335245dc4f9969f972d5b772297f6fe3503.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`b45088a666c525a38b412ae81d73c335245dc4f9969f972d5b772297f6fe3503`
+- [case-b8d8ad7f9c0873897c26](../../../store/cases/case-b8d8ad7f9c0873897c26/3bc74737cff1755a33aa1985782369d843f50b34ad9cb8848d9572d9cb9e5ef0.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`3bc74737cff1755a33aa1985782369d843f50b34ad9cb8848d9572d9cb9e5ef0`

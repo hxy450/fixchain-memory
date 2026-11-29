@@ -56,6 +56,10 @@
   - 时机：规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时
   - 情境：Android 源只有默认 res/values/strings.xml（常为英文），没有 values-zh 等语言限定目录；规格要求与源应用逐屏对齐或写明“不擅自翻译”；资源转换 skill 带有“至少生成两套语言、默认英文则补 zh_CN”一类通用规则；设备可能使用中文系统语言。也包括源端有多个 values-xx（如 es/fr/it/pt/ru/zh/zh-rTW）并提供应用内语言切换，规格或主会话却自定“默认只迁 values + values-zh”，并以“项目决策优先”覆盖资源 skill 的“全部转换”硬规则；部分语言目录键集不全，skill 要求键集一致并自动补译。也包括源端只有仅语言限定的 values-zh，skill 正文写“values-zh-rCN 或 values-zh → zh_CN 或 zh”并要求最少生成 zh_CN，而详细映射表写 values-zh→zh、values-zh-rCN→zh_CN。
   - 例外：规格或决策明确要求本轮新增本地化语言；此时按批准的译文来源生成，并在报告中注明源端没有该语言；源端引用 android.R.string.* 等框架字符串：译文由系统按设备语言提供，按系统字符串的经验为已有语言补框架译文（必要时补地区目录）
+- [带参 $r 字符串资源里的字面百分号不照搬 Java 的 %% 转义：组件经 $r 传参显示时写单个 %](lesson-8fb4a4034f1de049d4ff.lesson.md)
+  - 时机：界面实现阶段，为动态文本新建或转写带 %d/%s 占位的 string.json 资源，并在 Text 等组件中用 $r('app.string.x', 参数) 显示时
+  - 情境：源端用字符串拼接（如 "$n %"）或 String.format/getString 生成含字面百分号的文本，Android 格式串里字面百分号写作 %%；目标在 base/element/string.json 建带占位符的资源，由组件的 $r(name, args) 格式化显示。
+  - 例外：资源值不带格式参数、按原文直接显示时，百分号不参与格式化，按源文案原样写
 - [带参字符串/复数资源的 %s/%1$s 占位只传字符串：数值先 toString()，$r 收到数值得空串，resourceManager 接口抛错](lesson-cf670f808b1a42227083.lesson.md)
   - 时机：界面实现阶段，把 stringResource(R.string.x, n) 一类带参字符串资源写成 $r(app.string.x, …) 时；把 getString/getQuantityString 带格式参数的调用改写为 resourceManager.getStringSync、getIntPluralStringValueSync 等接口时（含编译修复替换复数接口时）
   - 情境：Android 字符串资源用 %1$s 接收 Long/Int（如 “%1$s comments”），String.format 的 %s 对数值实参取 toString()，源端不用先转字符串；目标 $r 的格式化参数按占位符类型匹配。安卓框架的 Resources.getQuantityString(id, n) 只用 n 选复数形式、不做格式化；工程另写了同名扩展函数把它展开成 getQuantityString(id, n, n) 时，n 才同时作为数量与格式参数；资源转换保留 %1$s/%1$d 原样，同名资源在各语言目录里的占位类型可能不一致。

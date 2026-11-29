@@ -6,6 +6,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 
 ## 本级经验
 
+- [@ObservedV2 视图模型里供 build 调用的 getter 读到的字段，只要运行时会被重新赋值就加 @Trace，private 字段同样](lesson-52a6e668d559bfa6320f.lesson.md)
+  - 时机：ViewModel 与页面接线阶段，为 @ObservedV2 视图模型新增供页面标题、按钮文字、显隐等 UI 使用的 getter，或把页面 UI 改为调用这类 getter 时
+  - 情境：页面 build 中直接调用视图模型的 getter（如取首页标题的方法）渲染工具栏标题、快捷按钮或侧栏项；getter 读取的字段由偏好读取、导航方法或回调在运行时重新赋值；同类其他 UI 状态已加 @Trace，被读字段是 private 且未加装饰。源端在偏好变更或返回首页时调用 setTitle 一类方法刷新。
+  - 例外：字段只在构造时赋值一次、之后不再变化时不必加 @Trace
 - [AppStorageV2/PersistenceV2 的 key 只用字母、数字、下划线：不沿用 kebab-case 文件名或点号命名空间，规格键也先校验](lesson-7508ddc52eaf816887f0.lesson.md)
   - 时机：规格提取阶段为跨组件共享状态写 AppStorageV2/PersistenceV2 键名时；状态管理实现阶段，为 AppStorageV2.connect 或 PersistenceV2 共享状态类确定 key 字符串、把规格键名落成键常量，或复用工程已有 key 时
   - 情境：ArkTS V2 工程以 AppStorageV2.connect(Cls, key, creator) 跨页面共享 @ObservedV2 状态；模块文件名采用 kebab-case（如 window-model.ets），状态管理 skill 只给出签名和一致性示例；编译期不校验 key 内容。也包括源端只有成员字段或回调、没有现成存储键，规格作者为新增共享状态自拟“领域.字段”式点号键，实现者按“与规格逐字一致”照抄进 connect 或键常量。

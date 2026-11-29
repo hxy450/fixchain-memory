@@ -10,7 +10,7 @@
   - 时机：服务实现阶段，把源端常驻消费线程（while(true) queue.take()）与满队等待、成本占位改写成 ArkTS 按需启动的 Promise 消费循环时
   - 情境：源端处理线程常驻并阻塞在 BlockingQueue.take()，生产者在满队时阻塞等待空位，并按请求成本追加占位条目；目标没有阻塞原语，改成入队后启动一个异步泵，并提供 waitUntilDone 等待计数归零。前提是每项处理本身是 I/O 类异步调用（如文件读写、网络请求）或短任务：Promise 泵和调用方在同一线程上轮流执行，单项处理若是长时间同步计算，泵不会把它移出当前线程，这部分仍要另放到 TaskPool 或 Worker（泵的启动顺序和逐项异常隔离照本条做）。
 - [Kit API 的 catch 值按 BusinessError 取 message 与 code，code 先 Number() 归一再比较错误码](lesson-b19162077a2ab886d809.lesson.md)
-  - 时机：规格提取与服务实现阶段，迁移源端按异常类型分类、以 getMessage() 记录详情的 catch 分支时；按 SDK @throws 错误码为 Kit 调用编写异常分支判别时
+  - 时机：规格提取与服务实现阶段，迁移源端按异常类型分类、以 getMessage() 记录详情的 catch 分支时；按 SDK @throws 错误码为 Kit 调用编写异常分支判别时；编译修复阶段为满足 arkts-limited-throw 改写 catch 里的重新抛出时
   - 情境：目标 catch 到的是网络、文件、数据库、定位等 Kit API 抛出或拒绝的 BusinessError（运行时形态因接口而异：@ohos.net.http 拒绝的是带数值 code 与 message 的普通对象，不是 Error 实例；经 napi_throw_error 抛出的，如 geoLocationManager 的同步出错路径，是 Error 实例且 code 为字符串；经 napi_throw_business_error 的是 code 为数的 Error 实例；经 napi_create_error 的是 Error 实例，code 是数还是字符串取决于传入的值）；源端按 IllegalArgumentException、SocketTimeoutException、UnknownHostException 等异常类型分支；@ohos.net.http 的失败码为 2300000 加 libcurl 码。源端靠异常判出的 HTTP 状态失败（HttpURLConnection 读 4xx、5xx 响应时抛 FileNotFoundException 一类 IOException）在 @ohos.net.http 下不进 catch：请求照常完成，状态在响应的 responseCode 里，这类分支按 responseCode 判断，不在 catch 的错误码里找。也包括依据 d.ts @throws 列出的数值错误码（如定位开关关闭）决定等待、重试或失败，而 d.ts 把 BusinessError.code 声明为 number。
 - [会 reject 的系统副作用（代理提醒调度、长时任务）接进启动、前台回调、导入或播放链时，按源端失败作用域隔离，不阻断核心步骤](lesson-5408de13b36721fe2086.lesson.md)
   - 时机：架构与实现阶段，把提醒/闹钟重排、权限刷新、导入后的提醒同步或媒体长时任务接到应用启动、onForeground、导入提交或播放/录音调用链上，并决定这些调用失败的影响范围时

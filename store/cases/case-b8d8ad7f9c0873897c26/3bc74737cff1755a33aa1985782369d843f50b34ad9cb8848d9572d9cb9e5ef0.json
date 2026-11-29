@@ -1,0 +1,188 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-b8d8ad7f9c0873897c26",
+  "created_at": "2026-11-29T09:36:52.717572+00:00",
+  "migration_key": "pf-todo-list-01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+  "title": "把引用this的@Builder方法裸传给子组件@BuilderParam，this改指容器导致页面构建即崩溃",
+  "when": "页面实现阶段，把页面自己的@Builder正文交给公共容器组件（安全区Scaffold等）的@BuilderParam参数时",
+  "description": "目标页面用自定义容器组件包裹正文，容器以具名@BuilderParam参数（如bodyBuilder: () => void）接收页面的@Builder并在自身build()中调用；该@Builder内部通过this访问页面的状态、方法或其他@Builder。",
+  "summary": "两个目标是同一机制、两次独立写入，输入情况不同。ArkUI中把this.method以参数形式传给子组件的@BuilderParam时，\nthis指向子组件；只有箭头函数或尾随闭包才保留页面的this（OpenHarmony文档arkts-builderparam.md L142-L145）。\n\nSettingsPage：页面转换者01a1da7b（a2h-activity-converter，ui-page_0006）写前读到Base-6的\nImmersiveScaffold源码，其中bodyBuilder是@BuilderParam () => void，并在容器build()中以this.bodyBuilder()调用\n（rollout-…01a1da7b….jsonl L64/L67）；还读到arkts-immersive-safearea技能中的用法示例，用的是尾随闭包\nImmersiveScaffold({...}) { Column() {...} }（L94/L97）。当时还没有Base用法契约：base-contracts.md由根线程在14:44:42写出（根转录L3014），\n晚于本次写入。这些输入展示了容器的调用方式和尾随闭包示例，但没有明文写this绑定规则。14:39:12它以Add File写出\nImmersiveScaffold({ bodyBuilder: this.settingsBody })（L184），而settingsBody内部调用this.settingsContent()和this.returnToMain()。\n转换报告只写了\"复用Base-6 ImmersiveScaffold.bodyBuilder API\"，本地自检称无语法问题；按派工规则不编译，也没有运行验证（L198、L240）。\n后续写者01a1da9f两次修改该文件（rollout-…01a1da9f….jsonl L129、L257），都没有改这一行，它一直保留到生成快照453bf53c。\n\nPinPage：设置切片的worker 01a1da9f（a2h-migration-worker，slice-05-f005）在15:14:30用UTF-8一次读到两样东西（L45/L49）：\n一是base-contracts.md的Safe area契约ImmersiveScaffold({bodyBuilder:()=>this.body(),insetTop,insetBottom,insetSides,scaffoldColor})，\n这是正确的闭包写法；二是已有的SettingsPage，其中写的是错误的bodyBuilder: this.settingsBody。15:20:14它把原PinPage build()中的内容\n抽成@Builder pinBody()，并写成ImmersiveScaffold({ bodyBuilder: this.pinBody })（L136）；pinBody内部调用this.actionButton(...)等页面成员。\n同期读过同一契约的RecyclerPage、TutorialPage、CalendarPage写者都写了闭包。因此本支的偏差在worker这一步：契约正确，输出却与同类页面的错误写法同形\n（推理链已加密，\"照抄同类页面\"只是推断）。\n\n返修时，设备故障日志均为TypeError: Cannot read property bind of undefined，栈帧分别是settingsBody（SettingsPage.ets:61:29，即this.settingsContent()）\n和pinBody（PinPage.ets:207:30，即this.actionButton），调用方都是ImmersiveScaffold.ets:15的initialRender\n（返修转录L1568-L1569、L1899）。用户后果：从侧栏进入设置即闪退；启用PIN后冷启动直接崩溃，进不了门禁。\n修复把两处都改成(): void => this.xxxBody()（L1592、L1895；提交a3cb675 fix(06)、d139db3 fix(08)）。\n",
+  "recommendations": [
+    "实现阶段把页面@Builder交给子组件的@BuilderParam时，只要该@Builder内部用到this（状态、方法或其他@Builder），就写成箭头函数bodyBuilder: (): void => this.xxxBody()，或用尾随闭包Scaffold() { this.xxxBody() }；不要传裸方法引用this.xxxBody。",
+    "复用Base/公共组件时以as-built契约给出的调用形式为准；同类页面的现有写法与契约冲突时按契约写，并顺手修正本写入范围内已写错的同类页面，不要照抄。",
+    "提交前用rg -n \"Builder\\w*\\s*:\\s*this\\.\\w+\\s*[,})]\" entry/src/main/ets检查未包装的@Builder方法引用传参；本地语法检查和HAP编译都拦不住这个问题，至少在设备上实际打开一次该页面。",
+    "设计接收@BuilderParam的公共容器时，在契约中写明调用方必须用箭头函数或尾随闭包传入，并写出原因（裸方法引用会让this指向容器）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/pages/SettingsPage.ets",
+        "since": "2026-11-14T18:08:05.285Z",
+        "at": "2026-11-29T00:00:29.272Z"
+      },
+      "summary": "页面转换者写前只拿到容器源码（@BuilderParam bodyBuilder: () => void）和尾随闭包示例，没有用法契约，也没有this绑定规则；\n它把内部引用this.settingsContent()/this.returnToMain()的settingsBody以裸方法引用传给容器，进入设置页即在容器initialRender中崩溃。\n",
+      "nodes": [
+        {
+          "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/components/common/ImmersiveScaffold.ets",
+          "at": "2026-11-14T14:35:52.237Z",
+          "reason": "正常输入：转换者读到的Base-6容器源码中，bodyBuilder为@BuilderParam () => void，并在容器自己的build()中以this.bodyBuilder()调用，说明正文在容器上下文执行；源码中没有调用方用法或this绑定说明（rollout-…01a1da7b….jsonl L64/L67）。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/.agents/skills/arkts-immersive-safearea/SKILL.md",
+          "at": "2026-11-14T14:36:41.865Z",
+          "reason": "正常输入：技能第86–165行给出复用ImmersiveScaffold的示例，写法是尾随闭包ImmersiveScaffold({...}) { Column() {...} }（这种写法保留页面this），参数名与本工程实际API不同，也没有明文解释this绑定（同转录L94/L97）。"
+        },
+        {
+          "key": "01a1da7b-4ccc-7d63-a5eb-3af07be41222",
+          "at": "2026-11-14T14:39:12.225Z",
+          "reason": "偏差输出：Add File写出ImmersiveScaffold({ bodyBuilder: this.settingsBody })，而settingsBody内部调用this.settingsContent()和this.returnToMain()；没有用示例的尾随闭包，也没有用箭头函数包装（同转录L184；L198只改字号和边距）。该行原样保留到453bf53c，返修时故障栈定位到SettingsPage.ets:61。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "转换者自己的exec_command用Get-Content读取entry/src/main/ets/components/common/ImmersiveScaffold.ets（相对路径，cwd为harmony工程根），回执返回完整容器源码，含@BuilderParam bodyBuilder: () => void和this.bodyBuilder()调用；这是写SettingsPage前收到的容器API。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T09-34-36-01a1da7b-4ccc-7d63-a5eb-3af07be41222.jsonl",
+              "line": 64
+            },
+            {
+              "source": "generation/rollout-2026-11-14T09-34-36-01a1da7b-4ccc-7d63-a5eb-3af07be41222.jsonl",
+              "line": 67
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "转换者用Get-Content读取.agents/skills/arkts-immersive-safearea/SKILL.md第86–165行，回执中有复用ImmersiveScaffold的尾随闭包示例；这是写SettingsPage前收到的技能用法。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T09-34-36-01a1da7b-4ccc-7d63-a5eb-3af07be41222.jsonl",
+              "line": 94
+            },
+            {
+              "source": "generation/rollout-2026-11-14T09-34-36-01a1da7b-4ccc-7d63-a5eb-3af07be41222.jsonl",
+              "line": 97
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/pages/PinPage.ets",
+        "since": "2026-11-14T18:08:05.285Z",
+        "at": "2026-11-29T00:00:29.272Z"
+      },
+      "summary": "worker写前已读到Base契约中的闭包写法ImmersiveScaffold({bodyBuilder:()=>this.body(),...})，同一次读取中也看到了SettingsPage的错误写法；\n它把PinPage的build()内容抽成pinBody，却以裸方法引用this.pinBody传给容器。启用PIN后冷启动，在PinPage.ets:207崩溃。\n",
+      "nodes": [
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/execution/base-contracts.md",
+          "at": "2026-11-14T15:14:30.880Z",
+          "reason": "正确且足够的输入：Safe area一行给出ImmersiveScaffold({bodyBuilder:()=>this.body(),insetTop,insetBottom,insetSides,scaffoldColor})，即闭包传入（UTF-8读回，rollout-…01a1da9f….jsonl L45/L49；L16/L19的乱码读取中这一段ASCII也可见）。该文件由根线程在14:44:42写出（根转录L3014）。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/pages/SettingsPage.ets",
+          "at": "2026-11-14T15:14:30.880Z",
+          "reason": "冲突的同类示例：同一次读取（L45/L49）返回了已有SettingsPage，其中是ImmersiveScaffold({ bodyBuilder: this.settingsBody })，即上一支的偏差产物。"
+        },
+        {
+          "key": "01a1da9f-2f7a-7040-8166-ea4dbfc0f126",
+          "at": "2026-11-14T15:20:14.880Z",
+          "reason": "偏差输出：Update File把原build()内容抽成@Builder pinBody()（内部有this.actionButton(...)、this.pinModel、this.resetApplication等），新build()写成ImmersiveScaffold({ bodyBuilder: this.pinBody })，与契约的闭包形式不一致，与SettingsPage同形（同转录L136；L150只调整import位置，L180改初始化逻辑）。保留到453bf53c，返修时故障栈定位到PinPage.ets:207。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "worker自己的exec_command用Get-Content -Encoding UTF8读取spec/execution/base-contracts.md（cwd为harmony工程根），回执中有Safe area契约ImmersiveScaffold({bodyBuilder:()=>this.body(),...})；这是改写PinPage前收到的正确用法。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T10-13-48-01a1da9f-2f7a-7040-8166-ea4dbfc0f126.jsonl",
+              "line": 45
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-13-48-01a1da9f-2f7a-7040-8166-ea4dbfc0f126.jsonl",
+              "line": 49
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "同一次exec_command还用Get-Content读取entry/src/main/ets/pages/SettingsPage.ets，回执返回其中的ImmersiveScaffold({ bodyBuilder: this.settingsBody })；这是worker写PinPage前看到的同类错误写法。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T10-13-48-01a1da9f-2f7a-7040-8166-ea4dbfc0f126.jsonl",
+              "line": 45
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-13-48-01a1da9f-2f7a-7040-8166-ea4dbfc0f126.jsonl",
+              "line": 49
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "页面转换者01a1da7b的派工消息（L13）是加密内容，无法逐字确认其中是否含ImmersiveScaffold用法；已核到的明文输入（源码、技能示例、packet）都没有this绑定规则。",
+    "两名写者的推理链为空或加密；PinPage一支\"照搬SettingsPage写法\"是根据同一次读取和输出同形作出的推断。"
+  ],
+  "unresolved_targets": [],
+  "job": "issue-b8d8ad7f9c0873897c26",
+  "metadata": {
+    "migration": {
+      "id": "pf-todo-list-01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+      "project": "PF TODO List"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-f8304425e83d4c81cb47",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8a3ce27b-c9b8-41e0-bb6e-bd035c01d201"
+      ]
+    }
+  },
+  "revision": "3bc74737cff1755a33aa1985782369d843f50b34ad9cb8848d9572d9cb9e5ef0"
+}

@@ -1,0 +1,109 @@
+{
+ "id": "lesson-0209c9301fab579b4f0d",
+ "sdk": {
+  "verified_on": "2026-11-29",
+  "docs_commit": "3ff2f7202ccb217a53040119a5ea6f1db897d842",
+  "docs_date": "2026-11-28",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "源码 android-36.1；AOSP frameworks/base 的 JobInfo.java 比对 android-5.0.0_r1、android-9.0.0_r61、android-10.0.0_r1、android-10.0.0_r47"
+ },
+ "changes": [
+  {
+   "where": "适用情境",
+   "before": "没有约束时 build 抛 no constraints 异常",
+   "after": "Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务",
+   "basis": "https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-9.0.0_r61/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build（无约束时抛 You're trying to build a job with no constraints, this is not allowed.）；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r1/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build（没有这项校验）；android.app.job.JobInfo（类注释：Q 之前必须至少一个约束，Q 起允许无约束）",
+   "type": "加条件"
+  }
+ ],
+ "entries": [
+  {
+   "step": "适用情境",
+   "fact": "安卓 JobInfo.Builder.build() 在 Android 5.0–9（API 21–28，含 Android 9 的最后补丁）上，任务没有设任何约束（没有 setMinimumLatency、setOverrideDeadline 或 setPeriodic，没有充电、空闲等约束标志，没有网络要求，也没有内容 URI 触发；内容 URI 触发 API 24 起才有）时抛 IllegalArgumentException：You're trying to build a job with no constraints, this is not allowed.；Android 10（API 29）起没有这项校验，允许无约束的任务（到 android-36.1 仍没有）",
+   "source": "https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-5.0.0_r1/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-7.0.0_r1/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build（校验里加入内容 URI 触发）；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-9.0.0_r61/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r1/core/java/android/app/job/JobInfo.java，JobInfo.Builder#build；android.app.job.JobInfo.Builder#build；android.app.job.JobInfo（类注释）",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 1 步",
+   "fact": "安卓 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY) 给任务加一个网络要求，网络不满足时任务不运行（同时设了 setOverrideDeadline 的，过了截止时间可以不等网络运行）：Android 9（API 28）起它构造 NetworkRequest，要求可上网且已验证（NET_CAPABILITY_INTERNET 与 NET_CAPABILITY_VALIDATED）的网络；Android 8.0–8.1（API 26–27）只记下网络类型，由 JobScheduler 服务要求活动网络已连接且已验证；Android 5.0–7.1（API 21–25）只要求活动网络已连接，不要求已验证。Android 14（API 34）起，targetSdk ≥ 34 的应用没有 ACCESS_NETWORK_STATE 权限时，调度要网络的任务抛 SecurityException；另外文档写 Android 14 起系统可能把 NETWORK_TYPE_ANY 的任务挪到有不计流量的网络时执行。NETWORK_TYPE_NONE 等于不要求网络；应用代码未调用 setRequiredNetworkType 或 setRequiredNetwork（API 28 起）时默认不要求网络",
+   "source": "android.app.job.JobInfo.Builder#setRequiredNetworkType；android.app.job.JobInfo.Builder#setRequiredNetwork；android.app.job.JobInfo.Builder#setOverrideDeadline；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-9.0.0_r61/core/java/android/app/job/JobInfo.java，JobInfo.Builder#setRequiredNetworkType；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r81/core/java/android/app/job/JobInfo.java，JobInfo.Builder#setRequiredNetworkType（只记 mNetworkType）；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.0.0_r1/services/core/java/com/android/server/job/controllers/ConnectivityController.java，ConnectivityController#updateConstraintsSatisfied（connected && validated）；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-7.1.2_r39/services/core/java/com/android/server/job/controllers/ConnectivityController.java，ConnectivityController#updateConstraintsSatisfied（只看 isConnected）；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/apex/jobscheduler/service/java/com/android/server/job/JobSchedulerService.java，REQUIRE_NETWORK_PERMISSIONS_FOR_CONNECTIVITY_JOBS（@EnabledAfter TIRAMISU）",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "workScheduler.WorkInfo 的参数规则（文档）：workId、bundleName、abilityName 必填，bundleName 须为本应用包名；至少设置一个满足的条件，文档列举网络类型、充电类型、存储状态、电池状态等（开发指南另列定时状态）；可选参数缺省表示任务触发不依赖该条件；循环任务的执行间隔至少 2 小时，设了循环间隔时须同时设是否循环或循环次数之一；携带参数只支持 number、string、boolean",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，WorkInfo；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/task-management/work-scheduler.md，功能介绍",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因",
+   "fact": "WorkInfo 只写 workId、bundleName、abilityName、isRepeat: false、isPersisted: true、earliestStartTime 时，设备上 workScheduler.startWork 同步抛出 401，message 为 Parameter error. The workinfo condition cannot be empty.，任务没有登记：earliestStartTime、isPersisted、isRepeat: false 都不算触发条件",
+   "source": "卡里上机实测（case-0b9ff6168a4b3a953f20，设置页触发登记时的设备日志）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "WorkInfo 写 workId、bundleName、abilityName、isRepeat: false、isPersisted: true、earliestStartTime，再加 batteryStatus: workScheduler.BatteryStatus.BATTERY_STATUS_LOW_OR_OKAY 这一个条件时，设备上 startWork 调用成功（errCode 0）",
+   "source": "卡里上机实测（case-0b9ff6168a4b3a953f20，登记复测日志）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 2 步",
+   "fact": "workScheduler.startWork(work: WorkInfo): void（从 @kit.BackgroundTasksKit 导入 workScheduler，API 9 起）是同步接口，失败时同步抛 BusinessError：401（Mandatory parameters are left unspecified; Incorrect parameters types; Parameter verification failed）、9700001 内存操作失败、9700002 写 parcel 失败、9700003 系统服务操作失败、9700004 workInfo 校验失败（文档：Input param failed，可能原因之一是 bundleName 与应用 uid 不匹配）、9700005 调用 startWork 失败；声明注释只写任务满足预设触发条件才会执行，没写「至少一个条件」这条规则",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.resourceschedule.workScheduler.d.ts，workScheduler.startWork；鸿蒙 SDK 的 ets/kits/@kit.BackgroundTasksKit.d.ts，workScheduler；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，workScheduler.startWork；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/errorcode-workScheduler.md，9700004 参数校验失败",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "workScheduler.BatteryStatus（API 9 起，WorkInfo.batteryStatus?: BatteryStatus）：BATTERY_STATUS_LOW = 0，文档写触发条件是低电告警；BATTERY_STATUS_OKAY = 1，触发条件是从低电恢复到正常电量；BATTERY_STATUS_LOW_OR_OKAY = 2，触发条件是从低电恢复到正常电量或者低电告警（声明注释：battery status is to low or ok）",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，BatteryStatus；鸿蒙 SDK 的 ets/api/@ohos.resourceschedule.workScheduler.d.ts，BatteryStatus.BATTERY_STATUS_LOW_OR_OKAY",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "延迟任务的申请接口和 WorkSchedulerExtensionAbility 回调都不需要配置权限（开发指南：导入模块，无需配置权限）；WorkSchedulerExtensionAbility 要在 module.json5 的 extensionAbilities 里以 type \"workScheduler\" 注册",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/task-management/work-scheduler.md，实现延迟任务回调扩展能力",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "WorkInfo 的条件字段（都可选，API 9 起）：networkType?: NetworkType（NETWORK_TYPE_ANY 0 任何网络连接、NETWORK_TYPE_MOBILE 1、NETWORK_TYPE_WIFI 2、NETWORK_TYPE_BLUETOOTH 3、NETWORK_TYPE_WIFI_P2P 4、NETWORK_TYPE_ETHERNET 5）；isCharging?: boolean（默认 false，文档写 true 表示充电触发、false 表示不充电触发）；chargerType?: ChargingType（CHARGING_PLUGGED_ANY 0、CHARGING_PLUGGED_AC 1、CHARGING_PLUGGED_USB 2、CHARGING_PLUGGED_WIRELESS 3，要和 isCharging 为 true 配合）；batteryLevel?: number（0–100，电量高于或等于它时触发）；batteryStatus?: BatteryStatus；storageRequest?: StorageRequest；isDeepIdle?: boolean（默认 false，true 要求设备进入空闲）与 idleWaitTime（ms）；repeatCycleTime（ms）、repeatCount",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，WorkInfo；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，NetworkType；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，ChargingType；鸿蒙 SDK 的 ets/api/@ohos.resourceschedule.workScheduler.d.ts，WorkInfo.networkType",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 2 步",
+   "fact": "WorkInfo.earliestStartTime?: number（API 22 起）是任务首次执行时间距申请时间的间隔，单位 ms，默认 0、须大于等于 0；isPersisted?: boolean 默认 false，true 时系统重启后任务可恢复；isRepeat?: boolean 默认 false",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，WorkInfo；鸿蒙 SDK 的 ets/api/@ohos.resourceschedule.workScheduler.d.ts，WorkInfo.earliestStartTime",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "何时使用 / 原因",
+   "fact": "startWork 成功表示任务进了执行队列：条件满足以后系统还要按内存、功耗、设备温度、用户使用习惯统一调度，并按应用活跃分组限制执行频率（活跃分组最小间隔 2 小时、经常使用 4 小时、常用 24 小时、极少使用 48 小时，受限使用与从未使用分组禁止）；一个应用同一时刻最多 10 个延迟任务；WorkSchedulerExtensionAbility 单次回调最长运行 2 分钟",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/task-management/work-scheduler.md，约束与限制；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/task-management/work-scheduler.md，功能介绍",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "workScheduler.getWorkStatus(workId: number): Promise<WorkInfo>（另有 callback 重载，API 9 起）：workId 有效时返回系统里登记的任务，否则拒绝；查询的任务不存在时错误码为 9700004",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/js-apis-resourceschedule-workScheduler.md，workScheduler.getWorkStatus；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-backgroundtasks-kit/errorcode-workScheduler.md，9700004 参数校验失败；鸿蒙 SDK 的 ets/api/@ohos.resourceschedule.workScheduler.d.ts，workScheduler.getWorkStatus",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  }
+ ],
+ "device_todo": [
+  "只带 batteryStatus: BATTERY_STATUS_LOW_OR_OKAY 一个条件的延迟任务，在没有低电告警、低电恢复事件时会不会被调度执行（onWorkStart 是否回调）：文档把三个 BatteryStatus 值写成低电告警、从低电恢复这两种触发条件，卡里只验证了 startWork 接受登记"
+ ],
+ "dropped_notes": 0
+}

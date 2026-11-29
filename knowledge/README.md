@@ -4,11 +4,11 @@
 
 派生自 main `369bbbf3`（store `e797fb15`，active 651 条、retired 1 条）。相对 main：
 
-1. **store**：照维护流程写提案、apply（共 15 次：建分支时一次，之后每并入一批带正文改动的知识一次，见「并入记录」；2026-11-27 恢复 4 条退役经验一次），store 版本 `e797fb15` → `d88821ad`（`d88821adf8334a775d17120a565b7a2fdcbbfd64c8792856584fb2bc1f742593`）。第 15 批（2026-11-29）并入一次迁移返修的 21 张卡：ingest、归并提案两次、知识改句发布一次，store `d88821ad` → `54dc7e99`（`54dc7e9967de0e25cd8d61204e0657dfc946ea732a23f39f89c9c0322f500c06`）。
+1. **store**：照维护流程写提案、apply（共 15 次：建分支时一次，之后每并入一批带正文改动的知识一次，见「并入记录」；2026-11-27 恢复 4 条退役经验一次），store 版本 `e797fb15` → `d88821ad`（`d88821adf8334a775d17120a565b7a2fdcbbfd64c8792856584fb2bc1f742593`）。第 15 批（2026-11-29）并入一次迁移返修的 21 张卡：ingest、归并提案两次、知识改句发布一次，store `d88821ad` → `54dc7e99`（`54dc7e9967de0e25cd8d61204e0657dfc946ea732a23f39f89c9c0322f500c06`）。第 16 批（2026-11-29）并入 PF TODO List 一次迁移返修的 10 张卡：ingest、归并提案两次、知识改句发布一次，store `54dc7e99` → `0b873bdf`（`0b873bdffab1c2314e71b23f5453c1dfbd8ab26bb124d046ba7ad605026c3cb8`）。
    - 退役 4 条通用审查式经验（没有具体触发情景，要求把某一类东西全部核一遍或交付前做通用动作）：`lesson-6e558834938be19c04e2`、`lesson-25bc0b7518d335a947d6`、`lesson-42df1ac4d4030421da34`、`lesson-0c9e222422d81871b464`；理由写在 store 快照的 `retirement_reason` 里。
    - 2026-11-27 把这 4 条恢复成正常经验：用户要留档。照维护流程写一份 upsert 提案，内容取退役前最后那一版（store `e797fb15` 里的，和 main 一致），状态回 active，apply → `e363b002`，lint 的提示都在原文里、没改；它们仍不交给影子（`shadow/exclude.json` 最后 4 条）。知识文件按新格式整条重写（第 14 批）。
    - 481 条经验按本目录知识文件里核实过的 `changes` 改正文（各次的处数见「并入记录」；被换掉的知识文件的改句仍在正文里，不在现在的知识文件里），版本比 main 高 1–3（先后被两批知识改过正文的经验高不止 1）；恢复的 4 条里只恢复、正文没改的 3 条版本比 main 高 1；`evidence`、`requires`、`topic`、`status` 原样。
-   - 现在 active 662 条、retired 1 条（在 main 上就已退役）；比 main 多的 11 条是第 15 批新增的经验。
+   - 现在 active 669 条、retired 1 条（在 main 上就已退役）；比 main 多的 18 条是第 15 批（11 条）、第 16 批（7 条）新增的经验。
 2. **memory/**：从新 store 用维护脚本重新导出（开发版，带卡片链接，`--link-cards`），通过发布脚本用的严格校验（manifest 的版本等于 store HEAD、每个文件 sha256 对得上、没有多余文件）；`MEMORY.md` 的发布版本行同步改了。和 main 比：484 个经验文件（481 条改了正文、3 条恢复的只有版本行不同）和 76 个索引 / manifest 文件变了，其余经验文件逐字节相同。
 3. **新增两个目录**：`knowledge/`（本目录）和 `shadow/`（定向核对版影子的提示词和用法）；`.gitignore` 放行这两个目录。仓库根 `README.md` 没改。
 
@@ -33,6 +33,7 @@
 | 13 | 2026-11-23 | 1 条：`20bc5640` | 3 | 无 | `5f9f8316`（没变） | 照第三版的写法写（每条经验最多 24 条、只留编译查不出来的那类）；另对着知识核过前提、例外、标题和何时使用，有依据的补进正文 |
 | 14 | 2026-11-27 | 14 条：`0c9e2224`、`1997518f`、`25bc0b75`、`42df1ac4`、`6e558834`、`7426a205`、`8598e0af`、`93214f5a`、`b843621a`、`b90d7f55`、`c0f990ea`、`e04e26f1`、`e4e65a99`、`f616adca`（其中覆盖已有的旧格式 4 个：`0c9e2224`、`25bc0b75`、`42df1ac4`、`6e558834`，就是 11-27 恢复的那 4 条） | 43 | 5 处、3 条经验：`6e558834` 3、`7426a205` 1、`e04e26f1` 1 | `e363b002` → `d88821ad` | 新格式规则加 T4b–T4d；写完后专门复核、全量抽查过线 |
 | 15 | 2026-11-29 | 17 条：`1907e0ce`、`1a66114f`、`4432dd39`、`4c12eaff`、`51651155`、`5408de13`、`598d3bd0`、`78d3c017`、`817186b6`、`92aee54a`、`94481d85`、`9af6de74`、`a5a33a31`、`b8d83026`、`cf670f80`、`d8355536`、`dabd849c`（其中新增 11 个：`1907e0ce`、`4c12eaff`、`5408de13`、`78d3c017`、`817186b6`、`94481d85`、`9af6de74`、`a5a33a31`、`b8d83026`、`d8355536`、`dabd849c`；覆盖已有的新格式文件 6 个：`1a66114f`、`4432dd39`、`51651155`、`598d3bd0`、`92aee54a`、`cf670f80`） | 188 | 17 处、13 条经验：`1a66114f` 2、`4432dd39` 1、`4c12eaff` 1、`51651155` 1、`5408de13` 1、`598d3bd0` 1、`817186b6` 1、`94481d85` 1、`9af6de74` 1、`a5a33a31` 1、`b8d83026` 2、`cf670f80` 3、`d8355536` 1 | `e560eaf4` → `54dc7e99` | 新格式规则加 T4b–T4d；归并入口 ①：新增整条做，加了句子的和有交知识裁决的做增量；4 组写、2 人专门复核、1 人抽查过线（安卓平台与依赖库中等以上 2/22，无错）；`92aee54a`、`1a66114f` 各删去 1 处已发布、因正文插入新句而套不上的旧改句 |
+| 16 | 2026-11-29 | 10 条：`0209c930`、`06a5c8e7`、`093cd813`、`1f90c20c`、`431a6580`、`52a6e668`、`5990184d`、`8f3a9f6e`、`8fb4a403`、`b1916207`（其中新增 7 个：`0209c930`、`06a5c8e7`、`093cd813`、`1f90c20c`、`52a6e668`、`8f3a9f6e`、`8fb4a403`；覆盖已有的新格式文件 3 个：`431a6580`、`5990184d`、`b1916207`） | 77 | 6 处、5 条经验：`0209c930` 1、`1f90c20c` 1、`5990184d` 1、`8fb4a403` 2、`b1916207` 1 | `1e221b52` → `0b873bdf` | 新格式规则加 T4b–T4d；写完后专门复核（安卓平台、依赖库 10 条与全部 11 处改句）、抽查过线（31 条条目加 8 处改句，安卓平台与依赖库中等以上 0/10，没有和出处相反的） |
 
 ## 是什么
 
@@ -70,11 +71,11 @@
 
 - **第三版规则的格式（0 个文件；原有的 4 个 2026-11-27 换成新格式）**：顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`（个别有 `note`）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`，个别带 `code`；**没有 `scope`**，条数比第七版多（换掉之前共 35 条，一条经验最多 19 条）。
 - **第七版规则的格式（0 个文件）**：顶层 `lesson`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`、`note`。条目栏 `step`、`fact`、`scope`（成立范围：对什么成立、什么条件下成立、最常见的不成立情形）、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库）、`origin`，可选 `code`；每条经验最多 6 条（共 0 条）。规则见 `RULES.md`。
-- **新格式（2026-11-21 起，662 个文件）**：和第三版同一种结构（顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`，没有条目时有 `note`），`sdk` 另记 `verified_on`（核实日期）、`docs_commit`、`docs_date`（核实时用的 OpenHarmony 文档 master 的提交和日期）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`；没有 `scope`，条数不设上限（共 2823 条，一条经验最多 24 条）。渲染时段头在鸿蒙 SDK 版本后面多写文档 master 的日期和提交，条目不带成立范围。
+- **新格式（2026-11-21 起，669 个文件）**：和第三版同一种结构（顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`，没有条目时有 `note`），`sdk` 另记 `verified_on`（核实日期）、`docs_commit`、`docs_date`（核实时用的 OpenHarmony 文档 master 的提交和日期）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`；没有 `scope`，条数不设上限（共 3013 条，一条经验最多 24 条）。渲染时段头在鸿蒙 SDK 版本后面多写文档 master 的日期和提交，条目不带成立范围。
 
 ## 覆盖
 
-662 个知识文件，**662 / 662 条 active 经验**都有知识文件（第三版 0 条、第七版 0 条、新格式 662 条），没有对应退役经验的知识文件；其中 566 条有条目（`042445ba`、`06e3564e`、`08e71bb7`、`0bc494e8`、`0f67121a`、`1575e3ac`、`18c8e763`、`1997518f`、`1c513fdf`、`1d0b6dde`、`1fa08bf9`、`22032aef`、`22f5100f`、`2e8ffecc`、`31ab9f59`、`32141cb6`、`34f35851`、`35b9cdfd`、`35f4f9b3`、`372d4a11`、`39e7e31b`、`41bb62cd`、`42df1ac4`、`4428ce76`、`447ba581`、`494c9b59`、`4ad956ba`、`4c254d10`、`5c703b4b`、`5f883372`、`60c1c37b`、`62499aa2`、`6587c954`、`686bbe76`、`6a3a7f46`、`6a95a3ae`、`6b287970`、`6d3ac9a5`、`6e74f064`、`71f8a804`、`7231acad`、`75cb65ef`、`76aa7901`、`77ca67f1`、`7f6b8185`、`8390913d`、`8598e0af`、`8a7d2595`、`8c24f05e`、`9147be4d`、`931ef95a`、`93214f5a`、`9362c9e0`、`95314752`、`95aa64d6`、`99a8d470`、`99b35920`、`9b880b43`、`aae5f345`、`ad7d770b`、`ae78da6f`、`af15c432`、`b6146f29`、`b843621a`、`b8456470`、`b90d7f55`、`b92a8a56`、`bad79e09`、`bbb31db6`、`c1968bdf`、`c433adeb`、`c65e8e59`、`c8909c3c`、`cd4a69e8`、`cd87ec49`、`cfe552e1`、`d18e6e01`、`d75ddb53`、`d9143de0`、`da377615`、`dbfae443`、`dc3ac050`、`dee3401b`、`dfcdbb19`、`e202ff0d`、`e23468a0`、`e7a9842a`、`ea759569`、`eb59181d`、`ed555632`、`f0d5a447`、`f395cbdf`、`f4d33560`、`f5183471`、`f616adca`、`feaf8a4a` 是流程类经验，没有可挂的条目）。
+669 个知识文件，**669 / 669 条 active 经验**都有知识文件（第三版 0 条、第七版 0 条、新格式 669 条），没有对应退役经验的知识文件；其中 572 条有条目（`042445ba`、`06e3564e`、`08e71bb7`、`0bc494e8`、`0f67121a`、`1575e3ac`、`18c8e763`、`1997518f`、`1c513fdf`、`1d0b6dde`、`1fa08bf9`、`22032aef`、`22f5100f`、`2e8ffecc`、`31ab9f59`、`32141cb6`、`34f35851`、`35b9cdfd`、`35f4f9b3`、`372d4a11`、`39e7e31b`、`41bb62cd`、`42df1ac4`、`4428ce76`、`447ba581`、`494c9b59`、`4ad956ba`、`4c254d10`、`5c703b4b`、`5f883372`、`60c1c37b`、`62499aa2`、`6587c954`、`686bbe76`、`6a3a7f46`、`6a95a3ae`、`6b287970`、`6d3ac9a5`、`6e74f064`、`71f8a804`、`7231acad`、`75cb65ef`、`76aa7901`、`77ca67f1`、`7f6b8185`、`8390913d`、`8598e0af`、`8a7d2595`、`8c24f05e`、`8f3a9f6e`、`9147be4d`、`931ef95a`、`93214f5a`、`9362c9e0`、`95314752`、`95aa64d6`、`99a8d470`、`99b35920`、`9b880b43`、`aae5f345`、`ad7d770b`、`ae78da6f`、`af15c432`、`b6146f29`、`b843621a`、`b8456470`、`b90d7f55`、`b92a8a56`、`bad79e09`、`bbb31db6`、`c1968bdf`、`c433adeb`、`c65e8e59`、`c8909c3c`、`cd4a69e8`、`cd87ec49`、`cfe552e1`、`d18e6e01`、`d75ddb53`、`d9143de0`、`da377615`、`dbfae443`、`dc3ac050`、`dee3401b`、`dfcdbb19`、`e202ff0d`、`e23468a0`、`e7a9842a`、`ea759569`、`eb59181d`、`ed555632`、`f0d5a447`、`f395cbdf`、`f4d33560`、`f5183471`、`f616adca`、`feaf8a4a` 是流程类经验，没有可挂的条目）。
 
 | id | 主题 | 规则 | 条目（带成立范围） | 改句（已进正文） | 标题 |
 |---|---|---|---:|---:|---|
@@ -100,6 +101,7 @@
 | `lesson-2fd3f5f24a7571d3eded` | app/camera/session | 新格式 | 3（0） | 1（是） | 源端 getter 读打开期缓存或逐帧回调写入的相机元数据时，目标改… |
 | `lesson-e2fc9486bd683517bbb6` | app/camera/session | 新格式 | 3（0） | 0 | 选拍照 profile 时不把字节通路的格式假设写成打开相机的硬门槛… |
 | `lesson-0880ecd4fe9a29885ba7` | app/entry | 新格式 | 5（0） | 2（是） | System.exit/killProcess 式“重启”迁为 Ap… |
+| `lesson-093cd8135633a73be55c` | app/entry | 新格式 | 6（0） | 0 | 入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参… |
 | `lesson-49ea8b0d74b224c316af` | app/entry | 新格式 | 2（0） | 1（是） | 源端在设备或会话就绪回调（如相机打开）里读后即清的一次性入口请求，目… |
 | `lesson-51651155ed8226212e55` | app/entry | 新格式 | 13（0） | 2（是） | 源 Activity 的 SEND 分享接收入口（standard … |
 | `lesson-67118603fcc769a5edc9` | app/entry | 新格式 | 5（0） | 2（是） | ohos.ability.shortcuts 挂在承载快捷方式的 U… |
@@ -158,15 +160,17 @@
 | `lesson-5a140e45ecb578dd61ed` | app/nfc | 新格式 | 4（0） | 3（是） | NFC 能力前置检查按源端三分支迁移：不支持、已关闭（打开系统 NF… |
 | `lesson-89368bd540176a43d4a2` | app/nfc | 新格式 | 6（0） | 2（是） | 清单声明的 NFC TECH_DISCOVERED 贴卡拉起入口映射… |
 | `lesson-a4ee90eabe3eef99ddbe` | app/nfc | 新格式 | 5（0） | 1（是） | Android Activity 级 NFC 前台派发迁到 Harm… |
+| `lesson-0209c9301fab579b4f0d` | app/platform | 新格式 | 12（0） | 1（是） | workScheduler 的 WorkInfo 至少设一个触发条件… |
 | `lesson-0f67121af7969203b76b` | app/platform | 新格式 | 0（0） | 0 | 激励广告等能力门禁挡在核心功能入口前时，区分“用户未获奖励”与“广告… |
 | `lesson-16c24b9a44153d703f04` | app/platform | 新格式 | 4（0） | 1（是） | Android 前台服务改用扩展能力承载时，先在项目 SDK 确认基… |
+| `lesson-1f90c20cca7c21b2bd22` | app/platform | 新格式 | 8（0） | 1（是） | 源端在保存带提醒的新任务后请求通知权限时，目标在同一保存后时点请求授… |
 | `lesson-2b00c4ffaeb442d87e5e` | app/platform | 新格式 | 3（0） | 1（是） | 接入 identifier.getOAID 时同批声明 APP_TR… |
 | `lesson-30643cd3f209b896ffd1` | app/platform | 新格式 | 7（0） | 1（是） | 后台 Worker 计时与带动作的进度通知迁到 HarmonyOS … |
 | `lesson-33791daf74fc4298779e` | app/platform | 新格式 | 6（0） | 1（是） | 源端“先读当前系统值、再按位移增量写回”的手势（如亮度）分别映射读写… |
 | `lesson-35a684862ee500f08912` | app/platform | 新格式 | 4（0） | 0 | 用应用内计时加长时任务替代后台 Worker 时，恢复入口共用逐步扣… |
 | `lesson-4b5903a870344121e97e` | app/platform | 新格式 | 6（0） | 1（是） | 源端拉起系统能力前的可用性预检、权限申请与无接收方回退逐段落成目标显… |
 | `lesson-4bea916d1ff67e51d455` | app/platform | 新格式 | 2（0） | 2（是） | 打开系统设置的显式 Want 包名随设备与系统版本变化：写前在目标设… |
-| `lesson-5990184d75275f4df4ff` | app/platform | 新格式 | 9（0） | 2（是） | AlarmManager 到点通知改用代理提醒时，按 reminde… |
+| `lesson-5990184d75275f4df4ff` | app/platform | 新格式 | 15（0） | 3（是） | AlarmManager 到点通知改用代理提醒时，按 reminde… |
 | `lesson-652974ce64a9243faebc` | app/platform | 新格式 | 17（0） | 3（是） | 写目标权限清单时按每个已映射系统 API 在 SDK d.ts 中的… |
 | `lesson-716d06e75b7c2102c36c` | app/platform | 新格式 | 4（0） | 3（是） | 源端通知迁到 NotificationRequest：按钮与每次构建… |
 | `lesson-9769c8f754044944d3ad` | app/platform | 新格式 | 2（0） | 1（是） | 源端 Material You 动态取色迁到 HarmonyOS：用… |
@@ -232,7 +236,7 @@
 | `lesson-78d3c017b11f29563d19` | arkts/async | 新格式 | 13（0） | 0 | 源端“目标不存在即返回空或静默”的查询与取消，对应鸿蒙 API 以错… |
 | `lesson-843a70afd7e08bfed97c` | arkts/async | 新格式 | 7（0） | 1（是） | 异步初始化里，用户可编辑的输入状态在第一个 await 之前写入初值… |
 | `lesson-9b880b43ef451669814e` | arkts/async | 新格式 | 0（0） | 0 | 源端在构造期同步完成 initialize 的客户端，目标设显式就绪… |
-| `lesson-b19162077a2ab886d809` | arkts/async | 新格式 | 7（0） | 3（是） | Kit API 的 catch 值按 BusinessError 取… |
+| `lesson-b19162077a2ab886d809` | arkts/async | 新格式 | 9（0） | 4（是） | Kit API 的 catch 值按 BusinessError 取… |
 | `lesson-b1991f633e5307abdc4d` | arkts/async | 新格式 | 7（0） | 2（是） | 源端阻塞到完成才返回的 void 方法（排空队列、关闭设备、停录）改… |
 | `lesson-ba0cb144aa48f9584060` | arkts/async | 新格式 | 2（0） | 1（是） | 源端连续的同步平台调用（先取消再振动、先停止再启动）映射到返回 Pr… |
 | `lesson-cdc6de4ebcdeeadc287c` | arkts/async | 新格式 | 3（0） | 2（是） | 单线程写执行器（已在执行线程时同步内联嵌套调用）改为 Promise… |
@@ -368,7 +372,7 @@
 | `lesson-34c8ac69ad849f8c24e1` | process/spec-handoff | 新格式 | 1（0） | 1（是） | 共享组件挂到哪些页面，以源码里的宿主容器与 replace/add … |
 | `lesson-3ea52b78643f49c13cd1` | process/spec-handoff | 新格式 | 2（0） | 1（是） | 合成快照里空的点击或导航清单不能当作“无交互”：按源布局点击绑定与规… |
 | `lesson-40ee4d9782ae3cb4aa88` | process/spec-handoff | 新格式 | 2（0） | 0 | 源码默认值写的是符号常量时，先解析其定义取值再写进规格或模型常量，不… |
-| `lesson-431a65808f9b46b95974` | process/spec-handoff | 新格式 | 3（0） | 0 | 按 feature 切分规格归属时，源 ViewModel 的每一步… |
+| `lesson-431a65808f9b46b95974` | process/spec-handoff | 新格式 | 5（0） | 0 | 按 feature 切分规格归属时，源 ViewModel 的每一步… |
 | `lesson-4606ccc434e247d4a240` | process/spec-handoff | 新格式 | 9（0） | 1（是） | 源端行为经 helper、DAO、适配器或子组件层层委托时，追到最终… |
 | `lesson-4fb1c103822a8fd30b2a` | process/spec-handoff | 新格式 | 4（0） | 1（是） | Application 初始化链注册的广播接收器与系统监听要读本体写… |
 | `lesson-5948050d3b6dc39239a4` | process/spec-handoff | 新格式 | 2（0） | 1（是） | 从源端窗口或控件封装类提取行为时，把按触发源或状态分叉的可见行为逐项… |
@@ -376,6 +380,7 @@
 | `lesson-77ca67f164d77ec63cda` | process/spec-handoff | 新格式 | 0（0） | 0 | 规格需要的值在上游清单或数据源里取不到时，回源码补全或标“待核”，不… |
 | `lesson-7a065e8fe384b8c462cc` | process/spec-handoff | 新格式 | 23（0） | 1（是） | 规格或派工与写前读到的源码、主题或映射参考冲突或遗漏时，按源端可观察… |
 | `lesson-7f6b818559cfac767e4b` | process/spec-handoff | 新格式 | 0（0） | 0 | 增量对齐时，源码已给出目标的点击入口写成具体导航契约；没有后续兑现方… |
+| `lesson-8f3a9f6eb546eb28796e` | process/spec-handoff | 新格式 | 0（0） | 0 | 子选择器回调后父表单更新联动字段的刷新函数，规格逐分支写全（含“为空… |
 | `lesson-9c973e50aaea054facdc` | process/spec-handoff | 新格式 | 21（0） | 2（是） | 平台差异只收敛确实做不到的那一步：写“无对等”前查证并记录，替代方案… |
 | `lesson-ad7d770bd5b826e58516` | process/spec-handoff | 新格式 | 0（0） | 1（是） | 页面→feature 归属按页面实际调用的接口与功能判定，不用“所在… |
 | `lesson-c0f990ea57a901951ba8` | process/spec-handoff | 新格式 | 2（0） | 0 | 只有查不到权威来源的生成期结论才标置信度与核验方法：平台或库默认值先… |
@@ -410,6 +415,7 @@
 | `lesson-a4e6bcfb28597691c028` | ui/animation | 新格式 | 6（0） | 2（是） | Compose 的显隐、内容切换、尺寸与条目位移动画（Animate… |
 | `lesson-cf45ff2e03a84ab1a0a4` | ui/animation | 新格式 | 2（0） | 1（是） | sharedBounds 包住 sharedElement 的两层共… |
 | `lesson-fef54f39225a043ac692` | ui/animation | 新格式 | 2（0） | 0 | 把 AnimatedVisibility 等条件块改成常驻折叠容器时… |
+| `lesson-06a5c8e74fe121fd6b40` | ui/dialog | 新格式 | 8（0） | 0 | 把系统上下文菜单加二级确认改成自绘浮层时，菜单可见状态与待确认实体 … |
 | `lesson-0a26e0cfc44a183d3a02` | ui/dialog | 新格式 | 8（0） | 0 | 用页内覆层承载 Activity 级 Dialog 时挂在覆盖整窗的… |
 | `lesson-18fca50f9c801cb282ec` | ui/dialog | 新格式 | 9（0） | 1（是） | 源对话框带目标系统弹窗没有的槽位（setView 注入的复选框等自定… |
 | `lesson-1c27b6c7cf05c05733d9` | ui/dialog | 新格式 | 2（0） | 1（是） | ComponentContent 构造即执行 builder：构造后… |
@@ -681,6 +687,7 @@
 | `lesson-40fc63b124b4a44e7a9f` | ui/state | 新格式 | 2（0） | 1（是） | 复用开关组件的变更事件给出目标值时，把它原样写入该开关的 sette… |
 | `lesson-43a9050245b1afa165bf` | ui/state | 新格式 | 2（0） | 1（是） | 迁移按状态切换的显示时同时迁移 setVisibility 分支：该… |
 | `lesson-4d1c980bbbd20275f5c3` | ui/state | 新格式 | 1（0） | 0 | 判定模型字段不需要可观察之前，先读修改它的方法和显示它的界面 |
+| `lesson-52a6e668d559bfa6320f` | ui/state | 新格式 | 7（0） | 0 | @ObservedV2 视图模型里供 build 调用的 gette… |
 | `lesson-5d6e099ff0c8965f2b3c` | ui/state | 新格式 | 2（0） | 2（是） | 源端以引用比较判断“有未保存改动”时，先确认未改动时两侧是同一对象；… |
 | `lesson-5e235f283f120703784e` | ui/state | 新格式 | 3（0） | 0 | 把 @Monitor 改成生产方显式回调时，保留“被监听字段变化才执… |
 | `lesson-7508ddc52eaf816887f0` | ui/state | 新格式 | 5（0） | 1（是） | AppStorageV2/PersistenceV2 的 key 只… |
@@ -706,6 +713,7 @@
 | `lesson-605038b091e03c26c005` | ui/text | 新格式 | 3（0） | 1（是） | Compose FontWeight 按数值字重写入 ArkUI：S… |
 | `lesson-73ffccca482a384c3435` | ui/text | 新格式 | 4（0） | 1（是） | 可能为空的 wrap_content TextView 仍占一行高：… |
 | `lesson-836a5414b52f0e062f1f` | ui/text | 新格式 | 12（0） | 3（是） | maxLines + Ellipsis 两端截断粒度不同：单行补 w… |
+| `lesson-8fb4a4034f1de049d4ff` | ui/text | 新格式 | 7（0） | 2（是） | 带参 $r 字符串资源里的字面百分号不照搬 Java 的 %% 转义… |
 | `lesson-a184209501ba02cb62e7` | ui/text | 新格式 | 3（0） | 3（是） | 单行 ellipsize=middle/start 在目标 Text… |
 | `lesson-b58df29f032cc6a8c9d6` | ui/text | 新格式 | 3（0） | 0 | 字符串语言目录与键集按源端实际存在的 values-<语言>（含依赖… |
 | `lesson-b853123dbef8142607fd` | ui/text | 新格式 | 2（0） | 1（是） | 系统语言映射按 BCP 47 的 script/region 逐类写… |
