@@ -65,6 +65,9 @@
 - [权重行里非权重兄弟要有确定尺寸：未设宽高的网络图片会挤掉 layoutWeight 列，拆槽时保留源端尺寸](lesson-38c0b5ba6a929a7cb67c.lesson.md)
   - 时机：界面实现与槽位接线阶段，把调用方经 Modifier 传给子组件的尺寸、以及 Row{ Column.weight(1); 图片 } 一类权重布局转成 ArkUI 时
   - 情境：源端图片尺寸由调用方 Modifier（如 Modifier.size(常量)）传给图片子组件；目标把该子组件拆成 @Builder 占位槽由后续接线者填入，被嵌组件本身没有尺寸参数；行内另一列用 layoutWeight(1)。
+- [源端 weight 份额装不下定尺寸可点控件时，目标控件区按自身高度布局、可伸缩内容取 layoutWeight，避免按钮越出父命中区](lesson-6b93cbf7a5db5b237aa8.lesson.md)
+  - 时机：界面实现阶段，把 Compose Column/Row 中带 Modifier.weight、内含固定尺寸按钮或滑条的区段转换为 ArkUI layoutWeight 布局时
+  - 情境：源端同一容器里封面等内容与控制区各按 weight 分份额，控制区内按钮、进度条为固定 dp 尺寸；当前窗口下份额小于子项高度与间距之和（源端运行时控件实绘尺寸小于声明值或相互压叠是信号）；目标准备照搬权重并保留子项固定尺寸。
 - [源端在整数 px 上取整的布局公式：规格写明运算域，实现在 px 域取整、写入布局属性前再换回 vp](lesson-0ef2cd00e1a91491b350.lesson.md)
   - 时机：规格提取阶段，把自定义 Layout、MeasureScope 里的测量与整数几何公式翻成目标契约时；界面实现阶段，用 onAreaChange、measureText 等返回值驱动这类公式时；移植自绘 View 的绘制坐标、setBounds 边界、位移与文字基线修正中的 (int) 强转时
   - 情境：源算法在约束或测量结果（Compose constraints、placeable 宽高等整数 px）上做整数除法、.toInt() 截断或取整；目标布局属性和尺寸回调（onAreaChange）使用 vp 等逻辑单位，回调值通常不是整数；UIContext.getMeasureUtils().measureText 返回 px，画布 CanvasRenderingContext2D.measureText 的结果与画布坐标同单位（默认 vp）。 也包括 Canvas 绘制代码中的 (int) 强转（setBounds 边界、int 位移、文字基线修正），其中的量可能为负。

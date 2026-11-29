@@ -1,0 +1,64 @@
+{
+ "id": "lesson-dfc05af0001caa1b0bc3",
+ "sdk": {
+  "verified_on": "2026-11-29",
+  "docs_commit": "3ff2f7202ccb217a53040119a5ea6f1db897d842",
+  "docs_date": "2026-11-28",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "不涉及安卓；SQLite 行为按 sqlite.org 官方文档（2026-11-29 取）"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "relationalStore 的关系型数据库常驻 4 个读连接和 1 个写连接：读连接会动态扩充，没有空闲读连接时新建读连接执行读操作；写连接不扩充，没有空闲写连接时等它释放再写；同一时间只支持一个写操作",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，约束限制",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "RdbStore.createTransaction(options?: TransactionOptions): Promise<Transaction>（API 14 起，从 @kit.ArkData 导入 relationalStore）创建一个事务对象并开始事务，声明注释为「create a transaction instance and begin」；不同事务对象之间的操作相互隔离，一个 store 最多同时存在 4 个事务对象，超过返回 14800015；用事务对象做的增删改不会触发 on('dataChange') 通知",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，Interface (Transaction)；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.createTransaction",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "relationalStore 同一时刻只支持一个写事务：事务对象以 IMMEDIATE 或 EXCLUSIVE 创建，或 DEFERRED 事务升级成写事务之后，RdbStore 自己的写操作也返回 14800024（SQLite: The database file is locked）；已有写事务未释放时，创建 IMMEDIATE 或 EXCLUSIVE 事务返回 14800024，DEFERRED 事务可能在首次写操作时返回 14800024",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，Interface (Transaction)",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "SQLite 的外键约束在连接上没设 PRAGMA foreign_keys 时默认关闭（这是 SQLite 3.6.19 起的默认；编译时用 SQLITE_DEFAULT_FOREIGN_KEYS 宏可以设为默认打开，文档也说将来的版本可能改默认值），要在每条数据库连接上分别打开；不带值的 PRAGMA foreign_keys 返回执行它的这条连接当前是 0 还是 1（返回空表示这版 SQLite 不支持外键）",
+   "source": "SQLite 官方文档（sqlite.org）foreignkeys.html，2. Enabling Foreign Key Support；SQLite 官方文档（sqlite.org）pragma.html，PRAGMA foreign_keys",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "设备上，RdbStore 打开后用 executeSql 执行 PRAGMA foreign_keys=ON，再用 querySql 读 PRAGMA foreign_keys，读到的不是 1；读回放在执行 PRAGMA 的同一条写连接上时打开库通过，而在 createTransaction 返回、没有执行过 PRAGMA foreign_keys=ON 的事务里读 PRAGMA foreign_keys，读到的也不是 1",
+   "source": "卡里上机实测（case-aef75f4e761b1d5cc7c0，打开库与整源导入事务里的读回校验抛错）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "文档 getNamespace 示例（ignoreNameSpace 为 false）里，根元素只声明了一个前缀 xmlns:h，带前缀的子元素 h:title 在 START_TAG、END_TAG 上 getNamespace() 返回绑定的 URI，没有命名空间的元素返回空串；示例没有覆盖默认命名空间（xmlns=\"…\"）的元素，也没有覆盖同一元素并列声明多个 xmlns 前缀的情形",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkts/js-apis-xml.md，getNamespace",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "设备上，ignoreNameSpace 为 false、按 getNamespace() 是否等于 iTunes 命名空间 URI 取字段时，根元素并列声明 atom、media、itunes 三个 xmlns 前缀（且含完整 itunes:image）的公开 RSS 里，itunes:image、itunes:duration、itunes:category 都取不到（分类为空、封面 URL和单集时长缺失）；同一批 feed 在 ignoreNameSpace 为 true、按元素名里的前缀查元素及祖先的 xmlns / xmlns:prefix 属性得到 URI 时，三项都取得到。卡里没有直接打印 getNamespace() 的返回值，「相邻的 xmlns 声明被跳过」是据前后对比和原生源码片段推断的",
+   "source": "卡里上机实测（case-b86e1ec04f09408315cf，真机库里时长、封面、分类缺失与重装后恢复的前后对比）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [],
+ "dropped_notes": 1
+}

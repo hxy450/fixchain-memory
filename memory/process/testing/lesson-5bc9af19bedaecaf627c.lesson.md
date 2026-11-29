@@ -1,6 +1,6 @@
 # 为迁移代码定预期值或写验收样例时按源端实现逐步手算（源式含 float 时每步按 float32 舍入再按 Java (int) 截断），不编造比源端更严的区分性或过滤期望
 
-ID：`lesson-5bc9af19bedaecaf627c` · 版本：3
+ID：`lesson-5bc9af19bedaecaf627c` · 版本：4
 
 [本主题](index.md)
 
@@ -27,12 +27,14 @@ ID：`lesson-5bc9af19bedaecaf627c` · 版本：3
 2. 复制相邻用例的夹具时，确认预期中的成员满足被测函数的过滤条件（如确实在 mock 的可用列表中）；只有改变产品过滤语义才能变绿的用例，先判为夹具错误。
 3. 条目文字与实现冲突、又怀疑归属其他功能时，先查源端写入点与其他功能规格；无法确认就记为规格待确认，不直接写成要求当前方法实现的失败用例。
 
-来源支持：4 张卡 · 2 次迁移 · 2 个应用
+来源支持：5 张卡 · 3 次迁移 · 3 个应用
 
 ## 来源（按需复核）
 
 - [case-742d1ed012293496650a](../../../store/cases/case-742d1ed012293496650a/aeaa74f6a3024eeb144e708c0d3ffb523700a5aadd350eb226d50e96febc9652.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`aeaa74f6a3024eeb144e708c0d3ffb523700a5aadd350eb226d50e96febc9652`
+- [case-91c2be7c60d169196ce9](../../../store/cases/case-91c2be7c60d169196ce9/3091a9353f5847735d113c585ad07af141e52462f621f5a450d061c4f0f1fadf.json) · 结论：recommendation:2
+  卡片版本：`3091a9353f5847735d113c585ad07af141e52462f621f5a450d061c4f0f1fadf`
 - [case-d13badc5c213ff514cbf](../../../store/cases/case-d13badc5c213ff514cbf/1f0879100cd143bf31d5d71fe26739212af48f8c5c283eecc2f41831a016c904.json) · 结论：recommendation:2
   卡片版本：`1f0879100cd143bf31d5d71fe26739212af48f8c5c283eecc2f41831a016c904`
 - [case-ef3b0044666a7d9e867e](../../../store/cases/case-ef3b0044666a7d9e867e/4aad2db1b9d7709864612c3d70b5be1c0c87bf7b7e230a9128470ccf116d75a2.json) · 结论：diagnosis, recommendation:2, recommendation:4

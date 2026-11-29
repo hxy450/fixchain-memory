@@ -49,6 +49,10 @@
   - 时机：页面界面转换阶段，迁移根布局的 layer-list 背景 drawable（含产品 flavor 覆盖 main 的情形），尤其所需位图尚未进入目标 media 时
   - 情境：源页面根背景是 layer-list（纯色底、全屏位图、定位的品牌图），main 与产品 flavor 的 sourceSet 各有一份，flavor 版覆盖 main；规格要求 Stack 加全屏 Image 背景；目标工程缺失的资源由后续批次统一补源，转换期不编译。
   - 例外：逐层落成组件时保持 layer-list 的层序：layer-list 按 item 顺序绘制、后面的 item 盖在上面，Stack 也是后声明的子组件盖在前面，所以 Stack 子组件按 item 原顺序排列，不要为了把背景放在一起而调换顺序；纯色底用 Stack 自身的 backgroundColor 时它始终在所有子组件之下
+- [沙箱图片文件交给 Image 字符串 src 前用 fileUri.getUriFromPath 转成 file:// URI；文件读写与 fd 消费者用原路径](lesson-d0495954eccb70a8f5fb.lesson.md)
+  - 时机：界面实现阶段，把图片服务下载或缓存到应用沙箱的文件交给 Image 组件显示时；编写图片服务交给界面的结果契约时
+  - 情境：图片由应用自己下载、缓存在 context.cacheDir 或 filesDir 下，服务结果携带原始文件系统路径（/data/storage/… 形式，如 localPath 字段）；界面以 Image(字符串) 渲染并在 onError 回退占位图；同一文件可能另有 fileIo.open 或文件描述符消费者（如服务卡片的 formImages）。
+  - 例外：src 已是 file:// URI、网络 URL、$r/$rawfile 资源或 PixelMap 时原样传入，不再转换
 - [源布局有按状态切换的 Lottie 动画层时接入 @ohos/lottie 并迁移动画 JSON，不以静态兜底图静默替代](lesson-ea55fe23fea47c1cfca3.lesson.md)
   - 时机：界面实现阶段，转换含 LottieAnimationView 或 setAnimation("json/...") 的页面头图、背景等动画层时
   - 情境：Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代码按天气、昼夜等状态选择 assets/json 中的动画文件；目标工程尚无 lottie 依赖，静态兜底图已迁移。

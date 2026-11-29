@@ -22,9 +22,12 @@ JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器�
   - 时机：数据层服务实现阶段，把源端 Retrofit/Gson 响应 Bean 的字段访问路径翻译成目标端对原始 JSON 的逐键取值时；页面回调依赖服务层解析产出的 success、errorCode 等字段，准备给出“逐行一致”的复核结论时
   - 情境：源端 success 回调已把 BaseResponse&lt;T&gt; 解包成 T，业务代码写 result.data?.xxx；T 本身是含 data 字段的容器 Bean（如 {total, data:{…}}）；目标网络层把响应 data 原样返回，服务层用 getObject/getArray 按键手动取值。
   - 例外：少一层只发生在源端回调已把信封解包、且 T 自身又含 data 字段时；源端回调拿到的是未解包的信封（result 就是 BaseResponse&lt;T&gt;）时，result.data.xxx 和目标 res.data.xxx 是同一层，照原路径取值，不要再多加一层 getObject(…, 'data')。
-- [用 @ohos.xml 重建 SAX 开始事件时采用与回调顺序无关的组装，并自建命名空间作用域](lesson-447985a4376146f6d9f2.lesson.md)
-  - 时机：实现阶段，用 XmlPullParser 的 token 与属性分离回调重建 namespace-aware 开始事件（本元素属性与命名空间 URI）时
-  - 情境：源 SAX/XmlPullParser 在开始标签读取本元素属性并按 uri 加前缀分发命名空间；目标用 tokenValueCallbackFunction 与 attributeWithTagCallbackFunction 两路回调，SDK 声明未写两路回调先后，也未保证 getNamespace() 给出元素 URI。
+- [用 @ohos.xml 重建 SAX 开始事件或按命名空间取 feed 字段时，组装与回调顺序无关，设 ignoreNameSpace:true 自建命名空间作用域](lesson-447985a4376146f6d9f2.lesson.md)
+  - 时机：实现阶段，用 XmlPullParser 的 token 与属性分离回调重建 namespace-aware 开始事件（本元素属性与命名空间 URI）时；自写 RSS/Atom 解析、按命名空间 URI 取 iTunes 等扩展字段时
+  - 情境：源 SAX/XmlPullParser 在开始标签读取本元素属性并按 uri 加前缀分发命名空间；目标用 tokenValueCallbackFunction 与 attributeWithTagCallbackFunction 两路回调，SDK 声明未写两路回调先后，也未保证 getNamespace() 给出元素 URI。 也包括源端由 ROME 等库按命名空间模块取扩展字段（iTunes image、category、duration），目标自写 token 树与字段映射；真实公开 feed 的根元素常并列声明多个 xmlns 前缀。
+- [用原生解析器替代 ROME 等订阅解析库时，按库转换器复现派生字段与缺失回退：RSS 单集 uri 取 guid，缺失时取 link](lesson-9d50b3c3fb70649d2cbe.lesson.md)
+  - 时机：数据层实现阶段，用 XmlPullParser 自写 RSS/Atom 映射替代源端订阅解析库，确定单集标识等派生字段的取值与缺失处理时
+  - 情境：源端经 ROME 的 SyndFeedInput 得到 SyndEntry，直接用 uri 等派生属性填模型（如 Episode.uri = entry.uri）；目标没有该库；规格只写到库属性名并要求输出同一语义域；任一单集转换失败会让整份订阅返回错误。
 - [翻译源端 JSON 解析时按源解析器与取值 API 的语义定规则：安卓自带 org.json 的 getString 对 JSON null 返回 "null"、缺键才抛，JSONObject 构造接受的语法比 JSON.parse 宽](lesson-5034b56be6fd828164c9.lesson.md)
   - 时机：实现阶段把源端 JSON 解析函数翻成 ArkTS 手写解析器、决定各字段必填与空值处理时；把 org.json 读取导入文件的逻辑映射为 JSON.parse 并写失败验收时
   - 情境：源端用 Android org.json 的 getString 等读取打包 JSON 资源；对应 Kotlin 数据类字段声明为非空 String；目标解析器任一字段校验失败就让整页进入加载失败。也包括源端用 new JSONObject(text) 与 getJSONObject、getString 读取导入文件，规格把它写成“JSON.parse 加显式 class、纯语言构造”，失败条目只列非法 JSON、缺键与空集合。也包括源端 toRecipe、fromJson 一类函数用 getString/getInt/getJSONArray 读备份或许可数据，数据中有 "description": null 一类值；目标准备用 as string 直取、把 null 或缺键的数组读成空数组，或写成“非字符串即抛”的取值函数。

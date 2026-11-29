@@ -26,6 +26,10 @@ ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定�
 - [heightIn(max) 紧接 verticalScroll 的卡片拆成多节点时，把高度上限挂在 Scroll 上](lesson-420023d472f48bed8ef9.lesson.md)
   - 时机：界面实现阶段，把 heightIn(max) 紧接 verticalScroll 的卡片拆成“外层容器 + Scroll + 内容”结构时
   - 情境：源 Modifier 链里 heightIn(max = H) 紧接 verticalScroll，同一节点还带圆角、背景；目标需要拆成外层卡片包 Scroll 的多节点结构；迁移陷阱表有“滚动容器须显式给交叉轴尺寸”一类条目。
+- [工具栏、FAB 等叠层压在满高滚动列表底部时，给列表末尾留出叠层高度与底部避让，或把叠层移出列表区域，保证末项可点](lesson-bea925c58a4981620edd.lesson.md)
+  - 时机：界面实现阶段，决定悬浮工具栏（药丸导航、FAB、底部操作条）与满高滚动列表的层叠关系和列表末尾留白时
+  - 情境：目标用 Stack 把工具栏作为列表的同级叠层压在底部（源端 Modifier.align(Alignment.BottomCenter) 一类叠放，或规格要求底部悬浮），列表占满高度且没有对应的底部 contentPadding 或末尾偏移；源端运行时末项可以完整显示和点按。
+  - 例外：源端运行时末项本就停在叠层下、操作同样被挡时，照源端（以源端运行截图或实际操作为准）
 - [横向滚动容器给交叉轴写数值高度，按内容算出，不写 'auto' 也不留空](lesson-2d7c6de68f604ae77caf.lesson.md)
   - 时机：界面实现阶段，把 Compose 可滚动 Tab 行、LazyRow、horizontalScroll 等按内容定高的横向滚动行翻译成 ArkUI 滚动容器时
   - 情境：源端横向滚动行的高度由子项固有高度决定；目标用 Scroll(ScrollDirection.Horizontal) 或横向 List/Grid 实现，所在父容器在纵向上还有剩余空间。

@@ -6,6 +6,10 @@ Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符
 
 ## 本级经验
 
+- [Room 外键与级联落到 RdbStore 时用随库保存的触发器实现：PRAGMA foreign_keys 只对执行它的连接生效，不作打开库或事务的硬校验](lesson-4a111f31ed80f2250c08.lesson.md)
+  - 时机：数据层实现阶段，把 Room 的 ForeignKey/CASCADE（或 SQLiteOpenHelper 每次打开时开启的外键约束）落到 relationalStore RdbStore 的打开、建表与事务封装时
+  - 情境：源端实体声明 ForeignKey(onDelete/onUpdate = CASCADE)，写入用 OnConflictStrategy.REPLACE 并依赖父行被替换时级联删除子行；目标用 getRdbStore、executeSql、querySql 与 createTransaction 实现打开库、查询和整批导入事务，准备用 PRAGMA foreign_keys=ON 开启外键并读回校验。
+  - 例外：源端没有外键约束、关系完整性由应用代码维护时，不另加触发器
 - [Room 数据库落成 relationalStore 时保留库名、schema 版本与显式升级路径；基线建表与版本重放方式一致，迁移代码里的 xxx_new 是临时表](lesson-a6f300f9295ba538f23b.lesson.md)
   - 时机：数据层实现阶段，把 Room 数据库落成 relationalStore，确定库名、schema 版本、建表语句与升级路径时；以及评审或修复分诊缺表、重复列问题时
   - 情境：源端 Room @Database 声明 version，配 addMigrations/AutoMigration 与 fallbackToDestructiveMigration，迁移代码可能 ALTER TABLE ADD COLUMN、CREATE TABLE 或用 xxx_new 临时表重建后 RENAME；实体类只给出最终版本的表结构；规格要求显式版本化迁移、保留源 schema 历史与字段可空性。
@@ -35,4 +39,4 @@ Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符
 - [用 relationalStore 重写 SQLiteOpenHelper 子类时补齐基类打开契约：按版本号分派建表、升级与降级报错，打开失败后下次取库重试](lesson-65358a02b1bf9ef652d3.lesson.md)
   - 时机：数据层实现阶段，用 relationalStore 重写 SQLiteOpenHelper 子类的打开、建表与版本处理时；规格写“升级路径不迁移”“onCreate 即唯一入口”一类决策时
   - 情境：源 helper 以 super(context, name, factory, VERSION) 构造并覆写 onCreate/onUpgrade，DAO 每次经 getWritableDatabase/getReadableDatabase 取库；目标用 getRdbStore 单例、store.version 与缓存的初始化 Promise 实现。
-  - 例外：源 helper 还覆写了 onConfigure 或 onOpen（如开启外键约束、WAL、执行 PRAGMA）时，基类在每次打开时都会调用它们（onConfigure 在版本比较之前、onOpen 在版本处理之后）；按这条补分派骨架时把这些每次打开都要做的设置一并保留，不只留建表和升级。源端构造时另传了 minimumSupportedVersion 的，库内版本大于 0 且低于它时基类先删库再按版本 0 重新建表，这一支也照源端保留。
+  - 例外：源 helper 还覆写了 onConfigure 或 onOpen（如开启外键约束、WAL、执行 PRAGMA）时，基类在每次打开时都会调用它们（onConfigure 在版本比较之前、onOpen 在版本处理之后）；按这条补分派骨架时把这些每次打开都要做的设置一并保留，不只留建表和升级。其中外键约束在 SQLite 里逐连接生效：安卓 setForeignKeyConstraintsEnabled 由连接池应用到每条连接，onConfigure、onOpen 里 execSQL 的 PRAGMA foreign_keys 落在执行写语句和读写事务的主连接上；RdbStore 没有库级的外键开关，查询与事务走其他连接，打开时用 executeSql 执行一次 PRAGMA 覆盖不到它们，外键与级联改用随库保存的触发器保留（见本主题 Room 外键落到 RdbStore 的经验）。源端构造时另传了 minimumSupportedVersion 的，库内版本大于 0 且低于它时基类先删库再按版本 0 重新建表，这一支也照源端保留。

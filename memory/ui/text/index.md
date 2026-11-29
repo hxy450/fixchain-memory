@@ -12,7 +12,7 @@
   - 例外：数值相同的枚举写法与数值等价，已这样写的不必改：Thin 写 FontWeight.Lighter（100）、Normal 写 Normal 或 Regular（400）、Medium（500）、Bold（700）、Black 写 FontWeight.Bolder（900）。要改的只是换成了数值不同的成员。
 - [Compose 可折叠正文（onTextLayout 的 didOverflowHeight 决定展开钮、maxLines 折叠）迁 ArkUI：用文本测量比较限行与不限行高度判定溢出，overflow 按源默认 Clip，其余加工与交互逐项落实](lesson-c61ac79c7db81729a544.lesson.md)
   - 时机：界面实现阶段，把 Compose 可折叠文本卡转换为 ArkUI 组件，确定是否显示展开按钮、折叠态 overflow 与文本加工时；占位复核阶段决定字符数近似是否保留时
-  - 情境：源 Text 用 onTextLayout { didOverflowHeight / hasVisualOverflow } 决定是否显示展开钮，maxLines 在折叠与展开间切换且未设 overflow（Compose 默认 Clip），正文可能经 buildAnnotatedStringWithUrls 等加工，外层 toggleable/clickable 带按压反馈；ArkUI Text 没有同名排版回调，写者可能用字符数阈值近似。
+  - 情境：源 Text 用 onTextLayout { didOverflowHeight / hasVisualOverflow } 决定是否显示展开钮，maxLines 在折叠与展开间切换且未设 overflow（Compose 默认 Clip），正文可能经 buildAnnotatedStringWithUrls 等加工，外层 toggleable/clickable 带按压反馈；ArkUI Text 没有同名排版回调，写者可能用字符数阈值近似。 也包括源端另用 animateContentSize 给展开收起做尺寸动画，写者准备用测得的高度驱动 Text 的 .height()。
   - 例外：目标 Text 没写 textOverflow 时默认就是 Clip，与源端一致，不必为此补写；源端显式设了 overflow（如 Ellipsis）时按源端的值，不在第 3 步的范围内。；按压反馈跟随源端的可切换状态：外层 toggleable 只在文本溢出、可展开时有按压态，不溢出时不加。
 - [SpannableString.setSpan(start, end) 拆成 ArkUI Span 时按 end 为开区间逐字核对着色范围](lesson-eb59a95e5eb219c238b0.lesson.md)
   - 时机：界面实现阶段，把源端 setSpan 着色、加粗的文字拆成 ArkUI Text + Span 时

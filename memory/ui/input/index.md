@@ -59,6 +59,10 @@
   - 时机：界面还原修复阶段，为输入框光标这类源端未显式定制、取决于页面主题或系统渲染的外观选取安卓基准，并写入 caretStyle 时
   - 情境：源 EditText 没有 textCursorDrawable，外观取决于所在 Activity 的主题和系统渲染；同一应用其他页面已有不同的光标配置；需要真机像素取证；目标为 TextInput 的 caretStyle({ width, color })。
   - 例外：源端显式设置了 textCursorDrawable，此时打开该 drawable 取宽度与颜色；一时无法真机取证时，可先按页面主题静态解析作为待核基准并注明：所在 Activity 主题属 Theme.Material 系且没有另设时，默认光标是 text_cursor_material（2dp 宽，颜色取 colorControlActivated，未设时取 colorAccent）；AppCompat、MaterialComponents 主题由依赖库覆盖，仍以取证为准
+- [源端软键盘动作后仍保留焦点与键盘时，TextInput 的 onSubmit 里调用 keepEditableState()：空 onSubmit 默认会失焦收键盘](lesson-cff1e3b7125999388232.lesson.md)
+  - 时机：界面实现阶段，把源端输入框的软键盘动作回调（Compose SearchBar 的 onSearch、TextField 的 KeyboardActions 等）转换为 ArkUI TextInput 的 enterKeyType 与 onSubmit 时
+  - 情境：源端动作回调为空或只做本地处理（如 onSearch = {}），按搜索、完成等动作键后输入框仍有光标、软键盘不收起；规格或决策要求保留这一空提交行为；目标 TextInput 设了 enterKeyType。
+  - 例外：源端在回调里主动清焦点或收键盘（如 focusManager.clearFocus()、keyboardController?.hide()）时，保留 onSubmit 默认的失焦与收键盘，不调 keepEditableState()
 - [自定义 View 上的 android:* 属性只有被该类读取才生效：控件初值取运行时生效值](lesson-a6edef3bb44e01a82b72.lesson.md)
   - 时机：界面实现阶段，把源布局中自定义控件的 XML 属性转换为目标组件初始状态时；联调修复判断是否为复刻缺陷时
   - 情境：源布局在继承 View 的自定义控件（非 CheckBox/CompoundButton）上声明 android:checked 等框架属性，该类构造只读取自己的 styleable 属性；目标用状态变量表示勾选或开关的首显状态。

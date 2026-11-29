@@ -1,6 +1,6 @@
 # 规格把实现路径写成“由后续决策轮裁决”时，后续决策轮逐条出题或关闭；自检按内容对应通道，不按编号凑对
 
-ID：`lesson-35b9cdfd5d22ce53465e` · 版本：1
+ID：`lesson-35b9cdfd5d22ce53465e` · 版本：2
 
 [本主题](index.md)
 
@@ -21,9 +21,11 @@ ID：`lesson-35b9cdfd5d22ce53465e` · 版本：1
 1. 决策闸门把各卡中“由第 N 轮裁决、形态未定”的条目逐条列出，出题或明确关闭；自检按卡片内容与通道对应登记行，不按编号凑对。
 2. 实现阶段遇到“待裁决”条目，先查决策账本有无结论；没有结论而能力可由平台或已知依赖提供时，按可用路径实现并回报，不登记基于未核实前提的占位。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-0fef61d9f1aa5cc24534](../../../store/cases/case-0fef61d9f1aa5cc24534/f16a6c7b806ec9d6745719340b36b0aafc5dde68a90c7f7ff46e53ee43c3a2d4.json) · 结论：diagnosis, recommendation:2
   卡片版本：`f16a6c7b806ec9d6745719340b36b0aafc5dde68a90c7f7ff46e53ee43c3a2d4`
+- [case-fd0a3b5dee9318923bf1](../../../store/cases/case-fd0a3b5dee9318923bf1/6efb20c0cf1aedbde936a9232ed2f72c04780cdab071a38465fc86497800b4ee.json) · 结论：recommendation:3
+  卡片版本：`6efb20c0cf1aedbde936a9232ed2f72c04780cdab071a38465fc86497800b4ee`

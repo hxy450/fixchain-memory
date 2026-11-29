@@ -1,0 +1,121 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-91c2be7c60d169196ce9",
+  "created_at": "2026-11-29T19:05:42.562069+00:00",
+  "migration_key": "jetcaster-01a1dd92-122b-7c32-87e2-6ebe03305605",
+  "title": "自写解析器替代ROME时，把SyndEntry.uri当成RSS guid，缺GUID有链接的单集使整份订阅映射失败",
+  "when": "数据层实现阶段，用目标平台XML解析器替代源端订阅解析库、确定单集标识字段的取值规则时",
+  "description": "源端经ROME等解析库得到SyndEntry.uri这类派生属性并直接作为主键（Episode.uri），目标端没有该库、需按XmlPullParser等原生token自写RSS/Atom映射；规格要求目标解析器输出与源库同一语义域，任一单集转换失败会使整个订阅返回Error。",
+  "summary": "生成期F002切片worker（exec_slice02_feeds_r1）写RssDocument前实际读到：\n源码PodcastFetcher.kt的SyndEntry.toEpisode为`uri = uri`，即Episode.uri取ROME SyndEntry的uri属性，\n并非直接取某个XML元素（rollout-…01a1de0c….jsonl:L54/L57）；F002规格写明“SyndEntry.uri成为Episode.uri”、\n“Rome负责语法/协议适配，目标解析器应输出下表同一语义域”，映射表为episode.uri ← entry.uri，\n并要求任一entry转换失败使整个feed Error（同转录L30/L33）。规格没有把uri写成GUID，\n而是把“复现ROME派生规则”交给了替代解析器；这一要求已经给出，方向正确。\n该worker为核对鸿蒙XmlPullParser行为专门从GitHub抓取了OpenHarmony js_xml.cpp源码（L85–L102），\n却没有查ROME对RSS单集uri的派生规则；生成转录中没有任何对ROME转换器的查询。\nL120的Add File随即写出`// RSS GUID / RDF about and Atom ID are their protocol identity fields.`\n与`this.text(entry.child('guid'))`，经required(identity,'entry.uri')后缺GUID即抛错；\nL170的自测还专门断言“删去guid后toPodcastResponse抛错”，把这一假设固化为预期，\nL228写入的source-notes也照此记作“RSS GUID/RDF about/Atom ID identities”。\nROME 2.1.0的ConverterForRSS094在guid为空时用item.link调用setUri（补验转录\nrollout-…01a2276d….jsonl:L334的javap回执）。因此偏差在“以协议字段假设代替源库派生规则”的实现环节，\n不在规格；该片段到execute-end（56e3ce49 RssDocument.ets:142–145）未变，\n返修fix 03（accbcc4）只把同一表达式的RDF分支改为attributeInNamespace，GUID-only未动，不是返修回归。\n用户后果：订阅中只要有一条“有link无GUID”的单集，整份订阅映射失败，连有GUID的单集也写不进库。\n补验fix 08（47d9931）改为`this.text(entry.child('guid')) ?? this.text(entry.child('link', ''))`，\n注释改为ROME缺GUID时用link，并限定只取无命名空间link，避免atom:link被误当核心命名空间元素\n（rollout-…01a2276d….jsonl:L338、L1195、L1409）。\n",
+  "recommendations": [
+    "用原生解析器替代源端三方解析库时，先列出源码实际读取的库派生属性（如SyndEntry.uri、publishedDate、enclosures），逐项查库的转换器源码或反编译结果，写明取值来源、优先级与缺失回退（ROME对RSS为guid，缺失时用link；RDF为rdf:about；Atom为id），再实现；不要以“协议的标识字段”自行推定。",
+    "派生字段是主键或必需字段、且单项失败会使整份订阅Error时，用含“有link无GUID”“有GUID无link”“混合”三类单集的夹具，对照源库实际输出写测试预期；不要把自己的取值假设写成“缺字段必须抛错”的断言。",
+    "规格提取阶段若映射表只写到库属性名（entry.uri），在规格中注明该属性由库派生、需在替代实现中复现其回退规则，或标为待核项交给实现者。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/jetcaster/harmony/entry/src/main/ets/services/rss/RssDocument.ets",
+        "since": "2026-11-15T08:25:26.576Z",
+        "at": "2026-11-29T14:00:36.873Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/jetcaster/android/Jetcaster/core/data/src/main/java/com/example/jetcaster/core/data/network/PodcastFetcher.kt",
+          "at": "2026-11-15T07:12:26.700Z",
+          "reason": "正常输入：worker用Get-Content读取，回执给出SyndEntry.toEpisode的`uri = uri`、SyndFeedInput解析以及PodcastModuleDtd扩展读取；表明Episode.uri是ROME SyndEntry的派生属性，需要按ROME的转换规则复现（rollout-…01a1de0c….jsonl:L54命令、L57回执）。"
+        },
+        {
+          "key": "C:/m/jetcaster/harmony/spec/baseline/features/F002-feeds-data.md",
+          "at": "2026-11-15T07:12:01.902Z",
+          "reason": "正常输入：回执包含“SyndEntry.uri成为Episode.uri…DB以URI做identity”、“Rome负责语法/协议适配，目标解析器应输出下表同一语义域”、映射表episode.uri ← entry.uri，以及任一entry转换失败使整个feed Error；规格未把uri写成GUID，已足以要求实现者复现ROME的uri派生规则（rollout-…01a1de0c….jsonl:L30命令、L33回执）。"
+        },
+        {
+          "key": "rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+          "at": "2026-11-15T07:16:48.328Z",
+          "reason": "偏差输出：读到上述源码与规格后，只为XmlPullParser抓取了OpenHarmony源码（L85–L102），未查ROME转换器；L120 Add File写出“RSS GUID / RDF about and Atom ID are their protocol identity fields”与RSS分支this.text(entry.child('guid'))，经required(identity,'entry.uri')使缺GUID的单集抛错，从而整份订阅Error；L170自测断言删去guid即抛错。把ROME的guid→link回退规则替换成了自定的GUID-only规则（同转录L120–L123、L170–L172）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "worker用exec调用PowerShell Get-Content读取PodcastFetcher.kt（L54），回执返回SyndEntry.toEpisode的uri = uri与ROME SyndFeedInput解析（L57）；这是写RssDocument前对源码映射的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 54
+            },
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 57
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "worker用exec调用PowerShell Get-Content读取F002-feeds-data.md（L30），回执返回SyndEntry.uri成为Episode.uri、Rome负责协议适配且目标解析器须输出同一语义域、映射表episode.uri ← entry.uri（L33）；这是写RssDocument前对规格的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 30
+            },
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 33
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "root派给exec_slice02_feeds_r1的NEW_TASK正文与worker的reasoning均为加密内容（rollout-…01a1de0c….jsonl:L13、L119），无法确认派工是否另外提到单集标识规则；已核偏差以worker实际读到的规格和源码为准。"
+  ],
+  "unresolved_targets": [],
+  "job": "issue-91c2be7c60d169196ce9",
+  "metadata": {
+    "migration": {
+      "id": "jetcaster-01a1dd92-122b-7c32-87e2-6ebe03305605",
+      "project": "Jetcaster"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-2f769ce498620bdf2226",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "9348f881-75cd-4e50-ad8e-6fda60515a36"
+      ]
+    }
+  },
+  "revision": "3091a9353f5847735d113c585ad07af141e52462f621f5a450d061c4f0f1fadf"
+}
