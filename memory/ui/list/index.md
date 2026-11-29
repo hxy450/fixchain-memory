@@ -21,10 +21,13 @@
   - 时机：数据接线阶段，把 SmartRefreshLayout 的 onRefresh/onLoadMore 实现为 Refresh.onRefreshing 与 List/Grid.onReachEnd 分页处理时；规格提取阶段写分页竞态约束时
   - 情境：源页面由 SmartRefreshLayout 驱动分页（setOnLoadMoreListener、观察者里 finishRefresh/finishLoadMore），页面本身没有 isLoading 变量；ViewModel 的页码在响应成功后才自增；目标用 Refresh + onReachEnd 并以 concat 追加。
   - 例外：门闩里读的 isRefreshing 应当就是以 $$ 双向绑定给 Refresh 的 refreshing 的那个状态变量：下拉手势触发时由组件把它置 true，不必在 onRefreshing 里重复置位；没有用 $$ 传入时组件的刷新状态不会写回这个变量，门闩读不到下拉刷新。
-- [WaterFlow 多列时每个 FlowItem 先写 width('100%') 再加 padding：否则子卡片按瀑布流整宽测量、被列边界裁切](lesson-4432dd39edfb265b22cc.lesson.md)
+- [WaterFlow 多列时每个 FlowItem 先写 width('100%') 再加 padding：否则子卡片按瀑布流整宽测量，被列边界裁切或盖住相邻列](lesson-4432dd39edfb265b22cc.lesson.md)
   - 时机：界面实现阶段，把多列瀑布流（自适应列数或按窗口断点切列）转换为 WaterFlow/FlowItem，确定每个 FlowItem 及其子内容的宽度约束时
-  - 情境：源端用 LazyVerticalStaggeredGrid（Adaptive/Fixed 列）、StaggeredGridLayoutManager 等多列瀑布流；目标 WaterFlow 的 columnsTemplate 在宽窗下为两列及以上，FlowItem 内是根节点 width('100%') 的卡片或整块内容（头部引导块、尾部占位），FlowItem 上只加了 padding/margin 表达项间距。单列窗口下两者等宽，看不出问题。
+  - 情境：源端用 LazyVerticalStaggeredGrid（Adaptive/Fixed 列）、StaggeredGridLayoutManager 等多列瀑布流；目标 WaterFlow 的 columnsTemplate 在宽窗下为两列及以上（或用 sections 分段、某段 crossCount 为 2 及以上：设了 sections 时 columnsTemplate 被忽略），FlowItem 内是根节点 width('100%') 的卡片或整块内容（头部引导块、尾部占位），FlowItem 上没有设宽度（只加了 padding/margin 表达项间距，或什么都没加）。单列窗口下两者等宽，看不出问题。
   - 例外：项间距原本写成 FlowItem 的 margin 时，补 width('100%') 的同时把它改成 FlowItem 的 padding，或改用 WaterFlow 的 columnsGap、rowsGap；不要让 width('100%') 和 margin 同时留在 FlowItem 上：外边距在计算位置时算作组件大小的一部分，会把项撑出列宽。
+- [clipToPadding=false 不译成 .clip(false)：滚动容器保持边界裁切，内容要进内边距区时用 clipContent](lesson-9af6de745f4263d7e4f7.lesson.md)
+  - 时机：界面实现阶段，为列表、瀑布流等滚动容器映射源布局的 clipToPadding、clipChildren，并把子页面嵌入宿主页内容区时
+  - 情境：源 RecyclerView 设 clipToPadding=false 并带内边距，约束在搜索框、筛选栏或宿主工具栏之下；目标 List/WaterFlow 上方有同级的输入框、筛选按钮或顶栏，子页面嵌在宿主页的内容区里；映射参考里可能只有 clipToOutline 一行。
 - [stickyHeader 用 ListItemGroup 头部加 List.sticky(StickyStyle.Header)，吸顶内容不移出 List](lesson-2674172eb470a443213d.lesson.md)
   - 时机：界面实现与规格映射阶段，把 Compose LazyColumn 的 stickyHeader（含按开关在吸顶与普通项之间切换）落成 ArkUI 列表结构，或对吸顶写法没把握、准备改用别的结构时
   - 情境：源端 LazyColumn 内用 stickyHeader 放吸顶内容，其余项随列表滚动，可能由 pinned 一类开关在 stickyHeader 与 item 之间切换；规格映射为 List + ListItemGroup(StickyStyle.Header)，或并列给出“Stack + offset”一类备选；转换批次禁止编译，写者记不清吸顶 API。
@@ -88,6 +91,10 @@
 - [迁移列表时连同条目点击回调与数据源的本地变换（shuffled、filter、sort）一起实现，不只迁渲染](lesson-46307bc26d725b4634ca.lesson.md)
   - 时机：页面 UI 转换阶段，迁移 RecyclerView/Adapter 列表的条目点击与数据源初始化时
   - 情境：源 Fragment 经 adapter 的点击回调或 addOnItemTouchListener 把条目内容回填到输入框等；列表数据来自 ViewModel 对本地静态种子做 shuffled() 等纯本地变换；目标的对应 ViewModel 尚未建立。
+- [连续拖拽向 ViewModel 转发移动命令时传行的稳定 ID，由模型按当前列表重新定位，不传页面快照下标](lesson-dabd849c63f55c9c3081.lesson.md)
+  - 时机：列表编辑实现阶段，设计拖拽排序等连续手势从页面向 ViewModel 转发移动命令的协议时
+  - 情境：源端 ItemTouchHelper.onMove 每次从被拖行与目标行的当前 adapter 位置取 from/to，ListManager.move 同步替换列表并返回新位置；目标页面持有 ViewModel 异步发布的列表快照，拖动中每个触摸移动都发一条命令，模型收到即改动实时列表；列表含父子分组等会随移动连带变位的结构。
+  - 例外：页面与模型共用同一份同步更新的列表、上一条命令处理完才进入下一次触摸移动时，下标仍对应当前状态
 - [配置驱动的编辑项列表按源工厂表逐项分派：每个 type 接专属页面、按配置顺序在同一列表内渲染，未匹配类型空渲染；不压成通用控件、不移到列表外，也不用过滤条件静默去掉某类](lesson-71f8a80418dbc2c442ce.lesson.md)
   - 时机：界面实现与对齐阶段，为按配置（如 editorConfig）生成的编辑区确定每项的承载组件、顺序与间距，或增删列表的过滤条件时
   - 情境：源端编辑 Fragment 遍历配置，经工厂把每一项（含外观类 bg/textColor/border 与 photo、text 等）各自创建为对应 Fragment，按顺序加入同一个无间距容器，未匹配类型落到空 Fragment；目标工程已有大量逐类型专页，另有页内文本编辑器、通用控件骨架或子模块选择等替代入口。

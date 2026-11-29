@@ -31,7 +31,7 @@
 
 - 对齐既有页面后，用契约关键值（目标页名、数值、状态参数）检索本次改动处，确认没有只停留在样式层。
 
-来源支持：60 张卡 · 已知 18 次迁移（部分未记录） · 已知 17 个应用（部分未记录）
+来源支持：63 张卡 · 已知 19 次迁移（部分未记录） · 已知 18 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的平台资源；android-36.1 的源码；com.google.android.material:material 1.12.0；androidx.appcompat:appcompat 1.7.1。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境 / 做法第 1 步〕CustomDialogController 只有作为 @CustomDialog 和 @Component struct 的成员变量、并在 @Component struct 内部定义时赋值才有效；CustomDialogControllerOptions.builder 声明为 any，编译期不约束传入的弹窗组件类型

@@ -1,0 +1,142 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-780043bcbec1b08d4cf5",
+  "created_at": "2026-11-29T06:51:17.282382+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "把 HUKS isKeyItemExist 的“密钥不存在”当成返回 false，首次启动受保护首选项初始化抛错",
+  "when": "系统能力实现阶段，用 HUKS 存在性检查实现“已有密钥则复用、没有则生成”并核对 SDK 声明时",
+  "description": "源端 getOrCreateSecretKey 先取已有密钥、取不到（KeyStore.getKey 返回 null）再生成；目标改为 HUKS 别名存在性检查加 generateKeyItem，首次安装时别名必然尚无密钥，存在性检查结果直接决定启动初始化能否完成。",
+  "summary": "写前实际收到：slice-07 派工书要求 NativeUserAuthentication+HUKS/crypto/RDB 按真实 SDK23 声明核证、错误抛 cause；\nF007 规格 AC22 要求 EncryptionUtils.getOrCreateSecretKey 映射为“密钥重用或真实生成”，映射表要求系统密钥保护存储的具体参数执行前定点核验。\n规格本身没有写 HUKS 存在性 API 的返回方式，而是把这一点交给实现者按 SDK 核证，规格层无误。\n当前安装的 @ohos.security.huks.d.ts 对 isKeyItemExist 的回调与 Promise 重载都声明 @throws 12000011 queried entity does not exist，\n回调版注释写明 If the key does not exist, error is the error code；声明“不存在返回 false”的是另一个 API hasKeyItem（API 11 起）。\n偏差出在 F007 实现者 exec_slice07_r1 的 SDK 核证这一环：它用 rg -n -A 15 'function (generateKeyItem|isKeyItemExist|...)' 查声明，\n而 d.ts 的 JSDoc 写在声明之前，after-context 只带出 Promise 重载注释的前半（到 12000005 截止）以及紧随 Promise 声明之后\nhasKeyItem 回调注释里的“If the key exists, data is true. Otherwise, data is false.”，12000011 与“不存在即报错”都不在回执中\n（rollout-…01a1e137….jsonl:L96、L99）。随后 apply_patch 写出 if (!await huks.isKeyItemExist(this.alias, options)) { generateKeyItem }，\n把“不存在”当成 resolve(false)（同转录 L150、L152）。22:17 同一 agent 给 options 补 HUKS_AUTH_STORAGE_LEVEL_CE 时未改这条判断（L420、L421）；\n其后写的 source-sdk-facts.json 只登记 generateKeyItem/initSession/finishSession 等行号，没有登记 isKeyItemExist（L976）；\n本地 logic-check 中 huks 为空 mock，不覆盖首启路径（L558）。该判断原样保留到 execute-end（SecretPreferences.ets:36）。\n后果：首次从图标启动时别名尚无密钥，isKeyItemExist 以 12000011 拒绝（设备 hilog 为 HksKeyExist result = -13，即 HUKS_ERROR_NOT_EXIST），\ninitialise 抛出，受保护首选项初始化中断，应用停在 Something went wrong 重试页。\n返修 fix(02) deade8b 把调用包进 try/catch：错误码为 huks.HuksExceptionErrCode.HUKS_ERR_CODE_ITEM_NOT_EXIST 时视为不存在、转入既有 generateKeyItem 分支，\n其余错误继续抛出，并新增 BusinessError 导入（repair rollout L343、L352、L364、L368、L532）。\n",
+  "recommendations": [
+    "核对存在性检查类 API（HUKS 密钥、文件、数据库条目等）时，从声明行向上读完整 JSDoc（rg -B 足够行数或按行号区间读取），确认“不存在”是 resolve(false) 还是以错误码 reject；d.ts 注释在声明之前，rg -A 窗口读到的是下一个重载或下一个函数的说明，不能当作本函数的语义。",
+    "HUKS 首启生成包装密钥时：isKeyItemExist 对不存在的别名抛 12000011（huks.HuksExceptionErrCode.HUKS_ERR_CODE_ITEM_NOT_EXIST），要捕获该错误码转入 generateKeyItem，其他错误码照常抛；也可改用声明为不存在返回 false 的 hasKeyItem（API 11 起）。",
+    "把源端“取不到就生成”（KeyStore.getKey 返回 null）翻译到目标 API 时，在 SDK 事实记录里同时写下存在性检查 API 的“不存在”语义，并让首次安装、别名尚无密钥的启动路径进入单测或真机检查，不能只登记生成与加解密调用。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/preferences/SecretPreferences.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/spec/execution/units/slice-07-f007/slice-worker-task.md",
+          "at": "2026-11-15T21:57:34.312Z",
+          "reason": "正常输入：写者 Get-Content 读取 slice-07 派工书，其中写明 SecretPreferences.ets 归本 slice，要求 NativeUserAuthentication+HUKS/crypto/RDB 按真实 SDK23 声明核证、错误抛 cause；这足以要求写者按 SDK 声明确定 HUKS 调用的成功与失败语义（rollout-2026-11-15T16-57-26-01a1e137….jsonl:L16、L19）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/baseline/features/F007-preferences-security.md",
+          "at": "2026-11-15T21:57:47.431Z",
+          "reason": "正常输入：F007 规格映射表把 EncryptedSharedPreferences/AndroidKeyStore AES 映射为系统密钥保护存储，要求具体参数执行前定点核验；AC22 要求 getOrCreateSecretKey 对应“密钥重用或真实生成”。规格没有替 SDK 下结论，存在性检查的返回方式留给实现者按声明核证（同转录 L28、L31）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.security.huks.d.ts",
+          "at": "2026-11-15T21:58:52.236Z",
+          "reason": "SDK 文件本身正确：isKeyItemExist 两个重载均声明 @throws 12000011 queried entity does not exist，回调版注释写明不存在时 error 为错误码；返回 false 的是之后声明的 hasKeyItem。写者的 rg -n -A 15 按声明行取后文，回执只含 Promise 重载注释到 12000005 为止，以及 Promise 声明之后 hasKeyItem 回调注释的“Otherwise, data is false”，不含 12000011（同转录 L96、L99）。回执缺失来自写者自己的查询窗口，不是 SDK 或规格出错。"
+        },
+        {
+          "key": "01a1e137-1644-7c32-867b-be5c7c307236",
+          "at": "2026-11-15T22:01:36.747Z",
+          "reason": "F007 实现者 exec_slice07_r1（Euler）。派工书要求按真实 SDK23 声明核证，但它的核证没有读到 isKeyItemExist 前置 JSDoc 里的 12000011；apply_patch 新建 SecretPreferences.ets 时写出 if (!await huks.isKeyItemExist(this.alias, options)) { generateKeyItem }，把“不存在”当成返回 false，没有处理 HUKS_ERR_CODE_ITEM_NOT_EXIST，导致首次安装时初始化抛错（同转录 L150、L152）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "写者在首个 apply_patch 之前用 Get-Content -LiteralPath 读取 slice-07 派工书全文，回执包含 SecretPreferences.ets 归属和“HUKS/crypto/RDB 真实SDK23声明核证、错误抛cause”的要求；这支持写者写前已收到按 SDK 声明核证 HUKS 语义的要求。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 16
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "写者在首个 apply_patch 之前用 Get-Content 读取 F007 规格，回执包含 EncryptedSharedPreferences/AndroidKeyStore AES 映射行“具体算法参数执行前定点核验”和 AC22“密钥重用或真实生成”；这支持写者写前已拿到复用或生成密钥的契约。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 28
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 31
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "写者在首个 apply_patch 之前对 @ohos.security.huks.d.ts 运行 rg -n -A 15 'function (generateKeyItem|isKeyItemExist|...)'，回执给出 1378/1424 两个 isKeyItemExist 声明及其后文：Promise 重载注释只到 12000005，Promise 声明之后是 hasKeyItem 回调注释“Otherwise, data is false”，不含 12000011；这支持写者写前实际收到的 SDK 内容及其缺口。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 96
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 99
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "写者推理内容已加密，无法确认它是把回执中 hasKeyItem 的“Otherwise, data is false”误读成 isKeyItemExist 的说明，还是没看回执、凭通用经验假设返回 false；两种情况下，已核偏差都在写者自己的 SDK 核证与实现这一环。"
+  ],
+  "unresolved_targets": [],
+  "job": "issue-780043bcbec1b08d4cf5",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "1b4a66fc97ef7839e1aafd031ce06da91cc400b9df6bfa51983112b64ca9dde0"
+}

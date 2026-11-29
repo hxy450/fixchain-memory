@@ -1,6 +1,6 @@
 # 迁移源端异步结果回调时，按成功、失败分支（含失败类型）列出全部副作用（跳转与关页、提示、引导弹窗、标记写入），计划与代码逐项对上
 
-ID：`lesson-ac7a2e17b8d88c3cee7b` · 版本：7
+ID：`lesson-ac7a2e17b8d88c3cee7b` · 版本：8
 
 [本主题](index.md)
 
@@ -28,7 +28,7 @@ ID：`lesson-ac7a2e17b8d88c3cee7b` · 版本：7
 8. 源端登录拦截在成功分支续做原操作、而目标登录守卫没有成功回调时，在拦截处暂存待执行动作（类型与参数），在页面重新可见（如 NavDestination.onShown）或登录态广播时一次性消费：已登录则刷新权限后执行，仍未登录则丢弃；先检索并复用工程已有的登录回流实现。注释写“对齐源端”前核对是否覆盖回调全部分支，有意简化时向用户说明省略了哪一步。
 9. 资源收尾（close、cancel）也列入分支动作清单并按源顺序落地；规格验收只写用户可见结果时，仍按锚点源码在成功分支补齐（如先关闭读写器再提示、结束页面）。
 
-来源支持：9 张卡 · 7 次迁移 · 7 个应用
+来源支持：11 张卡 · 8 次迁移 · 8 个应用
 
 ## 来源（按需复核）
 
@@ -46,6 +46,10 @@ ID：`lesson-ac7a2e17b8d88c3cee7b` · 版本：7
   卡片版本：`ce0d6a5b9a6bd056dfb7f7eb5cdd44f2e82bf50b645f7c36eb4ac30f0f0ec6d8`
 - [case-9618601c4a21f2f18560](../../../store/cases/case-9618601c4a21f2f18560/870a2d98075a73dc88a2cfd3ac2fb801bc3d216cf1120c6f9583496d9f1c6941.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`870a2d98075a73dc88a2cfd3ac2fb801bc3d216cf1120c6f9583496d9f1c6941`
+- [case-c7c9ed42066218bd969e](../../../store/cases/case-c7c9ed42066218bd969e/b66e4926f105da2a5bac374a24e8e19cfd748bf64f16488232629541f3f4ac17.json) · 结论：recommendation:6
+  卡片版本：`b66e4926f105da2a5bac374a24e8e19cfd748bf64f16488232629541f3f4ac17`
+- [case-c985ad49a918727f294d](../../../store/cases/case-c985ad49a918727f294d/a818ab935876f8b2f126d3895fe934c3225d7110492b2dc703e13ab3399b4ec7.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`a818ab935876f8b2f126d3895fe934c3225d7110492b2dc703e13ab3399b4ec7`
 - [case-dac1fda1c66cbfa8bc78](../../../store/cases/case-dac1fda1c66cbfa8bc78/ab39f6b4fbefd2e63757c8197e2298157f2bd77d5bb063c598f2afdc61bcab08.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`ab39f6b4fbefd2e63757c8197e2298157f2bd77d5bb063c598f2afdc61bcab08`
 - [case-ecc5fcef18e883a4724e](../../../store/cases/case-ecc5fcef18e883a4724e/fca1a266ae7b054548e448f790faccf4e71283581a8607219cf2406ae0c73772.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3

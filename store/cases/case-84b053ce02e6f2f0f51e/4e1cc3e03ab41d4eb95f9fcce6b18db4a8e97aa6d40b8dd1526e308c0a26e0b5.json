@@ -1,0 +1,228 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-84b053ce02e6f2f0f51e",
+  "created_at": "2026-11-29T07:17:05.309706+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "把安卓 SEND intent-filter 的 MIME 规则照搬成 EntryAbility skills，没有按 Share Kit 注册分享目标",
+  "when": "系统能力实现阶段，为安卓的“接收其他应用分享”入口确定鸿蒙侧的注册方式、module.json5 配置与接收端 Want 解析时",
+  "description": "源 AndroidManifest 用 ACTION_SEND/SEND_MULTIPLE + mimeType 的 intent-filter 让应用出现在系统分享选择器里，接收端按 data/EXTRA_TEXT/EXTRA_STREAM 取内容；目标应用需要出现在 HarmonyOS 系统分享面板中接收文本、链接或文件，并通过 systemShare.getSharedData 或转发的 Want 进入编辑器。",
+  "summary": "规格 F008 给出的入站契约是“系统入站 Want → EntryAbility.onCreate/onNewWant → EntryIntentService”，\n实现映射只写了 ACTION_SEND/MULTIPLE → @kit.ShareKit.systemShare、接收用 getSharedData(want)；\n同一份规格对快捷方式和 VIEW 都写出了 module 元数据或 action/type 规则，对“如何让本应用出现在系统分享面板”\n却没有任何注册契约。F008 slice worker 加载的 arkts-system-capabilities/references/share-panel.md\n只讲发起分享，其 module.json5 一节仅称“纯文本需声明 ohos.want.action.send”，同样不含目标应用的\nUTD skills 或 ShareExtensionAbility（type share）注册方式；systemShare.d.ts 也只给出 getSharedData。\n也就是说，分享目标注册这一项在规格、skill 与 SDK 事实里都缺失。\nslice worker 没有去查 Share Kit 目标应用接入，而是把安卓 intent-filter 的 MIME 语义直接搬过来：\n在 placeholder-registry 与 f008-as-built 中登记 P-S8-007，要求收尾者给 EntryAbility 安装\n“send/sendData/view/viewData receiving skills with text/*,image/*,application/*”。它自己用 modulecheck\n的 module.json 检索 sendData 没有命中，之后也没有再核实。偏差从这里开始。\n收尾者读到 P-S8-007 后照写：EntryAbility skills 为 sendData/send/sendMultiple，uris 只有\ntype text/*、image/*、application/*、audio/*，没有 utd，也没有分享扩展。这一配置一直保留到 execute-end\n（module.json5:37-38）。\n返修时，在设备上从浏览器和文件管理器打开系统分享面板，列表里都没有本应用。先给 EntryAbility 补\nscheme file + utd general.text/hyperlink，bundle 中已能看到这些声明，面板“全部分享方式”里仍然没有本应用。\n最终新增 ShareNoteAbility（ShareExtensionAbility，type share，skills 为 sendData，uris 是\nscheme file 加 utd general.text/plain-text/hyperlink 三项）。它用 systemShare.getSharedData 取出文本，\n或读取共享文件的内容，再以 sendData + ohos.extra.param.key.text/subject 转给 EntryAbility。\n之后面板会出现本应用，链接和文件文本都能保存，也能重开。\n同一处修复还改了接收端：生成期 EntryIntentService 只在 want.uri === undefined 时视为“无文件”。\n安卓原逻辑是 data 为空就回退到 EXTRA_TEXT；但不带 uri 的 Want 到达时 want.uri 是空串，会被当成文件去读，\n并提示 Can't load file。返修改为把空串视为 undefined。\n",
+  "recommendations": [
+    "规格或实现把安卓 SEND/SEND_MULTIPLE intent-filter 映射到鸿蒙时，单独写出“分享目标注册”契约：用哪个 Ability（ShareExtensionAbility type share 或 UIAbility）、skills 的 actions，以及 uris 里的 utd、scheme、maxFileSupported。不要把 intent-filter 的 mimeType 逐项抄成 skills 的 type。",
+    "这类注册依据要取自 Share Kit 目标应用接入文档或 SDK 的 modulecheck schema；自己检索没有命中（例如 sendData 在 module.json schema 里查不到）时，要把它当作待核实缺口登记，不能当作已确定的配置交给收尾者。",
+    "接收端解析 Want 时，把空串与 undefined 都当作“没有 URI”，再回退到文本参数或 getSharedData 记录，和源端 data 为空时回退 EXTRA_TEXT 的语义保持一致。",
+    "交付前在设备上从浏览器选中文字、从文件管理器选文本文件，分别打开系统分享面板，确认能看到本应用，且分享后内容预填并能保存。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/module.json5",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/spec/baseline/features/F008-platform-diagnostics.md",
+          "at": "2026-11-15T22:57:41.637Z",
+          "reason": "正常但不完整的输入：slice worker 以 Get-Content -Raw 完整读取 F008 规格（rollout-2026-11-15T17-57-12-01a1e16d…jsonl:L40-L44）。其中入站流程为 EntryAbility.onCreate/onNewWant→EntryIntentService，映射写 ACTION_SEND/MULTIPLE→systemShare、接收用 getSharedData(want)，但没有分享目标在 module.json5 中如何注册的契约；快捷方式和 VIEW 则都写出了具体配置规则。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/arkts-system-capabilities/references/share-panel.md",
+          "at": "2026-11-15T22:59:19.753Z",
+          "reason": "外部 skill 材料的边界：slice worker 读取 share-panel.md（同转录 L135-L138）。回执只讲发起方 SharedData/ShareController，module.json5 配置表写“纯文本需要配置，需声明 ohos.want.action.send”，没有目标应用的 UTD skills 或 ShareExtensionAbility 注册。这份 skill 没有给出本项所需的接收端注册要求。"
+        },
+        {
+          "key": "rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+          "at": "2026-11-15T23:33:29.597Z",
+          "reason": "偏差起点（F008 slice worker）：读到上述输入后，没有查 Share Kit 目标接入，而是按安卓 intent-filter 的 MIME 思路，在 placeholder-registry（L545，23:24:30）登记 P-S8-007“sendData/send/viewData text image file receive skills”，并在 f008-as-built（L687，23:33:29）写成“send/sendData/view/viewData receiving skills with text/*,image/*,application/*”交给收尾者。它在 L844-L847 检索 modulecheck module.json 中的 sendData，没有命中，也没有再核实。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/execution/units/slice-08-f008/f008-as-built.md",
+          "at": "2026-11-16T00:15:43.285Z",
+          "reason": "交接桥梁：收尾者 Get-Content -Raw 读取 f008-as-built，回执包含 P-S8-007 的 receiving skills with text/*,image/*,application/* 要求（rollout-2026-11-15T19-14-44-01a1e1b4…jsonl:L73-L77）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/placeholder-registry.md",
+          "at": "2026-11-16T00:26:57.352Z",
+          "reason": "交接桥梁：收尾者写 module.json5 前，用 rg 读取 registry 中 P-S8-007（required_owner=group2closer）的条目，回执给出 sendData/send/viewData receive skills（同转录 L307-L310）。"
+        },
+        {
+          "key": "rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+          "at": "2026-11-16T00:27:20.066Z",
+          "reason": "传递者（Group2 closer）：按 P-S8-007 用 apply_patch 给 EntryAbility 加入 sendData/send/sendMultiple，uris 只有 type text/*、image/*、application/*、audio/*，没有 utd，也没有分享扩展（同转录 L314-L316）。这份配置原样保留到 execute-end。本链只确认它照登记项传递了配置，不另外推定它有独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "slice worker 在 exec 中执行 Get-Content -Raw spec/baseline/features/F008-platform-diagnostics.md，回执含入站 EntryAbility.onCreate/onNewWant→EntryIntentService 与 ACTION_SEND→systemShare、接收 getSharedData(want) 映射行；支持它写前已收到该规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 40
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 44
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "slice worker 在 exec 中执行 Get-Content -Raw .agents/skills/arkts-system-capabilities/references/share-panel.md（cwd 为 C:/m/notallyx/harmony），回执含 module.json5 配置表“纯文本需要配置，需声明 ohos.want.action.send”；支持它写前已收到这份 skill 内容。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 135
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 138
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 6,
+          "force": true,
+          "reason": "收尾者在 exec 中执行 Get-Content -Raw spec/execution/units/slice-08-f008/f008-as-built.md，回执含 P-S8-007 receiving skills with text/*,image/*,application/* 要求；支持它写 module.json5 前已收到该交接。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 73
+            },
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 77
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "收尾者在 exec 中用 rg 检索 spec/placeholder-registry.md 的 P-S 条目，回执含 P-S8-007 的 sendData/send/viewData receive skills 与 required_owner=group2closer；支持它写 module.json5 前已收到该登记项。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 307
+            },
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 310
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/EntryIntentService.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "summary": "slice worker 读到的安卓 generateBaseNote 是 data?.let { 读文件 } ?: EXTRA_TEXT：没有 data URI 就回退到文本。\n它在 EntryIntentService.normalise 中写成 uri: want.uri、uriFileName 只在 want.uri === undefined 时跳过，\n没有考虑不带 uri 的 Want 在鸿蒙接收端 want.uri 为空串。返修时，分享扩展以 sendData + ohos.extra.param.key.text\n转入、不带 uri 的 Want，被当成文件读取，提示 Can't load file（repair L5659-L5664）。\n返修加了 want.uri === '' ? undefined（L5670），之后链接和文件文本都能正常预填（L5711）。\n",
+      "recommendations": [
+        "接收端解析 Want 时，把空串与 undefined 都当作“没有 URI”，再回退到文本参数或 getSharedData 记录，和源端 data 为空时回退 EXTRA_TEXT 的语义保持一致。"
+      ],
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/data/model/ModelExtensions.kt",
+          "at": "2026-11-15T23:00:10.208Z",
+          "reason": "正常输入：slice worker 用 rg -A 55 读取 Intent.generateBaseNote，回执给出 title 取 EXTRA_SUBJECT 或 data 文件名，text 为 data?.let{openInputStream…; 失败 cant_load_file} ?: EXTRA_TEXT。足以说明“没有 URI 时回退到文本、不读文件”（rollout-2026-11-15T17-57-12-01a1e16d…jsonl:L170-L173）。"
+        },
+        {
+          "key": "rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+          "at": "2026-11-15T23:15:50.296Z",
+          "reason": "偏差起点（F008 slice worker）：apply_patch 写入 const input: F001SharedInput = { uri: want.uri, uriFileName: want.uri === undefined ? undefined : …}，把安卓的 data 为空只对应成 undefined，没有处理鸿蒙 Want 不带 uri 时的空串，导致纯文本分享被当作文件读取。该片段保留到 execute-end（EntryIntentService.ets:177-178）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "slice worker 在 exec 中执行 rg -n -A 55 'fun Intent.generateBaseNote' 安卓源码目录，回执给出 ModelExtensions.kt:619 起的 data?.let{…} ?: EXTRA_TEXT 逻辑；支持它写 EntryIntentService 前已收到源端“无 URI 回退文本”的语义。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 170
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 173
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "UIAbility 配 utd skills 在本设备上为什么仍不显示（设备策略还是配置细节），材料没有交代；本卡只依据返修最终保留的分享扩展方案。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/notallyx/harmony/entry/src/main/ets/entryability/ShareNoteAbility.ets",
+      "reason": "这个文件是返修新建的（fix 18，8a8c585），生成期不存在，没有可以绑定的生成写入。它缺失的成因就是 module.json5 图里没有注册分享扩展的那条链，这里不另画图。"
+    }
+  ],
+  "job": "issue-84b053ce02e6f2f0f51e",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "4e1cc3e03ab41d4eb95f9fcce6b18db4a8e97aa6d40b8dd1526e308c0a26e0b5"
+}

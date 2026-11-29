@@ -17,6 +17,9 @@
 - [Android 前台服务改用扩展能力承载时，先在项目 SDK 确认基类导出；module.json5 extensionAbilities 的 type 与基类成对，backgroundModes 只写在 UIAbility](lesson-16c24b9a44153d703f04.lesson.md)
   - 时机：后台服务迁移的规格、实现与编译/安装修复阶段，为源端 Foreground Service 选择承载类并在 module.json5 登记扩展能力时；因编译错误更换扩展基类时
   - 情境：源端以 Service/LifecycleService 加 startForeground 承载长任务；目标准备用扩展能力类承载并在 module.json5 extensionAbilities 注册；规格、决策或文件头注释凭经验写了 ServiceExtensionAbility、type=service 或 backgroundModes，生成批次可能不能编译。
+- [代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递缺口变成保存前拒绝](lesson-d8355536bfc9e5d67059.lesson.md)
+  - 时机：执行阶段遇到平台提醒能力缺口时：编排者写平台缺口决策、实现者安排提醒新增或编辑流程中保存与系统调度的先后和能力检查位置时
+  - 情境：源端提醒先写库再调度，AlarmManager 到点后由应用自己算下一次；目标 reminderAgentManager 的 ReminderRequest 只能原生表达部分固定周期（如按星期的 daysOfWeek），应用被杀后不能自行重排任意间隔；功能规格要求各单位的自定义重复都能保存，调度失败时保留提醒并显示原因。
 - [写目标权限清单时按每个已映射系统 API 在 SDK d.ts 中的 @permission 汇总，不因 Android 端无需运行时权限就断言 requestPermissions 为空](lesson-652974ce64a9243faebc.lesson.md)
   - 时机：规格提取（权限契约）与实现阶段，确定 module.json5 的 requestPermissions 与运行期申请时
   - 情境：源端读剪贴板等操作在 Android 上无需声明或运行时授权；目标把 ClipboardManager 等映射到 @ohos.pasteboard 等 Kit API；规格的权限段只写了最显眼的能力（如“NFC Kit 免权限、requestPermissions 为空”），各页直接调用这些 API。也包括规格权限节只按 AndroidManifest 逐项映射（如把旧版存储权限写成“不需要，走媒体库”），而目标改用的传感器订阅、媒体资产写入与删除等 API 在 d.ts 中带 @permission；清单由规格权限节与各切片移交汇总生成。 也包括源端在 Android 侧无需权限的窗口标志（如 FLAG_SECURE）映射到带 @permission 的窗口 API（window.setWindowPrivacyMode），规格只凭源 Manifest 写“目标不声明任何权限”，并做成 requestPermissions 为空的静态验收或已批决策。按调用点汇总是为了补漏，不据此删清单里已有的声明：有些权限要求不写在 d.ts 方法的 @permission 上（如 Web 组件访问在线网页需要 ohos.permission.INTERNET，写在组件文档的“需要权限”里，组件声明没有 @permission），已声明却 grep 不到对应调用的权限，先查组件文档和依赖库再定去留。

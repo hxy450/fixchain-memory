@@ -20,6 +20,9 @@
 - [Compose DropdownMenu、cascade 级联菜单与居中 Popup 菜单按源形态还原：锚定或居中、无变暗遮罩、子菜单在同一菜单内原地切层](lesson-b1006cf9981e5ff9bb2d.lesson.md)
   - 时机：规格映射与界面实现阶段，为 Compose 下拉菜单、级联子菜单、居中操作菜单与偏好行的下拉菜单确定弹出形态时
   - 情境：源端用 Material3 DropdownMenu、me.saket.cascade CascadeDropdownMenu、基于 Popup 的居中级联菜单或 compose-preference 的 DROPDOWN_MENU：菜单放在触发按钮所在 Box 内锚定弹出或屏幕居中弹出，不带变暗遮罩，点外与返回关闭，带 children 的项在同一菜单内切换到子层并有返回 Header；目标用 bindMenu 或自绘层。
+- [promptAction.showDialog 的按钮 color 填有效颜色（源对话框按钮的主题色资源），不用空串占位](lesson-94481d856393e497172f.lesson.md)
+  - 时机：界面实现阶段，用 promptAction.showDialog / showActionMenu 迁移源端 AlertDialog 一类系统对话框的按钮参数时
+  - 情境：源端用 MaterialAlertDialogBuilder 等系统对话框，按钮颜色取主题默认；目标用 UIContext.getPromptAction().showDialog，其按钮类型要求每个按钮同时给出 text 与 color（string | Resource）。
 - [从组件外的共享函数打开自定义弹窗时，用 wrapBuilder + ComponentContent 交给 openCustomDialog(content)：不在 options.builder 闭包里直接调用全局 @Builder](lesson-a3ac761b0d52a6bccb9f.lesson.md)
   - 时机：界面实现阶段，把路由页改成多个入口复用的自定义弹窗，确定弹窗内容的构建与挂载方式时
   - 情境：ArkTS V2（@ComponentV2）工程中，把 BottomSheetDialog/DialogFragment 一类弹窗迁成 UIContext.getPromptAction().openCustomDialog，并打算从组件外的导出函数（只持有 UIContext）为多个页面统一打开同一个自定义组件。

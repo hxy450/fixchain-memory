@@ -1,6 +1,6 @@
 # Stack 上层全尺寸容器和页面级遮罩会参与命中测试：不处理点击的覆盖层显式 Transparent，贴底内容栏直接锚定而不套全屏壳，条件遮罩与一次性动效层用根 Stack 条件子节点
 
-ID：`lesson-4a4f8d845a204ffa244b` · 版本：8
+ID：`lesson-4a4f8d845a204ffa244b` · 版本：9
 
 [本主题](index.md)
 
@@ -29,7 +29,7 @@ ArkUI 中没有 onClick 的容器同样参与命中测试（HitTestMode.Default 
 - 调整 Stack 对齐、上层几何或新增定位壳后，对被覆盖区域的按钮逐个实际点击（不只看节点 clickable 与 bounds），检查 hilog 有无 Touch test result is empty。
 - 一次性动效层改动后，空闲态用 dumpLayout 确认该节点不存在，再实测点击、横滑与折叠。
 
-来源支持：7 张卡 · 6 次迁移 · 6 个应用
+来源支持：8 张卡 · 7 次迁移 · 7 个应用
 
 ## 来源（按需复核）
 
@@ -41,6 +41,8 @@ ArkUI 中没有 onClick 的容器同样参与命中测试（HitTestMode.Default 
   卡片版本：`4b4648a54d0b19a84c842088554c0b057c5c8941db9a7d98ae885a39678a9db7`
 - [case-57a208ad2e9541272704](../../../store/cases/case-57a208ad2e9541272704/8d2a2903f578b837bbe4fbae23c3df7cbdd8897003895ed0d906609949fd4c6d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`8d2a2903f578b837bbe4fbae23c3df7cbdd8897003895ed0d906609949fd4c6d`
+- [case-6e61753b3963ee35ce9a](../../../store/cases/case-6e61753b3963ee35ce9a/6159e578ac0956e3c7f6d3aa57964cce26fe3867f1b85c958ea021a60e2bdba6.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`6159e578ac0956e3c7f6d3aa57964cce26fe3867f1b85c958ea021a60e2bdba6`
 - [case-7d423b2bf98cdaabda82](../../../store/cases/case-7d423b2bf98cdaabda82/8441ff125fb267f472ee908947f3d00c83fcf6594fca7b15991b175092fe51b9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`8441ff125fb267f472ee908947f3d00c83fcf6594fca7b15991b175092fe51b9`
 - [case-8809177953953374a01e](../../../store/cases/case-8809177953953374a01e/0f0a55473275f4a825fd345992d4bfd1b18db95262ea8d48b11572f0c0dfc81f.json) · 结论：recommendation:1, recommendation:2

@@ -35,10 +35,10 @@
   - 时机：界面实现与共享组件实现阶段，用 ArkUI linearGradient 写滚动边缘渐隐遮罩条（模拟 fadingEdges、FadeClip），确定渐变方向、终点色以及遮罩层尺寸与命中时
   - 情境：源端用 fadingEdges 一类修饰让横滑行或纵向滚动区的内容在边缘淡出、不着色；目标改用叠在内容上、从容器底色渐变到透明的 linearGradient 遮罩条，按左右或上下边分别放置，底色常是运行期解析出的 '#AARRGGBB' 主题色；生成期不能上机看效果。
   - 例外：渐隐的是 List、Grid、Scroll、WaterFlow 这类滚动容器本身、且目标已用其 fadingEdge 属性（API 14 起，默认渐隐长度 32vp）实现时，平台按透明度淡出内容、不依赖底色，不要换成本条的遮罩条；fadingEdge 生效时会覆盖该组件自己的 overlay 与 blendMode，该组件上也不宜再设 background；遮罩条要求边缘下方是单一的容器底色：底下是图片或渐变背景时，从底色到透明的遮罩条会盖出一道色带，不能当作淡出
-- [位图着色（ColorFilter.tint、setColorFilter）用 Image.colorFilter：fillColor 只对 SVG 图源生效](lesson-1a66114fb7523a1f9af1.lesson.md)
+- [位图着色（ColorFilter.tint、setColorFilter）用 Image.colorFilter：fillColor 只对 SVG 生效、只换填充色](lesson-1a66114fb7523a1f9af1.lesson.md)
   - 时机：界面实现阶段为源端着色的图片写 ArkUI Image 修饰链、选择着色 API 时；规格提取阶段为 ColorFilter.tint 一类着色写转换决策时
-  - 情境：源端 Compose Image 的 colorFilter = ColorFilter.tint(color)（默认 SrcIn），或 ImageView 的 tint、setColorFilter（XML android:tint 未写 tintMode 与 setColorFilter(int) 默认 SRC_ATOP，app:tint、setImageTintList 默认 SRC_IN），作用在 png/jpg/webp 位图上（常见白色加透明通道、靠着色才可见的示意图）；目标资源仍是同一位图；规格转换行可能把 fillColor 与 colorFilter 列成并列选项。
-  - 例外：资源已转成 SVG 时，fillColor 可以承担着色；源端着色色是带状态的 ColorStateList（android:tint、setImageTintList 可让按下、选中、禁用等状态各取一色）时，目标按同样的状态切换 colorFilter 的色值，不只取默认色
+  - 情境：源端 Compose Image 的 colorFilter = ColorFilter.tint(color)（默认 SrcIn），或 ImageView 的 tint、setColorFilter（XML android:tint 未写 tintMode 与 setColorFilter(int) 默认 SRC_ATOP，app:tint、setImageTintList 默认 SRC_IN；同一 ImageView 的布局里已写 android:tint 而没写 tintMode 时，代码再调 setImageTintList 仍按 SRC_ATOP），作用在 png/jpg/webp 位图上（常见白色加透明通道、靠着色才可见的示意图）；目标资源仍是同一位图；规格转换行可能把 fillColor 与 colorFilter 列成并列选项。
+  - 例外：资源已转成 SVG 时，fillColor 可以承担着色，但它只替换 SVG 的填充色：用 stroke 描边、fill='none' 画的线条不随 fillColor 变色，把描边改成填充路径（或对设了 stroke 的 SVG 改用 colorFilter）；把原本按主题色描边的 Path 改写成 SVG 时，改完对照原 Path 的 .stroke(主题色资源) 绑定，确认这个随深浅色切换的颜色资源仍作用在 SVG 实际画出的像素上（描边改成填充路径的，看 fillColor 传的是这个资源；改用 colorFilter 的，看滤镜的色值取自这个资源）；源端着色色是带状态的 ColorStateList（android:tint、setImageTintList 可让按下、选中、禁用等状态各取一色）时，目标按同样的状态切换 colorFilter 的色值，不只取默认色
 - [源端图像模糊、乘法压暗与折叠态着色按参数等价实现](lesson-55cac970ada4ca8fd3f1.lesson.md)
   - 时机：界面实现阶段，迁移折叠头部等使用图片模糊、LightingColorFilter 压暗和按折叠状态切换工具栏图标颜色的页面时
   - 情境：源背景图经模糊变换与 LightingColorFilter(mul, 0) 处理，工具栏图标由专门的着色管理类按折叠阈值切换颜色。

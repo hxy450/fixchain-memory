@@ -6,6 +6,9 @@
 
 ## 本级经验
 
+- [WorkScheduler 扩展在独立进程改数据时，UIAbility 回前台让已打开的相关列表重新查询](lesson-1907e0cebdb71f29d854.lesson.md)
+  - 时机：组合根接线与规格阶段，接入在独立进程运行的后台任务（WorkSchedulerExtensionAbility 等），确定前台已打开的列表何时重新查询时
+  - 情境：源端 WorkManager 任务在应用默认进程运行，Room Flow 让已打开的列表自动更新；目标 WorkSchedulerExtensionAbility 在独立进程直接改数据库，界面列表只靠进程内事件（如数据变更总线）或进入页面时查询来刷新。
 - [greenrobot EventBus 迁移先核投递契约：需同步按引用、priority 与嵌套 post 排队时自建进程内总线，不直接用 emitter](lesson-32c7d4b2ada4b341778d.lesson.md)
   - 时机：基础层实现阶段，为源端事件总线选择目标投递模型、订阅优先级与事件载荷形态时
   - 情境：源端用 greenrobot EventBus（默认线程模式在 post 线程同步回调订阅者、事件对象按引用传递、register(this, priority)、订阅回调中嵌套 post 会排队）发布实体对象事件；目标候选是 @ohos.events.emitter、eventHub 或自建订阅表。

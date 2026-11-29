@@ -12,6 +12,10 @@
 - [Kit API 的 catch 值按 BusinessError 取 message 与 code，code 先 Number() 归一再比较错误码](lesson-b19162077a2ab886d809.lesson.md)
   - 时机：规格提取与服务实现阶段，迁移源端按异常类型分类、以 getMessage() 记录详情的 catch 分支时；按 SDK @throws 错误码为 Kit 调用编写异常分支判别时
   - 情境：目标 catch 到的是网络、文件、数据库、定位等 Kit API 抛出或拒绝的 BusinessError（运行时形态因接口而异：@ohos.net.http 拒绝的是带数值 code 与 message 的普通对象，不是 Error 实例；经 napi_throw_error 抛出的，如 geoLocationManager 的同步出错路径，是 Error 实例且 code 为字符串；经 napi_throw_business_error 的是 code 为数的 Error 实例；经 napi_create_error 的是 Error 实例，code 是数还是字符串取决于传入的值）；源端按 IllegalArgumentException、SocketTimeoutException、UnknownHostException 等异常类型分支；@ohos.net.http 的失败码为 2300000 加 libcurl 码。源端靠异常判出的 HTTP 状态失败（HttpURLConnection 读 4xx、5xx 响应时抛 FileNotFoundException 一类 IOException）在 @ohos.net.http 下不进 catch：请求照常完成，状态在响应的 responseCode 里，这类分支按 responseCode 判断，不在 catch 的错误码里找。也包括依据 d.ts @throws 列出的数值错误码（如定位开关关闭）决定等待、重试或失败，而 d.ts 把 BusinessError.code 声明为 number。
+- [会 reject 的系统副作用（代理提醒调度、长时任务）接进启动、前台回调、导入或播放链时，按源端失败作用域隔离，不阻断核心步骤](lesson-5408de13b36721fe2086.lesson.md)
+  - 时机：架构与实现阶段，把提醒/闹钟重排、权限刷新、导入后的提醒同步或媒体长时任务接到应用启动、onForeground、导入提交或播放/录音调用链上，并决定这些调用失败的影响范围时
+  - 情境：源端这类副作用没有失败通道或自行吞掉失败（没有精确闹钟权限时由源端自己检查或捕获后静默跳过（AlarmManager 以 PendingIntent 设精确闹钟的调用本身，在 Android 12 起的系统上、targetSdk ≥ 31、没有 SCHEDULE_EXACT_ALARM（USE_EXACT_ALARM 只对 targetSdk ≥ 33 算数）且不在省电豁免名单时抛 SecurityException，不是静默），开机与权限变化的重排在独立 BroadcastReceiver 中进行，应用启动只恢复置顶通知并 catch 记日志；播放、录音由绑定 Service 承载，不依赖前台服务）；目标改用会 reject 的系统 API（reminderAgentManager.publishReminder 超出提醒数量上限时返回 1700002，startBackgroundRunning 申请被拒），并在核心步骤之前 await 在同一 Promise 链上。
+  - 例外：源端该副作用失败本来就中止流程（如必须先拿到授权才继续的操作）时，按源端保留
 - [单线程写执行器（已在执行线程时同步内联嵌套调用）改为 Promise 串行队列时，为重入调用提供不经队列的内部版本](lesson-cdc6de4ebcdeeadc287c.lesson.md)
   - 时机：数据层实现阶段，把源端单线程 Executor（调用方已在执行线程即同步内联）移植为异步串行队列时
   - 情境：源端写方法在已处于执行线程时直接内联执行嵌套调用（如按线程名判断后 runnable.run()）；目标队列任务体内会再调用同类公开写方法。
@@ -29,6 +33,10 @@
 - [源 API 用返回值表示“被拒”、用异常表示故障，而目标 SDK 两者都 reject 时，用一个单次原语适配器还原三态，所有重试与返回码路径都经它](lesson-47faf26b44bb4075b0d2.lesson.md)
   - 时机：服务或引擎实现阶段，把以 boolean 返回业务结果、以异常表示 I/O 失败或目标丢失的源 API（如 MIFARE 扇区认证）映射到只以 Promise reject 报错的 SDK，并实现带重试或返回码的上层方法时
   - 情境：源方法返回 false 表示被拒并据此按偏好重试，只有 IOException、TagLostException 等才立即失败；目标方法返回 Promise&lt;void&gt;，被拒与 I/O、状态异常都以 BusinessError reject，d.ts 只列错误码、不说明各码对应哪种情形；同一文件里可能已有区分两者的单次函数，却只被部分路径调用。
+- [源端“目标不存在即返回空或静默”的查询与取消，对应鸿蒙 API 以错误码 reject：只捕获该码转回源语义](lesson-78d3c017b11f29563d19.lesson.md)
+  - 时机：系统能力实现阶段，把源端“取不到就创建”的查询（如 KeyStore.getKey 返回 null 后生成密钥）或“对象可能已不存在也照样调用”的取消（如 NotificationManager.cancel）映射到鸿蒙 API 时
+  - 情境：源端依赖“目标不存在时返回 null/false 或静默无操作”，调用结果直接决定首启初始化、删除或归档等主流程能否继续；目标 API 在 d.ts 的 @throws 里为“目标不存在”单列错误码（如 huks.isKeyItemExist、notificationManager.cancel），文档注释位于声明行之上。
+  - 例外：源端本来就把“不存在”当错误并中止流程时，按源端保留错误
 - [源端同步的“提交挂起对象后清空字段”改成含 await 的实现时，先摘下对象并清空字段，再 await 提交](lesson-39506b537e290273ecb1.lesson.md)
   - 时机：实现阶段，把源端在单个同步方法里“取出挂起的批次或请求 → 入队或保存 → 字段置空”的逻辑改写为 ArkTS 异步方法时
   - 情境：源端在主线程同步执行入队或保存后把 pending 字段置 null，期间不会有新对象写入；目标的入队或保存可能 await（队列满时等待槽位、异步写入），等待期间其他回调可能新建对象并写入同一字段。
