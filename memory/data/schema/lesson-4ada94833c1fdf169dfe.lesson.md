@@ -26,5 +26,5 @@ executeSql 不给出行数，另起 querySql('SELECT changes()') 读的是连接
 
 ## 来源（按需复核）
 
-- [case-e6ec1491a065e800a4f8](../../../store/cases/case-e6ec1491a065e800a4f8/866b6acfa73b2e7b45da07fdac76965935188499ebe4dcb405fc45af12241fed.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
-  卡片版本：`866b6acfa73b2e7b45da07fdac76965935188499ebe4dcb405fc45af12241fed`
+- [case-e6ec1491a065e800a4f8](../../../store/cases/case-e6ec1491a065e800a4f8/7eeccf090b637052db11e158add7afa5ce1f07ba98725412b4ba294f5307e007.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
+  卡片版本：`7eeccf090b637052db11e158add7afa5ce1f07ba98725412b4ba294f5307e007`

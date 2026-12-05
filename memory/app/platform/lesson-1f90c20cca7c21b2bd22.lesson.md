@@ -30,5 +30,5 @@ Android 在新建任务保存成功并刷新列表后，仅当任务有提醒时
 
 ## 来源（按需复核）
 
-- [case-b695e8473095d2e754b0](../../../store/cases/case-b695e8473095d2e754b0/a9aaf4c24a19c2f28aaca544b8eb232ed4b74824e358578921700c72cc2b9464.json) · 结论：diagnosis, recommendation:1, recommendation:4, recommendation:5
-  卡片版本：`a9aaf4c24a19c2f28aaca544b8eb232ed4b74824e358578921700c72cc2b9464`
+- [case-b695e8473095d2e754b0](../../../store/cases/case-b695e8473095d2e754b0/498ec6d4f6d04d2a2accd1723af1f8820446db7391de9929e14ac9c1380260ba.json) · 结论：diagnosis, recommendation:1, recommendation:4, recommendation:5
+  卡片版本：`498ec6d4f6d04d2a2accd1723af1f8820446db7391de9929e14ac9c1380260ba`

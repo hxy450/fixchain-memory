@@ -1,0 +1,322 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-c7c9ed42066218bd969e",
+  "created_at": "2026-11-29T07:01:46.498653+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "把安卓 getQuantityString 的 Int 计数原样填入鸿蒙 %1$s 复数占位导致格式化抛错，设置页导入结果也未回传显示",
+  "when": "实现阶段，把安卓带格式参数的 getQuantityString/getString 调用改写为鸿蒙 resourceManager 格式化调用（含编译修复时替换复数 API），以及为设置页导入动作接入完成提示时",
+  "description": "源端 plurals 以 %1$s 占位、调用处用 Int 计数填充（getQuantityString(id, n) 内部把 n 同时作为格式参数）；资源转换按原样保留 %1$s/%1$d，目标改用 getIntPluralStringValueSync(id, num, ...args) 等格式化接口；源端导入完成后以 showToast(toMessage(result)) 展示导入/重复/损坏计数，目标设置页通过页面动作接口与通用 perform 执行导入。",
+  "summary": "一、复数占位类型（ImportMessages、NotesOverviewViewModel、EditorActions）。\n资源转换把安卓 imported_notes、exported_notes、skipped_corrupted_notes 的 \"%1$s\" 原样带入 base/element/plural.json，\nduplicates 等则是 \"%1$d\"。安卓侧 getQuantityString(R.plurals.x, n) 经 UiExtensions 展开为\nresources.getQuantityString(id, n, n)，Java Formatter 的 %s 接受 Int，所以源端不需要转字符串。\n鸿蒙资源格式化按占位类型严格匹配参数：设备日志为 \"the type of placeholder and param does not match\"\n\"Failed to process plural string resource in GetIntPluralStringValueSync\"（返修转录 L3836）。\n生成期写者实际收到的输入：android2hmos-resources-convert 技能只写 \"String format placeholders (%1$s, %2$d) → preserved\n(HarmonyOS uses same format)\"，SDK 声明只给 args: Array<string | number>，各写者的输入里都没有“%s 只能传字符串”这条平台规则\n（全量生成转录检索不到 9001007 或占位/参数类型匹配的说明）。因此这里有平台知识缺口；但各写者都没有回到目标资源核对占位类型：\n- slice08 写者（01a1e16d）读到 AndroidExtensions.toMessage 用 getQuantityString(imported_notes / duplicates / skipped_corrupted_notes, n)，\n  写 ImportMessages 时三行一律传 number（result.inserted 等）。duplicates 是 %1$d，本来正确；另两条是 %1$s，会抛错。写前没有打开 plural.json。\n- slice01 写者（01a1dfe3）16:31 读 plural.json 时，同一段输出里已经出现 \"%1$d duplicates\" 和 \"Exported %1$s Note\"，\n  却写了通用 quantity(resource, count)，统一以 number 作格式参数，并在 exportMessage 中用于 exported_notes。\n- slice02 写者（01a1e136-ca53）读到 EditActivityViewModel 的 getQuantityString(R.plurals.exported_notes, 1) 和上述技能后，\n  写出 $r('app.plural.exported_notes', 1, 1)，随后改为 getPluralStringValueSync(id, 1, 1)，第三参都是数值 1。\n  gate02 编译修复者（01a1e1d2）因 \"Expected 2 arguments, but got 3\" 把它换成 getIntPluralStringValueSync(id, 1, 1)。\n  它写前读了 SDK 声明，但没有核对 exported_notes 的占位，于是把编译错误变成了运行期格式化错误，这个形态一直留到 execute-end。\n后果：ZIP 导入完成和错误页重导入时 ImportMessages 抛错；TXT 已经写入，但编辑器停在格式弹层并报错；总览导出的结果提示也抛错。\n返修把 %1$s 对应的参数改为 toString()/'1'（L3854、L4576），并把 de/ro/ru 译文中的 %1$d 统一为 %1$s，使同一参数在各语言下类型一致。\n二、设置页导入结果。安卓 SettingsViewModel 的 importRawDatabase/importXmlBackup/importFromOtherApp 在完成后\nshowToast(toMessage(result))，ZIP 导入在 importZip 内同样 toast。UI 规格 page_0012 的 import-zip-password 段只写\n“Import 调用 model.importZipBackup，进度来自 model.importProgress”，没有写完成提示；F006 规格写有\n“ImportResult → 页面计数”“progress/isBusy/result/error 为真实操作状态”。设置页转换者（01a1dfdb）写前完整读过安卓 SettingsViewModel，\n写 SettingsPage 时却把 onImportBackup 定为 Promise<void>，perform 只能弹调用方传入的固定 Resource，导入调用不传任何成功提示，\n结果没有回到页面的通道。后续 slice06 的 F006SettingsBinding 把结果写进没有消费者的 @Trace lastImportResult，\nslice07 的 SettingsViewModel 原样以 Promise<void> 转发（不在本卡目标内，只作说明），ImportMessages 也只接到错误页。\n返修让 SettingsPage.perform 接受 work 返回的字符串，并优先以它 toast；同时 SettingsViewModel 返回 ImportMessages.toMessage(...)（L3250）。\n这一支是实现/接线遗漏：源码输入已足够，UI 规格对完成提示没有描述。\n",
+  "recommendations": [
+    "实现阶段改写带格式参数的资源调用时，先打开目标 resources/base/element 中该 plural/string 的实际值，逐个按占位决定参数类型：%s、%1$s 传字符串（count.toString()），%d、%1$d 传 number。不要用一个通用 quantity(resource, count) 对所有复数资源都传 number。",
+    "从安卓迁移时，把 getQuantityString(id, n) 视为 getQuantityString(id, n, n)：第二个 n 是格式参数，要按目标占位类型转换。安卓 %s 接受 Int，鸿蒙 %s 只接受字符串，这个差异不能靠“格式相同”的转换说明推断。",
+    "编译修复阶段把 getPluralStringValueSync 改成 getIntPluralStringValueSync 等带 args 的接口时，同时核对 args 与资源占位类型。SDK 的 Array<string | number> 只说明签名可通过，不代表运行期能格式化。",
+    "资源转换交付时，对保留下来的 %s/%d 占位记一行类型说明，并检查同名资源在各语言译文中的占位类型是否一致（例如 base 为 %1$s 而 de/ro/ru 为 %1$d），不一致时统一，避免同一参数在某些语言下抛错。",
+    "最小检查：每个带占位的资源调用至少在设备或单测中实际格式化一次（含一个非英语语言），查 hilog 是否出现 'the type of placeholder and param does not match'。",
+    "页面实现与接线阶段：源端操作完成后显示结果（如 showToast(toMessage(result))）时，页面动作接口应返回结果或消息，由 perform 统一显示。不要把结果只写进无人消费的 @Trace 字段，也不要让设置页导入只弹固定成功文案或什么都不弹。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/utils/ImportMessages.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/utils/AndroidExtensions.kt",
+          "at": "2026-11-15T22:58:09.714Z",
+          "reason": "正常输入：Get-Content 回执给出 toMessage 以 getQuantityString(R.plurals.imported_notes / duplicates / skipped_corrupted_notes, n) 拼三行，n 也是格式参数（rollout-…01a1e16d….jsonl:L76、L80）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/android2hmos-resources-convert/SKILL.md",
+          "at": "2026-11-15T22:57:47.036Z",
+          "reason": "上游缺口：技能只写 'String format placeholders (%1$s, %2$d) → preserved (HarmonyOS uses same format)'，没有提醒鸿蒙按占位类型严格匹配参数（同转录 L48、L53）。"
+        },
+        {
+          "key": "01a1e16d-cd32-7062-9844-9fce00e5e85c",
+          "at": "2026-11-15T23:02:00.539Z",
+          "reason": "slice08 写者 apply_patch 新建 ImportMessages，三行都写成 getIntPluralStringValueSync(id, n, n)，第三参为 number；其中 imported_notes、skipped_corrupted_notes 是 %1$s，写前没有打开 plural.json 核对占位（同转录 L204）。这两行在 execute-end 原样保留，返修改为 toString()。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "exec 内 Get-Content -Raw 直接读取 AndroidExtensions.kt，同 call_id 回执含 toMessage 的三条 getQuantityString；这是写 ImportMessages 前的真实源码读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 76
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 80
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "exec 以模板路径 .agents/skills/${n}/SKILL.md 依次读取三个技能，其中包括 android2hmos-resources-convert；同 call_id 回执含 'preserved (HarmonyOS uses same format)'。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 48
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-57-12-01a1e16d-cd32-7062-9844-9fce00e5e85c.jsonl",
+              "line": 53
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/viewmodel/NotesOverviewViewModel.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/entry/src/main/resources/base/element/plural.json",
+          "at": "2026-11-15T16:31:03.409Z",
+          "reason": "正常输入：Get-Content 回执同时显示 duplicates 为 '%1$d duplicate(s)'、exported_notes 为 'Exported %1$s Note(s)'，足以看出两类资源的占位类型不同（rollout-…01a1dfe3….jsonl:L907、L910）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/viewmodel/main/fragment/NotesFragmentViewModel.kt",
+          "at": "2026-11-15T16:55:23.989Z",
+          "reason": "正常输入：源码回执给出导出完成用 getQuantityString(R.plurals.exported_notes, 1 / counter.get())（同转录 L1272、L1275）。"
+        },
+        {
+          "key": "01a1dfe3-6809-7d13-8429-750368839db7",
+          "at": "2026-11-15T16:57:44.168Z",
+          "reason": "slice01 写者先写通用 quantity(resource, count)，用 getIntPluralStringValueSync(resource.id, count, count) 统一传 number（16:46:34）；随后 exportMessage 把它用于 %1$s 的 exported_notes（同转录 L1320）。已读到占位差异，但没有按类型区分参数。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "exec 内 Get-Content 'entry/src/main/resources/base/element/plural.json' | Select-Object -Skip 75 -First 50（相对工程根，即该完整路径）；同 call_id 回执显示 duplicates 为 %1$d、exported_notes 为 %1$s。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T10-46-25-01a1dfe3-6809-7d13-8429-750368839db7.jsonl",
+              "line": 907
+            },
+            {
+              "source": "generation/rollout-2026-11-15T10-46-25-01a1dfe3-6809-7d13-8429-750368839db7.jsonl",
+              "line": 910
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "exec 内 Get-Content ../android/.../NotesFragmentViewModel.kt（工程根上一级即 C:/m/notallyx/android）；同 call_id 回执含 getQuantityString(R.plurals.exported_notes, 1)。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T10-46-25-01a1dfe3-6809-7d13-8429-750368839db7.jsonl",
+              "line": 1272
+            },
+            {
+              "source": "generation/rollout-2026-11-15T10-46-25-01a1dfe3-6809-7d13-8429-750368839db7.jsonl",
+              "line": 1275
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/utils/EditorActions.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/android2hmos-resources-convert/SKILL.md",
+          "at": "2026-11-15T21:59:24.133Z",
+          "reason": "上游缺口：slice02 写者读到的技能只说占位 'preserved (HarmonyOS uses same format)'，没有类型匹配规则（rollout-…01a1e136-ca53….jsonl:L145、L148）。同一写者此前在 L72、L75 读到 EditActivityViewModel 的 getQuantityString(R.plurals.exported_notes, 1)。"
+        },
+        {
+          "key": "01a1e136-ca53-77b3-a4cf-d241e88000a5",
+          "at": "2026-11-15T22:18:35.399Z",
+          "reason": "slice02 写者把导出完成提示写成 $r('app.plural.exported_notes', 1, 1)，再改为 getPluralStringValueSync(id, 1, 1)，格式参数一直是数值 1；写前没有查 exported_notes 的 %1$s 占位（同转录 L323、L429）。",
+          "problem": true
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.resourceManager.d.ts",
+          "at": "2026-11-16T00:53:10.754Z",
+          "reason": "编译修复者的输入：rg 回执给出 getIntPluralStringValueSync(resId, num, ...args: Array<string | number>)，只说明签名，不说明占位类型要匹配（rollout-…01a1e1d2….jsonl:L190、L194）。"
+        },
+        {
+          "key": "01a1e1d2-a11d-70a2-b241-8c4ddeeb41f3",
+          "at": "2026-11-16T00:53:43.136Z",
+          "reason": "gate02 编译修复者针对 'Expected 2 arguments, but got 3'（同转录 L152）把调用改成 getIntPluralStringValueSync($r('app.plural.exported_notes').id, 1, 1)，保留数值参数，没有核对占位，使运行期格式化错误成形并留到 execute-end（同转录 L198）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "exec 内 Get-Content .agents/skills/android2hmos-resources-convert/SKILL.md；同 call_id 回执含占位 'preserved (HarmonyOS uses same format)'，是写导出提示前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 145
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 148
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "exec 内 rg 'getIntPluralStringValueSync(' 读取 @ohos.resourceManager.d.ts；同 call_id 回执给出 args: Array<string | number> 签名，随后同一编译修复者改写目标行。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T19-47-19-01a1e1d2-a11d-70a2-b241-8c4ddeeb41f3.jsonl",
+              "line": 190
+            },
+            {
+              "source": "generation/rollout-2026-11-15T19-47-19-01a1e1d2-a11d-70a2-b241-8c4ddeeb41f3.jsonl",
+              "line": 194
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/pages/SettingsPage.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "summary": "设置页转换者写前完整读过安卓 SettingsViewModel：importRawDatabase、importXmlBackup、importFromOtherApp 完成后都\nshowToast(toMessage(result))。它写出的 SettingsPage 却把 onImportBackup 定为 Promise<void>；perform(work, success?)\n只能弹调用方传入的固定资源，导入调用不传任何提示，导入计数没有回到页面的通道。UI 规格 page_0012 的 import-zip-password\n段没有写完成提示，但源码输入已经足够。后续 close02/gate02/fv1 写者修改本文件时都没有改这部分，它留到 execute-end。\n返修让 perform 接受 work 返回的字符串并以 toast 显示，onImportBackup 改为 Promise<string>。\n",
+      "recommendations": [
+        "页面转换阶段遇到源端操作完成后 toast 结果的入口，页面动作接口返回结果或消息，perform 用它显示；不要定为 Promise<void> 后只弹固定文案。",
+        "跨切片接线时，确认结果对象（如 lastImportResult）在页面有实际消费者，并把现成格式化器（ImportMessages）接到设置页全部导入入口。"
+      ],
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/viewmodel/main/fragment/SettingsViewModel.kt",
+          "at": "2026-11-15T15:42:43.779Z",
+          "reason": "正常输入：Get-Content -Raw 回执完整给出 importRawDatabase/importXmlBackup/importFromOtherApp 完成后 app.showToast(app.toMessage(result))（rollout-…01a1dfdb….jsonl:L291、L294，原始 4392 token，未截断）。"
+        },
+        {
+          "key": "01a1dfdb-22d9-7de1-ac26-6375ab46010a",
+          "at": "2026-11-15T15:51:37.449Z",
+          "reason": "ui-page_0012 转换者 apply_patch 写出 SettingsPageActions.onImportBackup(...): Promise<void> 与 perform(work: () => Promise<void>, success?: Resource)，两处导入调用都不传提示，源端的导入结果提示没有落到页面（同转录写入记录 e-17c951c007c4）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "exec 内 Get-Content -Raw 读取安卓 SettingsViewModel.kt；同 call_id 回执完整（4392 token）含导入完成 showToast(toMessage(result))，早于 SettingsPage 写入。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T10-37-23-01a1dfdb-22d9-7de1-ac26-6375ab46010a.jsonl",
+              "line": 291
+            },
+            {
+              "source": "generation/rollout-2026-11-15T10-37-23-01a1dfdb-22d9-7de1-ac26-6375ab46010a.jsonl",
+              "line": 294
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "slice08 写者（01a1e16d）写 ImportMessages 前是否看过 UiExtensions.getQuantityString 的展开（quantity 作为格式参数）未逐行核到；本卡只归因它没有核对目标占位类型。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "ZIP 导入完成和错误页重导入时结果提示抛错；TXT 导出已写入但编辑器停在格式弹层并报错；总览导出的结果提示也抛错（设备日志见返修转录 L3836）；设置页导入完成后不显示导入/重复/损坏计数。",
+    "quote": "TXT 已经写入，但编辑器停在格式弹层并报错",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "导入、导出各自的结果提示抛错，数据已写入而界面报错或停在弹层，属单功能不可用、显示与实际不一致，判 C。"
+  },
+  "job": "issue-c7c9ed42066218bd969e",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "955c427dcbb28cd3cc7a23e1abbe0b374d4adf7df694138d5b17a066de5ff191"
+}

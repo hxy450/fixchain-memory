@@ -31,5 +31,5 @@ Lazy 容器本身可滚动，写成普通 Row 后超宽内容被裁切或挤压�
 
 ## 来源（按需复核）
 
-- [case-7ced02d9c41ab6f4919a](../../../../store/cases/case-7ced02d9c41ab6f4919a/9fd2c38d185384a27ad8b217bf729215c10890cf8902cf113c94de01745a600d.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`9fd2c38d185384a27ad8b217bf729215c10890cf8902cf113c94de01745a600d`
+- [case-7ced02d9c41ab6f4919a](../../../../store/cases/case-7ced02d9c41ab6f4919a/d8cfe7cab0aaa34b4c440d493a9732152e264b67406ba92f9a85542c62948466.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`d8cfe7cab0aaa34b4c440d493a9732152e264b67406ba92f9a85542c62948466`

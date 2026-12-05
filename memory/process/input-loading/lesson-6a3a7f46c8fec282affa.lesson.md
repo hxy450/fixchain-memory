@@ -26,13 +26,13 @@ Windows PowerShell 5.1 的 Get-Content/Select-String 默认按系统 ANSI 代码
 
 ## 来源（按需复核）
 
-- [case-3cc99a6c512ab85ed874](../../../store/cases/case-3cc99a6c512ab85ed874/a006127e89450a3a31fb06bc2eb26808f21a6b50e362b73fb9d6a87dd95fa906.json) · 结论：diagnosis, recommendation:4
-  卡片版本：`a006127e89450a3a31fb06bc2eb26808f21a6b50e362b73fb9d6a87dd95fa906`
-- [case-46ac36102451125de693](../../../store/cases/case-46ac36102451125de693/86c57b38cd3897abac8b2c1d68ca50b219ea6c13be75dcd1fd0045e39be6fba6.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`86c57b38cd3897abac8b2c1d68ca50b219ea6c13be75dcd1fd0045e39be6fba6`
-- [case-8c249997059a2524ea7b](../../../store/cases/case-8c249997059a2524ea7b/921750461c1e7e278c419ca26c21b17048d692c94b180c54164c66f94aafa6e6.json) · 结论：recommendation:3
-  卡片版本：`921750461c1e7e278c419ca26c21b17048d692c94b180c54164c66f94aafa6e6`
-- [case-ca8dec09be8655edbb02](../../../store/cases/case-ca8dec09be8655edbb02/dfbbf6d269dc5f5443ab807c7dcd9499347ae85860a1e024533fbcff818efb49.json) · 结论：recommendation:7
-  卡片版本：`dfbbf6d269dc5f5443ab807c7dcd9499347ae85860a1e024533fbcff818efb49`
-- [case-fa7bbda457517260efc4](../../../store/cases/case-fa7bbda457517260efc4/58d73cfa31553fee929796eb72c6f37fc2faba952a2e2f334aa420b8f0325b08.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`58d73cfa31553fee929796eb72c6f37fc2faba952a2e2f334aa420b8f0325b08`
+- [case-3cc99a6c512ab85ed874](../../../store/cases/case-3cc99a6c512ab85ed874/34cbb8233c4921f9bf18146c67fa0083a656274dc7efde2bd4a8c5f4ed40fd32.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`34cbb8233c4921f9bf18146c67fa0083a656274dc7efde2bd4a8c5f4ed40fd32`
+- [case-46ac36102451125de693](../../../store/cases/case-46ac36102451125de693/a3c5b176f0e9a38537e62ae32a6f131d6cd2c6a5308645327b44659e5a2a503d.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`a3c5b176f0e9a38537e62ae32a6f131d6cd2c6a5308645327b44659e5a2a503d`
+- [case-8c249997059a2524ea7b](../../../store/cases/case-8c249997059a2524ea7b/9f3dd6caad0337961c0b6cd6de966bc043c2aaf7c3f828916b1e640473e33889.json) · 结论：recommendation:3
+  卡片版本：`9f3dd6caad0337961c0b6cd6de966bc043c2aaf7c3f828916b1e640473e33889`
+- [case-ca8dec09be8655edbb02](../../../store/cases/case-ca8dec09be8655edbb02/233aac54915851c21934371acb85c20b970c7783216687b53361f50527e9b1b4.json) · 结论：recommendation:7
+  卡片版本：`233aac54915851c21934371acb85c20b970c7783216687b53361f50527e9b1b4`
+- [case-fa7bbda457517260efc4](../../../store/cases/case-fa7bbda457517260efc4/d39b4716c842b808a24884332b3a0c9cf76450e7070e7eb4b1c452005db1d53c.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`d39b4716c842b808a24884332b3a0c9cf76450e7070e7eb4b1c452005db1d53c`

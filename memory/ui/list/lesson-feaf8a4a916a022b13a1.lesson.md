@@ -25,5 +25,5 @@ swipeAction 是 ListItem 的属性，接在 builder 根节点（Row 等）的属
 
 ## 来源（按需复核）
 
-- [case-de8de9ff9274ca3ce884](../../../store/cases/case-de8de9ff9274ca3ce884/d059c48a9b93c30e4e67d4f95f146b58539dcd29ad987d6d6a4b1dcdd3f6e3f8.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`d059c48a9b93c30e4e67d4f95f146b58539dcd29ad987d6d6a4b1dcdd3f6e3f8`
+- [case-de8de9ff9274ca3ce884](../../../store/cases/case-de8de9ff9274ca3ce884/d405bc0a16e002a28b33afdbbd805531066e417c34a04f552afe8dea42d15962.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`d405bc0a16e002a28b33afdbbd805531066e417c34a04f552afe8dea42d15962`

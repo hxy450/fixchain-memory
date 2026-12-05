@@ -25,7 +25,7 @@ ID：`lesson-ae78da6f1a3669f6ef59` · 版本：1
 
 ## 来源（按需复核）
 
-- [case-6be1461999c00a7fe781](../../../store/cases/case-6be1461999c00a7fe781/6d6fafe3319ae7f96ea8861f32e80ef334e2e1fb9a7eaa64e3951c3b097c33d7.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`6d6fafe3319ae7f96ea8861f32e80ef334e2e1fb9a7eaa64e3951c3b097c33d7`
-- [case-d45f9499eea676782c49](../../../store/cases/case-d45f9499eea676782c49/8a8af69d09c260a2f91b4d42b1e6ef14d414e9e82845abfe7e45b1b7cd48f580.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`8a8af69d09c260a2f91b4d42b1e6ef14d414e9e82845abfe7e45b1b7cd48f580`
+- [case-6be1461999c00a7fe781](../../../store/cases/case-6be1461999c00a7fe781/9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97`
+- [case-d45f9499eea676782c49](../../../store/cases/case-d45f9499eea676782c49/783b2526e40de44719ce09c1ded016b0e028b510da92a25c154aa21329290474.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`783b2526e40de44719ce09c1ded016b0e028b510da92a25c154aa21329290474`

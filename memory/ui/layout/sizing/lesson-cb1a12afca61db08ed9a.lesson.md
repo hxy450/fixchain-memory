@@ -28,5 +28,5 @@ Row 不定高时子项的百分比高度与偏移无从落地；实现者还可�
 
 ## 来源（按需复核）
 
-- [case-83dafcc0eaba740bd9c0](../../../../store/cases/case-83dafcc0eaba740bd9c0/63799a14d87533825a0449dd85653c66535fbb31296be482c5feada55b5522a6.json) · 结论：recommendation:3
-  卡片版本：`63799a14d87533825a0449dd85653c66535fbb31296be482c5feada55b5522a6`
+- [case-83dafcc0eaba740bd9c0](../../../../store/cases/case-83dafcc0eaba740bd9c0/ce57c7675bde47782ff41ed93d657ad7f5a743c680eb9bd140b1581ebe9899e2.json) · 结论：recommendation:3
+  卡片版本：`ce57c7675bde47782ff41ed93d657ad7f5a743c680eb9bd140b1581ebe9899e2`

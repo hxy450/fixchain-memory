@@ -34,11 +34,11 @@ ID：`lesson-f1a98587fe72ff68c5a8` · 版本：5
 
 ## 来源（按需复核）
 
-- [case-436d1b16d79796c667d6](../../../store/cases/case-436d1b16d79796c667d6/fc0a6307eebf5b3bce1a7c1f60a97bf1685ed3251e7fcbb0728afeab5ff1ac70.json) · 结论：diagnosis, recommendation:4
-  卡片版本：`fc0a6307eebf5b3bce1a7c1f60a97bf1685ed3251e7fcbb0728afeab5ff1ac70`
-- [case-5b7b00a1deb25ed0b8d3](../../../store/cases/case-5b7b00a1deb25ed0b8d3/919bf87f71df8c5347bde16fb06fa3396a51d284ab648ce5d123265dfbf05b5e.json) · 结论：recommendation:1
-  卡片版本：`919bf87f71df8c5347bde16fb06fa3396a51d284ab648ce5d123265dfbf05b5e`
-- [case-a348083ad18c6f87030f](../../../store/cases/case-a348083ad18c6f87030f/ff4ca14c213bc58cab29a246315afb07ff950c3ead8d54b4816a9b98629adda5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`ff4ca14c213bc58cab29a246315afb07ff950c3ead8d54b4816a9b98629adda5`
-- [case-be590c45de6e4195a7aa](../../../store/cases/case-be590c45de6e4195a7aa/8bd4ff591319a27aad91736ee43fe1cde1fd581f63d209f68e730ac2f406e5bb.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`8bd4ff591319a27aad91736ee43fe1cde1fd581f63d209f68e730ac2f406e5bb`
+- [case-436d1b16d79796c667d6](../../../store/cases/case-436d1b16d79796c667d6/29c5adc23b339f80c184da1f0c126df40bb7f63bd17fa0589fff3fb62272c4b5.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`29c5adc23b339f80c184da1f0c126df40bb7f63bd17fa0589fff3fb62272c4b5`
+- [case-5b7b00a1deb25ed0b8d3](../../../store/cases/case-5b7b00a1deb25ed0b8d3/dd2543536cfc1d7f57010b789da37f6341b5b68b212ffe74c7d5a1e9b9c50b85.json) · 结论：recommendation:1
+  卡片版本：`dd2543536cfc1d7f57010b789da37f6341b5b68b212ffe74c7d5a1e9b9c50b85`
+- [case-a348083ad18c6f87030f](../../../store/cases/case-a348083ad18c6f87030f/41e085b93c8702bb5cf5a31a0aaf76dae0541c31ab87c6a5ff8e3fd41d1ccd06.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`41e085b93c8702bb5cf5a31a0aaf76dae0541c31ab87c6a5ff8e3fd41d1ccd06`
+- [case-be590c45de6e4195a7aa](../../../store/cases/case-be590c45de6e4195a7aa/3552309a04389cb625600e442683db91884dc7f184c800fe4a72e5987f231f5a.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`3552309a04389cb625600e442683db91884dc7f184c800fe4a72e5987f231f5a`

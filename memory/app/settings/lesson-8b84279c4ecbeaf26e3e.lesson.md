@@ -30,5 +30,5 @@ onPreferenceChange 的返回值决定这次变更是否被接受：返回 true �
 
 ## 来源（按需复核）
 
-- [case-a293ed8cf3fa860f8330](../../../store/cases/case-a293ed8cf3fa860f8330/5b59203d875d7187e99f77129cb00b802dad0c45e4571c82b666606995535ad5.json) · 结论：diagnosis, recommendation:5, recommendation:6
-  卡片版本：`5b59203d875d7187e99f77129cb00b802dad0c45e4571c82b666606995535ad5`
+- [case-a293ed8cf3fa860f8330](../../../store/cases/case-a293ed8cf3fa860f8330/476014da99171a7f9bf8befc2322f8d087d6d7214428dae258967b94afd959ff.json) · 结论：diagnosis, recommendation:5, recommendation:6
+  卡片版本：`476014da99171a7f9bf8befc2322f8d087d6d7214428dae258967b94afd959ff`

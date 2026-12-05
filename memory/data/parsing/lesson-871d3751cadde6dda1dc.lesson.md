@@ -32,7 +32,7 @@ Gson 会把 JSON 数字填入 String 字段、把数字字符串填入 Int 字�
 
 ## 来源（按需复核）
 
-- [case-853ca988d9a2683b1c8d](../../../store/cases/case-853ca988d9a2683b1c8d/9481017a4a478ff69e2b3212fc23467ff3598149ba121d6de3e300271444d53d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
-  卡片版本：`9481017a4a478ff69e2b3212fc23467ff3598149ba121d6de3e300271444d53d`
-- [case-c9f068102d7b9057938e](../../../store/cases/case-c9f068102d7b9057938e/dfe948af75e0f1c102fa7d2444c640253b28a02af635ad7f4efaaf9e01ef20ed.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`dfe948af75e0f1c102fa7d2444c640253b28a02af635ad7f4efaaf9e01ef20ed`
+- [case-853ca988d9a2683b1c8d](../../../store/cases/case-853ca988d9a2683b1c8d/d7a798b5f094ffd03a77812312228358b6cb97456226e682cd58c7f33d18dcce.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
+  卡片版本：`d7a798b5f094ffd03a77812312228358b6cb97456226e682cd58c7f33d18dcce`
+- [case-c9f068102d7b9057938e](../../../store/cases/case-c9f068102d7b9057938e/084122ad2f70c293b10a4ce384b648987580e0b43906ec8312e2b950b5715c83.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`084122ad2f70c293b10a4ce384b648987580e0b43906ec8312e2b950b5715c83`

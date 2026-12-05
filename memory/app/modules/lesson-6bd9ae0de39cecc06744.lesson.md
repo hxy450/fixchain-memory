@@ -34,5 +34,5 @@ HAR 里写 import { DEBUG } from 'BuildProfile' 时整包构建能由宿主解�
 
 ## 来源（按需复核）
 
-- [case-282d676ed02777809cac](../../../store/cases/case-282d676ed02777809cac/eab8108abf2710c6c0db3d794e2a5f56cc8185903938c300442069d2d2fc6ccc.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
-  卡片版本：`eab8108abf2710c6c0db3d794e2a5f56cc8185903938c300442069d2d2fc6ccc`
+- [case-282d676ed02777809cac](../../../store/cases/case-282d676ed02777809cac/0b109e2b174c03fe9ebb68155b071408de9d913e5072b79b21fccb4ac46d4e08.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
+  卡片版本：`0b109e2b174c03fe9ebb68155b071408de9d913e5072b79b21fccb4ac46d4e08`

@@ -26,7 +26,7 @@ HarmonyOS 应用发起网络请求需要在 module.json5 声明 ohos.permission.
 
 ## 来源（按需复核）
 
-- [case-63a0f0066a7a0376735f](../../../store/cases/case-63a0f0066a7a0376735f/d718ff4dd50ba6ac13049e17f074d2fa7d8124a2edcae8d67f27b8ce3f13b014.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`d718ff4dd50ba6ac13049e17f074d2fa7d8124a2edcae8d67f27b8ce3f13b014`
-- [case-6be1461999c00a7fe781](../../../store/cases/case-6be1461999c00a7fe781/6d6fafe3319ae7f96ea8861f32e80ef334e2e1fb9a7eaa64e3951c3b097c33d7.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`6d6fafe3319ae7f96ea8861f32e80ef334e2e1fb9a7eaa64e3951c3b097c33d7`
+- [case-63a0f0066a7a0376735f](../../../store/cases/case-63a0f0066a7a0376735f/7738f2e91fadd48799a8b9860cb83b4049c06e89d5bfe94cc99e90b5d2e0534b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`7738f2e91fadd48799a8b9860cb83b4049c06e89d5bfe94cc99e90b5d2e0534b`
+- [case-6be1461999c00a7fe781](../../../store/cases/case-6be1461999c00a7fe781/9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97`

@@ -35,9 +35,9 @@ AlertDialog.show 的参数只有标题、副标题、必填的 message、按钮�
 
 ## 来源（按需复核）
 
-- [case-3b8b620c1c7fa2848a34](../../../store/cases/case-3b8b620c1c7fa2848a34/2c8f9548575702e3dd4840957d2d99053daa0e3fe45f93f40765b5cabcb618bd.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`2c8f9548575702e3dd4840957d2d99053daa0e3fe45f93f40765b5cabcb618bd`
-- [case-bee1ccf417ac7e3b453c](../../../store/cases/case-bee1ccf417ac7e3b453c/068040f8788f96fdef9193826f1b953f434b4436bdfe72355d6b81975952282b.json) · 结论：recommendation:2, recommendation:3
-  卡片版本：`068040f8788f96fdef9193826f1b953f434b4436bdfe72355d6b81975952282b`
-- [case-d8867d30fe76e4d44ceb](../../../store/cases/case-d8867d30fe76e4d44ceb/3537efdf372896502b8a0b63e22b06ece4e7d54e2c06ca2c8c0ff730e6a5f932.json) · 结论：diagnosis, recommendation:1, recommendation:3
-  卡片版本：`3537efdf372896502b8a0b63e22b06ece4e7d54e2c06ca2c8c0ff730e6a5f932`
+- [case-3b8b620c1c7fa2848a34](../../../store/cases/case-3b8b620c1c7fa2848a34/8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee`
+- [case-bee1ccf417ac7e3b453c](../../../store/cases/case-bee1ccf417ac7e3b453c/8d4d97ce268bd00f3315595ac10cf77e858f1858cd1ef4bd587369247a7dd6d3.json) · 结论：recommendation:2, recommendation:3
+  卡片版本：`8d4d97ce268bd00f3315595ac10cf77e858f1858cd1ef4bd587369247a7dd6d3`
+- [case-d8867d30fe76e4d44ceb](../../../store/cases/case-d8867d30fe76e4d44ceb/3a306ec2ee628d053b35d774821363a0aa95c6026226453920c4527b4df04e52.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`3a306ec2ee628d053b35d774821363a0aa95c6026226453920c4527b4df04e52`

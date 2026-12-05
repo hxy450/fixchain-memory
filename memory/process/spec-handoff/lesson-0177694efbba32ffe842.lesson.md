@@ -31,7 +31,7 @@ build.gradle 依赖一个 JNI 包装的开源 C/C++ 库（坐标与版本写在�
 
 ## 来源（按需复核）
 
-- [case-553196c98b85ba038953](../../../store/cases/case-553196c98b85ba038953/26026a76872209bf85ab6525fe10976dd57648ac9c935dfd8a6b0784d7b9f471.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`26026a76872209bf85ab6525fe10976dd57648ac9c935dfd8a6b0784d7b9f471`
-- [case-f636dab0ae21cd5486eb](../../../store/cases/case-f636dab0ae21cd5486eb/3f85b3fee040da06733d30b602771f7951e6167d3f236efbe906419b078b946a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`3f85b3fee040da06733d30b602771f7951e6167d3f236efbe906419b078b946a`
+- [case-553196c98b85ba038953](../../../store/cases/case-553196c98b85ba038953/6eba622eafd8a9dc65e63285e9e7d079346fc11211098dbff2e136dc79841c46.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`6eba622eafd8a9dc65e63285e9e7d079346fc11211098dbff2e136dc79841c46`
+- [case-f636dab0ae21cd5486eb](../../../store/cases/case-f636dab0ae21cd5486eb/f5bbac4d93981f5780069879831f2cdbaeb4dd77ab9f22e9251abf551b123cef.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`f5bbac4d93981f5780069879831f2cdbaeb4dd77ab9f22e9251abf551b123cef`

@@ -29,5 +29,5 @@ end 是开区间终点；“前缀长度 + 1 + 值长度”一类写法会把紧
 
 ## 来源（按需复核）
 
-- [case-701f2e2280bcc31423bd](../../../store/cases/case-701f2e2280bcc31423bd/f3ba6e8fd8e3b02acb710d8e9c4e889fa2e3cfd632ab2397ed300b3104f1c6c7.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`f3ba6e8fd8e3b02acb710d8e9c4e889fa2e3cfd632ab2397ed300b3104f1c6c7`
+- [case-701f2e2280bcc31423bd](../../../store/cases/case-701f2e2280bcc31423bd/5ba123933f7a9416b06e093627f8517eac62ca4450a4847fa770373003bca484.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`5ba123933f7a9416b06e093627f8517eac62ca4450a4847fa770373003bca484`

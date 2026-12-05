@@ -31,7 +31,7 @@ TextView.setError 的呈现是尾部 compound drawable 位置的错误图标，�
 
 ## 来源（按需复核）
 
-- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa`
-- [case-e91d2b9a9a156d1023ec](../../../store/cases/case-e91d2b9a9a156d1023ec/3558471f038583b62bb0d5d4b2516ab8ea7ee5c983b222032cb253201c25aec8.json) · 结论：recommendation:3
-  卡片版本：`3558471f038583b62bb0d5d4b2516ab8ea7ee5c983b222032cb253201c25aec8`
+- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8`
+- [case-e91d2b9a9a156d1023ec](../../../store/cases/case-e91d2b9a9a156d1023ec/905baa7efe68d0e28715efbd51c136b9dcfb4851cccd9d3570e0f81a23ee95d3.json) · 结论：recommendation:3
+  卡片版本：`905baa7efe68d0e28715efbd51c136b9dcfb4851cccd9d3570e0f81a23ee95d3`

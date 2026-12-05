@@ -29,5 +29,5 @@ ArkUI 中 if 为假或 Visibility.None 下的自定义组件不会实例化（ab
 
 ## 来源（按需复核）
 
-- [case-590e7a719e7ced6a558d](../../../store/cases/case-590e7a719e7ced6a558d/a06d50e4608fc813ee38b5709db5b02832a251760aec789ba9ab960201db143a.json) · 结论：diagnosis, recommendation:1, recommendation:4
-  卡片版本：`a06d50e4608fc813ee38b5709db5b02832a251760aec789ba9ab960201db143a`
+- [case-590e7a719e7ced6a558d](../../../store/cases/case-590e7a719e7ced6a558d/6220b3764a8ea83d0a02878e8e2b277f64da4b9da8e449e21011b40e346bbc2a.json) · 结论：diagnosis, recommendation:1, recommendation:4
+  卡片版本：`6220b3764a8ea83d0a02878e8e2b277f64da4b9da8e449e21011b40e346bbc2a`

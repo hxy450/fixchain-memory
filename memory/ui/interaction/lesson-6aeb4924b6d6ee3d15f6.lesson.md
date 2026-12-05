@@ -34,7 +34,7 @@ ArkUI 是否拦截由命中测试决定，与有没有 onClick 无关：空 onCl
 
 ## 来源（按需复核）
 
-- [case-2f1588d16e333f764904](../../../store/cases/case-2f1588d16e333f764904/41137c9c24a737ad0b84d76a9778aff790e746f40c6871c34300524f64e73aa1.json) · 结论：recommendation:3, recommendation:4
-  卡片版本：`41137c9c24a737ad0b84d76a9778aff790e746f40c6871c34300524f64e73aa1`
-- [case-d38fbc2e9b64b7c3338b](../../../store/cases/case-d38fbc2e9b64b7c3338b/0c81ee0d0f88b740ca143860bd386d61a44268d1703fbe3e4e239c5375013a71.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
-  卡片版本：`0c81ee0d0f88b740ca143860bd386d61a44268d1703fbe3e4e239c5375013a71`
+- [case-2f1588d16e333f764904](../../../store/cases/case-2f1588d16e333f764904/0631d408ca16ef18a00800dbda140944f81d9e13e52620a0dae2bd97e1878981.json) · 结论：recommendation:3, recommendation:4
+  卡片版本：`0631d408ca16ef18a00800dbda140944f81d9e13e52620a0dae2bd97e1878981`
+- [case-d38fbc2e9b64b7c3338b](../../../store/cases/case-d38fbc2e9b64b7c3338b/2e4386ec76661eaa57bed34a5de54740e6253efb045308b379c94474e99fd7a4.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
+  卡片版本：`2e4386ec76661eaa57bed34a5de54740e6253efb045308b379c94474e99fd7a4`

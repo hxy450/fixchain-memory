@@ -1,0 +1,178 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-4f0fec60fb2b28a1aa85",
+  "created_at": "2026-11-29T06:52:26.307226+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "离屏 Web 生成 PDF 时用未在设备上验证的 loadData 装载本地 HTML，文档始终没加载，导出得到 0 字节文件",
+  "when": "服务实现阶段，为 HTML→PDF 导出选择离屏 Web 组件装载应用内生成 HTML 的方式，并确定 createPdf 的触发与失败判定时",
+  "description": "源端用 WebView.loadDataWithBaseURL 加载内存中的 HTML 字符串，在 onPageFinished 后打印 PDF；目标端用隐藏的 ArkWeb Web 组件加 WebviewController.createPdf，HTML 由应用自己生成（可能内嵌 base64 图片），结果写入用户经系统保存选择器创建的文件。",
+  "summary": "写前实际收到的输入已经正确而且足够：F006 规格 render 节要求目标 Web 加载完成后再 createPdf，并写明按官方\nweb-createpdf 示例在 onPageEnd 之后调用 createPdf→pdfArrayBuffer→fileIo，AC17 用\"打开生成的 PDF 能看到原文\"做验收；\nsdk-contract-facts 记录了 createPdf 的前置条件（controller 必须关联真实 Web 组件，官方指南要求等 onPageEnd），\n也说明本场景用本地生成的 HTML；安卓 PdfExtensions.kt 给出 loadDataWithBaseURL(null, content, \"text/html\", \"utf-8\", null)\n加 onPageFinished 的源流程。对 loadData，生成者只用 rg 从 @ohos.web.webview.d.ts 取回了一行签名，没有读注释里\n\"data 需按 Base64 或 URL 编码\"等说明。分派给它的 arkts-webview skill 两次读取都落在输出截断区，写前没有拿到正文。\n\n生成者（Slice 6 的 a2h-migration-worker）新建 PdfRenderer.ets 时，把 Web 写成 src 'about:blank'、fileAccess(false)，\n在 onControllerAttached 里调用 loadData(documentHtml, 'text/html', 'UTF-8', 'https://notallyx.invalid/' + documentId)，\nonPageEnd 只在 url 含 documentId 时才 createPdf，没有接 onErrorReceive，只靠 60 秒超时兜底。这个装载路径在写入时\n和之后都没有在设备上跑过：宿主检查 service-check.cjs 把 @ComponentV2 部分整段截掉，直接拿假 controller 调 onLoaded，\n只覆盖了回调之后的分支；生成者交付时写明\"Web PDF 和设备行为仍由后续集中步骤确认\"，而 execute 结束前没有补这一步。\n因此偏差发生在\"规格要求先真正加载文档\"到\"选用并核实一条能加载文档的实现\"这一环。同一写者在 18:42 把\nF006PdfHost 改成按 jobId 重建，后来的编译门只给 reject 补了 as Error，装载片段一直原样保留到 execute-end。\n\n返修在设备上实测：系统文件管理器显示导出的 PDF 为 0 字节，ArkWeb 日志只有 about:blank 的导航。先给 loadData\n补 historyUrl，又改到 about:blank 的 onPageEnd 之后再调用，日志里仍然只有 about:blank。最终改为每个任务把 HTML\n写到 cacheDir/pdf-<uuid>.html，Web src 用这个 file:// 地址，加 fileAccess(true)、blockNetwork(true)，onLoadIntercept\n只放行这份文档，onPageEnd 的 url 与该地址完全相等才 createPdf，onErrorReceive 遇主框架失败即 reject，finally 删除缓存文件；\n构造器改为接收 cacheDir（F006ExchangeProvider 传 context.cacheDir）。修后实际保存 41.03 KB，系统查看器能打开\n（repair rollout L4896、L5150、L5326，fix 17 a485282）。\n",
+  "recommendations": [
+    "服务实现阶段，给隐藏 Web 装载应用内生成的 HTML 时，优先用官方文档里的本地文件路径：每个任务把 HTML 写进应用沙箱（例如 cacheDir 下的唯一文件），Web src 用 file:// 地址并开 fileAccess(true)，再用 blockNetwork/onLoadIntercept 只放行这份文档。若仍要用 loadData，先读完整 API 说明里对 data 编码和 baseUrl 的约束，并在设备上确认 onPageEnd 收到的就是目标文档的 url。",
+    "createPdf 只在 onPageEnd 的 url 与目标文档地址完全相等时触发；同时接 onErrorReceive，主框架加载失败立即 reject，并保留超时，使装载失败直接报错，不要静默等到超时，留下系统选择器已创建的空文件。",
+    "验证 PDF 导出时，宿主 mock 直接调用 onLoaded/createPdf 只能覆盖回调之后的分支，证明不了 Web 真的加载了文档。必须在设备上实际导出一次，确认文件字节数大于 0、文件头为 %PDF-，且能在系统查看器中打开。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/PdfRenderer.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/spec/baseline/features/F006-backup-exchange.md",
+          "at": "2026-11-15T17:58:51.162Z",
+          "reason": "正常输入：生成者用 Get-Content 读取第 121–180 行，返回 render 节，要求从 note.toHtml 的真实内容生成 PDF，目标 Web 加载完成后 createPdf，失败走 onFailure、不计成功，并写明按官方 web-createpdf 示例在 onPageEnd 之后调用 createPdf→pdfArrayBuffer→fileIo；AC17 要求通过真实 Web 加载 HTML 后打印，以打开 PDF 看到原文为验收。这些内容足以说明必须先让文档真正加载（rollout-…01a1e05b….jsonl L74、L77）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/android/print/PdfExtensions.kt",
+          "at": "2026-11-15T17:58:57.282Z",
+          "reason": "正常输入：读取回执给出源流程：WebView.loadDataWithBaseURL(null, content, \"text/html\", \"utf-8\", null)，在 onPageFinished 后 createPrintDocumentAdapter，并在 onLayout/onWrite 失败时回调 onFailure。它说明的是加载完成后才打印的语义，没有要求目标端照搬 loadData 这一装载方式（同转录 L81、L84）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/.a2h/spec-run/sdk-contract-facts.md",
+          "at": "2026-11-15T17:59:19.733Z",
+          "reason": "正常输入：返回 HTML→PDF 事实：createPdf 要求 controller 关联真实 Web 组件（否则 17100001），pdfArrayBuffer 返回 Uint8Array；官方指南要求先等页面渲染完成（onPageEnd），本场景使用本地生成的 HTML（同转录 L97、L101）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.web.webview.d.ts",
+          "at": "2026-11-15T18:01:42.183Z",
+          "reason": "写前对 loadData 只有这一处查证：rg 'createPdf|loadData\\(' 返回第 4146 行的 loadData 签名和 createPdf 相关行号，没有带出注释中 data 按 Base64/URL 编码、baseUrl 协议等说明（同转录 L207、L210）。说明装载方式是凭签名选的，写前没有按文档核对。"
+        },
+        {
+          "key": "01a1e05b-ea6b-7580-a377-218024b98d90",
+          "at": "2026-11-15T18:11:46.540Z",
+          "reason": "偏差起点：收到上述'先加载、onPageEnd 后再 createPdf'的要求后，apply_patch 新建 PdfRenderer.ets，写成 Web src 'about:blank'、fileAccess(false)，在 onControllerAttached 中 loadData(documentHtml,'text/html','UTF-8','https://notallyx.invalid/'+documentId)，onPageEnd 只在 url 含 documentId 时才 createPdf，没有 onErrorReceive（同转录 L279、L282）。之后的宿主检查剥掉 Web 组件、直接用假 controller 调 onLoaded（L786），交付时把 Web PDF 的设备验证推给后续步骤（L1169），文档能否真正加载始终没有核实。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5,
+          "force": true,
+          "reason": "生成者 exec 内执行 Get-Content -Encoding UTF8 spec/baseline/features/F006-backup-exchange.md | Select-Object -Skip 120 -First 60，回执返回 render 节（目标 Web 加载完成后 createPdf、onPageEnd 后 createPdf→pdfArrayBuffer→fileIo）及 AC17；这是写 PdfRenderer 之前对规格的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 74
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 77
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 5,
+          "force": true,
+          "reason": "生成者 exec 循环读取 slice-worker-task 列出的源码锚点，Join-Path C:/m/notallyx/android 后 Get-Content；回执以 SOURCE: app/src/main/java/android/print/PdfExtensions.kt 开头，返回 loadDataWithBaseURL + onPageFinished 的打印流程。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 81
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 84
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "同一 exec 的第二条 exec_command 执行 Get-Content -Encoding UTF8 -Raw spec/.a2h/spec-run/sdk-contract-facts.md，回执包含 HTML→PDF 一行（controller 必须关联真实 Web 组件）和 PDF 官方补充（先等 onPageEnd、使用本地生成的 HTML）。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 97
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 101
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "生成者对 @ohos.web.webview.d.ts 执行 rg -n 'createPdf|loadData\\(' | Select-Object -First 15，回执只返回 4146 行 loadData 签名和 createPdf 相关行，没有注释说明；这是写前对 loadData 的唯一查证。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 207
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 210
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "返修只证实了两种 loadData 时机（onControllerAttached 内调用、about:blank 的 onPageEnd 之后调用）在设备日志中都只有 about:blank 导航，改成 file:// src 后成功；没有查明 loadData 失效的具体原因（数据编码、https 占位 baseUrl、数据体量还是时机），所以本卡不把它归结为某一条 API 规则。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "修复前，导出 PDF 时隐藏的 Web 一直没加载文档，系统保存选择器建好的文件是 0 字节空文件（返修设备实测，repair rollout L4896、L5150、L5326）。",
+    "quote": "系统文件管理器显示导出的 PDF 为 0 字节",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "导出 PDF 这一项功能完全做不成，判 C。"
+  },
+  "job": "issue-4f0fec60fb2b28a1aa85",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "98ac3197c453d4b81bbf586c1d9ebb9c37c268dc90cab39f34e0018c92d6c6c5"
+}

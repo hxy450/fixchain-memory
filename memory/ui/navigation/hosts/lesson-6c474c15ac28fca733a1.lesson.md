@@ -25,5 +25,5 @@ Navigation 只把以 NavDestination 为根的组件当作目的地页渲染：�
 
 ## 来源（按需复核）
 
-- [case-2e5a8c9bed405f41a6ce](../../../../store/cases/case-2e5a8c9bed405f41a6ce/3ed5c8eee4b7400167b2b343955257e6a051ee7cd6473f1e15ac1c056d2ce91c.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`3ed5c8eee4b7400167b2b343955257e6a051ee7cd6473f1e15ac1c056d2ce91c`
+- [case-2e5a8c9bed405f41a6ce](../../../../store/cases/case-2e5a8c9bed405f41a6ce/9836a99249b69f0162ece7f5fbc365ff691b8acce684ac50f0d1ffcbd82100a5.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`9836a99249b69f0162ece7f5fbc365ff691b8acce684ac50f0d1ffcbd82100a5`

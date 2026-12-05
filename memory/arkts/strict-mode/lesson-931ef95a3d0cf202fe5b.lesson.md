@@ -28,7 +28,7 @@ ArkTS 不支持结构化类型（arkts-no-structural-typing），已有类没有
 
 ## 来源（按需复核）
 
-- [case-5f5a856b7e04d91c8df6](../../../store/cases/case-5f5a856b7e04d91c8df6/1022293315e5d10096ff8b590e372e0de193a15e336419212c60205dc11720fe.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`1022293315e5d10096ff8b590e372e0de193a15e336419212c60205dc11720fe`
-- [case-ca8dec09be8655edbb02](../../../store/cases/case-ca8dec09be8655edbb02/dfbbf6d269dc5f5443ab807c7dcd9499347ae85860a1e024533fbcff818efb49.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`dfbbf6d269dc5f5443ab807c7dcd9499347ae85860a1e024533fbcff818efb49`
+- [case-5f5a856b7e04d91c8df6](../../../store/cases/case-5f5a856b7e04d91c8df6/4fb2d6b0eab8c9195e718b8fbec6788c8492b1288f758182f20e16e5272bb554.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`4fb2d6b0eab8c9195e718b8fbec6788c8492b1288f758182f20e16e5272bb554`
+- [case-ca8dec09be8655edbb02](../../../store/cases/case-ca8dec09be8655edbb02/233aac54915851c21934371acb85c20b970c7783216687b53361f50527e9b1b4.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`233aac54915851c21934371acb85c20b970c7783216687b53361f50527e9b1b4`

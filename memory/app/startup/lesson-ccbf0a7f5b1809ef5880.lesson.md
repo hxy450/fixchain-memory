@@ -30,5 +30,5 @@ EntryAbility.onCreate 以不等待的方式启动异步装配（先 await 数据
 
 ## 来源（按需复核）
 
-- [case-5fcc464cf9b9cd1034f1](../../../store/cases/case-5fcc464cf9b9cd1034f1/5731c96e6de78b4e563facc594dbf9753ef8665bb26d0dbae0ec029e58adc7d5.json) · 结论：diagnosis, recommendation:3, recommendation:4
-  卡片版本：`5731c96e6de78b4e563facc594dbf9753ef8665bb26d0dbae0ec029e58adc7d5`
+- [case-5fcc464cf9b9cd1034f1](../../../store/cases/case-5fcc464cf9b9cd1034f1/0c53b034a7d05f4901eefdbfa8ac138e73a50d1de26c5036a053ef4f235e95f4.json) · 结论：diagnosis, recommendation:3, recommendation:4
+  卡片版本：`0c53b034a7d05f4901eefdbfa8ac138e73a50d1de26c5036a053ef4f235e95f4`

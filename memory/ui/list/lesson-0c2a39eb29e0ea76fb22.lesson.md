@@ -29,5 +29,5 @@ onAreaChange 面向组件尺寸与相对父容器位置的布局变化，来源�
 
 ## 来源（按需复核）
 
-- [case-dfd68051bcdcc94eba9f](../../../store/cases/case-dfd68051bcdcc94eba9f/07a5310040b53c84865c2afcdfe94396e276549a1c5ea8d94f07ee774232607a.json) · 结论：recommendation:5
-  卡片版本：`07a5310040b53c84865c2afcdfe94396e276549a1c5ea8d94f07ee774232607a`
+- [case-dfd68051bcdcc94eba9f](../../../store/cases/case-dfd68051bcdcc94eba9f/a6631d35a99b45e54731beffe9f1cde04f2fb96860157f8fc945017947e90256.json) · 结论：recommendation:5
+  卡片版本：`a6631d35a99b45e54731beffe9f1cde04f2fb96860157f8fc945017947e90256`

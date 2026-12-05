@@ -34,5 +34,5 @@ SmartRefreshLayout 自带“加载中不重入、刷新与加载互斥”的状�
 
 ## 来源（按需复核）
 
-- [case-a77939503960ebd3437d](../../../store/cases/case-a77939503960ebd3437d/e032cbcd8ac60ee38e4ed470b664573b9357f57961a64cb9e77ea2d4ed0457ba.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
-  卡片版本：`e032cbcd8ac60ee38e4ed470b664573b9357f57961a64cb9e77ea2d4ed0457ba`
+- [case-a77939503960ebd3437d](../../../store/cases/case-a77939503960ebd3437d/7ac1a72631f5a434ff754989cf1a0c2af2f649c2043faa23efc1b92808ee492c.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
+  卡片版本：`7ac1a72631f5a434ff754989cf1a0c2af2f649c2043faa23efc1b92808ee492c`

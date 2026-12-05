@@ -35,11 +35,11 @@ ArkUI 的 Password 输入框默认显示显隐图标（showPasswordIcon 未设�
 
 ## 来源（按需复核）
 
-- [case-0ce95f901f7e409784a3](../../../store/cases/case-0ce95f901f7e409784a3/4aa26550cce3a384a4aa9ffe3848cf1c7c967010523cbc09787d6c214d2c67df.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`4aa26550cce3a384a4aa9ffe3848cf1c7c967010523cbc09787d6c214d2c67df`
-- [case-403ea87fd461ab4a0ad8](../../../store/cases/case-403ea87fd461ab4a0ad8/396b6254f2aabefa36741250da14adee7db9fc436d214e603f984286e8c606b2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`396b6254f2aabefa36741250da14adee7db9fc436d214e603f984286e8c606b2`
-- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa.json) · 结论：recommendation:1, recommendation:2
-  卡片版本：`eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa`
-- [case-9d195db79dc4cccc7d1a](../../../store/cases/case-9d195db79dc4cccc7d1a/3ef58b6e05f43ead616304c92324166e074aa81e33e4c6ecad7b4910b60126e9.json) · 结论：recommendation:2, recommendation:7
-  卡片版本：`3ef58b6e05f43ead616304c92324166e074aa81e33e4c6ecad7b4910b60126e9`
+- [case-0ce95f901f7e409784a3](../../../store/cases/case-0ce95f901f7e409784a3/fe9c4290ccb398cc63eca590976448afc5757b63149dbfc85636a1d1a1a4e08d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`fe9c4290ccb398cc63eca590976448afc5757b63149dbfc85636a1d1a1a4e08d`
+- [case-403ea87fd461ab4a0ad8](../../../store/cases/case-403ea87fd461ab4a0ad8/c7bedc684611902e2f93414560e363bf6779579b46e3227e11b930e936bdfdd6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`c7bedc684611902e2f93414560e363bf6779579b46e3227e11b930e936bdfdd6`
+- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8.json) · 结论：recommendation:1, recommendation:2
+  卡片版本：`a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8`
+- [case-9d195db79dc4cccc7d1a](../../../store/cases/case-9d195db79dc4cccc7d1a/4714c95ddd1a788b4b0e6ab4c1ca5f75f0b417c831f4339dcc00481e1373e197.json) · 结论：recommendation:2, recommendation:7
+  卡片版本：`4714c95ddd1a788b4b0e6ab4c1ca5f75f0b417c831f4339dcc00481e1373e197`

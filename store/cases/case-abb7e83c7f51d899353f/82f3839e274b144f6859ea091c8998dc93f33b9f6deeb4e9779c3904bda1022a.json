@@ -1,0 +1,259 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-abb7e83c7f51d899353f",
+  "created_at": "2026-11-29T07:18:05.227240+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "清单连续拖拽按页面旧快照的下标转发移动命令，模型已先移动后又移走另一子项",
+  "when": "列表编辑实现阶段，设计拖拽等连续手势从页面向ViewModel转发移动命令的协议时",
+  "description": "源端ItemTouchHelper.onMove每次从被拖行和目标行的当前adapter位置取from/to，ListManager.move同步替换列表并返回新位置；目标端页面持有由ViewModel异步发布的列表快照，拖动中每个触摸Move都发一条移动命令，模型在收到命令时立即改动实时列表。",
+  "summary": "F002切片worker（exec_slice02_r1，Kuhn）写前完整读到安卓ListManager.kt与ListItemDragCallback.kt：\nonMove每次用viewHolder.absoluteAdapterPosition和target.absoluteAdapterPosition取两端，\nListManager.move基于adapter.items当前列表移动、submitList后返回新位置，下一次onMove面对的是已移动后的列表\n（rollout-…01a1e136….jsonl:L86-L89、L137-L141）。这足以说明连续拖动中的位置必须对应当次的实时列表。\n同一worker先写EditorViewModel：execute的'drag'分支把页面给的itemPos/targetPos原样交给actions.drag，\n而publish()要先await附件resolve、getSafeTopActions和getAllColors，之后才把state.activeItems刷新给页面（L282）；\n随后写EditorActions.drag(from,to)直接list.move(from,to)（L323）；再写EditListPage.moveDraggedRow，\n每个触摸Move都用页面的editor.activeItems快照求from/target下标并以不等待的send转发（L402）。\n于是第一条命令已让模型移动末行，页面快照尚未刷新，下一条命令仍按旧下标写入，模型在该下标处取到的已是另一子项。\n偏差在实现环节：源端“位置随实时列表更新”的语义已给出，worker自己引入了异步发布的快照，却继续跨这道间隙传递下标。\nL1150只把边缘滚动重算改成帧回调，仍复用同一下标协议；此后到execute-end没有写者改动这段拖拽代码。\n返修拖末行到首位复现子项被挂走，fix 24（56143a7）改为转发dragItemId/dragTargetId，\nEditorActions.drag每次用findIndex在模型当前activeItems上重新定位两端（repair rollout L6932、L6992）。\nF002规格只写了“操作带item位置与所在分组”和activeItems持续绑定，并未要求跨异步快照传下标，不按规格偏差处理。\n",
+  "recommendations": [
+    "实现连续手势（拖拽排序、滑动调整）时，若页面列表是ViewModel异步发布的快照，命令里传被拖行和目标行的稳定ID，由模型在处理时按当前列表重新定位；不要把页面快照上算出的下标直接交给模型移动。",
+    "写完后做最小核对：以父项、两子项、末行为初始数据，在不等发布完成的情况下连续发两条拖拽命令（如末行先越过第二个子项再越过第一个子项），检查两个子项仍在原父项下，重开后顺序一致。",
+    "移植源端ItemTouchHelper.onMove时，先确认源端from/to来自哪份实时状态（absoluteAdapterPosition＋同步submitList），目标端协议要保住同一语义，而不只保留move(from,to)签名。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/pages/EditListPage.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListManager.kt",
+          "at": "2026-11-15T21:58:21.721Z",
+          "reason": "正常输入：Kuhn用Get-Content读取全文，回执含move(positionFrom, positionTo)：基于adapter.items当前列表移除并插入被拖组，adapter.submitList(list)后返回新位置与数量；连续移动总在上一次移动后的列表上进行（rollout-2026-11-15T16-57-06-01a1e136….jsonl:L86-L89）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListItemDragCallback.kt",
+          "at": "2026-11-15T21:59:17.365Z",
+          "reason": "正常输入：Kuhn按F002锚点批量读取源文件，回执含onMove每次以viewHolder.absoluteAdapterPosition、target.absoluteAdapterPosition取两端再move(from,to)；端点随被拖行与目标行的当前位置而定（同转录L137、L141）。"
+        },
+        {
+          "key": "01a1e136-ca53-77b3-a4cf-d241e88000a5",
+          "at": "2026-11-15T22:16:29.368Z",
+          "reason": "已收到上述源语义，且自己在L282写出先await多项异步读取再刷新state.activeItems的publish；apply_patch却新增moveDraggedRow，每个触摸Move用this.editor.activeItems快照求from与target，写command.itemPos = from、command.targetPos = target，经不等待的send交给ViewModel。快照未刷新时后续命令仍按旧下标写入（同转录L402）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中用Get-Content读取ListManager.kt全文，回执返回move(positionFrom, positionTo)基于adapter.items移动并submitList后返回新位置；这是写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 86
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 89
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中按F002锚点列表循环Get-Content源文件，首个回执段即SOURCE …/ListItemDragCallback.kt全文，含onMove以absoluteAdapterPosition取两端；写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 137
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 141
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/utils/EditorActions.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListManager.kt",
+          "at": "2026-11-15T21:58:21.721Z",
+          "reason": "正常输入：同一读取回执给出ListManager.move在当前adapter.items上移动并返回新位置（rollout-2026-11-15T16-57-06-01a1e136….jsonl:L86-L89）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListItemDragCallback.kt",
+          "at": "2026-11-15T21:59:17.365Z",
+          "reason": "正常输入：onMove的两端在每次回调时从被拖行和目标行的当前adapter位置取得（同转录L137、L141）。"
+        },
+        {
+          "key": "01a1e136-ca53-77b3-a4cf-d241e88000a5",
+          "at": "2026-11-15T22:11:32.849Z",
+          "reason": "新建EditorActions时写drag(from: number, to: number)，直接list.move(from, to)，不按行身份在模型当前activeItems上重新定位；把源端随实时列表的端点语义换成了调用方传来的裸下标（同转录L323）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中用Get-Content读取ListManager.kt全文，回执返回move(positionFrom, positionTo)基于adapter.items移动并submitList后返回新位置；这是写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 86
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 89
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中按F002锚点列表循环Get-Content源文件，首个回执段即SOURCE …/ListItemDragCallback.kt全文，含onMove以absoluteAdapterPosition取两端；写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 137
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 141
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/viewmodel/EditorViewModel.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListManager.kt",
+          "at": "2026-11-15T21:58:21.721Z",
+          "reason": "正常输入：ListManager.move在adapter.items当前列表上同步完成移动，items由submitList即时替换（rollout-2026-11-15T16-57-06-01a1e136….jsonl:L86-L89）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/view/note/listitem/ListItemDragCallback.kt",
+          "at": "2026-11-15T21:59:17.365Z",
+          "reason": "正常输入：onMove每次从当前adapter位置取from/to（同转录L137、L141）。"
+        },
+        {
+          "key": "01a1e136-ca53-77b3-a4cf-d241e88000a5",
+          "at": "2026-11-15T22:08:46.113Z",
+          "reason": "新建EditorViewModel：execute的'drag'分支写this.actions.drag(position, command.targetPos)，把页面给的下标原样交给模型；同一文件的publish()在await附件resolve、getSafeTopActions、getAllColors之后才写state.activeItems，形成页面快照落后于模型的间隙（同转录L282）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中用Get-Content读取ListManager.kt全文，回执返回move(positionFrom, positionTo)基于adapter.items移动并submitList后返回新位置；这是写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 86
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 89
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Kuhn在exec中按F002锚点列表循环Get-Content源文件，首个回执段即SOURCE …/ListItemDragCallback.kt全文，含onMove以absoluteAdapterPosition取两端；写目标代码前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 137
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-06-01a1e136-ca53-77b3-a4cf-d241e88000a5.jsonl",
+              "line": 141
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "清单编辑页连续拖拽排序时，模型按旧下标移动，把末行拖到首位会把别的子项挂到错误位置，排序结果不对（返修复现，repair rollout L6932）。",
+    "quote": "返修拖末行到首位复现子项被挂走",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "拖拽排序在这类操作下得到错误结果，存错的顺序可以再拖回来，判 C。"
+  },
+  "job": "issue-abb7e83c7f51d899353f",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "82f3839e274b144f6859ea091c8998dc93f33b9f6deeb4e9779c3904bda1022a"
+}

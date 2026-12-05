@@ -34,7 +34,7 @@ org.json 的 put 值为 null 时删除该键（只有 JSONObject.NULL 才写出 
 
 ## 来源（按需复核）
 
-- [case-5e7f81b1b1ef0753d249](../../../store/cases/case-5e7f81b1b1ef0753d249/203ae9a24100267c1011c082352849d2f6596b184a230d8213699ec0075fa03b.json) · 结论：diagnosis, recommendation:6
-  卡片版本：`203ae9a24100267c1011c082352849d2f6596b184a230d8213699ec0075fa03b`
-- [case-7e6984a7fa6d5845737b](../../../store/cases/case-7e6984a7fa6d5845737b/28061d97667de8051e1a704ca4104b16d7db6a03989478ec6a0298430dae5dba.json) · 结论：diagnosis, recommendation:1, recommendation:4
-  卡片版本：`28061d97667de8051e1a704ca4104b16d7db6a03989478ec6a0298430dae5dba`
+- [case-5e7f81b1b1ef0753d249](../../../store/cases/case-5e7f81b1b1ef0753d249/e66347b842b7612229f8b8562c18e2eef93f6f906afe8be0acdad409bb94e726.json) · 结论：diagnosis, recommendation:6
+  卡片版本：`e66347b842b7612229f8b8562c18e2eef93f6f906afe8be0acdad409bb94e726`
+- [case-7e6984a7fa6d5845737b](../../../store/cases/case-7e6984a7fa6d5845737b/98a26ca547fd9a5989af55e5c2126a2731c09a03735b909f76185cb5ea098af1.json) · 结论：diagnosis, recommendation:1, recommendation:4
+  卡片版本：`98a26ca547fd9a5989af55e5c2126a2731c09a03735b909f76185cb5ea098af1`

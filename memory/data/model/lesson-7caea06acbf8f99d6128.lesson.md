@@ -27,5 +27,5 @@ Room 列里的 ordinal 只是本地持久化形态，SDK 序列化器按枚举�
 
 ## 来源（按需复核）
 
-- [case-95976df1603067128e26](../../../store/cases/case-95976df1603067128e26/da9c80d6623ffbdc0dfeaa46a3c4effe6aa1e001ce9b497e94aaa050407d8fe8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`da9c80d6623ffbdc0dfeaa46a3c4effe6aa1e001ce9b497e94aaa050407d8fe8`
+- [case-95976df1603067128e26](../../../store/cases/case-95976df1603067128e26/422bf5971955bfd37780ab9da91cbc2dd9c313555fcc503ac21c4495dbe137ff.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`422bf5971955bfd37780ab9da91cbc2dd9c313555fcc503ac21c4495dbe137ff`

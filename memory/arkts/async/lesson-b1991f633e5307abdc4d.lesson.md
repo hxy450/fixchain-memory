@@ -31,7 +31,7 @@ void 签名承载不了等待：调用方只能 fire-and-forget（void promise�
 
 ## 来源（按需复核）
 
-- [case-742303a1abdd7ba274ec](../../../store/cases/case-742303a1abdd7ba274ec/bb4fea0563908b2101928fcc8630ef98856d69a3735bcd6f529508fc118b6b55.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`bb4fea0563908b2101928fcc8630ef98856d69a3735bcd6f529508fc118b6b55`
-- [case-b89cd099bfa87829fd2d](../../../store/cases/case-b89cd099bfa87829fd2d/063e8bf906db6adb5fae0a419989e043b3d8f5f8f5679ae18a2371e50e26fb54.json) · 结论：diagnosis, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`063e8bf906db6adb5fae0a419989e043b3d8f5f8f5679ae18a2371e50e26fb54`
+- [case-742303a1abdd7ba274ec](../../../store/cases/case-742303a1abdd7ba274ec/06768eaf9a22cf9073cdaf0386093887b236cac5220801e288e497c2b918aa94.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`06768eaf9a22cf9073cdaf0386093887b236cac5220801e288e497c2b918aa94`
+- [case-b89cd099bfa87829fd2d](../../../store/cases/case-b89cd099bfa87829fd2d/074ca3ee31900baa6a1b1ce27695d7f22fd31bf7ef8836398a08346b27fca308.json) · 结论：diagnosis, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`074ca3ee31900baa6a1b1ce27695d7f22fd31bf7ef8836398a08346b27fca308`

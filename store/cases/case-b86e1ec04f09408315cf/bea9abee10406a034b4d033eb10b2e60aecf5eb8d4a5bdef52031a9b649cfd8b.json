@@ -1,0 +1,158 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-b86e1ec04f09408315cf",
+  "created_at": "2026-11-29T18:58:37.284265+00:00",
+  "migration_key": "jetcaster-01a1dd92-122b-7c32-87e2-6ebe03305605",
+  "title": "把 iTunes 命名空间判定交给未经原生执行验证的 XmlPullParser 命名空间模式",
+  "when": "数据层实现阶段，用平台原生 XML 解析器重建 RSS/iTunes 等带命名空间扩展字段的解析映射、并决定命名空间由谁解析时",
+  "description": "源端由 ROME 等库按命名空间 URI 取扩展模块字段（iTunes image、category、duration）；目标改用 @kit.ArkTS xml.XmlPullParser 自写 token 树与映射；真实公开 feed 的根元素通常并列声明多个 xmlns 前缀；生成环境只做 mock token 或语法级检查，没有在设备原生解析器上跑过真实 feed 字节。",
+  "summary": "切片 2（F002）实现者 Curie（/root/exec_slice02_feeds_r1）写 RssDocument 前实际读到：\nF002 规格 §api 要求“RSS解析必须通过本地SDK XmlPullParser真实token上下文处理RSS/Atom/iTunes”、\n映射表写明“保留iTunes、CDATA和namespace”，并注明“RDB/XML签名证据只证明成员存在，不能替代编译或运行”；\n安卓 PodcastFetcher.kt 用 ROME getModule(PodcastModuleDtd) 取 FeedInformation.imageUri/categories 与\nEntryInformation.duration；SDK @ohos.xml.d.ts 只给出 ParseInfo.getNamespace() 签名，ignoreNameSpace 的注释\n是“Whether to ignore parsing texts of the elements”，没有说明命名空间模式的实际语义；它还从 GitHub 拉了\njs_xml.cpp，回执里包含 ParseNsp/ParseNspFunc（非保留模式下把 xmlns 属性从数组移除的循环）。\n这些输入已足以说明：命名空间与 iTunes 字段映射是要点，且原生行为必须实际执行才能确认。\n本次输出却在 07:16:48 新建 RssDocument.ets 时设 ignoreNameSpace:false，XmlElement.namespace 直接取\ninfo.getNamespace()，并让 itunes:image（feed.child('image', itunesNamespace)）、itunes:duration\n（entry.child('duration', itunesNamespace)）和 itunes:category（child.namespace !== itunesNamespace 即跳过）\n全部依赖这一原生结果。随后的自检（同转录 L170）用 node 直接调用 doc.token，并让 mock 的 getNamespace\n返回预设 iTunes URI，等于把待验证的命名空间解析假设成正确；回执自述“native XML, taskpool, HTTP and RDB\nnot executed”，source notes 却据 js_xml.cpp 写“namespace fields remain available on end tags”，单元标 PASS，\n仅留 U-RSS-001 needs_capture。生成根的决策账 R-002 规定本轮不启动设备验收，各生成线程也没有任何 hdc\n上机操作，因此直到 execute-end 没有一次用真实 feed 字节跑过原生命名空间模式。偏差位于“已知原生行为未验证\n→ 仍把关键字段判定建立在该行为上”的实现决策；gate-2 编译线程只给 bytes.buffer 加了 as ArrayBuffer，\n未改变本片段。\n首轮返修 fix 01 解锁在线导入后，真机库里 13 个播客中多数单集时长全为空（如 The Naked Scientists 1310/1310），\nThe Naked Scientists 无封面 URL，Science 分类下只有一个零单集播客，浏览为空；其公开 RSS 根元素并列声明\natom/media/itunes 三个前缀且含完整 itunes:image。返修判定原生命名空间模式会跳过相邻 xmlns 声明\n（与 ParseNspFunc 循环条件中每轮递减 attriCount_ 的写法一致），fix 03（accbcc4）改为 ignoreNameSpace:true\n保留限定名，XmlElement 记录 parent 并按节点及祖先的 xmlns / xmlns:prefix 属性自行解析命名空间（未声明时\n回退为前缀），新增 attributeInNamespace 处理 rdf:about，END_TAG 按限定名配对；重装后 Science 可浏览、\n同一单集恢复 34:44、四个 Science 播客有封面 URL（返修转录 L725、L742、L1047）。三项症状由同一处命名空间\n来源造成，修复也只改这一处，故合为一图。同提交的 v3 迁移与旧库回填不在本卡范围。\n",
+  "recommendations": [
+    "实现阶段：需要按命名空间 URI 判定扩展字段时，不要把判定建立在未经原生执行验证的解析器命名空间模式上；用 XmlPullParser 时改设 ignoreNameSpace:true 保留限定名和全部 xmlns / xmlns:prefix 属性，由元素及祖先声明自行把前缀解析为 URI，再与 iTunes 等 URI 比较。",
+    "自检阶段：mock token 的单测若直接让 getNamespace 返回期望 URI，就无法发现原生命名空间解析的问题；至少取源码 Feeds.kt 中一个真实 feed 的原始字节（根元素并列多个 xmlns），在设备原生解析器上跑一次，逐项核对 category、itunes:image、itunes:duration 非空且与安卓一致。",
+    "无法上机时，在 handoff/回执中把依赖原生命名空间解析的字段（分类、封面 URL、单集时长）和待用的多 xmlns 样例写成具体待验项，不以“native XML not executed”一句附注后标 PASS；流水线延后设备验收时，后续验收按此清单定向复核。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/jetcaster/harmony/entry/src/main/ets/services/rss/RssDocument.ets",
+        "since": "2026-11-15T08:25:26.576Z",
+        "at": "2026-11-29T14:00:36.873Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/jetcaster/harmony/spec/baseline/features/F002-feeds-data.md",
+          "at": "2026-11-15T07:12:01.902Z",
+          "reason": "正常输入：Get-Content 回执包含 §api“RSS解析必须通过本地SDK XmlPullParser真实token上下文处理RSS/Atom/iTunes”、映射表“保留iTunes、CDATA和namespace”，以及“RDB/XML签名证据只证明成员存在，不能替代编译或运行”；足以说明命名空间映射是要点且原生行为需实际执行确认（rollout-2026-11-15T02-11-42-01a1de0c-…jsonl:L30、L33）。"
+        },
+        {
+          "key": "C:/m/jetcaster/android/Jetcaster/core/data/src/main/java/com/example/jetcaster/core/data/network/PodcastFetcher.kt",
+          "at": "2026-11-15T07:12:26.700Z",
+          "reason": "正常输入：回执给出 ROME getModule(PodcastModuleDtd) as FeedInformation 取 imageUri、categories，EntryInformation 取 duration；源端按 iTunes 命名空间 URI 取这三项（同转录 L54、L57）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.xml.d.ts",
+          "at": "2026-11-15T07:12:52.791Z",
+          "reason": "正常输入：回执只证明 ParseInfo.getNamespace()/getPrefix()、ParseOptions.ignoreNameSpace 等成员存在，ignoreNameSpace 注释为“Whether to ignore parsing texts of the elements”，未说明命名空间模式的运行语义；签名不能代替原生执行（同转录 L78、L81）。"
+        },
+        {
+          "key": "01a1de0c-2d51-7cc2-a3a0-34fe444d767b",
+          "at": "2026-11-15T07:16:48.328Z",
+          "reason": "偏差输出：读过上述输入及 js_xml.cpp（L85-L95，回执含 ParseNsp/ParseNspFunc）后，apply_patch 新建 RssDocument.ets：ignoreNameSpace:false，XmlElement.namespace=info.getNamespace()，itunes:image/duration/category 全按该值判定（同转录 L120、L122）。之后 L170 的自检用 mock getNamespace 返回预设 URI，并自述 native XML 未执行；没有用真实多 xmlns feed 在原生解析器上验证就交付 PASS。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "生成者 exec 调用 PowerShell Get-Content -Encoding UTF8 spec/baseline/features/F002-feeds-data.md（cwd 为 C:/m/jetcaster/harmony），回执返回 §api 的 XmlPullParser 真实 token 要求、“保留iTunes、CDATA和namespace”及签名不能替代运行的说明；这是写 RssDocument 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 30
+            },
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 33
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "生成者 exec 调用 Get-Content 读取 C:/m/jetcaster/android/Jetcaster/.../network/PodcastFetcher.kt，回执返回 ROME getModule(PodcastModuleDtd) 取 FeedInformation.imageUri/categories 与 EntryInformation.duration 的源码；写前真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 54
+            },
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 57
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "生成者 exec 调用 rg 与 Get-Content 读取 $sdkApi/@ohos.xml.d.ts（$sdkApi='C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api'），回执返回 ParseInfo.getNamespace、ParseOptions.ignoreNameSpace 等声明；写前真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 78
+            },
+            {
+              "source": "generation/rollout-2026-11-15T02-11-42-01a1de0c-2d51-7cc2-a3a0-34fe444d767b.jsonl",
+              "line": 81
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "根代理派给切片工作者的 spawn_agent 消息为加密内容，未能核对派工中是否另有验证要求；本卡依据其实际读到的规格、源码、SDK 与原生源码判断。",
+    "未在独立环境复现原生缺陷；“命名空间模式丢失相邻 xmlns 声明”依据返修真机前后对比与生成期读到的 js_xml.cpp 片段，不声称生成者当时已识别该循环缺陷。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "在线导入后，根元素并列声明多个 xmlns 的真实 feed 解析不出 iTunes 字段：多数单集时长为空（如 The Naked Scientists 1310/1310），部分播客没有封面，Science 分类下只有一个零单集播客、浏览为空（返修转录 L725、L742、L1047）。",
+    "quote": "真机库里 13 个播客中多数单集时长全为空",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "分类浏览做不成，时长和封面数据缺失，属单功能级；卡里没写整个模块不可用。"
+  },
+  "job": "issue-b86e1ec04f09408315cf",
+  "metadata": {
+    "migration": {
+      "id": "jetcaster-01a1dd92-122b-7c32-87e2-6ebe03305605",
+      "project": "Jetcaster"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-2f769ce498620bdf2226",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "9348f881-75cd-4e50-ad8e-6fda60515a36"
+      ]
+    }
+  },
+  "revision": "bea9abee10406a034b4d033eb10b2e60aecf5eb8d4a5bdef52031a9b649cfd8b"
+}

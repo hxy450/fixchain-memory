@@ -29,5 +29,5 @@ clipToPadding=false 只让条目画进列表自己的内边距区，列表仍在
 
 ## 来源（按需复核）
 
-- [case-ade64c02b26b41ab3d27](../../../store/cases/case-ade64c02b26b41ab3d27/74d3dee37e27f6ce9e9eeaec790b204cfb76595859e5da0092e51b461df1040f.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`74d3dee37e27f6ce9e9eeaec790b204cfb76595859e5da0092e51b461df1040f`
+- [case-ade64c02b26b41ab3d27](../../../store/cases/case-ade64c02b26b41ab3d27/2019d3490fa88ab927fbbab897581b8d9ce965fe7243f908999e476970c1be67.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`2019d3490fa88ab927fbbab897581b8d9ce965fe7243f908999e476970c1be67`

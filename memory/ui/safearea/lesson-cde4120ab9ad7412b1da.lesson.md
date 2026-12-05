@@ -31,13 +31,13 @@ ArkUI 固定 height 包含 padding：把 topInset 作为固定高度标题栏的
 
 ## 来源（按需复核）
 
-- [case-0a77d32c850d4767a2d4](../../../store/cases/case-0a77d32c850d4767a2d4/f1b0f704ea098891e19e7e62141a77777b9fac05a89eb4bc2d242d1b6b17917f.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`f1b0f704ea098891e19e7e62141a77777b9fac05a89eb4bc2d242d1b6b17917f`
-- [case-7b7a48249f269a40a194](../../../store/cases/case-7b7a48249f269a40a194/57c870c2120fd77003685d94f6ed28de21a47a178a298a4d708b33203690ebc5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`57c870c2120fd77003685d94f6ed28de21a47a178a298a4d708b33203690ebc5`
-- [case-b3c176b95cabcc03a434](../../../store/cases/case-b3c176b95cabcc03a434/acbf9ff15291867da7f28e180e80f8cb9c7277b41e553e0de94f4f92a056e637.json) · 结论：recommendation:2
-  卡片版本：`acbf9ff15291867da7f28e180e80f8cb9c7277b41e553e0de94f4f92a056e637`
-- [case-ee2085c48fe78dbd3a2f](../../../store/cases/case-ee2085c48fe78dbd3a2f/0d5ffa24bf798f0358ab64f71da008ad0e9a55d64c0c62be2089ad430e3160d1.json) · 结论：recommendation:6
-  卡片版本：`0d5ffa24bf798f0358ab64f71da008ad0e9a55d64c0c62be2089ad430e3160d1`
-- [case-eebe8e71adf555fca84f](../../../store/cases/case-eebe8e71adf555fca84f/b184689b889e0899496674801311e4fead883962b5e3789e02538c5e89259f87.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`b184689b889e0899496674801311e4fead883962b5e3789e02538c5e89259f87`
+- [case-0a77d32c850d4767a2d4](../../../store/cases/case-0a77d32c850d4767a2d4/57cecfe79f01efa9c472dd351ddb0bd4671c959bab9732cab39ae91651e18deb.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`57cecfe79f01efa9c472dd351ddb0bd4671c959bab9732cab39ae91651e18deb`
+- [case-7b7a48249f269a40a194](../../../store/cases/case-7b7a48249f269a40a194/671065741ca430d86d8781ea7dfe4ab3ea2ff9862d80176616507d37e507bfcf.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`671065741ca430d86d8781ea7dfe4ab3ea2ff9862d80176616507d37e507bfcf`
+- [case-b3c176b95cabcc03a434](../../../store/cases/case-b3c176b95cabcc03a434/2efdcf5af4936810f88e441aa625299614e342e8e193e8aa8e0bd462bfd8bdd6.json) · 结论：recommendation:2
+  卡片版本：`2efdcf5af4936810f88e441aa625299614e342e8e193e8aa8e0bd462bfd8bdd6`
+- [case-ee2085c48fe78dbd3a2f](../../../store/cases/case-ee2085c48fe78dbd3a2f/7a03ed11c2e7ba1470fd88ca7ff6ce1cb8cc980bcc4acc33629fa0230a19c663.json) · 结论：recommendation:6
+  卡片版本：`7a03ed11c2e7ba1470fd88ca7ff6ce1cb8cc980bcc4acc33629fa0230a19c663`
+- [case-eebe8e71adf555fca84f](../../../store/cases/case-eebe8e71adf555fca84f/4d65ec6b0941eaa1ff1412244c5a4bb5c7be9908de46ed2e6c09747afbc9962e.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`4d65ec6b0941eaa1ff1412244c5a4bb5c7be9908de46ed2e6c09747afbc9962e`

@@ -30,5 +30,5 @@ Android 源在 Application 初始化链注册接收器（如监听 CONNECTIVITY_
 
 ## 来源（按需复核）
 
-- [case-c234d95411230bdbffda](../../../store/cases/case-c234d95411230bdbffda/e3b3d43443778d8a128ba496cab8800cdbd7f3b8edc2f363eb8c78bf0537ecc3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`e3b3d43443778d8a128ba496cab8800cdbd7f3b8edc2f363eb8c78bf0537ecc3`
+- [case-c234d95411230bdbffda](../../../store/cases/case-c234d95411230bdbffda/9a64dc593a464a6bab9399eecaf74c5ff48e6336d594708ebf3a3f0a1bfc7f40.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`9a64dc593a464a6bab9399eecaf74c5ff48e6336d594708ebf3a3f0a1bfc7f40`

@@ -30,5 +30,5 @@ Android 入口先判 NfcAdapter 是否为 null（设备不支持，提示后不�
 
 ## 来源（按需复核）
 
-- [case-3393a7b63a1c499d3e05](../../../store/cases/case-3393a7b63a1c499d3e05/087ad61eaf4cd66f5dd27160d6f41eb70eb9c6fde92f045fd1fa60037f6c32c9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`087ad61eaf4cd66f5dd27160d6f41eb70eb9c6fde92f045fd1fa60037f6c32c9`
+- [case-3393a7b63a1c499d3e05](../../../store/cases/case-3393a7b63a1c499d3e05/ea0ca8f20c4d4aa1b2ced3d53b43ab00e1db258954ddeb1a204db4418122fa82.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`ea0ca8f20c4d4aa1b2ced3d53b43ab00e1db258954ddeb1a204db4418122fa82`

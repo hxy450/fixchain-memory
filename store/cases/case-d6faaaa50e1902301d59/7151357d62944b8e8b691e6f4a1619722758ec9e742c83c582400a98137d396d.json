@@ -1,0 +1,234 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d6faaaa50e1902301d59",
+  "created_at": "2026-11-29T07:24:17.933010+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "深色主题色表把主题属性派生色的深色值回落成浅色，菜单SVG用描边致fillColor不着色",
+  "when": "主题与深色模式实现阶段，为UI已引用的app.color资源生成浅/深色取值表，以及把图标Path改写为SVG并改用Image.fillColor着色时",
+  "description": "Android靠values-night切换主题父类（Theme.Material3.Light→Dark），textColorPrimary/textColorSecondary/colorControlNormal等主题属性在深色下解析到另一组颜色；目标UI直接引用浅色主题下解析出的单个颜色资源（如m3_default_color_secondary_text），resources/dark中没有同名覆写；工具栏图标原以描边绘制，改写后通过Image.fillColor着色。",
+  "summary": "本问题有两条独立成因，都在execute-end快照中保留，合起来使深色主页的汉堡菜单与搜索图标几乎不可见。\n一、主题色表（F007ThemeResources.ets）：F007切片worker写前已收到任务书要求，即ThemeService必须让\nSUPER_DARK/跟随系统作用到已转换UI里所有显式app.color消费者；也收到arkts-dark-mode SKILL中\n“$r颜色在深色下仍是浅色色号即缺dark副本”“深色下图标看不见先查fillColor或SVG用了stroke”的排查口诀，\n以及Android values-night主题把colorOnSurface/colorOnSurfaceVariant指向md_theme_onSurface/onSurfaceVariant。\n它用脚本收集UI引用的56个base颜色，只在dark/element/color.json中匹配到48个，随后以\n`dark.find(...) ?? c`生成取值表，把无dark同名项的颜色一律写成dark=light；其中\nm3_default_color_primary_text/secondary_text写成0xFF1D1B20/0xFF49454F。同一agent一分钟后写ThemeService时\n已把这两项映射为onSurface/onSurfaceVariant角色，但该映射只在壁纸动态取色时生效，动态色关闭时\n`tokens.get(role) ?? (dark ? item.dark : item.light)`取回浅色值。MainPage工具栏图标经\ngetF007ThemeState().resolve(m3_default_color_secondary_text)着色，深色下仍为#49454F。\n返修把两项dark值补为0xFFE3E1E9/0xFFC6C5D0（即md_theme_onSurface/onSurfaceVariant的深色值）。\n二、菜单图标（drawer_menu.svg）：组1 closer写前读到的MainPage菜单图形把主题色绑定在Path描边上\n（.stroke($r('app.color.m3_default_color_secondary_text'))）。它为修正Path坐标px/vp密度问题，\n把图形抽成fill=\"none\" stroke=\"#000000\"的SVG，并改为Image(...).fillColor(...)着色。fillColor只替换SVG\n可绘元素的填充色，黑色描边不随主题变化，即使色表正确，菜单图标在深色背景上仍不可见。\n返修把三条描边线改为fill的矩形路径。两处修改都在fix(11)提交。\n",
+  "recommendations": [
+    "主题色表生成时，对resources/dark中缺同名项的颜色逐个归类：只有源端为固定色（values下无night变体、也不由主题属性解析）才可沿用浅色；由textColorPrimary/textColorSecondary/colorControlNormal/colorOnSurface等主题属性解析出的颜色，按values-night主题链取深色值，不用`?? light`静默回落。",
+    "生成后列出dark==light的条目，凡被文字、工具栏图标等可见前景引用的，逐项写明理由，并在深色背景下核对对比度。",
+    "若静态色表与动态取色用两套映射，让主题属性角色映射（如m3_default_color_secondary_text→onSurfaceVariant）同时决定静态深色值，避免动态色关闭时退回浅色。",
+    "把描边Path改写为SVG并改用Image.fillColor着色前，先把stroke转换为fill路径，或改用能作用于整图的着色方式；改完后对照原.stroke($r(...))绑定，确认主题色仍落在可见像素上。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/utils/F007ThemeResources.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "summary": "F007切片worker写前收到任务书主题集成要求、arkts-dark-mode排查口诀与Android values-night主题映射；\n写取值表时用`dark.find(...) ?? c`把dark/element/color.json中缺同名项的颜色回落为浅色值，\nm3_default_color_primary_text/secondary_text因此dark=light（0xFF1D1B20/0xFF49454F）。\n同一agent随后在ThemeService中只为动态取色把它们映射到onSurface/onSurfaceVariant，\n动态色关闭时仍取浅色值。该文件生成后无其他写者，execute-end原样保留；\n返修补为0xFFE3E1E9/0xFFC6C5D0（repair L3090）。\n",
+      "recommendations": [
+        "主题色表遇到dark缺项时，先判断该颜色是否由源主题属性解析而来；是则按values-night主题链取深色值，否则才沿用浅色，并把回落清单写进as-built。",
+        "静态色表与动态取色共用同一角色映射，动态色关闭时也按角色取深色值。"
+      ],
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/spec/execution/units/slice-07-f007/slice-worker-task.md",
+          "at": "2026-11-15T21:57:34.312Z",
+          "reason": "正常输入：读取回执包含Theme integration要求——ThemeService.apply必须发布被所有可见页面消费的调色板；当前UI含显式app.color引用，需说明SUPER_DARK/跟随系统如何影响这些实际消费者。足以要求每个被UI引用的颜色都有正确深色取值（rollout-…01a1e137…jsonl:L16、L19）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/arkts-dark-mode/SKILL.md",
+          "at": "2026-11-15T22:00:02.315Z",
+          "reason": "正常输入：Get-Content回执给出“值是$r(...)但深色下拿到的仍是浅色色号→缺dark副本”“图标深色下看不见→Image未设fillColor或SVG用了stroke而非fill”“业务颜色放base与dark两份”（同转录L143、L146）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/res/values-night/themes.xml",
+          "at": "2026-11-15T22:03:23.743Z",
+          "reason": "正常输入：rg回执显示夜间AppTheme把colorOnSurface→md_theme_onSurface、colorOnSurfaceVariant→md_theme_onSurfaceVariant，给出这两个前景角色的深色来源（同转录L194、L197）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/entry/src/main/resources/dark/element/color.json",
+          "at": "2026-11-15T22:07:00.796Z",
+          "reason": "写前上下文：脚本先从base color.json收集UI引用的56个颜色（L262、L265），再从dark color.json只匹配到48个（L275、L278）；缺项数量在写前已可见，m3_default_color_primary_text/secondary_text属于缺项。"
+        },
+        {
+          "key": "01a1e137-1644-7c32-867b-be5c7c307236",
+          "at": "2026-11-15T22:07:10.059Z",
+          "reason": "偏差输出：exec脚本以`const d=dark.find(x=>x.name===c.name)??c`生成并apply_patch新增F007ThemeResources.ets，m3_default_color_primary_text/secondary_text的dark写成与light相同的0xFF1D1B20/0xFF49454F（同转录L280、L281）。L285随后写ThemeService，把这两项映射到onSurface/onSurfaceVariant，却只用于动态色tokens，说明角色已识别而静态深色表未落实任务书与dark-mode口诀。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5,
+          "force": true,
+          "reason": "F007 worker用exec_command执行Get-Content -LiteralPath读取该任务书，回执原文含Theme integration要求；这是本agent写F007ThemeResources前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 16
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 5,
+          "force": true,
+          "reason": "同一worker在一次exec中Get-Content -Raw读取.agents/skills/arkts-dark-mode/SKILL.md（相对工程根C:/m/notallyx/harmony），回执返回深色资源缺副本与SVG stroke/fill排查口诀。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 143
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 146
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "同一worker用rg读取C:/m/notallyx/android/app/src/main/res/values-night/themes.xml，回执列出夜间colorOnSurface/colorOnSurfaceVariant指向md_theme_*。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 194
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 197
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "同一worker用python读取entry/src/main/resources/dark/element/color.json并存入darkColors，回执返回48项匹配；下一步脚本即以该变量生成目标文件。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 275
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 277
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-26-01a1e137-1644-7c32-867b-be5c7c307236.jsonl",
+              "line": 278
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/resources/base/media/drawer_menu.svg",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "summary": "组1 closer写前读到MainPage菜单Path把主题色绑定在描边上；为修正Path坐标密度问题，它新建\nstroke=\"#000000\"、fill=\"none\"的drawer_menu.svg，并把MainPage改为Image(...).fillColor(...)。\n同一补丁中箭头与选中圆圈是填充路径，fillColor着色有效；菜单图形是描边，着色随之失效。\n该SVG生成后无其他写者，execute-end原样保留；返修改为三个fill矩形路径（repair L3235）。\n",
+      "recommendations": [
+        "把描边图形改为SVG+Image.fillColor前，先把stroke转换为fill路径；改完对照原.stroke($r(...))绑定，确认主题色仍作用在可见像素上。"
+      ],
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/entry/src/main/ets/pages/MainPage.ets",
+          "at": "2026-11-15T17:23:57.437Z",
+          "reason": "正常输入：rg回执显示MainPage:312-313菜单图形为Path().commands('M3 7 H21 M3 12 H21 M3 17 H21').fill(Color.Transparent).stroke($r('app.color.m3_default_color_secondary_text')).strokeWidth(2)，主题色作用在描边上（rollout-…01a1e03c…jsonl:L49、L54）。"
+        },
+        {
+          "key": "01a1e03c-13cf-7b92-9c19-d581ee35a17d",
+          "at": "2026-11-15T17:27:52.900Z",
+          "reason": "偏差输出：apply_patch新增drawer_menu.svg，保留fill=\"none\" stroke=\"#000000\" stroke-width=\"2\"，同时把MainPage改为Image($r('app.media.drawer_menu')).fillColor($r('app.color.m3_default_color_secondary_text'))，主题色从描边移到只影响fill的fillColor（同转录L210、L211）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "closer在一次exec并行命令中用rg读取entry/src/main/ets/pages/MainPage.ets，回执含菜单Path以stroke($r(...))着色的312-313行；随后同一agent改写该图形并新增drawer_menu.svg。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-23-16-01a1e03c-13cf-7b92-9c19-d581ee35a17d.jsonl",
+              "line": 49
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-23-16-01a1e03c-13cf-7b92-9c19-d581ee35a17d.jsonl",
+              "line": 54
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "closer写drawer_menu.svg前，转录未见其收到“Image.fillColor只替换fill、不改stroke”的明确提示；它加载的android2hmos-resources-convert规则只要求把fill/stroke中的资源引用解析成十六进制色。同类口诀在arkts-dark-mode SKILL中，但该closer未加载这个skill。因此第二条成因按实现时误判平台着色语义归因，而非无视已收到的规则。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "切到深色模式时，主页工具栏的汉堡菜单和搜索图标几乎看不见：图标色仍是浅色主题的 #49454F，菜单图标描边恒为黑色。",
+    "quote": "合起来使深色主页的汉堡菜单与搜索图标几乎不可见",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "图标几乎不可见，入口仍能点但难以找到，属能用但变差。"
+  },
+  "job": "issue-d6faaaa50e1902301d59",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "7151357d62944b8e8b691e6f4a1619722758ec9e742c83c582400a98137d396d"
+}

@@ -29,5 +29,5 @@ Android 入口点击后打开固定 URL 的 WebView，或带本地资源参数�
 
 ## 来源（按需复核）
 
-- [case-4042c8947009b8610581](../../../store/cases/case-4042c8947009b8610581/4ca7be588cc7470d28e26b7150ef95f0db0465baa37f1f50d3b63e31a1501bb0.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`4ca7be588cc7470d28e26b7150ef95f0db0465baa37f1f50d3b63e31a1501bb0`
+- [case-4042c8947009b8610581](../../../store/cases/case-4042c8947009b8610581/0b654f5034e4c8f464becba02a09cee61166648e22b41815a57725bc08df1db8.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`0b654f5034e4c8f464becba02a09cee61166648e22b41815a57725bc08df1db8`

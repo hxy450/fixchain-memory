@@ -36,9 +36,9 @@ ArkTS 用 @kit.ArkData relationalStore 普通（非向量）关系库，DAO 的�
 
 ## 来源（按需复核）
 
-- [case-3226636c565e0d7df08b](../../../store/cases/case-3226636c565e0d7df08b/37780fca29b0182c0ec5e1775e353ea3291b6bbedb86e51721f6e346af9ba755.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`37780fca29b0182c0ec5e1775e353ea3291b6bbedb86e51721f6e346af9ba755`
-- [case-8402e3a379e2a8d7f434](../../../store/cases/case-8402e3a379e2a8d7f434/ebdad535a42c01e6ce53368392b21e85f277e256da86944e0c7b0e2893b1d956.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`ebdad535a42c01e6ce53368392b21e85f277e256da86944e0c7b0e2893b1d956`
-- [case-bbb6bcf0a09493406de9](../../../store/cases/case-bbb6bcf0a09493406de9/21a32e8e2f659dec5dc8a1982ba4cec150ff0dddab1577f972cec3d0a8b6d17a.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`21a32e8e2f659dec5dc8a1982ba4cec150ff0dddab1577f972cec3d0a8b6d17a`
+- [case-3226636c565e0d7df08b](../../../store/cases/case-3226636c565e0d7df08b/40af0b027a380a5b16572ab12af598d7e14bdb0b1c810371f291cdd50f3ec6f5.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`40af0b027a380a5b16572ab12af598d7e14bdb0b1c810371f291cdd50f3ec6f5`
+- [case-8402e3a379e2a8d7f434](../../../store/cases/case-8402e3a379e2a8d7f434/108437d82c2cb254836f3930052b93eb3790644ab94edbb9fb8b9a46742f9418.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`108437d82c2cb254836f3930052b93eb3790644ab94edbb9fb8b9a46742f9418`
+- [case-bbb6bcf0a09493406de9](../../../store/cases/case-bbb6bcf0a09493406de9/be05491aa0283795c3f5d2a3847f33a7441de3476d09c655a3fb892739096768.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`be05491aa0283795c3f5d2a3847f33a7441de3476d09c655a3fb892739096768`

@@ -1,0 +1,189 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-f5e0a8bf8ee5130b557e",
+  "created_at": "2026-11-29T14:13:44.581050+00:00",
+  "migration_key": "architecture-samples-01a1cfcf-6335-7d12-81dd-93c52fc40f66",
+  "title": "把源端受控勾选框直接映射为 ArkUI Checkbox 的 select 绑定整份 VM 状态，中间态回放经 onChange 发出反向命令",
+  "when": "界面实现与功能接线阶段，把源端受控勾选控件映射为 ArkUI Checkbox，并把它的选中值和 onChange 接到异步 ViewModel 时",
+  "description": "源端 Compose Checkbox(checked, onCheckedChange) 的选中值完全由 VM 状态驱动，点击只上报意图；目标 ArkUI Checkbox 自己持有选中态，select 读自一份每次发布都被整体替换的 VM 状态（完成命令后先发 Snackbar/loading 等中间态、再异步重读任务），onChange 直接下发业务写命令。",
+  "summary": "生成期两次写入共同形成了这条回路。界面转换者 01a1d010（execute_ui0004_r1）写前读到 page_0004 规格\n“Row 左侧 Checkbox 绑定 task.isCompleted……Checkbox 调 setCompleted”，以及源码 TaskDetailScreen.kt 的\nCheckbox(task.isCompleted, onTaskCheck)：Compose 受控勾选框的选中值只来自 VM，onCheckedChange 只在用户点击时调用。\n它在 L682 写出 Checkbox().select(this.detailState.task!.isCompleted).onChange(c => this.setCompleted(c))，\n把会自行翻转选中态的原生 Checkbox 直接绑到 VM 派生值，并把所有 onChange 当成用户命令；setCompleted 当时是 FWD-REF 桩。\n切片 4 接线者 01a1d02f-c7be（execute_slice04_r1）写前读到 F004 规格 AC08“用户勾选完成调用 completeTask(task.id)，\n完成后发 task_marked_complete（判:ui）”、对接点“Checkbox绑定task.isCompleted，onChange只调用setCompleted”，\n以及源码 TaskDetailViewModel.kt（uiState = combine(_userMessage…_taskAsync)，completeTask 后 showSnackbarMessage），\n也读回了已有页面的上述绑定（同转录 L921）。它在 L1011 写出 VM：await completeTask 后立即 showSnackbarMessage 并 publish，\n而仓储通知触发的 readTask 仍在异步重读；同时把页面 setCompleted 直接转发给 VM，订阅里 this.detailState = this.viewModel.uiState\n整体替换状态。于是单击一次后：原生控件已变为选中并上报 onChange(true) → completeTask；随后 Snackbar 发布仍携带点击前的\nisCompleted=false，整份 detailState 被替换，select(false) 重新作用到已选中的控件，选中变化再经 onChange(false) 进入\nsetCompleted(false) → activateTask，最终任务仍是未完成并提示 Task marked active，与 CHECK-6 双端复现一致。\nAC08 已经把“单击一次即完成并提示 marked complete”写清，偏差位于把受控语义落到 ArkUI 控件这一步；切片接线者在源码说明里只按\nVM 方法顺序核对 AC08（L1075），没有沿页面事件链核对。生成期没有任何输入明说 ArkUI Checkbox 自持选中态、select 同步也会报告\nonChange；技能参考里本地镜像写法 select(this.a).onChange(on => this.a = on) 在转换者的读取中被 -First 65 截在 CheckboxGroup 之前\n（01a1d010 L632/L635）；Base-6 说明“No local completed mutation pretends persistence succeeded”和 F004“状态不靠手动改UI副本来假同步”\n反而让人回避控件本地值。\n列表未出问题并非 VM 顺序不同：TasksViewModel 同样先 await completeTask 再发 Snackbar，TaskItem 也是同一种 select/onChange 写法；\n但 TasksPage 把 userMessage 等拆成独立 @Local，ForEach 键含 isCompleted，只变 Snackbar 的发布不会重建 TaskItem 或重新下发 select，\nisCompleted 真变化时换键新建控件。决定差异的是详情页 select 读穿整份被替换的状态，VM 发布顺序是对源码独立数据流的忠实移植，修复也未改 VM。\nexecute-end..refs/fixes/21 中 fix 03 只在 Checkbox 外包不命中的 Rect/Polyline 并改透明色，fix 04/05/06/09/13/16/18 只改字形、FAB、提示条，\n均未触及 select/onChange/setCompleted/observeState 或 VM，修前状态在生成边界已存在。\nfix(22)（20c3eb88，保留至 FINAL）新增 @Local checkboxSelected 作为控件值：bindTask 取 VM 当前值；setCompleted 在\ncompleted === checkboxSelected 时忽略，写失败回滚；订阅只在任务 id 或 isCompleted 真变化时同步控件值；select 改绑 checkboxSelected。\nVM 仍是唯一业务真源，控件值只吸收原生控件自身状态。\n",
+  "recommendations": [
+    "界面实现阶段：源端是受控勾选框/开关、目标用 ArkUI Checkbox/Toggle 且数据来自异步 VM 时，不要让 select 直接读一份会被整体替换的 VM 状态、同时把每次 onChange 都当命令；给控件一个页面本地选中值（进入时取 VM 值，onChange 时更新），onChange 值等于当前控件值时忽略，写失败回滚，只在业务字段（任务 id、isCompleted）真变化时从 VM 同步。",
+    "功能接线阶段：接通 VM 前列出点击到重读完成之间的所有发布点（Snackbar、loading、删除标志等），确认哪些发布仍携带点击前的值；若订阅整体替换状态，检查这些中间态是否会重新下发到 select，必要时只在相关字段变化时更新控件值。",
+    "自检阶段：对“判:ui”的验收项（如单击一次完成并提示 marked complete）沿 页面 onChange → VM → 仓储 → 订阅 → select 的完整链路核对，不只核对 VM 方法顺序；最小检查可按“点击 true → 携旧值 false 的 Snackbar 发布 → 重读 true”的序列推演或单测，断言只发出一次 completeTask、没有 activateTask。",
+    "规格提取阶段（辅助）：源端为受控控件时，在对接契约里写明“用户一次切换只发一次命令，来自 VM 的状态同步不得再发命令”，不要只写“绑定 isCompleted、onChange 只调用 setCompleted”。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/architecture-samples/harmony/entry/src/main/ets/pages/TaskDetailPage.ets",
+        "since": "2026-11-12T21:35:43-05:00",
+        "at": "2026-11-14T06:07:25-05:00"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/architecture-samples/harmony/spec/baseline/ui/page_0004_TaskDetailScreen.md",
+          "at": "2026-11-12T14:01:26.205Z",
+          "reason": "正常输入：转换者 Get-Content 回执给出“Row 左侧 Checkbox 绑定 task.isCompleted”“Checkbox 调 setCompleted”，导航表写 Checkbox 触发 completeTask/activateTask、消息后保持详情；足以说明控件值来自任务状态、一次点击对应一次完成/激活命令（rollout-…01a1d010….jsonl L572/L575）。"
+        },
+        {
+          "key": "C:/m/architecture-samples/android/app/src/main/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailScreen.kt",
+          "at": "2026-11-12T14:01:46.331Z",
+          "reason": "正常输入：读取回执给出 Checkbox(task.isCompleted, onTaskCheck)，即 Compose 受控勾选框，选中值只由 VM 状态驱动，回调只在用户交互时调用（rollout-…01a1d010….jsonl L593/L596）。"
+        },
+        {
+          "key": "01a1d010-01a4-7d40-aa9b-eb190b914ca0",
+          "at": "2026-11-12T14:05:36.726Z",
+          "reason": "界面转换者（execute_ui0004_r1）收到上述受控语义后，apply_patch 新建 TaskDetailPage，写 Checkbox().select(this.detailState.task!.isCompleted).onChange(c => this.setCompleted(c))：原生 Checkbox 自持选中态却直接绑 VM 派生值，所有 onChange 都转成命令，无本地控件值或回放过滤（同转录 L682）。技能参考中 select(this.a).onChange(on => this.a = on) 的本地镜像示例在其读取中被截断（L632/L635）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/architecture-samples/harmony/spec/baseline/features/F004-task-detail.md",
+          "at": "2026-11-12T14:36:06.224Z",
+          "reason": "正常输入：切片接线者读取回执给出 AC08“用户勾选完成调用completeTask(task.id)，完成后发task_marked_complete消息（判:ui）”、AC09 激活对应 marked active、数据流 Checkbox → setCompleted → completeTask/activateTask → 持久化流通知，以及对接点“Checkbox绑定task.isCompleted，onChange只调用setCompleted”；单击一次只应完成一次的行为要求清楚（rollout-…01a1d02f-c7be….jsonl L904/L907）。"
+        },
+        {
+          "key": "C:/m/architecture-samples/android/app/src/main/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailViewModel.kt",
+          "at": "2026-11-12T14:36:35.530Z",
+          "reason": "正常输入：读取回执给出 uiState = combine(_userMessage, _isLoading, _isTaskDeleted, _taskAsync)，setCompleted 在 completeTask 后 showSnackbarMessage；即消息与任务流独立发布，源端靠受控 Checkbox 不会把中间态当点击（同转录 L918/L921，同次回执也读回了页面现有 select/onChange 绑定）。"
+        },
+        {
+          "key": "01a1d02f-c7be-7a02-b9e5-329020af8be4",
+          "at": "2026-11-12T14:41:17.880Z",
+          "reason": "切片 4 接线者收到上述输入后，apply_patch 新建 TaskDetailViewModel（await completeTask 后立即发 Snackbar 并 publish，readTask 异步重读）并改页面：setCompleted 直接转发 viewModel.setCompleted，订阅中 this.detailState = this.viewModel.uiState 整体替换。携旧 isCompleted 的 Snackbar 发布由此重新下发 select(false)，经 onChange 变成 activateTask；它未加回放过滤，且 AC08 只按 VM 方法顺序核对（同转录 L1011、L1075）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "转换者开工时在 exec 中 Get-Content 读取 spec/baseline/ui/page_0004_TaskDetailScreen.md（与单元 prompt 一起），回执返回 Checkbox 绑定 task.isCompleted、Checkbox 调 setCompleted；这支持它写前已收到该规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T09-01-12-01a1d010-01a4-7d40-aa9b-eb190b914ca0.jsonl",
+              "line": 572
+            },
+            {
+              "source": "generation/rollout-2026-11-12T09-01-12-01a1d010-01a4-7d40-aa9b-eb190b914ca0.jsonl",
+              "line": 575
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "转换者在 exec 中 Get-Content 读取 TaskDetailScreen.kt，回执返回 Checkbox(task.isCompleted, onTaskCheck)；这支持它写前已收到受控勾选框的源码。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T09-01-12-01a1d010-01a4-7d40-aa9b-eb190b914ca0.jsonl",
+              "line": 593
+            },
+            {
+              "source": "generation/rollout-2026-11-12T09-01-12-01a1d010-01a4-7d40-aa9b-eb190b914ca0.jsonl",
+              "line": 596
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        },
+        {
+          "from": 4,
+          "to": 6,
+          "force": true,
+          "reason": "切片接线者开工时在 exec 中 Get-Content 读取 spec/baseline/features/F004-task-detail.md，回执返回 AC08/AC09、数据流及对接点“Checkbox绑定task.isCompleted，onChange只调用setCompleted”；这支持它写前已收到该规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T09-35-54-01a1d02f-c7be-7a02-b9e5-329020af8be4.jsonl",
+              "line": 904
+            },
+            {
+              "source": "generation/rollout-2026-11-12T09-35-54-01a1d02f-c7be-7a02-b9e5-329020af8be4.jsonl",
+              "line": 907
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "切片接线者在 exec 中 Get-Content 读取 TaskDetailViewModel.kt（同次还读回 TaskDetailScreen.kt 与现有 TaskDetailPage.ets），回执返回 combine(_userMessage…_taskAsync) 与 completeTask 后 showSnackbarMessage；这支持它写前已收到源端发布顺序。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-12T09-35-54-01a1d02f-c7be-7a02-b9e5-329020af8be4.jsonl",
+              "line": 918
+            },
+            {
+              "source": "generation/rollout-2026-11-12T09-35-54-01a1d02f-c7be-7a02-b9e5-329020af8be4.jsonl",
+              "line": 921
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "设备上未证实具体回调次数和 true→false 瞬态（checkbox-dual/report.md 与 fix(22) 验收均声明未证明双回调）；本卡机制来自 execute-end 代码对照与修复者分析，按该机制所做的 fix(22) 双端单击完成/激活及重启保持复验通过。",
+    "未在 execute-end 构建上单独复现；判定问题存在于生成边界，依据是 execute-end..refs/fixes/21 未改动这条事件与订阅链路。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "任务详情页单击勾选框后先完成又被反向激活，任务仍是未完成并提示 Task marked active（CHECK-6 双端复现）；列表页勾选正常。",
+    "quote": "最终任务仍是未完成并提示 Task marked active",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "详情页完成任务这一项功能做不成，列表页照常，判 C。"
+  },
+  "job": "issue-f5e0a8bf8ee5130b557e",
+  "metadata": {
+    "migration": {
+      "id": "architecture-samples-01a1cfcf-6335-7d12-81dd-93c52fc40f66",
+      "project": "Architecture Samples"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6-astra",
+        "gpt-6.1-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0"
+      ]
+    },
+    "source_set_id": "sources-e07a86480c795d84e29f",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "1376722a-1e48-491e-8554-3b748a90785f"
+      ]
+    }
+  },
+  "revision": "4a026ecc91c60b3c58143f42f21ed8071bfc987301347427ff63147a9d4373db"
+}

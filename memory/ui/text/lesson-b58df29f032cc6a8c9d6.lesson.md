@@ -38,11 +38,11 @@ HarmonyOS 在中文系统语言下优先取 zh_CN，合成的中文译文让界�
 
 ## 来源（按需复核）
 
-- [case-311b8c323b04022b2a04](../../../store/cases/case-311b8c323b04022b2a04/ab46ecccf22e52f446c55f852f10ee3fea2a941b95c71c7a416d4e85f7cd2f06.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`ab46ecccf22e52f446c55f852f10ee3fea2a941b95c71c7a416d4e85f7cd2f06`
-- [case-4975883d1d11fd0cde40](../../../store/cases/case-4975883d1d11fd0cde40/0cbae8e20f5bd3848fc7a4f8b031a2b561d36847d51971cfc247091be63c2654.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`0cbae8e20f5bd3848fc7a4f8b031a2b561d36847d51971cfc247091be63c2654`
-- [case-8a522021d6d10fded125](../../../store/cases/case-8a522021d6d10fded125/695193a757e708a77ef3560a9f73b4caf829f00fdfad9ee70368e51f842a04f9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`695193a757e708a77ef3560a9f73b4caf829f00fdfad9ee70368e51f842a04f9`
-- [case-bf53fdebb87671d9eba3](../../../store/cases/case-bf53fdebb87671d9eba3/cb56b1662aea796547436b8d3cee96766e78d87283d49a367635d37b39107c2f.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`cb56b1662aea796547436b8d3cee96766e78d87283d49a367635d37b39107c2f`
+- [case-311b8c323b04022b2a04](../../../store/cases/case-311b8c323b04022b2a04/9e691d6316a032d2d9d89e1eac61229e052eda74ff6f0bb2e4634df0af1fb0c3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`9e691d6316a032d2d9d89e1eac61229e052eda74ff6f0bb2e4634df0af1fb0c3`
+- [case-4975883d1d11fd0cde40](../../../store/cases/case-4975883d1d11fd0cde40/4cb3fb9a935b5722ede5d0e04cea44f8ce4fbed808a735bd61e4d965f4ce10cf.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`4cb3fb9a935b5722ede5d0e04cea44f8ce4fbed808a735bd61e4d965f4ce10cf`
+- [case-8a522021d6d10fded125](../../../store/cases/case-8a522021d6d10fded125/aafb9ed3eff98a0e7fb2895f5a9746cefafd47ed4d207e81bf6d1d798ade8095.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`aafb9ed3eff98a0e7fb2895f5a9746cefafd47ed4d207e81bf6d1d798ade8095`
+- [case-bf53fdebb87671d9eba3](../../../store/cases/case-bf53fdebb87671d9eba3/f108d3acabed1075e1b1a3b8839e2023c5b21242a0e5016bb970f794d2b8260e.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`f108d3acabed1075e1b1a3b8839e2023c5b21242a0e5016bb970f794d2b8260e`

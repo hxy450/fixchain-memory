@@ -31,5 +31,5 @@ Video 组件没有缓冲事件与缓冲位置，每张卡各自一个解码器�
 
 ## 来源（按需复核）
 
-- [case-dfd68051bcdcc94eba9f](../../../store/cases/case-dfd68051bcdcc94eba9f/07a5310040b53c84865c2afcdfe94396e276549a1c5ea8d94f07ee774232607a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:6
-  卡片版本：`07a5310040b53c84865c2afcdfe94396e276549a1c5ea8d94f07ee774232607a`
+- [case-dfd68051bcdcc94eba9f](../../../store/cases/case-dfd68051bcdcc94eba9f/a6631d35a99b45e54731beffe9f1cde04f2fb96860157f8fc945017947e90256.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:6
+  卡片版本：`a6631d35a99b45e54731beffe9f1cde04f2fb96860157f8fc945017947e90256`

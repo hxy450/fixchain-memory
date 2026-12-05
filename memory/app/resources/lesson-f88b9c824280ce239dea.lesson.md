@@ -32,13 +32,13 @@ Android 显示的是 aapt2 编译后的值：引号外连续空白折叠为一�
 
 ## 来源（按需复核）
 
-- [case-45fda29feaf48460ba4d](../../../store/cases/case-45fda29feaf48460ba4d/fb1be96f369eba6be849548c4c257b6ebb8cc49ab4733da977f1738ba089ce9c.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
-  卡片版本：`fb1be96f369eba6be849548c4c257b6ebb8cc49ab4733da977f1738ba089ce9c`
-- [case-59da3f8259cbad8d67c1](../../../store/cases/case-59da3f8259cbad8d67c1/12a452f6b381692553b162d5d04160f345147b09206b18a84d1600dbf9f49a5d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`12a452f6b381692553b162d5d04160f345147b09206b18a84d1600dbf9f49a5d`
-- [case-7456fcf259be55a8834b](../../../store/cases/case-7456fcf259be55a8834b/0fcbb858330dc0692a5ef76947e2ee1aae9990c5195f78148938c87b3ce94fe8.json) · 结论：recommendation:1
-  卡片版本：`0fcbb858330dc0692a5ef76947e2ee1aae9990c5195f78148938c87b3ce94fe8`
-- [case-bf53fdebb87671d9eba3](../../../store/cases/case-bf53fdebb87671d9eba3/cb56b1662aea796547436b8d3cee96766e78d87283d49a367635d37b39107c2f.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`cb56b1662aea796547436b8d3cee96766e78d87283d49a367635d37b39107c2f`
-- [case-c2c3a0497bb10ae9aa9a](../../../store/cases/case-c2c3a0497bb10ae9aa9a/337a6de0854264a66fe84ddf25276680916eecc8d4f2a6547cf3c54685778dfe.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`337a6de0854264a66fe84ddf25276680916eecc8d4f2a6547cf3c54685778dfe`
+- [case-45fda29feaf48460ba4d](../../../store/cases/case-45fda29feaf48460ba4d/47a23fe8450f32d92934aaada51de473ad514a6b991ec0fb9bb7957c7409f68f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
+  卡片版本：`47a23fe8450f32d92934aaada51de473ad514a6b991ec0fb9bb7957c7409f68f`
+- [case-59da3f8259cbad8d67c1](../../../store/cases/case-59da3f8259cbad8d67c1/11cf91329002d5124a7f7feaa710ee2b5832c9622ff5faf00f69febca16e62c5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`11cf91329002d5124a7f7feaa710ee2b5832c9622ff5faf00f69febca16e62c5`
+- [case-7456fcf259be55a8834b](../../../store/cases/case-7456fcf259be55a8834b/4d1a1bdcbcb7fbbca98a61ccf3bad8d09b1804a55b4fa8320a81aeee01952a4c.json) · 结论：recommendation:1
+  卡片版本：`4d1a1bdcbcb7fbbca98a61ccf3bad8d09b1804a55b4fa8320a81aeee01952a4c`
+- [case-bf53fdebb87671d9eba3](../../../store/cases/case-bf53fdebb87671d9eba3/f108d3acabed1075e1b1a3b8839e2023c5b21242a0e5016bb970f794d2b8260e.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`f108d3acabed1075e1b1a3b8839e2023c5b21242a0e5016bb970f794d2b8260e`
+- [case-c2c3a0497bb10ae9aa9a](../../../store/cases/case-c2c3a0497bb10ae9aa9a/33e2b8ba87c7d345b7c25e8a50ca19fae290a42161d0ed65010f85f58b62dd43.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`33e2b8ba87c7d345b7c25e8a50ca19fae290a42161d0ed65010f85f58b62dd43`

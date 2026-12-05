@@ -26,7 +26,7 @@ ArkUI border 不支持渐变，但描边环可以用外层 linearGradient、边�
 
 ## 来源（按需复核）
 
-- [case-40c445e1fb0a99ce0a72](../../../store/cases/case-40c445e1fb0a99ce0a72/2243b17f2f740e65ee1727d642a6aca74ef48f8bc924a7f9ccdcf12c9198d74b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`2243b17f2f740e65ee1727d642a6aca74ef48f8bc924a7f9ccdcf12c9198d74b`
-- [case-583c797930b89c0d4e63](../../../store/cases/case-583c797930b89c0d4e63/f5953e9f12a3bcae8f4a8ae23194b2301733b2226bbed362e363b07da33b903c.json) · 结论：recommendation:2
-  卡片版本：`f5953e9f12a3bcae8f4a8ae23194b2301733b2226bbed362e363b07da33b903c`
+- [case-40c445e1fb0a99ce0a72](../../../store/cases/case-40c445e1fb0a99ce0a72/4b1d02dd0cc81b124537dc8ee10f88ec1b079ea3b176fad0ac684ec2906d9e11.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`4b1d02dd0cc81b124537dc8ee10f88ec1b079ea3b176fad0ac684ec2906d9e11`
+- [case-583c797930b89c0d4e63](../../../store/cases/case-583c797930b89c0d4e63/89abe915db46f4c7cd42a4d4f7923a8c51b11dc9e84b93fc437adba8fc59d497.json) · 结论：recommendation:2
+  卡片版本：`89abe915db46f4c7cd42a4d4f7923a8c51b11dc9e84b93fc437adba8fc59d497`

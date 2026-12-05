@@ -26,5 +26,5 @@ CustomDialogController 的 builder 约定是 @CustomDialog 组件；把 @Compone
 
 ## 来源（按需复核）
 
-- [case-18113e210e1369d79e1d](../../../store/cases/case-18113e210e1369d79e1d/37c16bc6650280d7876fddb5a21db4abf1271051790070ee84ba091ba04450fb.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`37c16bc6650280d7876fddb5a21db4abf1271051790070ee84ba091ba04450fb`
+- [case-18113e210e1369d79e1d](../../../store/cases/case-18113e210e1369d79e1d/4ec690ce5cb94819e0d93b32dea340323c5d7a626111d94f003ef098674639d5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`4ec690ce5cb94819e0d93b32dea340323c5d7a626111d94f003ef098674639d5`

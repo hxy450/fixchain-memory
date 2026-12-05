@@ -34,5 +34,5 @@ Accompanist SwipeRefresh 只从子滚动节点的 nested-scroll 收到下拉，�
 
 ## 来源（按需复核）
 
-- [case-ed4b443268c3668be5dd](../../../../store/cases/case-ed4b443268c3668be5dd/770f0bf5dd2b9a686651fbdc70a0fe1bbfa977071fe3fc285ed006eb91cc5e86.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`770f0bf5dd2b9a686651fbdc70a0fe1bbfa977071fe3fc285ed006eb91cc5e86`
+- [case-ed4b443268c3668be5dd](../../../../store/cases/case-ed4b443268c3668be5dd/414631b3f68db47b5fc234a8075f906d65bb0d837b15ae4db297754be2bdab9e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`414631b3f68db47b5fc234a8075f906d65bb0d837b15ae4db297754be2bdab9e`

@@ -26,9 +26,9 @@ ArkUI 容器用 .stateStyles({ pressed: … }) 复刻源端列表选择器等按
 
 ## 来源（按需复核）
 
-- [case-17cc6385b404d180e82e](../../../store/cases/case-17cc6385b404d180e82e/18d819b1147f57d6677c47d87fb6a735925c349d0707de3e3558bc4caea9c6f1.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`18d819b1147f57d6677c47d87fb6a735925c349d0707de3e3558bc4caea9c6f1`
-- [case-94a16d75664ea9775e5e](../../../store/cases/case-94a16d75664ea9775e5e/f8f200e31f5d70cfeb7239a9ee00accae8260a00feb410a525e04da61f2180a9.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`f8f200e31f5d70cfeb7239a9ee00accae8260a00feb410a525e04da61f2180a9`
-- [case-ecf6bf1e97fdf99c99a3](../../../store/cases/case-ecf6bf1e97fdf99c99a3/d5716cab92a9e3fd4fff5cac88d305c04d6f6ccbf742ced773b9dce8cf253802.json) · 结论：diagnosis, recommendation:6
-  卡片版本：`d5716cab92a9e3fd4fff5cac88d305c04d6f6ccbf742ced773b9dce8cf253802`
+- [case-17cc6385b404d180e82e](../../../store/cases/case-17cc6385b404d180e82e/d33ec1731d2992a8a832c7647a08be646889a0bf741f97e0a436087a81e70b73.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`d33ec1731d2992a8a832c7647a08be646889a0bf741f97e0a436087a81e70b73`
+- [case-94a16d75664ea9775e5e](../../../store/cases/case-94a16d75664ea9775e5e/7906877e6458d42fc54e172c4ec31cda78902fa57de79a7e354f1b8b495094d7.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`7906877e6458d42fc54e172c4ec31cda78902fa57de79a7e354f1b8b495094d7`
+- [case-ecf6bf1e97fdf99c99a3](../../../store/cases/case-ecf6bf1e97fdf99c99a3/4b9a9b56d5164e81d65a5d75cb592108c9c939b417cc75f0e7e1396855f65026.json) · 结论：diagnosis, recommendation:6
+  卡片版本：`4b9a9b56d5164e81d65a5d75cb592108c9c939b417cc75f0e7e1396855f65026`

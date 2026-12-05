@@ -32,5 +32,5 @@ fillColor 不会改写 SVG 的 url(#grad) 渐变填充，深色主题下留下�
 
 ## 来源（按需复核）
 
-- [case-5b7b00a1deb25ed0b8d3](../../../store/cases/case-5b7b00a1deb25ed0b8d3/919bf87f71df8c5347bde16fb06fa3396a51d284ab648ce5d123265dfbf05b5e.json) · 结论：recommendation:3
-  卡片版本：`919bf87f71df8c5347bde16fb06fa3396a51d284ab648ce5d123265dfbf05b5e`
+- [case-5b7b00a1deb25ed0b8d3](../../../store/cases/case-5b7b00a1deb25ed0b8d3/dd2543536cfc1d7f57010b789da37f6341b5b68b212ffe74c7d5a1e9b9c50b85.json) · 结论：recommendation:3
+  卡片版本：`dd2543536cfc1d7f57010b789da37f6341b5b68b212ffe74c7d5a1e9b9c50b85`

@@ -1,0 +1,269 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-3797fbfe982c361dc53a",
+  "created_at": "2026-11-29T07:13:30.619669+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "音频长时任务改用未上机核实的 API22 合并模式并把申请失败传回媒体，导致前台播放与录音被中断",
+  "when": "实现阶段，为音频播放/录音接入 backgroundTaskManager 长时任务时：选择 BackgroundTaskMode/子模式与 module backgroundModes，并决定长时任务申请失败如何影响前台媒体操作",
+  "description": "源 Android 的播放/录音由绑定 Service 承载，只依赖 MediaPlayer/MediaRecorder，没有 startForeground；目标为补后台延续新增 ContinuousTaskRequest + AVSession。SDK 同时提供 API21 起的 MODE_AUDIO_PLAYBACK/MODE_AUDIO_RECORDING（SUBMODE_NORMAL_NOTIFICATION）和 API22 起的 MODE_AV_PLAYBACK_AND_RECORD（子模式 SUBMODE_AVSESSION_AUDIO_PLAYBACK/SUBMODE_AUDIO_RECORD_NORMAL_NOTIFICATION），技能参考给出 backgroundModes audioPlayback；生成期不能上鸿蒙设备验证。",
+  "summary": "F004 切片 worker（01a1e136，exec_slice04_r1）写前实际读到：Android AudioPlayService/AudioRecordService 为绑定服务，\nplay/pause/seek/start/stop 只受 MediaPlayer/MediaRecorder 自身结果影响（L63）；技能 arkts-media-playback 及\nreferences/background-playback.md 的后台三要素写 backgroundModes [\"audioPlayback\"] 与 BackgroundMode.AUDIO_PLAYBACK（L101、L541）；\nSDK d.ts 返回 MODE_AUDIO_PLAYBACK=2、MODE_AUDIO_RECORDING=3、SUBMODE_NORMAL_NOTIFICATION（since 21）及 9800005=长时任务校验失败（L534、L541、L600）。\n这些输入足以写出按场景的模式，它的首稿 Add File 也确实写成 MODE_AUDIO_PLAYBACK/MODE_AUDIO_RECORDING + SUBMODE_NORMAL_NOTIFICATION（L610，即返修最终保留的写法）。\n偏差有两处，均由该 worker 写入 F004MediaBackground.ets：\n其一，失败耦合。首稿起 synchronize().catch 记录 lastError 并调用 source.failed（provider 接为 service.interrupt，播放 fail+releaseNative、录音置错并 closeNative），\nL619 又加 settled() 在 lastError 存在时抛出，并让 F004PlayBinding.play、F004RecordBinding.start/pause/resume 先 await 媒体再 await background.settled()；\nL702 还把“native continuous task rejection fails source and tears down session”写成期望用例。源服务没有这种依赖，附加的后台承载失败因此变成前台媒体失败。\n其二，模式选择。L635/L638 读到 MODE_AV_PLAYBACK_AND_RECORD 的 @since 22 声明和 modulecheck schema 同时列出 audioPlayback/audioRecording/avPlaybackAndRecord 后，\nL642 把已写好的按场景模式替换为 MODE_AV_PLAYBACK_AND_RECORD + SUBMODE_AVSESSION_AUDIO_PLAYBACK/SUBMODE_AUDIO_RECORD_NORMAL_NOTIFICATION，\n同一补丁登记 P-S4-010 要求 Group2 在 EntryAbility 声明 backgroundModes avPlaybackAndRecord；L796 写 f004-as-built.md，称旧模式名不得作为最终 module 项。\n该替换没有任何输入要求，只有声明级证据（其 check-sdk.py 自述只核声明、未运行 native），当时鸿蒙设备被禁用，也无法实测。\n根代理在 D-039（root L12255）原本批准 ContinuousTask audioPlayback/audioRecording 及 module backgroundModes audioPlayback/audioRecording，\n收到 worker 报告后追加“D-039 实际 SDK 补正”（root L12419）改为 MODE_AV 与 avPlaybackAndRecord、称前者“仅业务类别”。\nGroup2 closer（01a1e1b4，exec_close02_r1）读到 closer-task 中“module 真实 backgroundModes=avPlaybackAndRecord（不是旧 audioPlayback/audioRecording）”（L27）、\nf004-as-built（L56）、D-039（L85）和 registry P-S4-010（L310）后，按交接把 backgroundModes [\"avPlaybackAndRecord\"] 写入 module.json5（L314）；closer 是传递，不另计独立偏差。\n两处片段原样保留到 execute-end（之后 hmos-builder 只改构造参数写法）。返修在 API23 模拟器上录音即显示“Something went wrong”，\nhilog 为 record background task (9800005): Continuous Task verification failed. The bgMode is invalid（repair L1898），播放/录音被外围会话失败打断。\nfix 14（acc0a1d）改为按 kind 申请 MODE_AUDIO_PLAYBACK/MODE_AUDIO_RECORDING + SUBMODE_NORMAL_NOTIFICATION、module 改 audioPlayback+audioRecording（repair L2001），\n删除 lastError、synchronize 失败不再调 source.failed、settled() 只等待队列、dispose 中 stopNative 失败只 hilog（repair L1666）；\n复测录音可开始/暂停，播放、暂停、定位及控制中心媒体卡片可用（repair L2203、L4690、L4702）。\n",
+  "recommendations": [
+    "实现阶段接入音频长时任务时，沿用技能与账本给出的按场景模式：播放 MODE_AUDIO_PLAYBACK、录音 MODE_AUDIO_RECORDING，子模式 SUBMODE_NORMAL_NOTIFICATION，module backgroundModes 写 audioPlayback/audioRecording；不要仅凭 d.ts 的 @since 22 或 modulecheck 枚举就替换成 MODE_AV_PLAYBACK_AND_RECORD/avPlaybackAndRecord。",
+    "确需改用 API22+ 合并模式时，先在目标设备实测 startBackgroundRunning 不返回 9800005 再写入 as-built/registry；无法上机时保留已有的按场景写法，交接中不要把按场景模式名标为禁止使用。",
+    "把后台长时任务当作前台媒体的附加能力：申请、取消或 stopBackgroundRunning 失败只记录 code/message 并清理任务与 AVSession，不调用媒体 interrupt，也不让 play/start/pause/resume 的 Promise 因此 reject；本地用例应断言“任务被拒后媒体仍在播放/录音”，而不是断言媒体失败。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/F004MediaBackground.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/utils/audio/AudioPlayService.kt",
+          "at": "2026-11-15T21:58:03.276Z",
+          "reason": "正常输入：worker 按 feature 锚点循环 Get-Content 全部源文件，回执含 AudioPlayService：绑定服务，play/seek 只按 MediaPlayer 状态切换，错误只来自 OnErrorListener 或 setIOError，无前台服务依赖（rollout-...01a1e136...jsonl:L60、L63）。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/utils/audio/AudioRecordService.kt",
+          "at": "2026-11-15T21:58:03.276Z",
+          "reason": "正常输入：同一回执含 AudioRecordService：onBind 返回 LocalBinder，start/pause/resume/stop 直接调用 MediaRecorder，不申请前台/后台承载；足以说明后台延续失败不应改变录音结果（同转录 L60、L63）。"
+        },
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/arkts-media-playback/references/background-playback.md",
+          "at": "2026-11-15T22:22:20.177Z",
+          "reason": "正常输入：worker Get-Content 技能参考，回执给出 module backgroundModes [\"audioPlayback\"]、KEEP_BACKGROUND_RUNNING 及 startBackgroundRunning(context, BackgroundMode.AUDIO_PLAYBACK, agent)；按场景模式写法清楚可用（同转录 L538、L541）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.resourceschedule.backgroundTaskManager.d.ts",
+          "at": "2026-11-15T22:24:50.999Z",
+          "reason": "正常输入：rg/Get-Content 回执返回 MODE_AUDIO_PLAYBACK=2、MODE_AUDIO_RECORDING=3（since 21）、SUBMODE_NORMAL_NOTIFICATION=2，以及 startBackgroundRunning(context, request) 可抛 9800005（同转录 L531、L534、L538、L541、L597、L600）。"
+        },
+        {
+          "key": "01a1e136-ef92-7cb0-9811-179deb56e793",
+          "at": "2026-11-15T22:27:12.107Z",
+          "reason": "失败耦合起点：已读源服务无此依赖，L610 Add File 仍让 synchronize().catch 记录 lastError 并调用 source.failed（provider 接 service.interrupt），L619 再加 settled() 抛 lastError，并让 play/start/pause/resume 等待 settled()；长时任务被拒即令前台媒体失败（同转录 L609、L610、L619、L622）。",
+          "problem": true
+        },
+        {
+          "key": "01a1e136-ef92-7cb0-9811-179deb56e793",
+          "at": "2026-11-15T22:28:39.529Z",
+          "reason": "模式起点：首稿已按技能/SDK 写 MODE_AUDIO_PLAYBACK/MODE_AUDIO_RECORDING + SUBMODE_NORMAL_NOTIFICATION；L635/L638 读到 MODE_AV_PLAYBACK_AND_RECORD @since 22 与 schema 枚举后，L642 无输入要求地替换为 MODE_AV_PLAYBACK_AND_RECORD + SUBMODE_AVSESSION_AUDIO_PLAYBACK/SUBMODE_AUDIO_RECORD_NORMAL_NOTIFICATION，仅有声明级证据（同转录 L610、L635、L638、L642、L646）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5,
+          "force": true,
+          "reason": "worker 用 PowerShell 循环按 F004 feature 的 android_source_anchors 逐个 Get-Content 源文件，回执中含 SOURCE app/src/main/java/com/philkes/notallyx/utils/audio/AudioPlayService.kt 的完整正文；这是写前对该文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 60
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 63
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 5,
+          "force": true,
+          "reason": "同一循环读取回执中含 SOURCE app/src/main/java/com/philkes/notallyx/utils/audio/AudioRecordService.kt 的完整正文（onBind/start/pause/resume/stop 直接操作 MediaRecorder）。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 60
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 63
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 6,
+          "force": true,
+          "reason": "worker 执行 Get-Content -Encoding UTF8 .agents/skills/arkts-media-playback/references/background-playback.md | Select-Object -First 100，回执返回 backgroundModes [\"audioPlayback\"] 与 BackgroundMode.AUDIO_PLAYBACK 模板。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 538
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 541
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 6,
+          "force": true,
+          "reason": "worker 以 rg/Get-Content 读取 backgroundTaskManager.d.ts，回执返回 MODE_AUDIO_PLAYBACK = 2、MODE_AUDIO_RECORDING = 3、startBackgroundRunning(context, request) 的 9800005 说明及 SUBMODE_NORMAL_NOTIFICATION = 2。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 531
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 534
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 597
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 600
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/module.json5",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/harmony/.agents/skills/arkts-media-playback/references/background-playback.md",
+          "at": "2026-11-15T22:22:20.177Z",
+          "reason": "正常输入：技能参考的 module.json5 配置节写 abilities[].backgroundModes [\"audioPlayback\"]（rollout-...01a1e136...jsonl:L538、L541）。"
+        },
+        {
+          "key": "01a1e136-ef92-7cb0-9811-179deb56e793",
+          "at": "2026-11-15T22:28:39.529Z",
+          "reason": "偏差起点：L642 把代码改用 MODE_AV_PLAYBACK_AND_RECORD 的同一补丁向 placeholder-registry 追加 P-S4-010，要求 Group2 closer 为 EntryAbility 声明 backgroundModes avPlaybackAndRecord（同转录 L642、L646）；后续 f004-as-built 亦写明不得以旧模式名作最终 module 项（L796）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/placeholder-registry.md",
+          "at": "2026-11-16T00:26:57.352Z",
+          "reason": "交接桥梁：worker 在 L642 写入的 P-S4-010 行（entry/src/main/module.json5#backgroundModes … EntryAbility backgroundModes avPlaybackAndRecord … required_owner=group2closer）；closer 写 module 前 rg registry 的回执仍含此行（rollout-...01a1e1b4...jsonl:L307、L310）。"
+        },
+        {
+          "key": "01a1e1b4-c8e7-78f0-b0f1-e4a93320524b",
+          "at": "2026-11-16T00:27:23.060Z",
+          "reason": "传递者：Group2 closer 先后读到 closer-task 的 D039 avPlaybackAndRecord 指令、f004-as-built 与 D-039 补正，写前 rg registry 回执含 P-S4-010（rollout-...01a1e1b4...jsonl:L27、L56、L85、L307、L310），随即 apply_patch 在 EntryAbility 写入 \"backgroundModes\": [\"avPlaybackAndRecord\"]（L314、L316、L318）；按交接执行，不另计独立偏差。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "worker 执行 Get-Content 读取 .agents/skills/arkts-media-playback/references/background-playback.md 前 100 行，回执的 module.json5 配置节给出 backgroundModes [\"audioPlayback\"]。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 538
+            },
+            {
+              "source": "generation/rollout-2026-11-15T16-57-16-01a1e136-ef92-7cb0-9811-179deb56e793.jsonl",
+              "line": 541
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "closer 在写 module.json5 前执行 rg -n 'P-S[2-8]-|…' spec/placeholder-registry.md，回执第 207 行即 P-S4-010：Group2 closer 为 EntryAbility 声明 backgroundModes avPlaybackAndRecord；这是该交接被实际读取的调用。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 307
+            },
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 310
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "worker 切换模式前收到的根代理消息（worker L578）为加密内容，无法确认是否转达了 D-039 原文的 audioPlayback/audioRecording；本卡不把 D-039 列为 worker 写前已读输入。",
+    "公开文档称 API22 起 MODE_AV_PLAYBACK_AND_RECORD 与按场景模式均可选；返修实测 API23 模拟器以 9800005 bgMode is invalid 拒绝合并模式，设备侧原因材料未说明。worker 切换的推理为加密内容，未见明文理由。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "长时任务模式无效被拒（9800005）后连带让前台媒体失败，API23 模拟器上一录音就显示“Something went wrong”，播放和录音都被打断（repair L1898）。",
+    "quote": "录音即显示“Something went wrong”",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "共用的后台承载封装失败连带录音和播放一起做不成，整个音频功能不可用，判 B。"
+  },
+  "job": "issue-3797fbfe982c361dc53a",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "a90953402b47973e7aac16fcb0718970a67ea852c66caffbd649b4c18e7cbbe7"
+}

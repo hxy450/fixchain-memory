@@ -29,5 +29,5 @@ Android 空文本 TextView 仍按字体度量占一行高，INVISIBLE 也保留�
 
 ## 来源（按需复核）
 
-- [case-0a592ebcc5ad2dd158e6](../../../store/cases/case-0a592ebcc5ad2dd158e6/e5f8608441060689148f8a1c5b72e51fd7091b2818e6255748020dccb6b10333.json) · 结论：diagnosis, recommendation:2, recommendation:1
-  卡片版本：`e5f8608441060689148f8a1c5b72e51fd7091b2818e6255748020dccb6b10333`
+- [case-0a592ebcc5ad2dd158e6](../../../store/cases/case-0a592ebcc5ad2dd158e6/eeb12b6077a5a75b6f316f21059dc0b2aaceac8b76d0206a0aeda1d7da364683.json) · 结论：diagnosis, recommendation:2, recommendation:1
+  卡片版本：`eeb12b6077a5a75b6f316f21059dc0b2aaceac8b76d0206a0aeda1d7da364683`

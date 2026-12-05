@@ -37,5 +37,5 @@ FragmentManager 的各事务语义不同：replace 每次新建实例；popBackS
 
 ## 来源（按需复核）
 
-- [case-aebac48fa7acdb86e57e](../../../../store/cases/case-aebac48fa7acdb86e57e/aa4810e6d74ae53993bd6b3289dfc890990fa07c4f3c1423c4b210c6b25ef423.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`aa4810e6d74ae53993bd6b3289dfc890990fa07c4f3c1423c4b210c6b25ef423`
+- [case-aebac48fa7acdb86e57e](../../../../store/cases/case-aebac48fa7acdb86e57e/fa0830d8fbca926c330b6f4612bec2b1919e4c7aea16aee24429d69662312798.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`fa0830d8fbca926c330b6f4612bec2b1919e4c7aea16aee24429d69662312798`

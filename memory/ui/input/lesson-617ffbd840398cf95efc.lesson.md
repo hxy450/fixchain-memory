@@ -30,7 +30,7 @@ Compose 输入框只显示状态值，拒绝写回就等于拒绝输入；ArkUI 
 
 ## 来源（按需复核）
 
-- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301`
-- [case-e3cd92963aa40d922fdc](../../../store/cases/case-e3cd92963aa40d922fdc/9788f0e9846113141c74603b6f4b949ae84f08bb07d5f725949650546de97620.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`9788f0e9846113141c74603b6f4b949ae84f08bb07d5f725949650546de97620`
+- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358`
+- [case-e3cd92963aa40d922fdc](../../../store/cases/case-e3cd92963aa40d922fdc/4bb20bd05e845f2ebe8540af9abad35ef74f835a35a30956d0b5447af0219744.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`4bb20bd05e845f2ebe8540af9abad35ef74f835a35a30956d0b5447af0219744`

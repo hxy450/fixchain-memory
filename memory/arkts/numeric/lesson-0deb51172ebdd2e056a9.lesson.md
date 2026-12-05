@@ -32,11 +32,11 @@ ID：`lesson-0deb51172ebdd2e056a9` · 版本：5
 
 ## 来源（按需复核）
 
-- [case-69c1c089176794fbe5db](../../../store/cases/case-69c1c089176794fbe5db/b6131de55c36c64007547c63dde577de0ce2d2dc6c6b56d93289e389777e5a27.json) · 结论：recommendation:4
-  卡片版本：`b6131de55c36c64007547c63dde577de0ce2d2dc6c6b56d93289e389777e5a27`
-- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301`
-- [case-e9189514e875ef00f96f](../../../store/cases/case-e9189514e875ef00f96f/70962a835201462f5cdf9dc9d03b341d51dc0e830922cf32d7761f935762ea1b.json) · 结论：recommendation:1
-  卡片版本：`70962a835201462f5cdf9dc9d03b341d51dc0e830922cf32d7761f935762ea1b`
-- [case-ef3b0044666a7d9e867e](../../../store/cases/case-ef3b0044666a7d9e867e/4aad2db1b9d7709864612c3d70b5be1c0c87bf7b7e230a9128470ccf116d75a2.json) · 结论：recommendation:1, recommendation:3
-  卡片版本：`4aad2db1b9d7709864612c3d70b5be1c0c87bf7b7e230a9128470ccf116d75a2`
+- [case-69c1c089176794fbe5db](../../../store/cases/case-69c1c089176794fbe5db/8b82e97062871fed75a8da835fe2d53ed6052d679d77e2d4630454cdcbbccba8.json) · 结论：recommendation:4
+  卡片版本：`8b82e97062871fed75a8da835fe2d53ed6052d679d77e2d4630454cdcbbccba8`
+- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358`
+- [case-e9189514e875ef00f96f](../../../store/cases/case-e9189514e875ef00f96f/26b11c87f7f780eb38679d3d12a8d069f54ea9e47ce3f30fbc0a793832a4b9b3.json) · 结论：recommendation:1
+  卡片版本：`26b11c87f7f780eb38679d3d12a8d069f54ea9e47ce3f30fbc0a793832a4b9b3`
+- [case-ef3b0044666a7d9e867e](../../../store/cases/case-ef3b0044666a7d9e867e/379fc6a8cd42853614e13868d451ea55803165c27b9456a86e3c051006d32e79.json) · 结论：recommendation:1, recommendation:3
+  卡片版本：`379fc6a8cd42853614e13868d451ea55803165c27b9456a86e3c051006d32e79`

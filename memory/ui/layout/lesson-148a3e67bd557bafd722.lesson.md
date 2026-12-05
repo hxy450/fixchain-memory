@@ -32,5 +32,5 @@ ArkUI 组件默认 Direction.Auto，跟随系统语言；来源实测子组件�
 
 ## 来源（按需复核）
 
-- [case-e485c29b5b8cabfc9f01](../../../store/cases/case-e485c29b5b8cabfc9f01/a8e485f8e03e133b583406cbe9ebb22bb3f5d623076d62b99bab73fa82a762cb.json) · 结论：diagnosis, recommendation:2, recommendation:4
-  卡片版本：`a8e485f8e03e133b583406cbe9ebb22bb3f5d623076d62b99bab73fa82a762cb`
+- [case-e485c29b5b8cabfc9f01](../../../store/cases/case-e485c29b5b8cabfc9f01/810740f5ebe47d2cdb47eac8ec276d28124717ba5763900563efccc2293cb806.json) · 结论：diagnosis, recommendation:2, recommendation:4
+  卡片版本：`810740f5ebe47d2cdb47eac8ec276d28124717ba5763900563efccc2293cb806`

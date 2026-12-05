@@ -28,5 +28,5 @@ Compose 的 weight 给子项传入有上限的尺寸约束，size 修饰符的�
 
 ## 来源（按需复核）
 
-- [case-1ad458099279ccdd69dd](../../../../store/cases/case-1ad458099279ccdd69dd/bd43e712d1c4f4d10bc622c85c0a082c12bbebc104e0a42a50d63bdd70da0831.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`bd43e712d1c4f4d10bc622c85c0a082c12bbebc104e0a42a50d63bdd70da0831`
+- [case-1ad458099279ccdd69dd](../../../../store/cases/case-1ad458099279ccdd69dd/628f0fe47660846d47becd70a23171cfd1561013de4d75a102d66aa8c18e60fa.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`628f0fe47660846d47becd70a23171cfd1561013de4d75a102d66aa8c18e60fa`

@@ -30,7 +30,7 @@ ArkUI layoutWeight 按权重和的比例分配全部空间，等于忽略 weight
 
 ## 来源（按需复核）
 
-- [case-4e7e0e12d7b6b08c08b0](../../../../store/cases/case-4e7e0e12d7b6b08c08b0/01e35fad86da84ee72ab8dae4e42ffdfe63b5ab1b816e24b5614e9d185c42115.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`01e35fad86da84ee72ab8dae4e42ffdfe63b5ab1b816e24b5614e9d185c42115`
-- [case-85db2e28957bc67387d9](../../../../store/cases/case-85db2e28957bc67387d9/20bff0cc2958613a8fe30f66317dc6e21b1990b04b3a795803527480b673f1a3.json) · 结论：diagnosis, recommendation:1, recommendation:4
-  卡片版本：`20bff0cc2958613a8fe30f66317dc6e21b1990b04b3a795803527480b673f1a3`
+- [case-4e7e0e12d7b6b08c08b0](../../../../store/cases/case-4e7e0e12d7b6b08c08b0/5f374306c9ef6630992ef7e43a6adc014bb944f3f52865385eb545569328fc17.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`5f374306c9ef6630992ef7e43a6adc014bb944f3f52865385eb545569328fc17`
+- [case-85db2e28957bc67387d9](../../../../store/cases/case-85db2e28957bc67387d9/9f57cef13a42c99944dcd213d30fe120341518e4687d99da5e83884dd78e6c12.json) · 结论：diagnosis, recommendation:1, recommendation:4
+  卡片版本：`9f57cef13a42c99944dcd213d30fe120341518e4687d99da5e83884dd78e6c12`

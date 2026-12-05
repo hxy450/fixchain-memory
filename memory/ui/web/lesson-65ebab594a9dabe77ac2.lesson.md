@@ -36,9 +36,9 @@ ArkWeb 无 viewport 时按桌面宽排版再整体缩小，正文字极小；规
 
 ## 来源（按需复核）
 
-- [case-60d268b503cb75aa01a2](../../../store/cases/case-60d268b503cb75aa01a2/4c9e9c004967e82833493fa2cf9fa6df0cf9cf14bf3fab9df3ada7255951c08c.json) · 结论：recommendation:3, recommendation:4
-  卡片版本：`4c9e9c004967e82833493fa2cf9fa6df0cf9cf14bf3fab9df3ada7255951c08c`
-- [case-68e0a1ed3d4f2117efdb](../../../store/cases/case-68e0a1ed3d4f2117efdb/aaeef50585350b84b245d01b7fa8c65456ad2bf20bc44821d926afd957f81720.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:6
-  卡片版本：`aaeef50585350b84b245d01b7fa8c65456ad2bf20bc44821d926afd957f81720`
-- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`eec4229b6f305745c835a372c2d8c2fb44e5a7937fa2f43696c8ce7707fe1efa`
+- [case-60d268b503cb75aa01a2](../../../store/cases/case-60d268b503cb75aa01a2/605080daf061210e5f6af0009285307c9775bcc32d8df798b8a5c90ec0a2a113.json) · 结论：recommendation:3, recommendation:4
+  卡片版本：`605080daf061210e5f6af0009285307c9775bcc32d8df798b8a5c90ec0a2a113`
+- [case-68e0a1ed3d4f2117efdb](../../../store/cases/case-68e0a1ed3d4f2117efdb/c27452b0e4ccd8435e5fe5fe4c3b9830501e2b1ff352e22f8d3324ce07a7cc11.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:6
+  卡片版本：`c27452b0e4ccd8435e5fe5fe4c3b9830501e2b1ff352e22f8d3324ce07a7cc11`
+- [case-9174c62c22f8d979372e](../../../store/cases/case-9174c62c22f8d979372e/a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`a45ff3de1b025cb7268622fb5b5444b97546a558107af1b6ae9e9438d2eefeb8`

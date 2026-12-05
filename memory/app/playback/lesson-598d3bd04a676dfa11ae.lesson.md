@@ -31,7 +31,7 @@ HarmonyOS 在后台播放媒体类（流类型 STREAM_USAGE_MUSIC、STREAM_USAGE
 
 ## 来源（按需复核）
 
-- [case-1dee716aadc97af875f2](../../../store/cases/case-1dee716aadc97af875f2/4cbf9374789dfcc6a399b52446f467b4097a36c7cb3b873e72d9dafb28a6769a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`4cbf9374789dfcc6a399b52446f467b4097a36c7cb3b873e72d9dafb28a6769a`
-- [case-3797fbfe982c361dc53a](../../../store/cases/case-3797fbfe982c361dc53a/e9164bc7291ccc7b7c5e85421239185c454d17be9bb6fea17aaadd8e0cdaf93a.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`e9164bc7291ccc7b7c5e85421239185c454d17be9bb6fea17aaadd8e0cdaf93a`
+- [case-1dee716aadc97af875f2](../../../store/cases/case-1dee716aadc97af875f2/84e3cc6e7bc949be89afaa00b62e52d7e808108ecb8dca2977c6e584652ce56d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`84e3cc6e7bc949be89afaa00b62e52d7e808108ecb8dca2977c6e584652ce56d`
+- [case-3797fbfe982c361dc53a](../../../store/cases/case-3797fbfe982c361dc53a/a90953402b47973e7aac16fcb0718970a67ea852c66caffbd649b4c18e7cbbe7.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`a90953402b47973e7aac16fcb0718970a67ea852c66caffbd649b4c18e7cbbe7`

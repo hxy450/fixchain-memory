@@ -28,9 +28,9 @@ onScrollIndex 只在首个可见行变化时触发，两态切换丢掉了连续
 
 ## 来源（按需复核）
 
-- [case-66f3c1649b7b5c4f38b5](../../../../store/cases/case-66f3c1649b7b5c4f38b5/686410a72e498ff1fb1d9233686e5ebc690a444c3056d62bc78d50dbcb257140.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`686410a72e498ff1fb1d9233686e5ebc690a444c3056d62bc78d50dbcb257140`
-- [case-6aada7248be5df4c858e](../../../../store/cases/case-6aada7248be5df4c858e/eb4c6a08bda5e6a21daab9f96317d86d17a31b0e13dd75290cc3d6e6aa6e15f5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`eb4c6a08bda5e6a21daab9f96317d86d17a31b0e13dd75290cc3d6e6aa6e15f5`
-- [case-d9c2b75062eb57796ca2](../../../../store/cases/case-d9c2b75062eb57796ca2/c0e0684d2567560ee8d44f49d9c8eb3a4d4b3cc9ba5d7380a8e25a3b0f7792e8.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`c0e0684d2567560ee8d44f49d9c8eb3a4d4b3cc9ba5d7380a8e25a3b0f7792e8`
+- [case-66f3c1649b7b5c4f38b5](../../../../store/cases/case-66f3c1649b7b5c4f38b5/7f7ed4e0236f9127dde1023e702b9d4e0c2342c4e687a8f76b7607353dc06101.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`7f7ed4e0236f9127dde1023e702b9d4e0c2342c4e687a8f76b7607353dc06101`
+- [case-6aada7248be5df4c858e](../../../../store/cases/case-6aada7248be5df4c858e/5f305a9c7139aa6be90248ac6c868af2ecdcd035370c8b14e96ae04f3ca63e5b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`5f305a9c7139aa6be90248ac6c868af2ecdcd035370c8b14e96ae04f3ca63e5b`
+- [case-d9c2b75062eb57796ca2](../../../../store/cases/case-d9c2b75062eb57796ca2/96d5358a83bb1a75c97ab269ab0b79768a1689f9c3887d6765e3e913c3ad55b7.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`96d5358a83bb1a75c97ab269ab0b79768a1689f9c3887d6765e3e913c3ad55b7`

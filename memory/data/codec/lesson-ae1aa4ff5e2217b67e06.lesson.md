@@ -30,7 +30,7 @@ wire type 决定线上字节数：wire 0 的 varint 长度可变，负 int32 在
 
 ## 来源（按需复核）
 
-- [case-315ff2de8e2d8d4c0c8d](../../../store/cases/case-315ff2de8e2d8d4c0c8d/336d3073c4913805e98971d1939b13a9e60ebbd6b84a97fe4ce12c1f09e8d4cb.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`336d3073c4913805e98971d1939b13a9e60ebbd6b84a97fe4ce12c1f09e8d4cb`
-- [case-6b781bb8b1a4eb80b808](../../../store/cases/case-6b781bb8b1a4eb80b808/24d878a8aaa32c3bdfd97e6c38e9535508127e0644d3461891a191099f6f7298.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`24d878a8aaa32c3bdfd97e6c38e9535508127e0644d3461891a191099f6f7298`
+- [case-315ff2de8e2d8d4c0c8d](../../../store/cases/case-315ff2de8e2d8d4c0c8d/2c8755b0af277ea3402f787b0379607d81c318e93cab56a503b5e5a69ba27444.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`2c8755b0af277ea3402f787b0379607d81c318e93cab56a503b5e5a69ba27444`
+- [case-6b781bb8b1a4eb80b808](../../../store/cases/case-6b781bb8b1a4eb80b808/fdc7adfa33b1066cecea340efaf3611cfd89f04b4078b9711ace3df11602cb6e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`fdc7adfa33b1066cecea340efaf3611cfd89f04b4078b9711ace3df11602cb6e`

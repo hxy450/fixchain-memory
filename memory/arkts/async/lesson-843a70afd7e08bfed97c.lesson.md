@@ -30,7 +30,7 @@ ViewModel 实现阶段，编排页面初始化方法中异步存储/SDK 绑定�
 
 ## 来源（按需复核）
 
-- [case-7b90b1ebaae140988b90](../../../store/cases/case-7b90b1ebaae140988b90/30d01989c7dc2ab2b6f917df7ad2afba49c66c5d0889f6324c8ad9ba83ad6544.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`30d01989c7dc2ab2b6f917df7ad2afba49c66c5d0889f6324c8ad9ba83ad6544`
-- [case-bc452cbde49f74ef19a3](../../../store/cases/case-bc452cbde49f74ef19a3/356f44bb0d18710202e08df16ee23f96071833deedaa6a4599dce9af2f5d2086.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`356f44bb0d18710202e08df16ee23f96071833deedaa6a4599dce9af2f5d2086`
+- [case-7b90b1ebaae140988b90](../../../store/cases/case-7b90b1ebaae140988b90/d50f86b72372347dbbab3443e0ea93460fb88e73945674c2eebea0a58318aed8.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`d50f86b72372347dbbab3443e0ea93460fb88e73945674c2eebea0a58318aed8`
+- [case-bc452cbde49f74ef19a3](../../../store/cases/case-bc452cbde49f74ef19a3/2026c4168cf5cf0355380ac7a3c22bed447549c5812d6a1bf41d2b67bec30b5b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`2026c4168cf5cf0355380ac7a3c22bed447549c5812d6a1bf41d2b67bec30b5b`

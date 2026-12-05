@@ -29,5 +29,5 @@ sw<N>dp 比较的是 smallestScreenWidthDp：两种方向下应用可用宽高�
 
 ## 来源（按需复核）
 
-- [case-db3da49c14f06085f3b8](../../../store/cases/case-db3da49c14f06085f3b8/c679bb6c86541e5f34f87ce8cdf2a5916c70d1427e62bba1d5228300a4ad8967.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`c679bb6c86541e5f34f87ce8cdf2a5916c70d1427e62bba1d5228300a4ad8967`
+- [case-db3da49c14f06085f3b8](../../../store/cases/case-db3da49c14f06085f3b8/9afba6e1951c3a25c91ed01b6e3b22db167ff9be7e39ff87e19f54ec07fa554f.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`9afba6e1951c3a25c91ed01b6e3b22db167ff9be7e39ff87e19f54ec07fa554f`

@@ -29,5 +29,5 @@ AVPlayer 同时有 on('error') 与 stateChange('error') 两条错误通道，控
 
 ## 来源（按需复核）
 
-- [case-0b0bf6cdf94608e17cbb](../../../store/cases/case-0b0bf6cdf94608e17cbb/dd2e8bf60efdf5837f24bc9a7ed3431911662580e1b814ee514fb8c78df9d3e0.json) · 结论：recommendation:2, recommendation:3
-  卡片版本：`dd2e8bf60efdf5837f24bc9a7ed3431911662580e1b814ee514fb8c78df9d3e0`
+- [case-0b0bf6cdf94608e17cbb](../../../store/cases/case-0b0bf6cdf94608e17cbb/c437bd5ae6f5011dcf771daae1f2a033d791cbe414b9eac50a68b5f286245018.json) · 结论：recommendation:2, recommendation:3
+  卡片版本：`c437bd5ae6f5011dcf771daae1f2a033d791cbe414b9eac50a68b5f286245018`

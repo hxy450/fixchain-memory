@@ -30,5 +30,5 @@ Android 入口经 bottomDialog/Dialog 在当前 Activity 上 show 全宽底部�
 
 ## 来源（按需复核）
 
-- [case-504604963e18f4b6e2f3](../../../store/cases/case-504604963e18f4b6e2f3/2d6d9f26afdb00a773c7f7b41b7fef1e5a693fe0c73c340835a3b288d00d85bd.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`2d6d9f26afdb00a773c7f7b41b7fef1e5a693fe0c73c340835a3b288d00d85bd`
+- [case-504604963e18f4b6e2f3](../../../store/cases/case-504604963e18f4b6e2f3/15f5b2b8933edf6e1a98e340e18382fbd6b0e007900ea0eae9d93bf1cfce2bab.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`15f5b2b8933edf6e1a98e340e18382fbd6b0e007900ea0eae9d93bf1cfce2bab`

@@ -30,5 +30,5 @@ ArkUI Video 播放本地文件需要 URI；裸沙箱路径传入不报错，只�
 
 ## 来源（按需复核）
 
-- [case-2515d9d83b3905d78424](../../../store/cases/case-2515d9d83b3905d78424/92c33239d3edb6eff856e7313cd414ce1c6de877a712e83a1b9cc27fc776b36b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`92c33239d3edb6eff856e7313cd414ce1c6de877a712e83a1b9cc27fc776b36b`
+- [case-2515d9d83b3905d78424](../../../store/cases/case-2515d9d83b3905d78424/dd070eff53cf8151a884e07ef9201f6b0fdbfa736c01956ce1b17a86dc27d203.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`dd070eff53cf8151a884e07ef9201f6b0fdbfa736c01956ce1b17a86dc27d203`

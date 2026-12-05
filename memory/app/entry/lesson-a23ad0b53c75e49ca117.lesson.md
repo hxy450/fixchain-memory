@@ -27,9 +27,9 @@ skills 是本应用受理外部 Want 的过滤器：合并或漏登的 intent-fi
 
 ## 来源（按需复核）
 
-- [case-7621afac5fee30a13731](../../../store/cases/case-7621afac5fee30a13731/2ade3fdd01461c5e4f873065bd1e346afa5af190779a7155e307793998f58319.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`2ade3fdd01461c5e4f873065bd1e346afa5af190779a7155e307793998f58319`
-- [case-7b71b27d8bbbbbd73267](../../../store/cases/case-7b71b27d8bbbbbd73267/eae79498ed3c968868f59d3c0d5142443209228899494c6d32604f7e84767fc3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
-  卡片版本：`eae79498ed3c968868f59d3c0d5142443209228899494c6d32604f7e84767fc3`
-- [case-9579a97f1538f37c831a](../../../store/cases/case-9579a97f1538f37c831a/95f63f9b2dbf2fa4d3412c04ce424dd2226f7e3d2e2ad38bd60f42db3cb2c565.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`95f63f9b2dbf2fa4d3412c04ce424dd2226f7e3d2e2ad38bd60f42db3cb2c565`
+- [case-7621afac5fee30a13731](../../../store/cases/case-7621afac5fee30a13731/96f894ef21bbbd223ae873aa992881b3f9d73ec6b56a5aaa219c792ff38ee8b5.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`96f894ef21bbbd223ae873aa992881b3f9d73ec6b56a5aaa219c792ff38ee8b5`
+- [case-7b71b27d8bbbbbd73267](../../../store/cases/case-7b71b27d8bbbbbd73267/b4ae4280e2eff97e0f4b95342e4766b431a4800e3f5e9513bb7af3fe47cc4ff6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
+  卡片版本：`b4ae4280e2eff97e0f4b95342e4766b431a4800e3f5e9513bb7af3fe47cc4ff6`
+- [case-9579a97f1538f37c831a](../../../store/cases/case-9579a97f1538f37c831a/72e3311bf98fc00578540404e4c43168438f5de2f523a79a7d64bf86be54de33.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`72e3311bf98fc00578540404e4c43168438f5de2f523a79a7d64bf86be54de33`

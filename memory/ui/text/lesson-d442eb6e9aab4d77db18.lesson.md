@@ -33,7 +33,7 @@ Android 源在 Kotlin/Java 里用 SimpleDateFormat、String.format 或拼接生�
 
 ## 来源（按需复核）
 
-- [case-8d1f62d75e39070e7c62](../../../store/cases/case-8d1f62d75e39070e7c62/b0c57b828d1b5465817ffc591450e546599376afa695c595bc588151b3fe58b2.json) · 结论：recommendation:4
-  卡片版本：`b0c57b828d1b5465817ffc591450e546599376afa695c595bc588151b3fe58b2`
-- [case-c8f1e6989f066bb2f51a](../../../store/cases/case-c8f1e6989f066bb2f51a/379e0f87386f11ebb46f6831f460e384c959a9411825b37cb85d5be90a6e69ac.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`379e0f87386f11ebb46f6831f460e384c959a9411825b37cb85d5be90a6e69ac`
+- [case-8d1f62d75e39070e7c62](../../../store/cases/case-8d1f62d75e39070e7c62/435f7cd9e7814e2b91ec124adbb221a6564f2aa5383f82f53d52741dbec1ae5c.json) · 结论：recommendation:4
+  卡片版本：`435f7cd9e7814e2b91ec124adbb221a6564f2aa5383f82f53d52741dbec1ae5c`
+- [case-c8f1e6989f066bb2f51a](../../../store/cases/case-c8f1e6989f066bb2f51a/f2b88d0c89ffeaecaa79df1ed67dd4a4f794acd7c36ab89c5ee9e64db945d7d2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`f2b88d0c89ffeaecaa79df1ed67dd4a4f794acd7c36ab89c5ee9e64db945d7d2`

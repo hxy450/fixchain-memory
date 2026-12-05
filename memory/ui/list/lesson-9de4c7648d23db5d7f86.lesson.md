@@ -30,5 +30,5 @@ Android 列表同时有多类 holder：普通项的外观来自 holder 运行时
 
 ## 来源（按需复核）
 
-- [case-5b1b0e2ce03be0dc6d37](../../../store/cases/case-5b1b0e2ce03be0dc6d37/c2112b78bf1d0d405234089df63fe6c8009042f68c7baccf3b7dfbd9a1685e48.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`c2112b78bf1d0d405234089df63fe6c8009042f68c7baccf3b7dfbd9a1685e48`
+- [case-5b1b0e2ce03be0dc6d37](../../../store/cases/case-5b1b0e2ce03be0dc6d37/f2441ab00bdd749997c79ceb45b30f2bc59c06061ca2ab50ecf931335880e64f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`f2441ab00bdd749997c79ceb45b30f2bc59c06061ca2ab50ecf931335880e64f`

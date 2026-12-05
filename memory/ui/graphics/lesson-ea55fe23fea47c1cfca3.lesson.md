@@ -30,5 +30,5 @@ Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代�
 
 ## 来源（按需复核）
 
-- [case-0dd25455d592a77ed652](../../../store/cases/case-0dd25455d592a77ed652/19d02d00861a1bd7de2ec6438327de64840673553c49ad924dd1632801b8a9d2.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`19d02d00861a1bd7de2ec6438327de64840673553c49ad924dd1632801b8a9d2`
+- [case-0dd25455d592a77ed652](../../../store/cases/case-0dd25455d592a77ed652/9ff39416955058d9b639c07325eef6467c5e7ced4618af1ca9cbd9e618168bc4.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`9ff39416955058d9b639c07325eef6467c5e7ced4618af1ca9cbd9e618168bc4`

@@ -31,5 +31,5 @@ onDispose 只在所在 Composable 离开组合时触发；外层 Composable 同�
 
 ## 来源（按需复核）
 
-- [case-f4de4c0baf567b736a95](../../../../store/cases/case-f4de4c0baf567b736a95/4a91ed6ed85947112fda96591e5edd557cb0dd09e6db25063b92355193ac95c6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`4a91ed6ed85947112fda96591e5edd557cb0dd09e6db25063b92355193ac95c6`
+- [case-f4de4c0baf567b736a95](../../../../store/cases/case-f4de4c0baf567b736a95/37f2e70446f99dc4a94325ea2f5946667c26c8cfccb43d9b457d5df5d58fe262.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`37f2e70446f99dc4a94325ea2f5946667c26c8cfccb43d9b457d5df5d58fe262`

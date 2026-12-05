@@ -31,11 +31,11 @@ CanvasRenderingContext2D 默认按 vp 解释坐标与尺寸参数（字号按字
 
 ## 来源（按需复核）
 
-- [case-0543bbad1d6bc5c2cfde](../../../../store/cases/case-0543bbad1d6bc5c2cfde/d3eef0f964c6a1921498778e19200e2b60945e44a46892ab5072b86c0abd5e4f.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:5
-  卡片版本：`d3eef0f964c6a1921498778e19200e2b60945e44a46892ab5072b86c0abd5e4f`
-- [case-57f4bba7252f6a5ba3c7](../../../../store/cases/case-57f4bba7252f6a5ba3c7/66acefcc0468ba3ca01a0e59f694d6bc56c0f90ad3d476864399c089126c1303.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`66acefcc0468ba3ca01a0e59f694d6bc56c0f90ad3d476864399c089126c1303`
-- [case-86f59bc73c08b834ff40](../../../../store/cases/case-86f59bc73c08b834ff40/b0f6109bdca6d5c257540cbfe998d9a7288701674601bbf6442c7241bdc45d04.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:6
-  卡片版本：`b0f6109bdca6d5c257540cbfe998d9a7288701674601bbf6442c7241bdc45d04`
-- [case-caa0a4c6289286b0e6ba](../../../../store/cases/case-caa0a4c6289286b0e6ba/b624132bc14cc2155a05833b935147b64bcfa0f884e37d7ede212a5e2200f31f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`b624132bc14cc2155a05833b935147b64bcfa0f884e37d7ede212a5e2200f31f`
+- [case-0543bbad1d6bc5c2cfde](../../../../store/cases/case-0543bbad1d6bc5c2cfde/1f117a56133a182f108d93493ca4895285b93999a6ce91a2784894404cf38e18.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:5
+  卡片版本：`1f117a56133a182f108d93493ca4895285b93999a6ce91a2784894404cf38e18`
+- [case-57f4bba7252f6a5ba3c7](../../../../store/cases/case-57f4bba7252f6a5ba3c7/1a93f58896555c5a37dbc4ce53ce84f977975d1bd94e0ca469ee5cd4d7a6da8f.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`1a93f58896555c5a37dbc4ce53ce84f977975d1bd94e0ca469ee5cd4d7a6da8f`
+- [case-86f59bc73c08b834ff40](../../../../store/cases/case-86f59bc73c08b834ff40/52234d302cff159b8be9ad623f34c316c6eef1f0e3c2f2428c89868905ad53b5.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:6
+  卡片版本：`52234d302cff159b8be9ad623f34c316c6eef1f0e3c2f2428c89868905ad53b5`
+- [case-caa0a4c6289286b0e6ba](../../../../store/cases/case-caa0a4c6289286b0e6ba/940cfcf14dd8d3c4ca63df699d25bc146a30ac39369301844230a132c382f6f2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`940cfcf14dd8d3c4ca63df699d25bc146a30ac39369301844230a132c382f6f2`

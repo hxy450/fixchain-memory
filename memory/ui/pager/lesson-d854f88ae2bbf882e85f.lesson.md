@@ -36,5 +36,5 @@ ViewPager 的松手定页与归位是框架固定行为：位移与速度同时�
 
 ## 来源（按需复核）
 
-- [case-1bee3e42eae9e1092ceb](../../../store/cases/case-1bee3e42eae9e1092ceb/341c9452897eb8bf11090c600c5a436b37e1c719e3b0ce1f9227c30a577fb063.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`341c9452897eb8bf11090c600c5a436b37e1c719e3b0ce1f9227c30a577fb063`
+- [case-1bee3e42eae9e1092ceb](../../../store/cases/case-1bee3e42eae9e1092ceb/6e3eb273c798a7740d4b3b92e2116dc697ce3551c3d0c1ee9b975b9e1c2246f0.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`6e3eb273c798a7740d4b3b92e2116dc697ce3551c3d0c1ee9b975b9e1c2246f0`

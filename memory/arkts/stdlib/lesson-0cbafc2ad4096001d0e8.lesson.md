@@ -35,11 +35,11 @@ ID：`lesson-0cbafc2ad4096001d0e8` · 版本：3
 
 ## 来源（按需复核）
 
-- [case-4b8ebe5007982e666e18](../../../store/cases/case-4b8ebe5007982e666e18/9ca849e7c68b415daca25b92377056b59b5595d109d328fcac0fac38ad921b92.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`9ca849e7c68b415daca25b92377056b59b5595d109d328fcac0fac38ad921b92`
-- [case-63ee0b9d164865f45abd](../../../store/cases/case-63ee0b9d164865f45abd/eabc5fc92248ccb1cbd7e6a4a87c102869b9bd81d934ad6e85977bd484780692.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`eabc5fc92248ccb1cbd7e6a4a87c102869b9bd81d934ad6e85977bd484780692`
-- [case-bb79a6275f14f9eb5438](../../../store/cases/case-bb79a6275f14f9eb5438/16b05d8a55cffb810e426356a8d50a1242191d4d0126d74d9ecdc44e6a66eded.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`16b05d8a55cffb810e426356a8d50a1242191d4d0126d74d9ecdc44e6a66eded`
-- [case-e9189514e875ef00f96f](../../../store/cases/case-e9189514e875ef00f96f/70962a835201462f5cdf9dc9d03b341d51dc0e830922cf32d7761f935762ea1b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`70962a835201462f5cdf9dc9d03b341d51dc0e830922cf32d7761f935762ea1b`
+- [case-4b8ebe5007982e666e18](../../../store/cases/case-4b8ebe5007982e666e18/2cb1bed7f4d6ed8f0f417004bf8a147ffec21dda3626a1b721caa3bcad26bd1a.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`2cb1bed7f4d6ed8f0f417004bf8a147ffec21dda3626a1b721caa3bcad26bd1a`
+- [case-63ee0b9d164865f45abd](../../../store/cases/case-63ee0b9d164865f45abd/fea515561c5e73f552b0a57ad87dc7136dfe0193ec00fd5dec3b1e6dbd5790d3.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`fea515561c5e73f552b0a57ad87dc7136dfe0193ec00fd5dec3b1e6dbd5790d3`
+- [case-bb79a6275f14f9eb5438](../../../store/cases/case-bb79a6275f14f9eb5438/fac0a5bd1bf04c695c5c0542b04618dbed1f31fab1ef443d03a0c438d514afb8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`fac0a5bd1bf04c695c5c0542b04618dbed1f31fab1ef443d03a0c438d514afb8`
+- [case-e9189514e875ef00f96f](../../../store/cases/case-e9189514e875ef00f96f/26b11c87f7f780eb38679d3d12a8d069f54ea9e47ce3f30fbc0a793832a4b9b3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`26b11c87f7f780eb38679d3d12a8d069f54ea9e47ce3f30fbc0a793832a4b9b3`

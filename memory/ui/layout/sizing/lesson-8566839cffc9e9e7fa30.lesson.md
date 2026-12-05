@@ -29,5 +29,5 @@ ArkUI Row 的子项按自然宽度排布、默认不收缩，即使 Row 已限�
 
 ## 来源（按需复核）
 
-- [case-e4abf8f80dac25135b2e](../../../../store/cases/case-e4abf8f80dac25135b2e/acc80a0833a62a53127d689cdb60aa0b50d731fac89421160491d624541b6ad4.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`acc80a0833a62a53127d689cdb60aa0b50d731fac89421160491d624541b6ad4`
+- [case-e4abf8f80dac25135b2e](../../../../store/cases/case-e4abf8f80dac25135b2e/9df19222f45e056edb4786267c53eabcbe1fc2e2ab2b3754a9d7eeeba27a9d3a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`9df19222f45e056edb4786267c53eabcbe1fc2e2ab2b3754a9d7eeeba27a9d3a`

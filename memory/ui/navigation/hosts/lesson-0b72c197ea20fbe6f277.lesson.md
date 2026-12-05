@@ -26,5 +26,5 @@ Android Activity 在 onCreate/initView 开头按条件 startActivity 到另一�
 
 ## 来源（按需复核）
 
-- [case-327636c44f08419021a9](../../../../store/cases/case-327636c44f08419021a9/a81fd42e755d24a97b9baac6d5a59e30f4af3c0e5b6ee50b74648ddf1e0cb781.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`a81fd42e755d24a97b9baac6d5a59e30f4af3c0e5b6ee50b74648ddf1e0cb781`
+- [case-327636c44f08419021a9](../../../../store/cases/case-327636c44f08419021a9/135eb803b32e65c61b6f2c8051737a7d9f7c8061db4809af102674872c5c95cc.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`135eb803b32e65c61b6f2c8051737a7d9f7c8061db4809af102674872c5c95cc`

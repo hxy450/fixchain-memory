@@ -28,5 +28,5 @@ InputType.Number 按纯数字输入处理，小数点无法输入；源端能输
 
 ## 来源（按需复核）
 
-- [case-0d37e50dbb1a2e0a9bee](../../../store/cases/case-0d37e50dbb1a2e0a9bee/a72d2163734bf85155f4e46236ac3ab57df7d675bfda616e92a576af577688da.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`a72d2163734bf85155f4e46236ac3ab57df7d675bfda616e92a576af577688da`
+- [case-0d37e50dbb1a2e0a9bee](../../../store/cases/case-0d37e50dbb1a2e0a9bee/b78601f2246c922ec863192d1614a57824ae4fc3d848f26c9cff76d55e0d0f54.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`b78601f2246c922ec863192d1614a57824ae4fc3d848f26c9cff76d55e0d0f54`

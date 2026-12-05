@@ -1,0 +1,273 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-07bddd055ff476dd13d0",
+  "created_at": "2026-11-29T06:56:14.614604+00:00",
+  "migration_key": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+  "title": "提醒原生调度失败未与核心流程隔离：启动、回前台路由和导入结果被非核心副作用阻断",
+  "when": "架构与实现阶段，把源端提醒/闹钟重排、权限刷新、导入后提醒同步接到目标的启动、前台回调或导入提交链上，并决定这些调用失败时影响范围的时候",
+  "description": "源端提醒调度是没有失败通道的尽力而为副作用：AlarmManager 无权限时静默跳过，开机与权限变化重排在独立 BroadcastReceiver 中进行，应用启动只恢复置顶通知且捕获异常；目标改用会 reject 的 reminderAgentManager.publishReminder 等系统 API（如配额不足返回 1700002），并把重排放进应用启动、onForeground 或导入提交之后的同一 Promise 链。",
+  "summary": "四个入口不是一处写出的，而是三个生成者各自把提醒副作用挂在核心流程上、再由一条决策把失败继续上抛：\n(1) 启动：base-3（exec_base3_r1）写前读到 NotallyXApplication.onCreate 只调用 restorePinnedNotifications()，且该函数取库/查询异常只记录后 return，启动流程没有提醒重排。\n它写 AppServices.startProviders 时对 restorePinnedNotifications 照源码做了隔离，却自行在其后加入未隔离的 await rescheduleAll()，放在 businessReady=true 之前，catch 内 fail('start') 后再抛出；契约文档也写明重排完成才算业务就绪。\n(2) 导入：slice-06（exec_slice06_r1）读到源码 import() 由 importBackup 产出结果，之后的 cancelPinAndReminders/pinAndScheduleReminders 是返回 Unit 的副作用。\n它在 ImportService.commit 提交数据库后 await cancelNotes/pinAndSchedule 才 return result，没给这个可 reject 的 Port 设失败作用域，而同一次写入里的附件提取是逐项 catch 进 errors 后继续的。\n(3) 决策：slice-05 实现 ReminderScheduler 时让 pinAndSchedule 在聚合失败后 throw failures[0]，restoreDatabase 遇到非能力类失败时 throw fatal。\nroot 收到 slice-05 的消息（加密）后写入 D-041 及 close-2 的 closer-task：明知\"AppServices await reminders.rescheduleAll 本来会阻 Main\"，仍规定只隔离已知能力缺口，\"其它 DB/native 失效仍原错误\"，并要求 Group2 在 Main 错误入口消费 reminders.lastError。\nclose-2 据此在 AppComposition.installMain 末尾把 lastError 写进 main.error，installMain 在每次回前台时都会被调用。\n(4) 前台：slice-05 写 F005RemindersProvider.onForeground 时，未加 try/catch 就 await canSchedule() 与 handleAction(PERMISSION_CHANGED)，后来又把 previousPermission 的赋值移到成功之后；close-2 的 AppComposition.onForeground 先 await 它，再 installMain 和 intents.flush。\n源端对应的权限变化处理在独立接收器中，调度失败时静默跳过。\n结果：已保存每日提醒且 publishReminder 返回 1700002 时，冷启动只剩重试页（fix 04）。\nfix 04 让启动继续后，installMain 里生成期已有的两行让主页每次回前台都弹错（fix 07）。返修方把它标为[返修回归04]，但 git show execute-end 中这两行已经存在，fix 04 只改了 AppServices，因此归入本生成问题。\n从系统设置返回后，路由处理也会被中断（fix 13）；ZIP 导入已写库，界面却只显示 Unknown error（fix 12 的提醒部分）。\n最终修改：启动处 try/catch 后 retainError 并继续；删除 installMain 的 main.error 赋值；onForeground 捕获并 hilog；导入在 catch 中置 reminderSyncFailed，照常返回结果并附提醒恢复提示。\n",
+  "recommendations": [
+    "实现阶段：源端提醒/通知调用没有失败通道（无权限静默跳过、返回 Unit、在独立接收器里运行），而目标 API 会 reject 时，先给每个调用点写清失败作用域。启动重排、onForeground 权限刷新、导入提交后的提醒同步一律 try/catch，记录 hilog 或 retain 后继续，不进入启动 catch，不阻断随后的 businessReady、intents.flush 或 return result。",
+    "决策/规格阶段：把'失败要如实呈现'和'失败可以阻断核心流程'分开写。提醒调度失败应在提醒编辑页或导入结果的附加提示里可见，不升级为启动失败、主页常驻 error 或导入整体失败；只隔离'已知能力缺口'而让其它系统失败照常上抛，等于让任何系统错误码都能挡住进入应用。",
+    "接线时逐个检查 await 的副作用调用：它 reject 后，调用方后面的核心步骤还会不会执行？源端在这一点上怎么处理？对照 NotallyXApplication.restorePinnedNotifications 的 catch-log-return 写法，在目标的同一层做等价隔离。",
+    "最小检查：构造 publishReminder 失败（模拟器缺代理提醒配额会返回 1700002，或者关闭通知权限），确认已保存每日提醒时冷启动能进主页、回前台不弹错、从系统设置返回后路由正常、ZIP 导入显示真实导入数量。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/AppServices.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/NotallyXApplication.kt",
+          "at": "2026-11-15T14:44:33.303Z",
+          "reason": "正常输入：base-3 的读取回执（rollout-2026-11-15T09-43-24-01a1dfa9-b6e0-75e0-8a80-b26d60c2a3c5.jsonl L66 调用、L69 回执）显示 onCreate 只调用 restorePinnedNotifications()，该函数对取库和查询异常都 log 后 return，启动过程中没有提醒重排。这足以说明启动侧的提醒/通知工作是尽力而为的，失败不应阻止进入应用。"
+        },
+        {
+          "key": "01a1dfa9-b6e0-75e0-8a80-b26d60c2a3c5",
+          "at": "2026-11-15T14:48:04.041Z",
+          "reason": "base-3（exec_base3_r1）用 Add File 写出 AppServices.startProviders：restorePinnedNotifications 照源码在内部 retainError 后返回，但紧接着自行加了未隔离的 await this.requireReminders().reminders.rescheduleAll()，位于 businessReady=true 之前，catch 中 fail('start') 后再 throw（同转录 L100）。随后 app-services-contracts.md 写明 'reschedule actual reminders. Only this completion sets businessReady=true'（L148）。源码没有这个启动依赖，偏差在此形成；14:54 的后续 patch 保留了这一行（L192），close-2 在 00:17 改 AppServices 时也没有动这一段。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "base-3 的 exec 调用内 Get-Content NotallyXApplication.kt | Select-Object -Skip 70 -First 180，回执返回 onCreate 中的 restorePinnedNotifications() 调用及其 try/catch-log-return 实现；这是写 AppServices 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T09-43-24-01a1dfa9-b6e0-75e0-8a80-b26d60c2a3c5.jsonl",
+              "line": 66
+            },
+            {
+              "source": "generation/rollout-2026-11-15T09-43-24-01a1dfa9-b6e0-75e0-8a80-b26d60c2a3c5.jsonl",
+              "line": 69
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/AppComposition.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "01a1de80-5deb-7b81-be2a-bdedd39612ed",
+          "at": "2026-11-15T23:04:30.573Z",
+          "reason": "root 在收到 slice-05 两条加密消息后，用 Python 脚本把 D-041 写入 decision-ledger，并把 D041 段写入 close-2 的 closer-task（rollout-2026-11-15T04-18-38-01a1de80-5deb-7b81-be2a-bdedd39612ed.jsonl L12778 调用、L12781 回执）。它明知 'AppServices await reminders.rescheduleAll 本来会阻 Main'，仍规定只隔离已知 capability 缺口、'其它 DB/native 失效仍原错误'，并要求 Group2 '在 Main/原错误入口真实消费 provider.reminders.lastError'。这把源端没有失败通道的提醒副作用升级成了启动错误和主页错误，偏差在这次决策中形成。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/notallyx/harmony/spec/decision-ledger.md",
+          "at": "2026-11-16T00:16:07.264Z",
+          "reason": "交付桥梁：D-041 的'启动'条款写明'只隔离已知能力缺口不阻整个Main；其它DB/native失效仍原错误……Group2必须接实际错误入口消费'。close-2 读 ledger 的回执（rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl L96 调用、L100 回执）包含这一条；同一脚本写入的 closer-task.md D041 段也出现在 close-2 的 L23 调用、L27 回执中（该文件未入索引，只作文字依据）。"
+        },
+        {
+          "key": "01a1e1b4-c8e7-78f0-b0f1-e4a93320524b",
+          "at": "2026-11-16T00:20:24.850Z",
+          "reason": "close-2（exec_close02_r1）按上述要求在 AppComposition.installMain 末尾写入 const reminderError = this.reminders.reminders.lastError; if (reminderError !== undefined) { main.error = reminderError; }，并让 onForeground 先 await this.reminders.onForeground()，再 installMain 和 intents.flush（同转录 L176）。installMain 在每次回前台时都会执行，提醒错误因此反复覆盖主页。这里确认的是决策的传递，close-2 是照决策实现，不另判它独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "close-2 的 exec 调用内 Get-Content -Encoding UTF8 spec/decision-ledger.md | Select-Object -Skip 580 -First 40，回执包含 D-041 全文及'启动'条款（只隔离已知能力缺口、其它 DB/native 失效仍原错误、Group2 接错误入口消费）；为写 AppComposition 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 96
+            },
+            {
+              "source": "generation/rollout-2026-11-15T19-14-44-01a1e1b4-c8e7-78f0-b0f1-e4a93320524b.jsonl",
+              "line": 100
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/F005RemindersProvider.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/presentation/activity/note/reminders/ReminderReceiver.kt",
+          "at": "2026-11-15T22:50:41.043Z",
+          "reason": "正常输入：slice-05 按 F005 源码锚点循环读取源码（rollout-2026-11-15T17-49-55-01a1e167-2473-7ed1-9f8e-1af1c7f3c591.jsonl L77 调用、L80 回执）。回执显示 ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED 和开机重排都在 BroadcastReceiver 的 goAsyncScope 中处理：可调度时 rescheduleAlarms，否则 cancelAlarms，与 Activity 的路由和界面流程无关。"
+        },
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/utils/AlarmExtensions.kt",
+          "at": "2026-11-15T22:50:41.043Z",
+          "reason": "正常输入：同一回执（L80）中，scheduleReminder 只在 canScheduleAlarms() 为真时调用 setExactAndAllowWhileIdle，否则静默跳过；pinAndScheduleReminders 返回 Unit，没有失败通道。这足以说明调度失败不应传播到调用方流程。"
+        },
+        {
+          "key": "01a1e167-2473-7ed1-9f8e-1af1c7f3c591",
+          "at": "2026-11-15T23:15:03.987Z",
+          "reason": "slice-05（exec_slice05_r1）先在 ReminderScheduler 中让 pinAndSchedule 聚合失败后 throw failures[0]（22:56:54），又让 restoreDatabase 遇到非 F005NativeRepetitionUnavailable 的失败时 throw fatal（23:05:07，同转录 L355 所在 patch）。23:15:03 写 F005RemindersProvider.onForeground 时，没有 try/catch 就 await this.reminders.canSchedule() 与 notificationService.handleAction(ReminderAction.PERMISSION_CHANGED)（L539）；23:20:22 又把 previousPermission 的赋值移到 handleAction 成功之后（L593），于是每次回前台都会把失败重新抛给 EntryAbility.onForeground 的调用链。源端这项职责在独立接收器中、调度失败静默，这里的输出把它变成了前台入口上的阻断异常。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "slice-05 的 exec 调用读取 F005 规格中的源码锚点并逐个 Get-Content（Join-Path C:/m/notallyx/android），回执 SOURCE 段包含 ReminderReceiver.kt 全文（onReceive 中开机与权限变化分支）；这是写 onForeground 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-49-55-01a1e167-2473-7ed1-9f8e-1af1c7f3c591.jsonl",
+              "line": 77
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-49-55-01a1e167-2473-7ed1-9f8e-1af1c7f3c591.jsonl",
+              "line": 80
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "同一调用回执的 SOURCE 段包含 AlarmExtensions.kt 全文（scheduleReminder 以 canScheduleAlarms() 守卫、pinAndScheduleReminders 返回 Unit）；为写前真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T17-49-55-01a1e167-2473-7ed1-9f8e-1af1c7f3c591.jsonl",
+              "line": 77
+            },
+            {
+              "source": "generation/rollout-2026-11-15T17-49-55-01a1e167-2473-7ed1-9f8e-1af1c7f3c591.jsonl",
+              "line": 80
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/notallyx/harmony/entry/src/main/ets/services/ImportService.ets",
+        "since": "2026-11-16T01:39:31.423Z",
+        "at": "2026-11-28T22:05:06.211Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/notallyx/android/app/src/main/java/com/philkes/notallyx/utils/backup/ImportExtensions.kt",
+          "at": "2026-11-15T17:59:47.931Z",
+          "reason": "正常输入：slice-06 的读取回执（rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl L126 调用、L132 回执）显示 import() 先由 getCommonDao().importBackup 得到 importResult，再执行 cancelPinAndReminders(notesToRemind) 和 pinAndScheduleReminders(notesToRemind) 两个返回 Unit 的副作用，最后 return importResult。导入结果只来自数据库导入。"
+        },
+        {
+          "key": "01a1e05b-ea6b-7580-a377-218024b98d90",
+          "at": "2026-11-15T18:11:46.379Z",
+          "reason": "slice-06（exec_slice06_r1）在 ImportService.commit 中，importBackup 提交后写了 await getReminders().cancelNotes(reminders); operation.check(); await getReminders().pinAndSchedule(reminders)，然后才 return result（同转录 L279）。它没有给这个由 F005 实现、可能 reject 的 Promise Port 设失败作用域，而同一次写入里的附件提取是逐项 catch 进 this.errors 后继续的。F005 后来的 pinAndSchedule 会 throw failures[0]，于是已写库的导入只显示 Unknown error。18:39 的修改只抽出了 remindersPort 变量（L750），行为不变。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "slice-06 的 exec 调用以 Get-Content 分两段读取 utils/backup/ImportExtensions.kt（前 335 行与其后），回执包含 import() 中 importBackup → cancelPinAndReminders → pinAndScheduleReminders → return importResult；为写 ImportService 前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 126
+            },
+            {
+              "source": "generation/rollout-2026-11-15T12-58-02-01a1e05b-ea6b-7580-a377-218024b98d90.jsonl",
+              "line": 132
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "slice-05 在 23:01:43、23:02:56 发给 root 的消息，以及 root 在 23:03:23、23:05:31 的回复都是加密载荷，无法核实 D-041 启动条款最早由谁提出；本卡以 root 23:04:29 写入 ledger 和 closer-task 的内容作为首个可核的形成点。",
+    "没有找到 root 写 D-041 前重读安卓 NotallyXApplication、ReminderReceiver、AlarmExtensions 的记录；slice-05 写 onForeground 前，root 的 D-041 只经加密消息传给它（slice-05 读 ledger 中 D-041 的时间是 23:16、23:21，晚于 23:15 的写入），因此 F005RemindersProvider 一图不把 D-041 画成已核输入。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "A",
+    "score": 10,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "已保存每日提醒且 publishReminder 返回 1700002 时，冷启动只剩重试页、进不了应用（fix 04）；放行启动后每次回前台主页都弹错，从系统设置返回路由中断，ZIP 导入已写库却只显示 Unknown error。",
+    "quote": "publishReminder 返回 1700002 时，冷启动只剩重试页",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "特定条件下冷启动进不了应用，属启动受阻，特殊条件不降档"
+  },
+  "job": "issue-07bddd055ff476dd13d0",
+  "metadata": {
+    "migration": {
+      "id": "notallyx-01a1de80-5deb-7b81-be2a-bdedd39612ed",
+      "project": "NotallyX"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-d5b754c02dbe31b01e70",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "bb24ef57-f81a-4de1-9bd1-9913a0fa0a60"
+      ]
+    }
+  },
+  "revision": "a2abb94cc088e42b7795ee9f760878d331a0052e02e9bd940be3dcc6d3a95ef7"
+}

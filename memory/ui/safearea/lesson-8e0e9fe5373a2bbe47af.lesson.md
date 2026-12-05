@@ -29,7 +29,7 @@ getLastWindow 返回应用最近的窗口，不保证是承载页面的主窗口
 
 ## 来源（按需复核）
 
-- [case-b3c176b95cabcc03a434](../../../store/cases/case-b3c176b95cabcc03a434/acbf9ff15291867da7f28e180e80f8cb9c7277b41e553e0de94f4f92a056e637.json) · 结论：recommendation:6
-  卡片版本：`acbf9ff15291867da7f28e180e80f8cb9c7277b41e553e0de94f4f92a056e637`
-- [case-dfc66c797f37eb94114f](../../../store/cases/case-dfc66c797f37eb94114f/9f98a79dac0d272fe6955fc32778afcddd33077fd3a0dd30a10ac3e6e45f4fd2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`9f98a79dac0d272fe6955fc32778afcddd33077fd3a0dd30a10ac3e6e45f4fd2`
+- [case-b3c176b95cabcc03a434](../../../store/cases/case-b3c176b95cabcc03a434/2efdcf5af4936810f88e441aa625299614e342e8e193e8aa8e0bd462bfd8bdd6.json) · 结论：recommendation:6
+  卡片版本：`2efdcf5af4936810f88e441aa625299614e342e8e193e8aa8e0bd462bfd8bdd6`
+- [case-dfc66c797f37eb94114f](../../../store/cases/case-dfc66c797f37eb94114f/32b4abf4165626d355b93b50f671ea7d7eb87862386bdcc4605bc12b8cc80e83.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`32b4abf4165626d355b93b50f671ea7d7eb87862386bdcc4605bc12b8cc80e83`

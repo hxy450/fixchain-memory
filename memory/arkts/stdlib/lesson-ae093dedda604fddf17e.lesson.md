@@ -31,11 +31,11 @@ ID：`lesson-ae093dedda604fddf17e` · 版本：5
 
 ## 来源（按需复核）
 
-- [case-6aa988142168e8fded35](../../../store/cases/case-6aa988142168e8fded35/3159baf2c12175612f43a3aca1bbed44e2a10d68446474eb6fbebab749c94f97.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`3159baf2c12175612f43a3aca1bbed44e2a10d68446474eb6fbebab749c94f97`
-- [case-8d1f62d75e39070e7c62](../../../store/cases/case-8d1f62d75e39070e7c62/b0c57b828d1b5465817ffc591450e546599376afa695c595bc588151b3fe58b2.json) · 结论：recommendation:3
-  卡片版本：`b0c57b828d1b5465817ffc591450e546599376afa695c595bc588151b3fe58b2`
-- [case-90117ca805576dda1534](../../../store/cases/case-90117ca805576dda1534/d69f7835e048a354e4c7c612b2f7e0328d97fd7ba75e120259ab9422d1065342.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`d69f7835e048a354e4c7c612b2f7e0328d97fd7ba75e120259ab9422d1065342`
-- [case-f6665a411a857ad38299](../../../store/cases/case-f6665a411a857ad38299/826eb1a43664d156478dc36e30b48aa6653b387802ab134799e435a288bb3754.json) · 结论：recommendation:4
-  卡片版本：`826eb1a43664d156478dc36e30b48aa6653b387802ab134799e435a288bb3754`
+- [case-6aa988142168e8fded35](../../../store/cases/case-6aa988142168e8fded35/584458d44cd14f0e9c6c644ad6b1429190171f626c71b4013f216c6a9e8458b9.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`584458d44cd14f0e9c6c644ad6b1429190171f626c71b4013f216c6a9e8458b9`
+- [case-8d1f62d75e39070e7c62](../../../store/cases/case-8d1f62d75e39070e7c62/435f7cd9e7814e2b91ec124adbb221a6564f2aa5383f82f53d52741dbec1ae5c.json) · 结论：recommendation:3
+  卡片版本：`435f7cd9e7814e2b91ec124adbb221a6564f2aa5383f82f53d52741dbec1ae5c`
+- [case-90117ca805576dda1534](../../../store/cases/case-90117ca805576dda1534/cceaa6d8c5ed7b3674e017af1b44cd8c1478d221694e234785b3554e9181af5d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`cceaa6d8c5ed7b3674e017af1b44cd8c1478d221694e234785b3554e9181af5d`
+- [case-f6665a411a857ad38299](../../../store/cases/case-f6665a411a857ad38299/abd8058ade4f9b03c6b506b46e1d753e7ccb54b8f1070f9db97cec6c31b56d77.json) · 结论：recommendation:4
+  卡片版本：`abd8058ade4f9b03c6b506b46e1d753e7ccb54b8f1070f9db97cec6c31b56d77`

@@ -30,5 +30,5 @@ ArkTS 编译与结构检查都允许循环导入、不检查模块初始化顺�
 
 ## 来源（按需复核）
 
-- [case-a5951acfc4d0e4117f1d](../../../store/cases/case-a5951acfc4d0e4117f1d/5fe0b84f1e309c498da589441730b15c453e9e2548d0467e9f83f61b437f9246.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`5fe0b84f1e309c498da589441730b15c453e9e2548d0467e9f83f61b437f9246`
+- [case-a5951acfc4d0e4117f1d](../../../store/cases/case-a5951acfc4d0e4117f1d/a0ba15d82f22caff104bb0e6f3c2adf5f1dbf07f068206a77cc4e050111e9237.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`a0ba15d82f22caff104bb0e6f3c2adf5f1dbf07f068206a77cc4e050111e9237`

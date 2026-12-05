@@ -30,5 +30,5 @@ Image 组件缓存只作用于已经渲染过的图片，源端预取的是尚�
 
 ## 来源（按需复核）
 
-- [case-d9fc3c9129fee3f38c91](../../../store/cases/case-d9fc3c9129fee3f38c91/e59cc13b105334857fde72d014dceae630889a4a34e5a42ded01c5c4d92f765e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`e59cc13b105334857fde72d014dceae630889a4a34e5a42ded01c5c4d92f765e`
+- [case-d9fc3c9129fee3f38c91](../../../store/cases/case-d9fc3c9129fee3f38c91/915ac76a4f71056be1c2351ff0efc739ae05d5734ae48d10a222b980f2393f48.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`915ac76a4f71056be1c2351ff0efc739ae05d5734ae48d10a222b980f2393f48`

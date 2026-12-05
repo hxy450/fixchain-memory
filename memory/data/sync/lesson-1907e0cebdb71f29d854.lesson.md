@@ -25,5 +25,5 @@ ID：`lesson-1907e0cebdb71f29d854` · 版本：1
 
 ## 来源（按需复核）
 
-- [case-0f6a415a98c875e01440](../../../store/cases/case-0f6a415a98c875e01440/8aa1cd7c8698eae3a44805f047c5c331bc35c4e910ed583dd82877129d9f8a2f.json) · 结论：diagnosis, recommendation:3, recommendation:4
-  卡片版本：`8aa1cd7c8698eae3a44805f047c5c331bc35c4e910ed583dd82877129d9f8a2f`
+- [case-0f6a415a98c875e01440](../../../store/cases/case-0f6a415a98c875e01440/22d4dcdbd8d2f93041dd54e4f5642323598e13fd41fbc7eb211fd165b4ed59c3.json) · 结论：diagnosis, recommendation:3, recommendation:4
+  卡片版本：`22d4dcdbd8d2f93041dd54e4f5642323598e13fd41fbc7eb211fd165b4ed59c3`

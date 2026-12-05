@@ -33,7 +33,7 @@ Web 组件的外观大多来自组件库按模式注入的 host 样式或库默�
 
 ## 来源（按需复核）
 
-- [case-098ff124390be5074da8](../../../store/cases/case-098ff124390be5074da8/f2fa49163bad9e2b08bb989a55742c77187436595cf0a25c82b2e6ec543fb245.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`f2fa49163bad9e2b08bb989a55742c77187436595cf0a25c82b2e6ec543fb245`
-- [case-da00df033b66793baed0](../../../store/cases/case-da00df033b66793baed0/815cacca19af4e6ccd0221d02297dc7567210fe5d86f39c15ecaf567766007ed.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`815cacca19af4e6ccd0221d02297dc7567210fe5d86f39c15ecaf567766007ed`
+- [case-098ff124390be5074da8](../../../store/cases/case-098ff124390be5074da8/196234775ab11f02379b5215716c75e99cfacfd94a990811a31d11c925e704ac.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`196234775ab11f02379b5215716c75e99cfacfd94a990811a31d11c925e704ac`
+- [case-da00df033b66793baed0](../../../store/cases/case-da00df033b66793baed0/3192c194cf4f8c72754f3edbe345825b0cbe424c8ab5fcd92ad6b47ed1d962c2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`3192c194cf4f8c72754f3edbe345825b0cbe424c8ab5fcd92ad6b47ed1d962c2`

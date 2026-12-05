@@ -30,5 +30,5 @@ photoAccessHelper 的资源类型只有图片和视频（PhotoType 没有 AUDIO�
 
 ## 来源（按需复核）
 
-- [case-1607d055621c41c4c087](../../../store/cases/case-1607d055621c41c4c087/749b041f8fc4fe0cbf6a7d45c8b653dd0dd049028fdeeb48d6d466ee3164e85f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`749b041f8fc4fe0cbf6a7d45c8b653dd0dd049028fdeeb48d6d466ee3164e85f`
+- [case-1607d055621c41c4c087](../../../store/cases/case-1607d055621c41c4c087/3072ac3f9daac070301f2c73e611d521ec26ac37c55e1eaebab768652bb4adcf.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`3072ac3f9daac070301f2c73e611d521ec26ac37c55e1eaebab768652bb4adcf`

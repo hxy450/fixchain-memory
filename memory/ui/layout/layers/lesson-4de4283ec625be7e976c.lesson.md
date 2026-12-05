@@ -31,5 +31,5 @@ Android 页面以全屏 MapView/导航视图为底层，前景由 ViewModel 布�
 
 ## 来源（按需复核）
 
-- [case-ff24fb8ea8e66a1cadd5](../../../../store/cases/case-ff24fb8ea8e66a1cadd5/0f61ad0da67f3c08fc31506fea75dcac3fc3a6636c4a9df5d76a7e4d3a93830c.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`0f61ad0da67f3c08fc31506fea75dcac3fc3a6636c4a9df5d76a7e4d3a93830c`
+- [case-ff24fb8ea8e66a1cadd5](../../../../store/cases/case-ff24fb8ea8e66a1cadd5/2b2cc5166faf69734346f5c8e9833eed1c19741c9aca1c2258f55d972e59dee2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`2b2cc5166faf69734346f5c8e9833eed1c19741c9aca1c2258f55d972e59dee2`

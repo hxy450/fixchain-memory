@@ -30,5 +30,5 @@ Kotlin 非空类型与 null 比较恒为 false（!= null 恒为 true），源端
 
 ## 来源（按需复核）
 
-- [case-3b4906429163bc7ea455](../../../store/cases/case-3b4906429163bc7ea455/85f96a8b2f7d0006cb872bae5e3e5fdc072ca256a8506124f7080b08fbd23330.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`85f96a8b2f7d0006cb872bae5e3e5fdc072ca256a8506124f7080b08fbd23330`
+- [case-3b4906429163bc7ea455](../../../store/cases/case-3b4906429163bc7ea455/973078910f6afad86f330e0273e3a4b48fb7dc27eb5e4653d707b847f2944e18.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`973078910f6afad86f330e0273e3a4b48fb7dc27eb5e4653d707b847f2944e18`

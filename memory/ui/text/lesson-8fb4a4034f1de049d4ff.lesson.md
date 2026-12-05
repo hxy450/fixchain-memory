@@ -33,5 +33,5 @@ Java/Android 的 String.format 用 %% 表示字面百分号；照搬进 ArkUI �
 
 ## 来源（按需复核）
 
-- [case-06f99f6c6cfb81e0c5f0](../../../store/cases/case-06f99f6c6cfb81e0c5f0/0ce2fbee7608b52d462c6dfde2befbf685b9089630152190244687a87c718be2.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`0ce2fbee7608b52d462c6dfde2befbf685b9089630152190244687a87c718be2`
+- [case-06f99f6c6cfb81e0c5f0](../../../store/cases/case-06f99f6c6cfb81e0c5f0/738b5afbf55b90c665ec12e515dad1f97fab3934866a2d18d3cd960dbfab99e9.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`738b5afbf55b90c665ec12e515dad1f97fab3934866a2d18d3cd960dbfab99e9`

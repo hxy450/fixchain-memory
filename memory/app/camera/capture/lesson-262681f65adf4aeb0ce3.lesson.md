@@ -33,5 +33,5 @@ createAsset 系列需要 WRITE_IMAGEVIDEO，它是受限开放权限，只声明
 
 ## 来源（按需复核）
 
-- [case-58c3f872e3c907fb4b68](../../../../store/cases/case-58c3f872e3c907fb4b68/8f81496786965152a90c44e6cfca277833ac24fc4296e7268a881109215d0a36.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:6
-  卡片版本：`8f81496786965152a90c44e6cfca277833ac24fc4296e7268a881109215d0a36`
+- [case-58c3f872e3c907fb4b68](../../../../store/cases/case-58c3f872e3c907fb4b68/b0651be55a1cf89167bab77ac709216e21ba25dd9fa4d9bd64e8c477e41a0441.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:6
+  卡片版本：`b0651be55a1cf89167bab77ac709216e21ba25dd9fa4d9bd64e8c477e41a0441`

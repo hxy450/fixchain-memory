@@ -33,5 +33,5 @@ wrap_content 同时意味着高度等于内容、Web 不消费滚动。nestedScr
 
 ## 来源（按需复核）
 
-- [case-a5865fd3dc0a3f9a028e](../../../store/cases/case-a5865fd3dc0a3f9a028e/cf0b7a96bcaebf83a4bce2e24faecced73414020d594df5e5c4be3b1640d3ba0.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`cf0b7a96bcaebf83a4bce2e24faecced73414020d594df5e5c4be3b1640d3ba0`
+- [case-a5865fd3dc0a3f9a028e](../../../store/cases/case-a5865fd3dc0a3f9a028e/81e9400f6f75e274638a2922729b50177b6a427c277baa73e2936482a06daac6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`81e9400f6f75e274638a2922729b50177b6a427c277baa73e2936482a06daac6`

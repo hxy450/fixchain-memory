@@ -28,5 +28,5 @@ RelativeLayout.onMeasure 先按规则排好子项，再按 gravity 计算整组�
 
 ## 来源（按需复核）
 
-- [case-4e1ab457a4fa55aaeb29](../../../../store/cases/case-4e1ab457a4fa55aaeb29/11acfe1b93418070b8355be20ceaebf8f80fc0b5792b14112a64b2e6c30bb6d9.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`11acfe1b93418070b8355be20ceaebf8f80fc0b5792b14112a64b2e6c30bb6d9`
+- [case-4e1ab457a4fa55aaeb29](../../../../store/cases/case-4e1ab457a4fa55aaeb29/e4f2180c39bfc68dd83a55a7aaa15d5ca0a83e156d5fa23137f8f61fdda30c31.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`e4f2180c39bfc68dd83a55a7aaa15d5ca0a83e156d5fa23137f8f61fdda30c31`

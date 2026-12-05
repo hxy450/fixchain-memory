@@ -30,5 +30,5 @@ onAreaChange 缓存的是布局时的位置，不含之后的平移，也会在�
 
 ## 来源（按需复核）
 
-- [case-51d51ad98738e338df19](../../../store/cases/case-51d51ad98738e338df19/4b4648a54d0b19a84c842088554c0b057c5c8941db9a7d98ae885a39678a9db7.json) · 结论：diagnosis, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`4b4648a54d0b19a84c842088554c0b057c5c8941db9a7d98ae885a39678a9db7`
+- [case-51d51ad98738e338df19](../../../store/cases/case-51d51ad98738e338df19/2dce40e480e19ef967164c11026130967837e82151f5d779267081251ce6bbd7.json) · 结论：diagnosis, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`2dce40e480e19ef967164c11026130967837e82151f5d779267081251ce6bbd7`

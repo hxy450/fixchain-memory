@@ -26,5 +26,5 @@ Android 多数页面继承基类：onResume 设置待处理组件并 enableForeg
 
 ## 来源（按需复核）
 
-- [case-3735da03c6e544339df6](../../../store/cases/case-3735da03c6e544339df6/38c6e0dfc90fd2fe86eb204ba199a8fd1d8df2fc6b790f9073ac59a0c02a29f8.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`38c6e0dfc90fd2fe86eb204ba199a8fd1d8df2fc6b790f9073ac59a0c02a29f8`
+- [case-3735da03c6e544339df6](../../../store/cases/case-3735da03c6e544339df6/2a9fda829b6b06297fdce6ae9bc5e6f53b97afdb88ea3e68425d92ffd589ee5d.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`2a9fda829b6b06297fdce6ae9bc5e6f53b97afdb88ea3e68425d92ffd589ee5d`

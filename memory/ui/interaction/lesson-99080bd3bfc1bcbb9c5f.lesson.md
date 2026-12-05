@@ -29,5 +29,5 @@ Android 的 setEnabled 只改状态，颜色由 drawable 与 textColor 选择器
 
 ## 来源（按需复核）
 
-- [case-787e380c801fb46d89a7](../../../store/cases/case-787e380c801fb46d89a7/8ed3ae69d0d0001dffb87b9977b37a46d74df1487b76c460ae8c208b1ed94954.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`8ed3ae69d0d0001dffb87b9977b37a46d74df1487b76c460ae8c208b1ed94954`
+- [case-787e380c801fb46d89a7](../../../store/cases/case-787e380c801fb46d89a7/0473abf585e872bb618a70bee8097b2cfba6d79aabdd036f4309e8c3d94888a7.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`0473abf585e872bb618a70bee8097b2cfba6d79aabdd036f4309e8c3d94888a7`

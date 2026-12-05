@@ -29,5 +29,5 @@ ID：`lesson-abda21f7b3e8df753c86` · 版本：3
 
 ## 来源（按需复核）
 
-- [case-cab75c5ad6ac4efaafe9](../../../store/cases/case-cab75c5ad6ac4efaafe9/19da734c16c30c2c867702201ec8776009802df2651ba716c865440df782e5a3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`19da734c16c30c2c867702201ec8776009802df2651ba716c865440df782e5a3`
+- [case-cab75c5ad6ac4efaafe9](../../../store/cases/case-cab75c5ad6ac4efaafe9/fa886b5045fb9b7ca61461991b6f6b16796a346cb90f45a3874ed76903a9a1d9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`fa886b5045fb9b7ca61461991b6f6b16796a346cb90f45a3874ed76903a9a1d9`

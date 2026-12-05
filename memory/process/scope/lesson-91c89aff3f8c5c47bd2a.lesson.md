@@ -30,5 +30,5 @@ ID：`lesson-91c89aff3f8c5c47bd2a` · 版本：1
 
 ## 来源（按需复核）
 
-- [case-ae269ba9b3d5c8def239](../../../store/cases/case-ae269ba9b3d5c8def239/3be43e5537954ec0a05660e7f4836041bda09417d9ae60b31217715f288f692b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`3be43e5537954ec0a05660e7f4836041bda09417d9ae60b31217715f288f692b`
+- [case-ae269ba9b3d5c8def239](../../../store/cases/case-ae269ba9b3d5c8def239/563bd94abb5c703e6406c443a4b8d76c3f9b1582adb864bdd4c4344a852c0dac.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`563bd94abb5c703e6406c443a4b8d76c3f9b1582adb864bdd4c4344a852c0dac`

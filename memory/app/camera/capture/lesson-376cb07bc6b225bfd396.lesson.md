@@ -24,5 +24,5 @@ byteBuffer 由 Photo 持有的原生图像提供；先 release 再把同一个 A
 
 ## 来源（按需复核）
 
-- [case-b49b06a3f59e5828d836](../../../../store/cases/case-b49b06a3f59e5828d836/b0c21a9a161e7ed16138409305b66db0fde6ae1b4f424aef58675d54daf54e71.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`b0c21a9a161e7ed16138409305b66db0fde6ae1b4f424aef58675d54daf54e71`
+- [case-b49b06a3f59e5828d836](../../../../store/cases/case-b49b06a3f59e5828d836/bfa7a783758eefa24f1e900902d6316117d4889705ddf7bfbb2f035dee37109e.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`bfa7a783758eefa24f1e900902d6316117d4889705ddf7bfbb2f035dee37109e`

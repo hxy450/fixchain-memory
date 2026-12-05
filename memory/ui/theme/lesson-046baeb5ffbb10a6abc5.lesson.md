@@ -31,7 +31,7 @@ registerFont 的一个 familyName 只绑定一个文件；把整族注册成一�
 
 ## 来源（按需复核）
 
-- [case-9cfde635e67a08373fe6](../../../store/cases/case-9cfde635e67a08373fe6/2518eb32a760514e0502b0ebe77fc6cbe0a1431c7916a06f5aaf27ba9bf58985.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`2518eb32a760514e0502b0ebe77fc6cbe0a1431c7916a06f5aaf27ba9bf58985`
-- [case-cfcb1be64b70e328ad81](../../../store/cases/case-cfcb1be64b70e328ad81/3149ab3429330e943123e716dd39905b242a535966c5e16dffe17278714a0381.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`3149ab3429330e943123e716dd39905b242a535966c5e16dffe17278714a0381`
+- [case-9cfde635e67a08373fe6](../../../store/cases/case-9cfde635e67a08373fe6/982eab7a03d5c1fcc4e8e16679e5db1498df02c99b487fd16dec6ad3db25bbbe.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`982eab7a03d5c1fcc4e8e16679e5db1498df02c99b487fd16dec6ad3db25bbbe`
+- [case-cfcb1be64b70e328ad81](../../../store/cases/case-cfcb1be64b70e328ad81/838e9cf00f17a37613f126fd5d0e1cc5b4b2304f6a59b94b6fbf62026f087561.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`838e9cf00f17a37613f126fd5d0e1cc5b4b2304f6a59b94b6fbf62026f087561`

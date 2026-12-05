@@ -25,5 +25,5 @@ FillWidth 按宽度等比缩放，高度溢出时居中裁切；Fill 会拉伸�
 
 ## 来源（按需复核）
 
-- [case-af4252d474c172e093fc](../../../../store/cases/case-af4252d474c172e093fc/cbb8ea02978ec26f3c0634ccd8741583db0582686b51cc563af4b5a5325614d1.json) · 结论：recommendation:4
-  卡片版本：`cbb8ea02978ec26f3c0634ccd8741583db0582686b51cc563af4b5a5325614d1`
+- [case-af4252d474c172e093fc](../../../../store/cases/case-af4252d474c172e093fc/483b3787fa902c0d5561da9908d3a9552238865b381dbd843639d34a87816b00.json) · 结论：recommendation:4
+  卡片版本：`483b3787fa902c0d5561da9908d3a9552238865b381dbd843639d34a87816b00`

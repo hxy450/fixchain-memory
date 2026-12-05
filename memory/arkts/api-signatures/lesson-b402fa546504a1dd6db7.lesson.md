@@ -29,5 +29,5 @@ tabBar 的重载里没有 title 字段；{ title: 'X' } 在全部重载下都不
 
 ## 来源（按需复核）
 
-- [case-11c15d99c36e52d8aa59](../../../store/cases/case-11c15d99c36e52d8aa59/13cf01300f38651f13dba6e9eab38436d577ff8111953ca3aa037fc488b886af.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`13cf01300f38651f13dba6e9eab38436d577ff8111953ca3aa037fc488b886af`
+- [case-11c15d99c36e52d8aa59](../../../store/cases/case-11c15d99c36e52d8aa59/75bf43b3a6fd91e6567c8d3acfaf8d26f8ebe41aad27d33aa1687807d8c6365e.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`75bf43b3a6fd91e6567c8d3acfaf8d26f8ebe41aad27d33aa1687807d8c6365e`

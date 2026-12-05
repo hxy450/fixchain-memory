@@ -26,7 +26,7 @@ ArkUI 默认的 KeyboardAvoidMode.OFFSET 把页面整体上移以露出焦点输
 
 ## 来源（按需复核）
 
-- [case-01833db0536ba02ed2ce](../../../store/cases/case-01833db0536ba02ed2ce/19be163e103f323f9d0fb55e1aa2516564a0df2af7f113771337fa3e7f3c8f79.json) · 结论：diagnosis, recommendation:3
-  卡片版本：`19be163e103f323f9d0fb55e1aa2516564a0df2af7f113771337fa3e7f3c8f79`
-- [case-c96bdbf4d2e0fb58e797](../../../store/cases/case-c96bdbf4d2e0fb58e797/690e3e8044afac976d280680a439898d1d9c1767283cf4bcd2d13a82c3977cf3.json) · 结论：recommendation:2, recommendation:4
-  卡片版本：`690e3e8044afac976d280680a439898d1d9c1767283cf4bcd2d13a82c3977cf3`
+- [case-01833db0536ba02ed2ce](../../../store/cases/case-01833db0536ba02ed2ce/7a02c8c38c786a5601212c700b15bb79db1060330d07c98f3d67d56334306827.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`7a02c8c38c786a5601212c700b15bb79db1060330d07c98f3d67d56334306827`
+- [case-c96bdbf4d2e0fb58e797](../../../store/cases/case-c96bdbf4d2e0fb58e797/5bb447cd37ddca8585be4f524653d08026ac7d5e978910775187768d5dcaf406.json) · 结论：recommendation:2, recommendation:4
+  卡片版本：`5bb447cd37ddca8585be4f524653d08026ac7d5e978910775187768d5dcaf406`

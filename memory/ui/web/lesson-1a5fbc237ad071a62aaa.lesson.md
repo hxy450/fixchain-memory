@@ -34,5 +34,5 @@ WebView 页面实现与修复阶段，加载的第三方 H5 有的状态自带�
 
 ## 来源（按需复核）
 
-- [case-f04d62041916ea4f2191](../../../store/cases/case-f04d62041916ea4f2191/2deb07fe58a039a70b4cb56f1a2afb7f9e5cbd6ef06997895ab5ed013bd0dfb9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`2deb07fe58a039a70b4cb56f1a2afb7f9e5cbd6ef06997895ab5ed013bd0dfb9`
+- [case-f04d62041916ea4f2191](../../../store/cases/case-f04d62041916ea4f2191/095dfa86e5ee3d618f6c2d1232b66b498512bb10579f6c7b9a1b850bfeaf7539.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`095dfa86e5ee3d618f6c2d1232b66b498512bb10579f6c7b9a1b850bfeaf7539`

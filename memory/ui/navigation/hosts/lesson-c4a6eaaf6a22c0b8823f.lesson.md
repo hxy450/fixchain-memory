@@ -26,7 +26,7 @@ main_pages 的每个登记项都被当成路由页，必须恰有一个 @Entry�
 
 ## 来源（按需复核）
 
-- [case-8138261443f6e670dc52](../../../../store/cases/case-8138261443f6e670dc52/05df112d6b87d22410a4eacf876c8a881d8910657f8f05a7e2d2ff9132d21531.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`05df112d6b87d22410a4eacf876c8a881d8910657f8f05a7e2d2ff9132d21531`
-- [case-f491afb8eb545306056b](../../../../store/cases/case-f491afb8eb545306056b/06d732791992d89f4f9b65e37f8ec3c672457e56dd0431d3966a972ce26e742c.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`06d732791992d89f4f9b65e37f8ec3c672457e56dd0431d3966a972ce26e742c`
+- [case-8138261443f6e670dc52](../../../../store/cases/case-8138261443f6e670dc52/1ac73377defa823265d5499abbab5fac03e9cb136b0fcbf59a409b959fb8c0d8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`1ac73377defa823265d5499abbab5fac03e9cb136b0fcbf59a409b959fb8c0d8`
+- [case-f491afb8eb545306056b](../../../../store/cases/case-f491afb8eb545306056b/c22ed00f9da5d0eeb2834006f9e78dcec6d0f75dcd05f2cf0424e26d5a49baf2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`c22ed00f9da5d0eeb2834006f9e78dcec6d0f75dcd05f2cf0424e26d5a49baf2`

@@ -29,5 +29,5 @@ Image 用字符串加载应用沙箱文件时要 file:// 形式的 URI；把原�
 
 ## 来源（按需复核）
 
-- [case-d2e77b61388b88aa387b](../../../store/cases/case-d2e77b61388b88aa387b/ba0e3442e4fee119ba59365f6090eb7c1b99cb4c468c66ab4b8354d74508907d.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
-  卡片版本：`ba0e3442e4fee119ba59365f6090eb7c1b99cb4c468c66ab4b8354d74508907d`
+- [case-d2e77b61388b88aa387b](../../../store/cases/case-d2e77b61388b88aa387b/fe05a5b766219222875c77afd7740b342b5c2248b7c71e645328df4bc59c2df1.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
+  卡片版本：`fe05a5b766219222875c77afd7740b342b5c2248b7c71e645328df4bc59c2df1`

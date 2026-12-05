@@ -34,5 +34,5 @@ ES Intl 的声明规定 style 为 currency 时必须提供 ISO-4217 的 currency
 
 ## 来源（按需复核）
 
-- [case-a5c3358954b32d8de1a4](../../../store/cases/case-a5c3358954b32d8de1a4/7b21adbce08b927dc204f4850fa661029b29fca5233c7b7034838e100c1e6aa0.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`7b21adbce08b927dc204f4850fa661029b29fca5233c7b7034838e100c1e6aa0`
+- [case-a5c3358954b32d8de1a4](../../../store/cases/case-a5c3358954b32d8de1a4/1f95d2d6b974b3f12d421e84866694633aef2b1c70382f3e496fdba50ba0fdd7.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`1f95d2d6b974b3f12d421e84866694633aef2b1c70382f3e496fdba50ba0fdd7`

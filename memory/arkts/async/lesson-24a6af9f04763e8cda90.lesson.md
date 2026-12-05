@@ -30,5 +30,5 @@ async 函数会把 return 的 Promise 再包一层，每次调用拿到不同实
 
 ## 来源（按需复核）
 
-- [case-8a7b85073af9754bb709](../../../store/cases/case-8a7b85073af9754bb709/dff920cdea61a277387d761edd55f1da2b2f61bc8fadd6862aa49173b7451f4a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`dff920cdea61a277387d761edd55f1da2b2f61bc8fadd6862aa49173b7451f4a`
+- [case-8a7b85073af9754bb709](../../../store/cases/case-8a7b85073af9754bb709/7dc666be07de795b93de0278b109d4f5b72bf7f86587115827333973691f340a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`7dc666be07de795b93de0278b109d4f5b72bf7f86587115827333973691f340a`

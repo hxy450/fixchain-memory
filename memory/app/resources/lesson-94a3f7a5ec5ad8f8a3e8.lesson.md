@@ -30,9 +30,9 @@ HarmonyOS 资源编译只接受 #rgb/#argb/#rrggbb/#aarrggbb 或指向已定义�
 
 ## 来源（按需复核）
 
-- [case-66bbb9dcd4568f498efa](../../../store/cases/case-66bbb9dcd4568f498efa/a668b37585e092e10f862a75cefefce50ae7d604fbfea6e2d82f302822a41ab1.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`a668b37585e092e10f862a75cefefce50ae7d604fbfea6e2d82f302822a41ab1`
-- [case-6f9262e95abc71d3d226](../../../store/cases/case-6f9262e95abc71d3d226/ebab5464ffd9b729b37c56b2359ad4809980ad92d0cff0a559e58291b8285ba8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`ebab5464ffd9b729b37c56b2359ad4809980ad92d0cff0a559e58291b8285ba8`
-- [case-a0ce76f2b62e29f7e625](../../../store/cases/case-a0ce76f2b62e29f7e625/685a7008b68cbb1654bdc78ced08355677ac078b506b6128ce591e666fef9692.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`685a7008b68cbb1654bdc78ced08355677ac078b506b6128ce591e666fef9692`
+- [case-66bbb9dcd4568f498efa](../../../store/cases/case-66bbb9dcd4568f498efa/297c2057f3b00b23f64d314b18943f30ef1e3a0bcee28819a3d5ae3096ba06a4.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`297c2057f3b00b23f64d314b18943f30ef1e3a0bcee28819a3d5ae3096ba06a4`
+- [case-6f9262e95abc71d3d226](../../../store/cases/case-6f9262e95abc71d3d226/36e4f8e5dc15f4bbbaadb2ba942e2c283a2496fa64ba6f7c21d6f656993fc8df.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`36e4f8e5dc15f4bbbaadb2ba942e2c283a2496fa64ba6f7c21d6f656993fc8df`
+- [case-a0ce76f2b62e29f7e625](../../../store/cases/case-a0ce76f2b62e29f7e625/ea316933a67ac0cdabfb320cbd34717001e61d4c6eec8ccaa24a252d65f132b7.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`ea316933a67ac0cdabfb320cbd34717001e61d4c6eec8ccaa24a252d65f132b7`

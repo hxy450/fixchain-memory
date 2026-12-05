@@ -30,5 +30,5 @@ onPop 回调只在目标页以 pop(result) 出栈时执行；子页先写共享�
 
 ## 来源（按需复核）
 
-- [case-60576c483fb94367a81b](../../../../store/cases/case-60576c483fb94367a81b/081ec648c7e111ac67a977b77900b200191cf312dbb5b8f380dfba0054d2c5fc.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
-  卡片版本：`081ec648c7e111ac67a977b77900b200191cf312dbb5b8f380dfba0054d2c5fc`
+- [case-60576c483fb94367a81b](../../../../store/cases/case-60576c483fb94367a81b/3cbffd5c6a8fe833e2c84e0aedbca64f5ec978830520694b6832847d3d7a3527.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
+  卡片版本：`3cbffd5c6a8fe833e2c84e0aedbca64f5ec978830520694b6832847d3d7a3527`

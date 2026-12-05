@@ -30,7 +30,7 @@ steps 是两端之间的中间离散点数，取值共 n+2 个；读成“n 个�
 
 ## 来源（按需复核）
 
-- [case-7f41c5604c3a5213023b](../../../store/cases/case-7f41c5604c3a5213023b/4242659d6c555274f4b22e2a7d309bf85bb1c658b28e7509473a012ac96234c8.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`4242659d6c555274f4b22e2a7d309bf85bb1c658b28e7509473a012ac96234c8`
-- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301`
+- [case-7f41c5604c3a5213023b](../../../store/cases/case-7f41c5604c3a5213023b/f433d330cfc3f6040de994c3914fa4c5c801b8bf03e51db596b94260b5c0eb64.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`f433d330cfc3f6040de994c3914fa4c5c801b8bf03e51db596b94260b5c0eb64`
+- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358`

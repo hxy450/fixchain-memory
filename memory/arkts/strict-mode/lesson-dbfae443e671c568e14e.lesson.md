@@ -30,5 +30,5 @@ ArkTS 只允许 throw Error 及其子类，catch 变量类型未定，原样 `th
 
 ## 来源（按需复核）
 
-- [case-7da8b355891030ab0ada](../../../store/cases/case-7da8b355891030ab0ada/e6be8a04ed9e23e71666c989b05f838c659d80abab9ce4eedab885e809c5a86d.json) · 结论：diagnosis, recommendation:1, recommendation:3
-  卡片版本：`e6be8a04ed9e23e71666c989b05f838c659d80abab9ce4eedab885e809c5a86d`
+- [case-7da8b355891030ab0ada](../../../store/cases/case-7da8b355891030ab0ada/e3e54d17c5ae2c9318d84e76d13dc35c09b23e219d3fb84723b0a130fc529853.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`e3e54d17c5ae2c9318d84e76d13dc35c09b23e219d3fb84723b0a130fc529853`

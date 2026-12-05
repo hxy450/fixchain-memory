@@ -29,5 +29,5 @@ SDK 声明要求 openCustomDialog 的 builder 写成 () => { this.xxx() } 调用
 
 ## 来源（按需复核）
 
-- [case-256a1816e74ef8a6f70d](../../../store/cases/case-256a1816e74ef8a6f70d/63aa9c47d39447b16f155cf0b16dc001c803278a922f7f0fa60b57ccb46128ad.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`63aa9c47d39447b16f155cf0b16dc001c803278a922f7f0fa60b57ccb46128ad`
+- [case-256a1816e74ef8a6f70d](../../../store/cases/case-256a1816e74ef8a6f70d/b2c4c134cc217b4262f9bf1caa35bbcb9b5e507b2f5eec97dce70e409e44146e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`b2c4c134cc217b4262f9bf1caa35bbcb9b5e507b2f5eec97dce70e409e44146e`

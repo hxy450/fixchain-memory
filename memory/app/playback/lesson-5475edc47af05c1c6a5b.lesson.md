@@ -32,7 +32,7 @@ Android 的音频焦点要由应用主动申请，源端不申请时提示音与
 
 ## 来源（按需复核）
 
-- [case-6734103a0f798cbf6699](../../../store/cases/case-6734103a0f798cbf6699/bde268ebe7dbbe6e8f8e6dafc53b7811c47d729c8579d1eda716a60e9db26712.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`bde268ebe7dbbe6e8f8e6dafc53b7811c47d729c8579d1eda716a60e9db26712`
-- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301.json) · 结论：diagnosis, recommendation:6
-  卡片版本：`99990fa89f7be35793b896d170fd65a4dbe46e7c285f99e1fd707e9d8d36f301`
+- [case-6734103a0f798cbf6699](../../../store/cases/case-6734103a0f798cbf6699/f1f3ab29bef11be4585e13dd7ba9129555ce712dbfabc87371e690c5b418bf1d.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`f1f3ab29bef11be4585e13dd7ba9129555ce712dbfabc87371e690c5b418bf1d`
+- [case-e332c2cc4929f36c08c7](../../../store/cases/case-e332c2cc4929f36c08c7/8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358.json) · 结论：diagnosis, recommendation:6
+  卡片版本：`8a2fec29b9c3d88f0553054b16e0938108ca8159b91d274adf7c3cb351007358`

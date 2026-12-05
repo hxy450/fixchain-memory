@@ -29,5 +29,5 @@ ArkUI 的点击手势按子组件优先竞争：父子都命中时，子组件�
 
 ## 来源（按需复核）
 
-- [case-f6ac0fc6805f2fc8ff14](../../../store/cases/case-f6ac0fc6805f2fc8ff14/690f0502298e3c25a20e6fc4b2f9eefbfbb15ea7c609091af99b0b66a33f684e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`690f0502298e3c25a20e6fc4b2f9eefbfbb15ea7c609091af99b0b66a33f684e`
+- [case-f6ac0fc6805f2fc8ff14](../../../store/cases/case-f6ac0fc6805f2fc8ff14/4b95c05293feda42f4a0aed26b530db16223bcddf4205a3f982e322050bfa3d5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`4b95c05293feda42f4a0aed26b530db16223bcddf4205a3f982e322050bfa3d5`

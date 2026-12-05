@@ -1,0 +1,176 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-a88efe4c6d31297d3e02",
+  "created_at": "2026-11-29T21:39:48.578768+00:00",
+  "migration_key": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+  "title": "把安卓静默打开探测直接换成隐式startAbility，无匹配时的系统弹窗压住了搜索引擎选择",
+  "when": "功能实现阶段，把源端“先静默尝试外部打开、失败再走应用内回退”的动作迁到目标端外部跳转API时",
+  "description": "源端用startActivity并捕获ActivityNotFoundException，对任意未知文本静默探测能否被外部应用打开，失败后弹应用自己的搜索引擎选择；目标端用隐式Want（action.viewData + uri）和startAbility实现同一探测，被探测文本可能没有URI scheme。",
+  "summary": "slice-03实现者写前实际读到：OpenOrSearchAction.kt的openUrlOrSearch先openUrl(silent = true)，失败才prependSearchUrl弹搜索引擎选择；\nShare.kt的startIntent注释说明不先resolveActivity，直接startActivity并捕获ActivityNotFoundException返回false，静默时没有任何界面；\nF003映射写明“先silent直接open，失败才search”“silent选择有无失败toast”，F003-AC83/AC115同义。\n这些输入足以说明：这次打开只是用户看不见的可达性探测，普通文本应直接看到搜索选择。\n同一实现者读到的arkts-system-capabilities/browser-intent.md只给出“Want + startAbility替代Intent.ACTION_VIEW”，没有说明隐式启动无匹配时的系统行为；\n整个生成材料池都没有出现FLAG_START_WITHOUT_TIPS或“暂无可用打开方式”弹窗，实现者22:06对wantConstant.d.ts的rg也只取了enum Flags与FLAG_AUTH_READ_URI_PERMISSION两行。\n实现者先在SystemActionService.openUriWithType里把silent只做成“catch时不弹cannot_resolve_action toast”，Want未设FLAG_START_WITHOUT_TIPS；\n随后写ResultActionExecutor.openOrSearch时，对所有未匹配动作的文本先await this.system.openUrl(text, true)。\n鸿蒙隐式启动找不到匹配应用时默认弹出系统提示框（SDK @ohos.app.ability.wantConstant.d.ts的FLAG_START_WITHOUT_TIPS注释，API 11；文档js-apis-app-ability-wantConstant.md），\n因此BE-PLAIN-2468这类无scheme普通文本先弹出“No options to open with”，promise失败后应用再弹搜索列表，系统框叠在列表上方（返修转录L6377、h-retake-action-plain-handoff-view.jpg）。\n安卓同码直接弹“Pick a search engine”（返修L6355）。这是系统默认行为，不是模拟器缺少某项能力造成的。\n偏差位于“源端静默探测语义 → 目标API选择”这一环：输入要求静默探测、失败才搜索，输出只做到不弹应用toast，没有核对目标API失败时自带的系统界面。\nopenOrSearch这一行自22:12写入后到快照ed6b135a一直保留；返修fix 23（c2e1739）改为只有匹配/^[A-Za-z][A-Za-z0-9+.-]*:/的文本才尝试openUrl，普通文本直接按搜索偏好走，\n装机复测后直接出现搜索列表，点DuckDuckGo进入浏览器（返修L6393-L6396、L6569-L6572、L6891）。\n规格一层：映射和AC115把silent写成“只控制失败toast”，对源端是准确的，但没有提示目标端失败可能自带系统界面。本卡不把规格作者标为偏差起点，只在建议中补一条规格阶段的动作。\n",
+  "recommendations": [
+    "实现阶段：把“静默尝试打开、失败再回退”迁到startAbility之前，先核对目标API失败时是否自带系统界面。鸿蒙隐式Want找不到匹配应用时默认弹“暂无可用打开方式”，silent不能只管应用自己的toast。",
+    "对任意用户文本做外部打开探测时，先按URI scheme等条件过滤（本次修复用/^[A-Za-z][A-Za-z0-9+.-]*:/），无scheme的普通文本直接走回退；确实要静默探测时，给Want加wantConstant.Flags.FLAG_START_WITHOUT_TIPS（API 11+）。",
+    "规格阶段：映射源端try/catch静默回退时，把目标契约写成“失败时用户看不到任何界面，包括系统弹窗”，不要只写有没有toast。",
+    "最小检查：在设备上对一条无scheme普通文本点默认动作，确认回退界面出现前后都没有系统提示框。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/binary-eye/harmony/entry/src/main/ets/services/result/ResultActionExecutor.ets",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/binary-eye/android/app/src/main/kotlin/de/markusfisch/android/binaryeye/actions/search/OpenOrSearchAction.kt",
+          "at": "2026-11-14T22:01:27.415Z",
+          "reason": "正常输入：实现者批量Get-Content源码，回执含openUrlOrSearch：先context.openUrl(url, silent = true)，成功即返回，失败才prependSearchUrl弹pick_search_engine。足以说明打开只是探测，失败后用户应直接看到搜索选择（rollout-2026-11-14T17-00-56-01a1dc13…jsonl L78/L82）。"
+        },
+        {
+          "key": "C:/m/binary-eye/android/app/src/main/kotlin/de/markusfisch/android/binaryeye/content/Share.kt",
+          "at": "2026-11-14T22:01:42.989Z",
+          "reason": "正常输入：回执含startIntent注释与实现：不先resolveActivity，直接startActivity，捕获ActivityNotFoundException/SecurityException返回false；openUri在silent时调startIntent，不toast。说明源端失败时没有任何用户可见界面（同转录L90/L94）。"
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/baseline/features/F003-result.mapping.md",
+          "at": "2026-11-14T22:02:40.289Z",
+          "reason": "正常输入：读取回执含“OpenOrSearch……先silent直接open，失败才search”“startIntent不先resolveActivity……ActivityNotFound/Security→false”“silent选择有无失败toast”。这些内容忠实于源端，但没有写目标端隐式启动失败时的系统界面（同转录L138/L142；F003-AC83/AC115在L118同义）。"
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/.agents/skills/arkts-system-capabilities/references/browser-intent.md",
+          "at": "2026-11-14T22:03:08.914Z",
+          "reason": "技能输入的边界：回执只写“使用Want + startAbility拉起系统浏览器或其他应用，替代Android的Intent.ACTION_VIEW”，示例只在catch里打日志，没有说明无匹配时系统会弹提示框，也没有提FLAG_START_WITHOUT_TIPS（同转录L158/L162）。"
+        },
+        {
+          "key": "rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+          "at": "2026-11-14T22:12:49.000Z",
+          "reason": "已收到“静默探测、失败才搜索”的要求，apply_patch新增ResultActionExecutor时，openOrSearch对所有未匹配动作的文本先await this.system.openUrl(text, true)。它依赖的是自己22:07写的SystemActionService.openUriWithType：silent只跳过toast，隐式Want未设FLAG_START_WITHOUT_TIPS。没有核对目标API失败时自带的系统提示框，源端“不可见探测”的语义在这里丢失（同转录L297-L300；SystemActionService写入L207）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5,
+          "force": true,
+          "reason": "exec中的exec_command以$r/$f循环Get-Content安卓actions目录，列表含actions/search/OpenOrSearchAction.kt；回执输出该文件全文，含openUrlOrSearch先openUrl(silent = true)、失败才prependSearchUrl。这是实现者写目标前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 78
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 82
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 5,
+          "force": true,
+          "reason": "同一exec的第二个exec_command对content/Share.kt执行Get-Content，回执含startIntent注释、捕获ActivityNotFoundException返回false、openUri在silent时不toast。这是实现者写目标前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 90
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 94
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "exec_command以Get-Content spec/baseline/features/F003-result.mapping.md -Skip 150 -First 90读取映射，回执含“先silent直接open，失败才search”和“silent选择有无失败toast”。这是实现者写目标前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 138
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 142
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "exec_command以Get-Content .agents/skills/arkts-system-capabilities/references/browser-intent.md -First 95读取技能参考（工作目录C:/m/binary-eye/harmony），回执含“Want + startAbility替代Intent.ACTION_VIEW”及示例，没有无匹配弹窗说明。这是实现者写目标前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 158
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 162
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "对无 scheme 的普通文本点默认动作时，先弹出系统的 No options to open with 框，再弹搜索引擎列表，系统框叠在列表上方（返修 L6377、h-retake-action-plain-handoff-view.jpg）；安卓直接弹搜索引擎选择。",
+    "quote": "系统框叠在列表上方",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "搜索仍能完成，但每次都要先关掉多余的系统弹框，属能用但变差。"
+  },
+  "job": "issue-a88efe4c6d31297d3e02",
+  "metadata": {
+    "migration": {
+      "id": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+      "project": "Binary Eye"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-56b5dff868fa4d85836d",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "784bb682-f605-4e58-a538-389aab79e18f"
+      ]
+    }
+  },
+  "revision": "5666faf8d76e2efa7d270ad20a88354745d29ac15cbd22a0ebd4a23bbb6aa8a0"
+}

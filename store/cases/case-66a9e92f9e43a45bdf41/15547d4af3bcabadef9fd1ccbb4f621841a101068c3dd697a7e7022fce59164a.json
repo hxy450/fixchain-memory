@@ -1,0 +1,420 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-66a9e92f9e43a45bdf41",
+  "created_at": "2026-11-29T09:42:38.954337+00:00",
+  "migration_key": "pf-todo-list-01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+  "title": "把受管控的代理提醒当作唯一到点通知通路，应用在前台也收不到提醒",
+  "when": "规格提取与平台API查证阶段，为源端应用自发的到点通知选择目标交付通路及失败分支时；编译修复阶段改写捕获的原生错误时",
+  "description": "源端由AlarmManager唤醒后在应用内经NotificationManager自行发布到点通知；目标拟用reminderAgentManager代理提醒，构建为unsigned且未开通代理提醒权益；原生异步接口以带code的BusinessError拒绝，下游按code分支。",
+  "summary": "写前实际收到的源码已表明提醒由应用自己发：HandleAlarmJob到点调用NotificationMgr.postTaskNotification，\n经NotificationManager.notify发布（Kuhn转录L66、L68–L71）。平台证据platform-api-evidence.md由根线程写入（L529–L533），\n记下publishReminder有\"通知未开启、数量超限\"错误分支；但根线程此前L342的检索回执已提示\"代理提醒受管控后的用法见开发指南约束章节\"，\n它没有打开核实，证据里没有\"普通应用未获代理提醒权益时配额为0、发布即返回1700002\"这一前提。\nF002规格作者Kuhn读到上述源码和证据后（L24、L71），在L129写出PD-C6-F002-01：AlarmMgr与NotificationMgr整体映射为\nreminderAgentManager系统委托，所有发布失败只\"显式反馈\"，\"前台补偿\"只是启动/恢复时补算并弹应用内到期面板；\n候选只有\"系统委托+前台补偿\"和\"仅应用内提醒\"，没有在应用存活时用Notification Kit自发通知的方案（L162、L185补后台扩展，未改通路）。\n根线程按default-policy写入ledger。偏差先出现在平台查证与规格的通路选择环节。\n实现者Boyle读到该规格（L30–L33）后照写：ReminderPlatformAdapter只有NativeReminderSystem→publishReminder（L120），\nRemindersCoordinator的前台定时器只做20秒后/次日午夜刷新，过期任务只回调onDue（L127），RemindersViewModel的onDue自动弹出动作面板（L471）。\n另一分支：编译修复Galileo处理ReminderPlatformAdapter.ets:159的arkts-limited-throw时，沿用工程已有的\n`if (error instanceof Error) throw error; throw new Error(String(error))`包装（L66–L69）；publishReminder的拒绝值不是Error实例，\n返修日志出现\"Error: [object Object]\"（repair L502、L733），外层failure()读不到business.code。\n两者在快照453bf53c中保留：允许通知后unsigned包首次发布即1700002，应用内只显示通用失败文案，到点通知栏为空（repair L733；返修证据h-C04-publish-after-allow.txt、h-C04h-after-schedule、h-C04h-at-time-shade）。\n返修fix(05)（ed704d7，repair L1016–L1067）删除内层catch，failure保留code/message；1700002且在前台时转FOREGROUND，\n用到点定时器+wantAgent+notificationManager.publish发普通通知、点击打开对应任务；onDue不再自动弹面板；进入后台清除前台到点定时器；\n新增FOREGROUND枚举与reminder_foreground_only文案。后台代理投递（C04.2-bg）属设备不具备项，不在本卡范围。\n",
+  "recommendations": [
+    "规格提取阶段：源端到点通知由应用自身经NotificationManager发布时，目标映射保留Notification Kit的notificationManager.publish通路（应用存活时到点自发通知，wantAgent带taskId打开对应任务）；reminderAgentManager只承担应用冻结或退出后的代管投递，不作为唯一通路。",
+    "平台API查证阶段：选用代理提醒前打开官方约束章节与错误码说明，记录普通应用未获代理提醒权益时配额为0、publishReminder返回1700002；结合本次unsigned构建，把“代理通路不可用”写成需设计的降级分支，而不是只显式反馈失败。",
+    "规格与实现阶段：把1700002等代理不可用结果定义为降级触发条件：应用在前台时用到点定时器加Notification Kit投递并保留taskId与恢复代际校验，进入后台时清理定时器，并如实提示后台提醒不可用。",
+    "编译修复阶段：修arkts-limited-throw时保留原错误对象（例如去掉多余的内层catch交给外层按BusinessError读取code），不要用new Error(String(error))重新包装；下游按code分支时，修改后确认code仍可取到。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/services/reminders/RemindersCoordinator.ets",
+        "since": "2026-11-14T18:08:05.285Z",
+        "at": "2026-11-29T00:00:29.272Z"
+      },
+      "nodes": [
+        {
+          "key": "01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+          "at": "2026-11-14T12:38:05.598Z",
+          "reason": "根线程L342的检索回执已出现“代理提醒受管控后的用法见开发指南constraints章节”，L430读到d.ts的1700002数量超限；L529–L533写平台证据时只记权限、返回ID和错误分支，未核实受管控前提（普通应用无权益配额为0）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/ref/platform-api-evidence.md",
+          "at": "2026-11-14T13:10:18.880Z",
+          "reason": "交付桥梁：Kuhn读取回执包含“publishReminder…通知未开启、数量超限均有错误分支”，没有管控/权益前提（Kuhn转录L23–L24）。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/android/app/src/main/java/org/secuso/privacyfriendlytodolist/util/NotificationMgr.kt",
+          "at": "2026-11-14T13:11:09.608Z",
+          "reason": "正常输入：回执给出postTaskNotification用NotificationCompat.Builder构建并经getManager(context).notify发布，即应用自身发通知；同批HandleAlarmJob回执显示到点调用它（Kuhn转录L66、L68–L71）。"
+        },
+        {
+          "key": "01a1da2d-e9a6-7c32-a9ab-1411d787011f",
+          "at": "2026-11-14T13:23:45.781Z",
+          "reason": "F002规格作者：L129把AlarmMgr/NotificationMgr映射为reminderAgentManager系统委托，失败只显式反馈，前台补偿=启动/恢复补算+应用内到期面板，候选中无Notification Kit自发通知；L162、L185补后台扩展，通路不变。数量超限分支已在输入中却未设计替代投递。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/baseline/features/F002-reminders.md",
+          "at": "2026-11-14T15:25:03.745Z",
+          "reason": "交付桥梁：实现者读取回执包含系统委托映射、前台到期面板定义与PD-C6-F002-01推荐项（Boyle转录L30–L33、L37–L40）。"
+        },
+        {
+          "key": "01a1daa9-123f-7861-9c1e-f2180ac229f5",
+          "at": "2026-11-14T15:30:30.439Z",
+          "reason": "实现者照规格写出RemindersCoordinator：前台定时器只在20秒后与次日午夜调用reconcile，过期任务只经handleAlarm回调onDue，无到点定时与通知发布（Boyle转录L127–L130）。本链确认传递，不另推定其独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "Kuhn在L21用PowerShell Get-Content读取spec/ref/platform-api-evidence.md，L24回执含publishReminder“通知未开启、数量超限均有错误分支”而无管控/权益前提；这是规格写前收到的平台证据。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 21
+            },
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 24
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "Kuhn在L68循环Get-Content读取util/NotificationMgr.kt等源码，L71回执含postTaskNotification与getManager(context).notify(notificationId, notification)；这是写规格前收到的源端发布方式。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 68
+            },
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 71
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "Boyle在L30、L37用Get-Content读取F002-reminders.md，L33回执含reminderAgentManager.publishReminder映射与“前台到期面板由用户确认消费后才写DONE”，L40回执含PD-C6-F002-01推荐项；这是实现前收到的规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 30
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 33
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 37
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 40
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/services/reminders/ReminderPlatformAdapter.ets",
+        "since": "2026-11-14T18:08:05.285Z",
+        "at": "2026-11-29T00:00:29.272Z"
+      },
+      "nodes": [
+        {
+          "key": "01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+          "at": "2026-11-14T12:38:05.598Z",
+          "reason": "同上：平台证据未核实代理提醒受管控前提（根线程L342、L430、L529–L533）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/ref/platform-api-evidence.md",
+          "at": "2026-11-14T13:10:18.880Z",
+          "reason": "交付桥梁：Kuhn读取回执只含错误分支、无权益/配额前提（Kuhn转录L23–L24）。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/android/app/src/main/java/org/secuso/privacyfriendlytodolist/util/NotificationMgr.kt",
+          "at": "2026-11-14T13:11:09.608Z",
+          "reason": "正常输入：源端由应用自身经NotificationManager.notify发布到点通知（Kuhn转录L68–L71）。"
+        },
+        {
+          "key": "01a1da2d-e9a6-7c32-a9ab-1411d787011f",
+          "at": "2026-11-14T13:23:45.781Z",
+          "reason": "规格把到点通知整体交给reminderAgentManager，失败只显式反馈，无Notification Kit通路（Kuhn转录L129、L185）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/baseline/features/F002-reminders.md",
+          "at": "2026-11-14T15:25:03.745Z",
+          "reason": "交付桥梁：实现者读取回执含系统委托映射与PD-C6-F002-01（Boyle转录L30–L33、L37–L40）。"
+        },
+        {
+          "key": "01a1daa9-123f-7861-9c1e-f2180ac229f5",
+          "at": "2026-11-14T15:29:12.719Z",
+          "reason": "实现者新建ReminderPlatformAdapter，系统端口只有NativeReminderSystem.publish→reminderAgentManager.publishReminder，无notificationManager.publish（Boyle转录L120–L123）。本链确认传递。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/.agents/skills/hmos-fix-build-errors/SKILL.md",
+          "at": "2026-11-14T17:14:04.727Z",
+          "reason": "正常输入：编译修复skill只要求throw的值是Error实例、不得throw未知变量，未要求新建Error包装；同一读取回执的派工facts列出ReminderPlatformAdapter.ets:159 arkts-limited-throw（Galileo转录L18–L22）。"
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/services/shell/AppShellState.ets",
+          "at": "2026-11-14T17:14:46.091Z",
+          "reason": "工程既有写法：此前编译修复已在AppShellState等处写入`if (error instanceof Error) throw error; throw new Error(String(error))`，Galileo读到并沿用（Galileo转录L50–L53）。"
+        },
+        {
+          "key": "01a1db0d-215b-7521-9206-8896b2687b76",
+          "at": "2026-11-14T17:15:43.165Z",
+          "reason": "编译修复者已读到本文件failure()按`error as BusinessError`读取code（L33–L38），仍把submit内层catch改为对非Error值new Error(String(error))；原生拒绝值不是Error实例，返修日志为“Error: [object Object]”，code丢失（Galileo转录L66–L69；repair L502、L733）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "Kuhn在L21用PowerShell Get-Content读取spec/ref/platform-api-evidence.md，L24回执含publishReminder“通知未开启、数量超限均有错误分支”而无管控/权益前提；这是规格写前收到的平台证据。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 21
+            },
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 24
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "Kuhn在L68循环Get-Content读取util/NotificationMgr.kt等源码，L71回执含postTaskNotification与getManager(context).notify(notificationId, notification)；这是写规格前收到的源端发布方式。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 68
+            },
+            {
+              "source": "generation/rollout-2026-11-14T08-10-04-01a1da2d-e9a6-7c32-a9ab-1411d787011f.jsonl",
+              "line": 71
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "Boyle在L30、L37用Get-Content读取F002-reminders.md，L33回执含reminderAgentManager.publishReminder映射与“前台到期面板由用户确认消费后才写DONE”，L40回执含PD-C6-F002-01推荐项；这是实现前收到的规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 30
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 33
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 37
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 40
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        },
+        {
+          "from": 7,
+          "to": 9,
+          "force": true,
+          "reason": "Galileo在L18用Get-Content读取.agents/skills/hmos-fix-build-errors/SKILL.md与fix-gate-2-1派工facts，L22回执含“throw must throw Error instances”规则及ReminderPlatformAdapter.ets:159 arkts-limited-throw；这是改写前收到的修复要求。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T12-13-53-01a1db0d-215b-7521-9206-8896b2687b76.jsonl",
+              "line": 18
+            },
+            {
+              "source": "generation/rollout-2026-11-14T12-13-53-01a1db0d-215b-7521-9206-8896b2687b76.jsonl",
+              "line": 22
+            }
+          ]
+        },
+        {
+          "from": 8,
+          "to": 9,
+          "force": true,
+          "reason": "Galileo在L50用Get-Content读取services/shell/AppShellState.ets，L53回执含既有的if (error instanceof Error) { throw error; } throw new Error(String(error))写法，随后在L66沿用到适配器。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T12-13-53-01a1db0d-215b-7521-9206-8896b2687b76.jsonl",
+              "line": 50
+            },
+            {
+              "source": "generation/rollout-2026-11-14T12-13-53-01a1db0d-215b-7521-9206-8896b2687b76.jsonl",
+              "line": 53
+            }
+          ]
+        },
+        {
+          "from": 9,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pf-todo-list/harmony/entry/src/main/ets/viewmodels/RemindersViewModel.ets",
+        "since": "2026-11-14T18:08:05.285Z",
+        "at": "2026-11-29T00:00:29.272Z"
+      },
+      "nodes": [
+        {
+          "key": "01a1da2d-e9a6-7c32-a9ab-1411d787011f",
+          "at": "2026-11-14T13:23:45.781Z",
+          "reason": "规格把前台补偿定义为用户在应用内到期面板确认消费，未设计前台到点通知（Kuhn转录L129、L185）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pf-todo-list/harmony/spec/baseline/features/F002-reminders.md",
+          "at": "2026-11-14T15:25:03.745Z",
+          "reason": "交付桥梁：实现者读取回执含“前台到期面板由用户确认消费后才写DONE”（Boyle转录L30–L33、L37–L40）。"
+        },
+        {
+          "key": "01a1daa9-123f-7861-9c1e-f2180ac229f5",
+          "at": "2026-11-14T15:52:54.696Z",
+          "reason": "实现者把onDue写成加入过期列表并actionsVisible=true自动弹面板，作为前台唯一到期呈现（Boyle转录L471–L474）；返修改为真实通知点击前不自动弹出。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Boyle在L30、L37用Get-Content读取F002-reminders.md，L33回执含reminderAgentManager.publishReminder映射与“前台到期面板由用户确认消费后才写DONE”，L40回执含PD-C6-F002-01推荐项；这是实现前收到的规格。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 30
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 33
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 37
+            },
+            {
+              "source": "generation/rollout-2026-11-14T10-24-35-01a1daa9-123f-7861-9c1e-f2180ac229f5.jsonl",
+              "line": 40
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "根线程L342只拿到检索摘要中的管控提示，未打开约束章节；材料不能证明生成者明知普通应用配额为0，本卡归因为未核实该约束及通路设计缺少应用自发通知分支。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/models/TodoContracts.ets",
+      "reason": "返修只新增ReminderOutcomeKind.FOREGROUND供前台通路使用；原枚举由Base线程（01a1da54…，L430）按F002适配状态写入，缺这一值是同一通路决策的下游，未单独核其写前输入。"
+    },
+    {
+      "key": "entry/src/main/resources/base/element/string.json",
+      "reason": "只新增reminder_foreground_only文案，是前台通路的附带资源，无独立生成偏差可归因。"
+    },
+    {
+      "key": "entry/src/main/ets/viewmodels/TaskViewModel.ets",
+      "reason": "onNewTaskSaved去掉参数以配合RemindersViewModel改为await runUpdate；该调用点现行写法由返修fix(02)（38f1660）调整，属接线，不是独立生成偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204",
+    "impact": "允许通知后任务到点提醒发布失败（1700002），应用内只显示通用失败文案，通知栏到点没有提醒，应用在前台也收不到；同时错误码丢失（返修证据 h-C04-publish-after-allow.txt、repair L733）。",
+    "quote": "应用内只显示通用失败文案，到点通知栏为空",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "到点提醒这一项功能做不成，判 C。"
+  },
+  "job": "issue-66a9e92f9e43a45bdf41",
+  "metadata": {
+    "migration": {
+      "id": "pf-todo-list-01a1d9ff-bb1b-7370-b3fa-060be530ea01",
+      "project": "PF TODO List"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-f8304425e83d4c81cb47",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8a3ce27b-c9b8-41e0-bb6e-bd035c01d201"
+      ]
+    }
+  },
+  "revision": "15547d4af3bcabadef9fd1ccbb4f621841a101068c3dd697a7e7022fce59164a"
+}

@@ -31,5 +31,5 @@ Android WebView 没有 WebViewClient 时，跨文档链接交给能处理 BROWSA
 
 ## 来源（按需复核）
 
-- [case-68e0a1ed3d4f2117efdb](../../../store/cases/case-68e0a1ed3d4f2117efdb/aaeef50585350b84b245d01b7fa8c65456ad2bf20bc44821d926afd957f81720.json) · 结论：diagnosis, recommendation:4, recommendation:5
-  卡片版本：`aaeef50585350b84b245d01b7fa8c65456ad2bf20bc44821d926afd957f81720`
+- [case-68e0a1ed3d4f2117efdb](../../../store/cases/case-68e0a1ed3d4f2117efdb/c27452b0e4ccd8435e5fe5fe4c3b9830501e2b1ff352e22f8d3324ce07a7cc11.json) · 结论：diagnosis, recommendation:4, recommendation:5
+  卡片版本：`c27452b0e4ccd8435e5fe5fe4c3b9830501e2b1ff352e22f8d3324ce07a7cc11`

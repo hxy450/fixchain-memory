@@ -29,5 +29,5 @@ Android 每次绘制都从 View 背景开始，烘焙位图里的文字只栅格
 
 ## 来源（按需复核）
 
-- [case-fbf67056e47edb718e10](../../../../store/cases/case-fbf67056e47edb718e10/3867724c72cf631bdaf0429205c052777592fcd050c113561c9e901f642da2c1.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`3867724c72cf631bdaf0429205c052777592fcd050c113561c9e901f642da2c1`
+- [case-fbf67056e47edb718e10](../../../../store/cases/case-fbf67056e47edb718e10/7be4e74ab0dc96216d46fddf5fb3608f70f62470ce2ce0221dd84929ce8a99b9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`7be4e74ab0dc96216d46fddf5fb3608f70f62470ce2ce0221dd84929ce8a99b9`

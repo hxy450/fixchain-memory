@@ -31,5 +31,5 @@ Android 通过 Retrofit 通用 post(url, Map) 包装或 @FormUrlEncoded + @Field
 
 ## 来源（按需复核）
 
-- [case-5c348565d345d0c6b3bc](../../../store/cases/case-5c348565d345d0c6b3bc/f987b996a3cdc55b5cf4f8197fb8e77bd00d6c812d4f1a1df24a68fa7f451476.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`f987b996a3cdc55b5cf4f8197fb8e77bd00d6c812d4f1a1df24a68fa7f451476`
+- [case-5c348565d345d0c6b3bc](../../../store/cases/case-5c348565d345d0c6b3bc/c9ea5d534a0aed2f25f09abdf8f3719f756ecc4ebdd099d151904fadcabe2b34.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`c9ea5d534a0aed2f25f09abdf8f3719f756ecc4ebdd099d151904fadcabe2b34`

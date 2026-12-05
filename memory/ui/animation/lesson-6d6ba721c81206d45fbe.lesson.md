@@ -30,7 +30,7 @@ Compose 动画的播放时间等于帧时间减起始时间：后台不出帧只
 
 ## 来源（按需复核）
 
-- [case-34903093a988aad52061](../../../store/cases/case-34903093a988aad52061/e127c825ec9e70a3c6237159da0b285cf7d81483112e4a883a38d41762f5a5aa.json) · 结论：diagnosis, recommendation:3, recommendation:4
-  卡片版本：`e127c825ec9e70a3c6237159da0b285cf7d81483112e4a883a38d41762f5a5aa`
-- [case-cfbbc44d6d4ed0b9c289](../../../store/cases/case-cfbbc44d6d4ed0b9c289/1ebcd4d6ffa6d56157e44ef09303eb6db5a95869daf11f752647c11d085c7782.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
-  卡片版本：`1ebcd4d6ffa6d56157e44ef09303eb6db5a95869daf11f752647c11d085c7782`
+- [case-34903093a988aad52061](../../../store/cases/case-34903093a988aad52061/9ce51b00db4b76919a643adb63a75905e441215ab6c6f8938e97d1e8b378a26a.json) · 结论：diagnosis, recommendation:3, recommendation:4
+  卡片版本：`9ce51b00db4b76919a643adb63a75905e441215ab6c6f8938e97d1e8b378a26a`
+- [case-cfbbc44d6d4ed0b9c289](../../../store/cases/case-cfbbc44d6d4ed0b9c289/c2012f29d0290d86127639c149d879881250abf3cd263700fe3e822e05e03277.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
+  卡片版本：`c2012f29d0290d86127639c149d879881250abf3cd263700fe3e822e05e03277`

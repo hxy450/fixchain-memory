@@ -26,5 +26,5 @@ mkdirSync(dir, true) 的“递归”不等于“已存在即成功”，目录�
 
 ## 来源（按需复核）
 
-- [case-1a45c3a64c664128775e](../../../store/cases/case-1a45c3a64c664128775e/1b2dcb8f0690a65d2e7512b4157ddffe7ada585da58cef24f9f7ef50fe96fe5a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`1b2dcb8f0690a65d2e7512b4157ddffe7ada585da58cef24f9f7ef50fe96fe5a`
+- [case-1a45c3a64c664128775e](../../../store/cases/case-1a45c3a64c664128775e/8abb7fb4dab7cc4ebfdd439d6a2812452731388795c4431d1e6ea9ff9d53dfa6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`8abb7fb4dab7cc4ebfdd439d6a2812452731388795c4431d1e6ea9ff9d53dfa6`

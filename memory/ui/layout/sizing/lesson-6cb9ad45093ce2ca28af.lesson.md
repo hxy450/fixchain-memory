@@ -30,7 +30,7 @@ TableLayout 的列宽由该列所有行（含零高的 fake header）的自然�
 
 ## 来源（按需复核）
 
-- [case-29fdf1fe3faadb5933b9](../../../../store/cases/case-29fdf1fe3faadb5933b9/7e89a2a29280e57f4b1930d3be3e5cf0ef1d7b50676e2d240862c6794865b214.json) · 结论：diagnosis, recommendation:1, recommendation:2
-  卡片版本：`7e89a2a29280e57f4b1930d3be3e5cf0ef1d7b50676e2d240862c6794865b214`
-- [case-9cfde635e67a08373fe6](../../../../store/cases/case-9cfde635e67a08373fe6/2518eb32a760514e0502b0ebe77fc6cbe0a1431c7916a06f5aaf27ba9bf58985.json) · 结论：diagnosis, recommendation:4
-  卡片版本：`2518eb32a760514e0502b0ebe77fc6cbe0a1431c7916a06f5aaf27ba9bf58985`
+- [case-29fdf1fe3faadb5933b9](../../../../store/cases/case-29fdf1fe3faadb5933b9/c925a5dbedff7d8c688618259c5b5a062d3161ea25d04d61b51777b7b7f1dc10.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`c925a5dbedff7d8c688618259c5b5a062d3161ea25d04d61b51777b7b7f1dc10`
+- [case-9cfde635e67a08373fe6](../../../../store/cases/case-9cfde635e67a08373fe6/982eab7a03d5c1fcc4e8e16679e5db1498df02c99b487fd16dec6ad3db25bbbe.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`982eab7a03d5c1fcc4e8e16679e5db1498df02c99b487fd16dec6ad3db25bbbe`

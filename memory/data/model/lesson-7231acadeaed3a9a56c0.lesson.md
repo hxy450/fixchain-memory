@@ -27,5 +27,5 @@ JSON.parse 直转时，声明错的字段在运行期恒为 undefined 而不报�
 
 ## 来源（按需复核）
 
-- [case-bb262f5910f2bb20c35d](../../../store/cases/case-bb262f5910f2bb20c35d/0aa0263a00188f45426cf254ea881a05a6ba0e642f711feb90390c3cfde58c3f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
-  卡片版本：`0aa0263a00188f45426cf254ea881a05a6ba0e642f711feb90390c3cfde58c3f`
+- [case-bb262f5910f2bb20c35d](../../../store/cases/case-bb262f5910f2bb20c35d/fa6681f669c0e309886c7936087bd2ce26f98bc50cfa6e006a26d0614dbe0fbc.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4, recommendation:5
+  卡片版本：`fa6681f669c0e309886c7936087bd2ce26f98bc50cfa6e006a26d0614dbe0fbc`

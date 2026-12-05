@@ -26,7 +26,7 @@ TextArea 不承载 Span，组件选择与着色要求自相矛盾；改成“着
 
 ## 来源（按需复核）
 
-- [case-3b8b620c1c7fa2848a34](../../../store/cases/case-3b8b620c1c7fa2848a34/2c8f9548575702e3dd4840957d2d99053daa0e3fe45f93f40765b5cabcb618bd.json) · 结论：diagnosis, recommendation:5
-  卡片版本：`2c8f9548575702e3dd4840957d2d99053daa0e3fe45f93f40765b5cabcb618bd`
-- [case-4a5592fd88f74b1c16a4](../../../store/cases/case-4a5592fd88f74b1c16a4/a1c7bb6a2ed0a2ff537c2684d91954958c7741fd9d1e7e687ac599208494ce2a.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
-  卡片版本：`a1c7bb6a2ed0a2ff537c2684d91954958c7741fd9d1e7e687ac599208494ce2a`
+- [case-3b8b620c1c7fa2848a34](../../../store/cases/case-3b8b620c1c7fa2848a34/8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee.json) · 结论：diagnosis, recommendation:5
+  卡片版本：`8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee`
+- [case-4a5592fd88f74b1c16a4](../../../store/cases/case-4a5592fd88f74b1c16a4/98e629f56fcb821f760344315f5b22fe663b33d69ac15f954230ccd2a1ca1f8f.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
+  卡片版本：`98e629f56fcb821f760344315f5b22fe663b33d69ac15f954230ccd2a1ca1f8f`

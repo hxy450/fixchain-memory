@@ -1,0 +1,159 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-e7c6bd8182d61497aa85",
+  "created_at": "2026-11-29T21:18:17.775352+00:00",
+  "migration_key": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+  "title": "addContactViaUI 入参用 new 出的类实例并总是赋数组，带字段的名片打不开系统联系人编辑器",
+  "when": "系统能力实现阶段，为 ContactsKit addContactViaUI 这类拉起系统编辑器的接口构造入参对象时",
+  "description": "源端用 ACTION_INSERT_OR_EDIT Intent 加 extras 把名片字段交给系统联系人编辑器；目标改用 contact.addContactViaUI，SDK d.ts 把 Contact/Name/PhoneNumber/Email 声明为 class、字段全部可选；生成阶段不允许上设备，看不到编辑器是否真的弹出、是否预填。",
+  "summary": "写前实际收到的输入：spec/ref/platform-api-evidence.md 写明 addContactViaUI(context, contact) 会打开带资料的新建联系人界面，\n要求按 Contact 字段模型映射完整资料、不得退回空联系人页，并附官方 Contacts API 链接（转录 L59/L63）；\nF003 AC97 要求联系人执行带着构建出的原字段进入用户确认的编辑过程（L114/L118）；mapping 要求携 Contact 对象、\n不得静默丢字段（L138/L142）；writer 对 @ohos.contact.d.ts 的 grep 只返回 class Contact/Name/PhoneNumber/Email 及可选字段清单（L130/L134）。\n“必须真打开编辑器并预填”这一要求是正确且明确的，但没有一份输入写出参数该怎样构造。\n任务书禁止编译、设备和 hdc 运行（L53），实际效果只能靠静态核对。官方 addContactViaUI 示例用 contact.Contact 类型的对象字面量，\n只写有值的 name/phoneNumbers；writer 没有打开这个已给链接的示例，按 d.ts 的 class 声明写成\nnew contact.Contact()/Name()/PhoneNumber()/Email() 逐个赋值，并且无论有没有数据都给 phoneNumbers/emails/websites/events 赋数组\n（没有数据时就是空数组）。同一次写入的 editCalendar 却用 calendarManager.Event 对象字面量，这条日历路径在返修设备上能预填。\n偏差出在实现环节：输入要求已经给出，选了一种未经核实、也和官方示例不一致的入参形状。\n该片段从 exec_slice_03 的首次写入（L207/L209）原样保留到生成快照 ed6b135a。\n返修在 HarmonyOS Pura 90 模拟器（API 23）上复现：同一 VCARD（姓名、移动电话、工作邮箱），从历史和系统文件分享进入结果页后点击添加联系人，\n探针记录请求里 name=present phones=1 emails=1，但没有出现编辑器，promise 既不返回也不报错（返修转录 L5106-L5109、L5195、L5215）。\nfix 22（c9891cd）改成 contact.Contact 对象字面量，name 写成 { fullName }，只给非空列表赋数组，labelName 只在有类型时设置；\n之后 New contact 预填了姓名、手机和工作邮箱（L6341-L6344、L6549、L6569-L6572）。\n需要区分两种输入：修前的空 MECARD（没有可预填字段）走 new Contact() 加全空数组，能打开空白编辑器，和安卓一致；出错的只有带字段的名片。\nfix 22 把空请求也变成 {}，结果系统不再显示空白表单，由 fix 24 对空请求恢复 new Contact() 加空数组（返修回归，不在本卡归因）。\nfix 22 同时改了“类实例改字面量”和“空数组不再赋值”两处，返修没有拆开验证是哪一处起作用。\n",
+  "recommendations": [
+    "实现 contact.addContactViaUI 时，按官方示例构造入参：声明 const value: contact.Contact = {}，name 写 { fullName }，phoneNumbers/emails/websites/events 只在有数据时赋非空数组，数组元素用对象字面量（例如 { phoneNumber, labelId }）。没有设备证据时，不要换成 new contact.Contact()/Name()/PhoneNumber() 并总是赋数组的写法。",
+    "d.ts 中声明为 class 的 Kit 数据类型，不能直接说明系统 UI 能接受 new 出的实例；规格里给了官方 API 链接时，先打开该接口自己的示例，按示例形状写入参，再比较同文件里其他系统编辑器调用（例如这里的 calendarManager.Event 字面量）的写法是否一致。",
+    "名片要区分两种输入：有可预填字段的，和 MECARD 那样没有字段、只打开空白表单的。返修实测 {} 不出编辑器，new contact.Contact() 加空数组能打开空白表单。空请求单独构造，不和有字段的分支共用一种形状。",
+    "生成阶段不能上设备时，把“系统新建联系人界面实际弹出并显示预填字段”列成设备待验项，不能写成已通过。到设备验收时，分别用含姓名、电话、邮箱的 VCARD 和空 MECARD 各点一次添加联系人，看到 New contact 及预填内容才算通过。这里失败时没有界面、没有返回、也没有错误，不能用“没报异常”当作成功。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/binary-eye/harmony/entry/src/main/ets/services/result/SystemActionService.ets",
+        "since": "2026-11-15T04:47:41.181Z",
+        "at": "2026-11-29T09:23:21.475Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/binary-eye/harmony/spec/ref/platform-api-evidence.md",
+          "at": "2026-11-14T22:01:13.533Z",
+          "reason": "正常输入：writer 用 Get-Content 读到「联系人、日历、剪贴板」一节，内容是 addContactViaUI(context, contact):Promise<number>、API15、打开带资料的新建联系人界面、用户取消返回 16700103、按 Contact 字段模型映射完整资料、不得用空联系人页或静默 addContact 替代，并附官方 Contacts API 链接。“必须把字段预填进系统编辑器”这一要求已经给足，但没写参数构造形式（rollout-...01a1dc13...jsonl L59、L63）。"
+        },
+        {
+          "key": "C:/m/binary-eye/harmony/spec/baseline/features/F003-result.mapping.md",
+          "at": "2026-11-14T22:02:40.289Z",
+          "reason": "正常输入：「联系人与日历字段」一节要求目标 contact.addContactViaUI 携带 Contact 对象、禁止静默 addContact、纯 DTO 先保留源字段再转换、不得静默丢字段，证据指向 platform-api-evidence（同转录 L138、L142）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.contact.d.ts",
+          "at": "2026-11-14T22:02:30.747Z",
+          "reason": "writer 写前对 SDK 声明的 grep 只返回 class Contact/Email/Event/Name/Organization/PhoneNumber 的行号和可选字段清单（emails?、phoneNumbers?、websites?、name? 等），没有用法示例。这份输入允许 new 出实例，但不能证明系统编辑器接受这种形状（同转录 L130、L134）。"
+        },
+        {
+          "key": "rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+          "at": "2026-11-14T22:07:28.926Z",
+          "reason": "exec_slice_03（a2h-migration-worker）已收到上述要求和官方链接，生成期禁止上设备，却没核对官方示例。它用 apply_patch 新建 SystemActionService.ets，editContact 写成 new contact.Contact()/Name()/PhoneNumber()/Email() 逐项赋值，并总是赋 phoneNumbers/emails/websites/events 数组（无数据就是空数组）；同次写入的 editCalendar 用的却是 calendarManager.Event 字面量。该片段原样保留到 ed6b135a，由返修 fix 22 改为字面量、只写有值字段（同转录 L207、L209）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "exec 脚本内 exec_command 执行 Get-Content spec/ref/platform-api-evidence.md，同一 call_id 的回执返回「联系人、日历、剪贴板」一节的 addContactViaUI 要求和官方链接；这是 writer 写前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 59
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 63
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "exec 脚本内 exec_command 执行 Get-Content F003-result.mapping.md -Skip 150 -First 90，回执返回「联系人与日历字段」一节：addContactViaUI 携 Contact 对象、不得静默丢字段；这是 writer 写前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 138
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 142
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "exec 脚本内 exec_command 对 @ohos.contact.d.ts 执行 rg '(class|interface) (Contact|Name|PhoneNumber|Email|...)'，回执返回 class Contact/Email/Event/Name/PhoneNumber 的声明行和可选字段；这是 writer 写前对 SDK 声明的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 130
+            },
+            {
+              "source": "generation/rollout-2026-11-14T17-00-56-01a1dc13-ee95-7992-aa18-85f833c9dca5.jsonl",
+              "line": 134
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "fix 22 同时改了类实例和空数组两处，没有拆开验证。fix 24 证明 new Contact() 加全空数组本身能打开空白编辑器，所以只能确认“官方示例形状（字面量、只写有值字段）可以预填”，不能确定单独哪一处造成了失败。",
+    "前后对照只在 HarmonyOS Pura 90 模拟器（API 23）上做过，没有在真机上复现。同一台模拟器、同一个系统联系人应用对两种入参表现不同，不属于设备缺少某项能力。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "backfill-1204+calib-1204",
+    "impact": "带姓名、电话、邮箱的名片点添加联系人后，系统新建联系人界面不弹出，也没有返回或报错（返修转录 L5106-L5109、L5195、L5215）；空 MECARD 不受影响。",
+    "quote": "带字段的名片打不开系统联系人编辑器",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "带字段名片添加联系人这一项功能做不成，判 C。"
+  },
+  "job": "issue-e7c6bd8182d61497aa85",
+  "metadata": {
+    "migration": {
+      "id": "binary-eye-01a1db48-7a75-7ad0-b334-66116563a7e1",
+      "project": "Binary Eye"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "codex"
+      ],
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.166.0",
+        "0.172.0"
+      ]
+    },
+    "source_set_id": "sources-56b5dff868fa4d85836d",
+    "card_tool_version": "0.10.10",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "784bb682-f605-4e58-a538-389aab79e18f"
+      ]
+    }
+  },
+  "revision": "4fa8f28063c1bfce4e1137d7b4fc511a366232717c43cf93362ab1c9f0cf09bc"
+}

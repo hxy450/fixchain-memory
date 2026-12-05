@@ -32,5 +32,5 @@ Promise 链没有“当前已在队列内”的概念，任务内 await 同队�
 
 ## 来源（按需复核）
 
-- [case-e2f82d2a4d27325abe09](../../../store/cases/case-e2f82d2a4d27325abe09/0336a4b7b2d7cd500729764c3abeadecfc4ac1d3245474fd4c45053205d7a744.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`0336a4b7b2d7cd500729764c3abeadecfc4ac1d3245474fd4c45053205d7a744`
+- [case-e2f82d2a4d27325abe09](../../../store/cases/case-e2f82d2a4d27325abe09/112b1de812f0b260f73a9deeed1558d7f02b5ea29d0ba3fde4a0baa34cdf9cac.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`112b1de812f0b260f73a9deeed1558d7f02b5ea29d0ba3fde4a0baa34cdf9cac`

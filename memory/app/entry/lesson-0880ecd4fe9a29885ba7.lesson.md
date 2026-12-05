@@ -30,7 +30,7 @@ System.exit 杀的是进程而不是任务：前台任务仍在时，系统拉�
 
 ## 来源（按需复核）
 
-- [case-29db923e9cadbe8ce53c](../../../store/cases/case-29db923e9cadbe8ce53c/aa92466b00c3c3bc5eadb4e83e006fcff79e7f08502b0bb49fa74f7777666761.json) · 结论：recommendation:3
-  卡片版本：`aa92466b00c3c3bc5eadb4e83e006fcff79e7f08502b0bb49fa74f7777666761`
-- [case-f85c825bb16d5a79901c](../../../store/cases/case-f85c825bb16d5a79901c/3b1b9007616b4e373f4e7b0c5200cd412af7e5a4336c4ddc52d6a4b465a5b552.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
-  卡片版本：`3b1b9007616b4e373f4e7b0c5200cd412af7e5a4336c4ddc52d6a4b465a5b552`
+- [case-29db923e9cadbe8ce53c](../../../store/cases/case-29db923e9cadbe8ce53c/46f6f489418ce4c8d160b55976edf54296dd1fbea0fa7650534a02b5bc0036c9.json) · 结论：recommendation:3
+  卡片版本：`46f6f489418ce4c8d160b55976edf54296dd1fbea0fa7650534a02b5bc0036c9`
+- [case-f85c825bb16d5a79901c](../../../store/cases/case-f85c825bb16d5a79901c/dcb3f8ad8dfbf5f829298f74ff117d5426e594caeb4ca17d8d771e44ab37c538.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`dcb3f8ad8dfbf5f829298f74ff117d5426e594caeb4ca17d8d771e44ab37c538`

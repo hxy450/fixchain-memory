@@ -25,5 +25,5 @@ async 只改变函数的返回形态，函数体里的同步调用仍在调用�
 
 ## 来源（按需复核）
 
-- [case-29db923e9cadbe8ce53c](../../../store/cases/case-29db923e9cadbe8ce53c/aa92466b00c3c3bc5eadb4e83e006fcff79e7f08502b0bb49fa74f7777666761.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`aa92466b00c3c3bc5eadb4e83e006fcff79e7f08502b0bb49fa74f7777666761`
+- [case-29db923e9cadbe8ce53c](../../../store/cases/case-29db923e9cadbe8ce53c/46f6f489418ce4c8d160b55976edf54296dd1fbea0fa7650534a02b5bc0036c9.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`46f6f489418ce4c8d160b55976edf54296dd1fbea0fa7650534a02b5bc0036c9`

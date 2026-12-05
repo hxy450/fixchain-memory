@@ -29,5 +29,5 @@ isChanged/equals 的字段集决定哪些修改会落库、修改时间是否刷
 
 ## 来源（按需复核）
 
-- [case-44a53125e4f44a862c80](../../../store/cases/case-44a53125e4f44a862c80/5e62d1276d05aa0f89888247b9ed48150a94fca16b46cc40b6c45d8eb14f5f88.json) · 结论：diagnosis, recommendation:2, recommendation:3
-  卡片版本：`5e62d1276d05aa0f89888247b9ed48150a94fca16b46cc40b6c45d8eb14f5f88`
+- [case-44a53125e4f44a862c80](../../../store/cases/case-44a53125e4f44a862c80/1af9468687a65999386cf522d5de90bc6abf37b501c5513d8476d6c38fa3dd81.json) · 结论：diagnosis, recommendation:2, recommendation:3
+  卡片版本：`1af9468687a65999386cf522d5de90bc6abf37b501c5513d8476d6c38fa3dd81`
