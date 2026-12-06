@@ -1,0 +1,318 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-6ffde2f2e5cdfaeaebba",
+  "created_at": "2026-12-06T11:06:29.792534+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "填空卡渲染没有按卡序号挖空：规格把 cloze 过滤器写成保留原值，复习渲染又按 ord 选模板",
+  "when": "规格提取与卡片渲染实现阶段，为自研模板渲染器确定填空（Cloze）笔记的模板选择和 {{cloze:}} 过滤器语义时",
+  "description": "源端由后端按卡片 ord 渲染卡面：Cloze 笔记类型只有一个模板，card.ord 是挖空编号（c1 为 0）；目标端没有后端，用自研 TemplateRenderer 加共享 CardRenderService 渲染复习、预览卡面。",
+  "summary": "安卓预期（钉住源码 C:\\m\\ankidroid\\android）：libanki/src/main/java/com/ichi2/anki/libanki/Card.kt:243-252 的 template() 对非标准类型一律取 templates[0]；\nAnkiDroid/src/main/java/com/ichi2/anki/model/FieldFilters.kt:150-165 说明 {{cloze:Field}} 在第 N 张卡上把 {{cN::…}} 换成 [...]（有提示时换成提示），翻面显示 <span class=\"cloze\">答案</span>；\nAnkiDroid/src/main/java/com/ichi2/anki/cardviewer/TypeAnswer.kt:96 用 clozeIdx = card.ord + 1；libanki/src/main/java/com/ichi2/anki/libanki/TemplateManager.kt:220-235 已存在的卡交后端 renderExistingCard(card.id) 渲染。\n首测安卓 c1 正面 FP326-[...]-Venus、c2 正面 FP326-Mercury-[...]，翻面都显示 Mercury 和 Venus（返修材料 C:\\m\\ankidroid\\repair 下 evidence/first-pass/android/06-android-c1-front.xml 至 06-android-c2-back.xml）。\n\n首迁实际（生成检查点 execute-end=326ae5b3）：CardRenderService.ets:113 用 templateAt(notetype, card.ord) 取模板，越界时返回 errorDocument(errorText())，即 answering_error_message「Writing to the collection failed…」；\nTemplateRenderer.ets:123-125 把 {{cloze:Field}} 直接替换成字段原值；CardViewerRepository.ets:523-531 只在预览器里为 Cloze 伪造一张 ord=0 的卡来绕过缺模板。\n首测（复习器，Show answer 与四个评分键）：同一笔记生成 ord 0、ord 1 两张卡（evidence/first-pass/harmony/06-dual-cloze.db.json）；\nc1 正面直接露出两个答案，c2 起正反面报错无法学习：c1 正面显示 FP326-{{c1::Mercury}}-{{c2::Venus}}、翻面重复原文（06-c1-question.json、06-c1-answer.json），\nc2 正反面只有 Writing to the collection failed（06-c2-answer.json、06-c2-error.jpeg；evidence/repair/checklist.md C06 修前）。只影响填空类型笔记，普通笔记照常。\n\n生成期偏差有两处起点，属同一根因：填空卡的「卡序号=挖空编号、共用唯一模板」语义在规格和实现之间被推来推去，最后没有任何一层实现。\n其一，规格作者 c4-08 写前已读到 feature-base.md「ord 模板序号 / cloze 序号（{{c1::}}=0）」和 AnkiDroid_spec.md §5.6「支持…Cloze」\n（materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-af1820533ccad1603.jsonl L71-L72、L98-L99），\n却在 F007-notetype-templates.mapping.md 写下「{{cloze:Field}} 保留原值（交互由 F003 复习组件在 Web 内脚本处理）」（同转录 L704），而 F003 渲染规格并没有 cloze 条目。\nF007 实现者读到这条映射（agent-a25eb6ea58446f524.jsonl L70-L71），在 L313 写出 TemplateRenderer 的 cloze 原样替换，注释写 keep the raw value; interaction is handled by F003。\n其二，F003 复习切片作者写前用 grep 读到 TypeAnswer.kt 的 clozeIdx = card.ord + 1（agent-aa9a625c96abf6daa.jsonl L193-L194），又读到渲染器头注释（L378-L379），\nL383 思考「Cloze: TemplateRenderer doesn't support cloze. Note in gap. We'll still render.」，L384 写出 CardRenderService 按 card.ord 取模板、填空卡原样渲染，\n并在 source notes 记成 Spec Gap「cloze cards render the raw cloze text」（L356）；L865 把缺模板文案换成 errorText()，于是 c2 显示 Writing to the collection failed。\nF022 预览切片作者读 CardRenderService 后（agent-a7d01f112f1eebbc5.jsonl L124-L125）推断「If ord > 0 and tmpls.length=1 → renderer returns missing template」（L423），\n但只在自己的 CardViewerRepository 里伪造 ord=0 的卡（L442 写入成功），共享渲染器和复习器路径照旧出错，伪造还丢掉了挖空编号。三处写法都原样保留到生成检查点。\n\n修复提交 refs/fixes/09（37fc8d1，父提交 fd8bded=refs/fixes/08）：TemplateRenderer 新增 clozeField，按 card.ord+1 把当前编号换成 [...] 或提示、其他编号显示原文、翻面加 cloze 高亮；\nCardRenderService 对 Cloze 取模板 0，正反面都带 card.ord 渲染；CardViewerRepository 删除伪造 ord=0 的补丁，直接传真实卡。\n复测：evidence/repair/initial-repair-report.md 第 09 行、evidence/repair/checklist.md C06「修后通过」、evidence/repair/repair-results.json A06（完备/可用）；\n返修材料 evidence/harmony/fix09-c1-front.json 为 RP09-[...]-Venus、fix09-c1-back.json 为 RP09-Mercury-Venus、fix09-c2-front.json 为 RP09-Mercury-[...]、fix09-c2-back.json 为 RP09-Mercury-Venus，\nfix09-cloze-db.txt 为同一 nid 的 ord 0/1，evidence/fix09-cloze-comparison.png 为四个卡面两端对照，安卓侧对照仍是 06-android-c1-front.xml 至 06-android-c2-back.xml。\n",
+  "recommendations": [
+    "规格提取阶段，源端卡面由后端渲染而目标要自研渲染器时，把 Cloze 语义写成可实现的契约：Cloze 类型只用模板 0；card.ord+1 是当前挖空编号；正面把该编号的 {{cN::答案::提示}} 换成 [...] 或 [提示]，其他编号显示答案文字；背面显示答案并加 cloze 高亮。不要写成「保留原值、交给另一 feature 的 Web 脚本」；确需跨 feature 委托时，同时写进接收方规格的渲染条目。",
+    "卡片渲染实现阶段，按 ord 取模板前先按笔记类型分支：标准类型取 templates[ord]，Cloze 取 templates[0] 并把 ord 传给 cloze 过滤器。发现共享渲染器缺少会改变卡面内容的源端变换时，在本切片补上或上报阻塞，不只记一条 Spec Gap 就交付；用一条含 c1、c2 的笔记逐张核对正反面。",
+    "消费共享渲染服务的切片发现服务对某类数据会报错时，把缺陷交回服务所有者修在服务内部，不在本地伪造 ord 等参数绕过：其他调用方仍会出错，伪造值也会丢掉后续需要的语义。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/CardRenderService.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/android/AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/TypeAnswer.kt",
+          "at": "2026-12-05T07:10:04.519Z",
+          "reason": "正常输入：F003 复习切片作者用 Bash grep 读源码，回执含 TypeAnswer.kt:96 clozeIdx = if (parsed.cloze) card.ord + 1 else 0 与 contentForCloze 的 {{c$idx::}} 匹配，足以说明 Cloze 卡的 ord 是挖空编号而非模板下标（agent-aa9a625c96abf6daa.jsonl L193-L194）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/common/TemplateRenderer.ets",
+          "at": "2026-12-05T07:12:12.418Z",
+          "reason": "实际收到：sed 读回共享渲染器头注释，只支持字段替换、条件块和 text:/type:/cloze: 浏览器过滤器，未支持项原样保留（U-007）；作者据此确认渲染器不会挖空（agent-aa9a625c96abf6daa.jsonl L378-L379）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F003-reviewer-study.render.md",
+          "at": "2026-12-05T07:09:33.788Z",
+          "reason": "实际收到：F003 渲染规格的卡片渲染管线只写 card card{ord} 样式、{{tts}}/{{type:}} 由脚本处理、渲染异常返回错误 HTML（AC117），没有 Cloze 条目；F007 映射所说的「交给 F003 处理」在这里落空（agent-aa9a625c96abf6daa.jsonl L77-L78）。"
+        },
+        {
+          "key": "agent-aa9a625c96abf6daa.jsonl",
+          "at": "2026-12-05T07:12:23.329Z",
+          "reason": "已从 TypeAnswer.kt 读到 ord+1 即挖空编号，也确认渲染器不挖空，L383 仍决定「Note in gap. We'll still render.」；L384 写出 templateAt(notetype, card.ord) 并让填空卡原样渲染，Cloze 的 c2（ord=1）因唯一模板越界进入错误分支，L865 又把错误文案换成 Writing to the collection failed。偏差在已知源端语义到实现这一环，原样保留到 execute-end 的 CardRenderService.ets:113。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "复习切片作者在 Bash 中 cd 到安卓 com/ichi2/anki 目录后 grep cardviewer/TypeAnswer.kt，回执列出第 96 行 clozeIdx = if (parsed.cloze) card.ord + 1 else 0 和第 234-239 行 contentForCloze 的 {{c$idx::}} 正则；这是写 CardRenderService 前对该安卓文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-aa9a625c96abf6daa.jsonl",
+              "line": 193
+            },
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-aa9a625c96abf6daa.jsonl",
+              "line": 194
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "复习切片作者在工程根目录执行 sed -n '1,60p' entry/src/main/ets/common/TemplateRenderer.ets，回执是渲染器头注释（只支持字段、条件块和 text:/type:/cloze: 过滤器，未支持项原样保留），随后 L383 据此判断渲染器不支持 cloze；这是写 CardRenderService 前对该文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-aa9a625c96abf6daa.jsonl",
+              "line": 378
+            },
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-aa9a625c96abf6daa.jsonl",
+              "line": 379
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/ankidroid/harmony/entry/src/main/ets/common/TemplateRenderer.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/feature-base.md",
+          "at": "2026-12-05T05:24:44.455Z",
+          "reason": "正常输入：Card 字段表写明 ord 为「模板序号 / cloze 序号（{{c1::}}=0）」并锚 Card.kt:96，说明 Cloze 卡的序号指挖空编号（agent-af1820533ccad1603.jsonl L71-L72）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/ref/AnkiDroid_spec.md",
+          "at": "2026-12-05T05:24:47.161Z",
+          "reason": "正常输入：§5.6 第 5 条「模板预览与渲染…支持插入字段、特殊字段、过滤器、条件语法、Cloze」，把 Cloze 列为模板渲染要支持的能力（agent-af1820533ccad1603.jsonl L98-L99）。"
+        },
+        {
+          "key": "agent-af1820533ccad1603.jsonl",
+          "at": "2026-12-05T05:29:05.860Z",
+          "reason": "规格批次 c4-08 已收到上述输入，Write F007 映射时却把 {{cloze:Field}} 写成「保留原值（交互由 F003 复习组件在 Web 内脚本处理）」，把渲染期挖空误当成 Web 交互并推给另一 feature；源端语义到规格在此偏离（同转录 L704-L705）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F007-notetype-templates.mapping.md",
+          "at": "2026-12-05T06:55:05.756Z",
+          "reason": "交付桥梁：F007 实现者 Read 回执第 46-48 行仍是「{{type:Field}} / {{cloze:Field}} 保留原值（交互由 F003 复习组件在 Web 内脚本处理）」（agent-a25eb6ea58446f524.jsonl L70-L71）。"
+        },
+        {
+          "key": "agent-a25eb6ea58446f524.jsonl",
+          "at": "2026-12-05T06:56:54.840Z",
+          "reason": "照映射 Write TemplateRenderer：{{cloze:Field}} 直接替换为字段原值，注释写 keep the raw value; interaction is handled by F003（同转录 L313-L314）。本链确认规格传递，不另推定其独立失职；该行保留到 execute-end 的 TemplateRenderer.ets:123-125。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/CardViewerRepository.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "agent-aa9a625c96abf6daa.jsonl",
+          "at": "2026-12-05T07:12:23.329Z",
+          "reason": "偏差起点同第一张图：CardRenderService 按 card.ord 取模板、填空卡原样渲染（agent-aa9a625c96abf6daa.jsonl L384-L385）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/CardRenderService.ets",
+          "at": "2026-12-05T07:15:48.699Z",
+          "reason": "交付桥梁：F022 预览切片作者 Read 回执含「`card.ord` selects the template; a missing template returns the error HTML branch」及 templateAt(notetype, card.ord)（agent-a7d01f112f1eebbc5.jsonl L124-L125）。"
+        },
+        {
+          "key": "agent-a7d01f112f1eebbc5.jsonl",
+          "at": "2026-12-05T07:19:04.940Z",
+          "reason": "读到共享渲染器后在 L423 推断 ord>0 且只有一个模板会进入缺模板分支，但按「只写自身文件」只在预览器里伪造 ord=0 的卡（L442-L443 写入成功），复习器路径仍报错，伪造值也丢掉了挖空编号；fix09 修好渲染器后删掉了这段补丁。本节点记录传递与局部绕过，不另作起点。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前填空（Cloze）笔记在复习中，第一张卡正面直接露出花括号和全部答案，第二张起正反面只显示 Writing to the collection failed，无法学习；预览也显示原始花括号。普通笔记不受影响（06-c1-question.json、06-c2-answer.json）。",
+    "quote": "c1 正面直接露出两个答案，c2 起正反面报错无法学习",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组、无注入台账和影子会话；出错链上 agent-af1820533ccad1603、agent-aa9a625c96abf6daa 及接收者 agent-a25eb6ea58446f524、agent-a7d01f112f1eebbc5 转录检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "丢的是填空卡复习与预览这一项功能，且卡面显示错误内容，普通卡照常，属单功能不可用。"
+  },
+  "job": "issue-6ffde2f2e5cdfaeaebba",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "fb7602975d51f4608251a2eb614d0095bcb608538b24a9d0814924f66b32d1cc"
+}

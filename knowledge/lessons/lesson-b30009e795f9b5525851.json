@@ -1,0 +1,75 @@
+{
+ "id": "lesson-b30009e795f9b5525851",
+ "sdk": {
+  "verified_on": "2026-12-06",
+  "docs_commit": "83bf79944890c81873f27332d3b02916b4d50471",
+  "docs_date": "2026-12-05",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "源码 android-36.1（android.app.SharedPreferencesImpl、com.android.internal.util.XmlUtils）"
+ },
+ "changes": [
+  {
+   "where": "原因",
+   "before": "空数组没有元素，无法按元素判定数组类型；把它作为缺省值或写入值交给 store 的那一步可能失败或不返回",
+   "after": "ValueType 里 Array<number>、Array<string>、Array<boolean> 并列，空数组没有元素可区分是哪一种，声明和文档都没写空数组作缺省值或写入值时怎样处理；实际运行中空数组被写进了偏好文件（留下空的 stringArray），而含这一步、又 await 异步存取的一次性迁移停住不返回，停在哪一步、为什么，声明和文档都没有说明",
+   "basis": "鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，preferences.ValueType；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，ValueType；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，get；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，put；卡里上机实测（case-55cda3de515e1befe0e5，修前偏好文件留下空的 stringArray、设置保存不返回；卡的「没核到的点」写明异步接口不返回的原生层原因未核，返修把哨兵、跳过空集合和同步接口一起做，空数组单独的作用没分开）",
+   "type": "改措辞"
+  },
+  {
+   "where": "做法第 1 步",
+   "before": "非空集合才以 Array<string> 读写。",
+   "after": "非空集合也转成字符串（如 JSON.stringify 的结果）写入，读到 '' 以外的字符串时解析回集合，store 里不存数组（get/getSync 的文档写值为 null 或非默认值类型时返回缺省值，以 '' 作缺省时，存成数组的值可能被读成 ''）。",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，getSync（「如果值为null或者非默认值类型，返回默认数据defValue」，get 两个重载同）；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-preferences.md，接口说明（getSync 同一说法）；鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，Preferences.getSync（声明注释写 not in the ValueType format 才返回缺省值，与文档不同；行为以文档为准）；卡里只验证了空集合与迁移版本号，没有读回非空集合",
+   "type": "改错"
+  }
+ ],
+ "entries": [
+  {
+   "step": "适用情境 / 原因",
+   "fact": "preferences.ValueType（import { preferences } from '@kit.ArkData'）当前声明为 number | string | boolean | Array<number> | Array<string> | Array<boolean> | Uint8Array | object | bigint：API 9、10 只有前六种，Uint8Array 自 API 11 起，object、bigint 自 API 12 起；三种数组类型并列，声明和文档都没写空数组作缺省值或写入值时按哪一种处理",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，preferences.ValueType；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，ValueType",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "适用情境 / 做法第 2 步",
+   "fact": "安卓 SharedPreferences.getStringSet(key, defValues)：键不存在时返回 defValues，键存在但不是 Set 时抛 ClassCastException，返回的集合实例不许修改；Editor.putStringSet 存入传入集合的副本，传 null 等于删除该键；写进 XML 文件时集合写成 <set name=\"键\">，空集合是没有子元素的 <set>，读回得到空的 HashSet，空集合能原样存取",
+   "source": "android.content.SharedPreferences#getStringSet；android.app.SharedPreferencesImpl#getStringSet、android.app.SharedPreferencesImpl#commitToMemory；com.android.internal.util.XmlUtils#writeSetXml、com.android.internal.util.XmlUtils#readThisSetXml",
+   "kind": "安卓平台",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因",
+   "fact": "把可能为空的字符串数组以异步 put 写入、以空数组作缺省异步 get，并在同一条一次性迁移里 await 异步 has、flush 时，清数据冷启后的偏好文件里出现空的 stringArray 项，迁移版本号停在中间值，等这条迁移的设置保存一直不返回",
+   "source": "卡里上机实测（case-55cda3de515e1befe0e5，偏好文件内容与设置保存日志）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "Preferences.get(key: string, defValue: ValueType): Promise<ValueType>（另有 callback 版，首段 @since 9）与 getSync(key: string, defValue: ValueType): ValueType（API 10 起）在键不存在（值为 null）时返回调用处传的 defValue；文档另写值为「非默认值类型」时也返回 defValue（指南的接口表同样写），声明注释写的是值「不是 ValueType」时才返回缺省值，两处对值与缺省值类型不同时返回什么说法不同",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，get；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，getSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-preferences.md，接口说明；鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，Preferences.get、Preferences.getSync",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "Preferences.put(key, value): Promise<void>（另有 callback 版，首段 @since 9）与 putSync(key: string, value: ValueType): void（API 10 起）只写入缓存的 Preferences 实例，键已存在时覆盖原值；flush（异步）或 flushSync()（API 14 起）才写进持久化文件，数据没改或与缓存一致时不刷新文件；value 含非 UTF-8 字符串时要用 Uint8Array 存，否则持久化文件格式出错、文件损坏；string 值可以为空，不为空时长度不超过 16MB",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，put；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，putSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，flushSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-preferences.md，首选项通用限制；鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，Preferences.putSync、Preferences.flushSync",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "Preferences.hasSync(key: string): boolean 与 deleteSync(key: string): void（都自 API 10 起）是同步接口，只查、只删缓存实例里的键值对，删除要 flush 才写进持久化文件",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，hasSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/js-apis-data-preferences.md，deleteSync；鸿蒙 SDK 的 ets/api/@ohos.data.preferences.d.ts，Preferences.hasSync、Preferences.deleteSync",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "以 '' 作缺省 getSync 读一个已用 putSync 存成非空 Array<string> 的键，看返回存的数组还是 ''（文档写非默认值类型返回缺省值，声明注释写只在不是 ValueType 时返回缺省值）",
+  "以 [] 作缺省 get/getSync 读不存在的键、以 [] 作值 put/putSync 再 flush，各看是否返回、文件里存成哪种数组；同一条迁移里 await 异步 has、flush 不返回的原因（来源卡没把空数组和异步接口分开核）"
+ ],
+ "dropped_notes": 0
+}

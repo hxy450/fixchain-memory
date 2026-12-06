@@ -1,9 +1,9 @@
 {
  "id": "lesson-1267d6cabb117824c67a",
  "sdk": {
-  "verified_on": "2026-11-22",
-  "docs_commit": "e42bd18a89ff75e48e3effdf3d58748376c2caec",
-  "docs_date": "2026-11-21",
+  "verified_on": "2026-12-06",
+  "docs_commit": "83bf79944890c81873f27332d3b02916b4d50471",
+  "docs_date": "2026-12-05",
   "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
   "android": "android-36.1 的源码"
  },
@@ -61,7 +61,7 @@
   },
   {
    "step": "做法第 1 步",
-   "fact": "media.createSoundPool 的 maxStreams 取 1 到 32 的整数；API 18 之前 SoundPool 底层是单例，一个应用进程只能创建一个 SoundPool 实例",
+   "fact": "media.createSoundPool 的 maxStreams 取 1 到 32 的整数；API 18 之前 SoundPool 底层是单例，一个应用进程只能创建一个 SoundPool 实例；API 18 起底层是多实例，一个应用进程最多创建 128 个 SoundPool 实例",
    "source": "鸿蒙 SDK 的 ets/api/@ohos.multimedia.media.d.ts，media.createSoundPool",
    "kind": "鸿蒙接口",
    "origin": "沿用并复核"
@@ -100,10 +100,81 @@
    "source": "android.media.SoundPool#SoundPool",
    "kind": "安卓平台",
    "origin": "沿用并复核"
+  },
+  {
+   "step": "适用情境",
+   "fact": "安卓 MediaPlayer.setDataSource(String path)：path 是 file:// URI 时取它的路径部分，之后和不带 scheme 的本地路径一样，由 MediaPlayer 在应用进程里用 FileInputStream 打开，把 FD 交给 setDataSource(FileDescriptor)，调用返回就关闭这个流；http、rtsp 等其他 scheme 交给原生层按 URL 读取；这个方法的说明里仍写着本地文件可能由别的进程打开、路径应为绝对路径且文件全局可读，android-36.1 的实现是上面这样在应用进程里打开。setDataSource(Context, Uri) 遇到 file:// URI 时转给 setDataSource(uri.getPath())，其他 scheme（如 content://）先用 ContentResolver 在应用进程里打开文件描述符，打不开再把 URI 字符串交给原生层。setDataSource(FileDescriptor) 与 setDataSource(FileDescriptor, offset, length) 的说明写明 fd 由调用方关闭，调用返回即可关闭",
+   "source": "android.media.MediaPlayer#setDataSource；android.media.MediaPlayer#attemptDataSource",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "标题 / 适用情境 / 做法第 1 步",
+   "fact": "AVPlayer.url（string，只能在 idle 状态设置）文档列出的支持路径只有：fd://xx（fd 类型播放）、http 网络地址、https 网络地址、HLS 的 http 或 https 地址；Media Kit 简介写明 AVPlayer 本地点播「支持 file descriptor，禁止 file path」；声明里 url 注释的示例只有 Network 一行网络地址。文档和声明都没有把 file:// URI 或沙箱路径列为 url 的取值",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-AVPlayer.md，属性；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/media-kit-intro.md，支持的格式与协议；鸿蒙 SDK 的 ets/api/@ohos.multimedia.media.d.ts，AVPlayer.url",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "卡里设备上把沙箱音频文件经 fileUri.getUriFromPath 得到的 file:// URI 赋给 AVPlayer.url 时，播放器不进入 initialized，hilog 里只见它在 idle 态被 reset、release，不出声",
+   "source": "卡里上机实测（case-d14a522fdb27ec78056a，hilog）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "文档的应用沙箱文件播放示例：路径取 context.filesDir + '/' + 文件名，await fs.open(path)（mode 不写即只读）打开后把 'fd://' + file.fd 赋给 AVPlayer.url；「使用AVPlayer设置播放URL」和「使用AVPlayer播放音频」两篇的写法相同",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/playback-url-setting-method.md，本地raw文件播放场景下设置URL；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/using-avplayer-for-playback.md，开发步骤及注意事项",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "fileIo（import { fileIo } from '@kit.CoreFileKit'，API 9 起）：open(path: string, mode?: number): Promise<File> 与 openSync(path: string, mode?: number): File，path 是应用沙箱路径或文件 URI，mode 不写时为 OpenMode.READ_ONLY（0o0）；返回的 File 有 readonly fd: number；close(file: number | File): Promise<void> 与 closeSync(file: number | File): void 收 File 或 fd，关闭后这个 File 或 fd 不能再读写；statSync(file: string | number): Stat 收沙箱路径或 fd（API 22 起也收 URI），Stat.size 是文件字节数，只对普通文件有效",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，fileIo.open、fileIo.openSync、File.fd、fileIo.close、fileIo.closeSync、fileIo.statSync、Stat.size；鸿蒙 SDK 的 ets/kits/@kit.CoreFileKit.d.ts，fileIo",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "AVFileDescriptor.fd 可以是 resourceManager.getRawFd 取得的句柄，也可以是 fileIo.open 打开的文件句柄；offset、length 的取值范围都是 0 到待播文件大小，offset 默认 0，length 默认取文件中从 offset 起的剩余字节。fileIo.open 打开的独立文件设 fdSrc 时，不写 offset、length 即从头播到文件末尾，与写 offset 为 0、length 为文件字节数相同",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-i.md，AVFileDescriptor",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "卡里设备上把沙箱音频文件用 fileIo.openSync(路径, OpenMode.READ_ONLY) 打开、fdSrc 设为 {fd, offset: 0, length: 文件字节数} 时，AVPlayer 依次进入 initialized、prepared、playing，应用取得 MUSIC 类型的音频焦点",
+   "source": "卡里上机实测（case-d14a522fdb27ec78056a，hilog 与音频焦点信息）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "资源句柄（fd）交给 AVPlayer 以后，文档和声明要求不再经这个句柄做别的读写，也不把同一个句柄交给多个 AVPlayer、AVMetadataExtractor、AVImageGenerator 或 AVTranscoder：同一时间经同一个句柄读写文件会竞争，播放器取数据出错；「使用AVPlayer设置播放URL」写明 AVPlayer 播放本地资源时独占这个 fd",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-AVPlayer.md，属性；鸿蒙 SDK 的 ets/api/@ohos.multimedia.media.d.ts，AVPlayer.url；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/playback-url-setting-method.md，本地raw文件播放场景下设置URL",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "AVPlayer 的 reset（回到 idle 并清除已设的媒体资源）、release 文档都没有说会替应用关闭传入的 fd；fileIo.open 打开的 fd 由应用用 fileIo.close / closeSync 关闭。「使用AVPlayer播放音频」的沙箱文件示例在把 'fd://' + file.fd 赋给 url 之后，随即在 finally 里 fs.closeSync(file)；文档没有写这个 fd 要保持打开到 release",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-AVPlayer.md，reset；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-AVPlayer.md，release；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/using-avplayer-for-playback.md，开发步骤及注意事项",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "标题 / 做法第 1 步",
+   "fact": "带查询串的 fd://<fd>?offset=<偏移>&size=<长度> 写法，文档只用在 media.createMediaSourceWithUrl 的本地 m3u8 fd 路径上（rawfile 里的 m3u8 填 getRawFd 的 offset、length，沙箱里的 m3u8 写 offset=0&size=0），再 setMimeType(AVMimeTypes.APPLICATION_M3U8)、经 avPlayer.setMediaSource 设源；AVPlayer.url 的支持路径只列 fd://xx",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/media/playback-url-setting-method.md，流媒体播放场景下设置URL；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-f.md，media.createMediaSourceWithUrl",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
   }
  ],
  "device_todo": [
-  "多个 AVPlayer 共用 getRawFd 得到的 HAP 句柄时是否会互相竞争、能否逐个 closeRawFd"
+  "多个 AVPlayer 共用 getRawFd 得到的 HAP 句柄时是否会互相竞争、能否逐个 closeRawFd",
+  "设 url = 'fd://' + fd 后立即 fileIo.closeSync 这个 fd（文档「使用AVPlayer播放音频」沙箱示例的写法）时，AVPlayer 能否照常 prepare 并播完整个文件；fdSrc 设整文件 fd 后立即关闭是否同样能播"
  ],
  "dropped_notes": 0
 }

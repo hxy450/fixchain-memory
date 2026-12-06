@@ -1,0 +1,208 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5493d2ff63052052826f",
+  "created_at": "2026-12-06T11:31:59.544402+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "把受显示开关控制的界面计时器当作评分用时来源，计时器隐藏时复习记录用时写成 0",
+  "when": "规格提取与复习页实现阶段，确定评分写入复习记录的作答用时由谁计量时",
+  "description": "源端在取卡时由卡对象/调度器开始计时、评分时按 timeTaken 截断到上限写入用时，另有一个受卡组「显示计时器」开关控制、可整体隐藏的界面答题计时器；目标调度接口要求调用方传入 millisecondsTaken。",
+  "summary": "① 安卓预期（钉住源码 d9bf072f，C:\\m\\ankidroid\\android）：评分用时与界面计时器无关。\nlibanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt:101-105 取卡时 Card(...).apply { startTimer() }，\n:156-168 buildAnswer 写 millisecondsTaken = card.timeTaken(col)；Card.kt:255-257 startTimer 记 timerStarted，\nCard.kt:274-279 timeTaken = min(now - timerStarted, timeLimit)；Card.kt:306-309 shouldShowTimer 只返回卡组 timer 开关。\n界面计时器 AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/AnswerTimer.kt:15-28 在 !shouldShow 时置 Hidden，仅供显示；\nReviewerViewModel.kt:525-539 answerCardInternal 调 sched.answerCard(card, states, rating)，不取 AnswerTimer 的值；\n旧版 reviewer/AnswerTimer.kt:20-30 注释写明它只负责界面计时，调度用的是 Card.timeTaken。\n② 首迁实际（生成检查点 execute-end 326ae5b3）：AnswerTimerService.ets:44-56 的 configureForCard 在 !shouldShow 时直接置 HIDDEN、\n不记 baseTime；:58-75 stop() 对 HIDDEN 原样返回，elapsedTimeMs 为 0；:121-127 注释写明「0 for Hidden」。\nReviewerViewModel.ets:373-374 把 this.timer.stop().elapsedTimeMs 作为 millisecondsTaken，:967-970 的 shouldShow\n= deckConfig.timer && maxTaken > 0；SchedulerService.ets:273 log.time = millisecondsTaken。卡组默认不显示计时器，\n于是每次评分写入的复习记录用时恒为 0。首测数据库：C:/m/ankidroid/repair/evidence/first-pass/harmony/08-again.db.json、\n09-easy.db.json 的 revlog.time 均为 0；安卓同一操作 C:/m/ankidroid/repair/evidence/first-pass/android/09-first-easy.db.json\n记 20798、9285 ms（返修报告修复 10、清单 C08/C09）。\n③ 生成期第一次写错：F003 规格作者（materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a4451f921e6af3983.jsonl）\n在 L127-L128 读到参考规格 spec/ref/AnkiDroid_spec.md 第 508 行「计时器异常（系统时间跳变）| `timeTaken` 截断到 `timeLimit` |\n不会出现超大时长记录」，L200-L201 也读到界面 AnswerTimer.kt:11-55（Hidden 无计时）；L243 写 spec/baseline/features/F003-reviewer-study.md\n时却把这条「作答时长」需求写成 F003-AC12「源:AnswerTimer.stop → 标:AnswerTimerService.stop()　真:AnswerTimer.kt:31」，\n把记录用时锚到了界面计时器（L361 重写时该行不变）。实现者\n（materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-aa9a625c96abf6daa.jsonl）L42-L44 读到该 AC12，\nL119-L120 读到基础契约 SchedulerTypes 的 millisecondsTaken 由调用方填入、默认 0；L199-L200 读到安卓 answerCardInternal 不带计时值，\nL205-L206 读到界面 AnswerTimer 的 Hidden 态。L300 计划「Compute ms taken (from timer stop / Date.now-base)」，\nL362 写出 AnswerTimerService.ets（与检查点逐字相同，生成期仅此一次写入），L462 在 ReviewerViewModel.ets 接成\nmillisecondsTaken = timerState.elapsedTimeMs。偏差是把受显示开关控制的界面计时器当作唯一的用时来源，未在隐藏时继续计量。\n④ 修复：refs/fixes/10（82f776f，父 37fc8d1）对 AnswerTimerService.ets 增加 showTimer，configureForCard 不论是否显示都新建\nRUNNING 并记 baseTime，limitMs<=0 时取 60000；只有 showTimer 时才启动刷新，isVisible 改为同时看 showTimer，hide 清 showTimer。\nReviewerViewModel.ets 的接线未改。返修转录 materials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl\nL2619 打该补丁，L2830 提交。同一提交里 SchedulerService 的 reps、学习步 ivl、事务写入另属他卡，本卡只覆盖用时。\n⑤ 复测：evidence/repair/initial-repair-report.md 修复 10 行写明原子写入「用时」；evidence/repair/checklist.md C08「独立 Basic 复测…\n实际用时 3417 ms」、C09「第二次评分测试数据库实际用时 3664 ms」；evidence/repair/repair-results.json A08/A09 可用。\n双端证据：鸿蒙 C:/m/ankidroid/repair/evidence/harmony/fix10-both-ratings-db.txt、fix10-cold-db.txt 中 19:22Z 的两条评分记录\n（打计时补丁前）用时仍为 0，fix10b-scheduling-db.txt 补丁后两条为 3279、3664 ms，fix10c-child-db.txt 为 3417 ms；\n安卓对照为首测 09-first-easy.db.json 的 20798、9285 ms。\n影响范围：只影响每条复习记录的用时字段；卡片日程、队列与计数不受本项影响。功能分级核实为 1（存下错误数据），\n返修方对整项 C08/C09 初判 0.5。\n",
+  "recommendations": [
+    "规格提取阶段：需求原文出现 timeTaken/timeLimit 等符号时，grep 到它们的真实定义处再写 AC 源锚点；把「评分记录的作答用时」（取卡时开始计、评分时截断写入）与「界面答题计时器」（受卡组显示开关控制、可隐藏）写成两条独立契约，不用界面计时器的 stop 代表记录用时。",
+    "实现阶段：给调度接口填 millisecondsTaken 前，沿源端评分调用链查清用时由谁计量；源端 ViewModel 评分不传界面计时值时，说明计量在卡对象/调度器，迁移时让计量与显示解耦——从载入题面起计时，隐藏只影响显示。",
+    "实现后用默认卡组配置（不显示计时器）评一次分，读回 revlog.time 应为非 0 且不超过 maxTaken*1000。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\AnswerTimerService.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/ref/AnkiDroid_spec.md",
+          "at": "2026-12-05T05:24:45.465Z",
+          "reason": "正常输入：规格作者 Read 第 411-511 行，回执第 508 行写「计时器异常（系统时间跳变）| `timeTaken` 截断到 `timeLimit` | 不会出现超大时长记录」，指向卡对象的记录用时（安卓 Card.kt:274-279），不是界面计时器（agent-a4451f921e6af3983.jsonl:L127-L128）。"
+        },
+        {
+          "key": "agent-a4451f921e6af3983.jsonl",
+          "at": "2026-12-05T05:27:21.727Z",
+          "reason": "规格作者已读上述需求和界面 AnswerTimer.kt:11-55（L200-L201，Hidden 无计时），Write F003-reviewer-study.md 时却把记录用时写成 F003-AC12「源:AnswerTimer.stop → 标:AnswerTimerService.stop()　真:AnswerTimer.kt:31」，服务层也只列 AnswerTimerService 的 configureForCard/stop/hide，没有写用时在隐藏计时器时仍要计量（同转录 L243-L244；L361 重写保留该行）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F003-reviewer-study.md",
+          "at": "2026-12-05T07:09:28.986Z",
+          "reason": "交付桥梁：实现者 Read 该规格，回执第 167 行仍是 F003-AC12「系统时间跳变时作答时长截断到上限　源:AnswerTimer.stop → 标:AnswerTimerService.stop()」（agent-aa9a625c96abf6daa.jsonl:L42-L44）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/SchedulerTypes.ets",
+          "at": "2026-12-05T07:09:40.249Z",
+          "reason": "正常输入：基础契约 CurrentQueueState.millisecondsTaken 默认 0、注释为评分时填入；同时 L107-L108 grep 到 SchedulerService.answerCard(state) 把 state.millisecondsTaken 交给写入，说明调用方必须提供实测用时（agent-aa9a625c96abf6daa.jsonl:L119-L120）。"
+        },
+        {
+          "key": "agent-aa9a625c96abf6daa.jsonl",
+          "at": "2026-12-05T07:11:59.357Z",
+          "reason": "实现者还读到安卓 answerCardInternal 不带计时值（L199-L200）、界面 AnswerTimer 在 !shouldShow 时为 Hidden（L205-L206），L300 仍计划用计时器 stop 结果作用时；L362 Write 的 AnswerTimerService 在 !shouldShow 时置 HIDDEN、不记 baseTime，elapsed 注释「0 for Hidden」；L462 在 ReviewerViewModel 写 millisecondsTaken = timerState.elapsedTimeMs。计时器隐藏时用时恒为 0，偏差在此落入目标文件（同转录 L362-L363）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在默认不显示计时器的卡组评分，每次评分写入的复习记录用时恒为 0（安卓同操作记 20798、9285 ms，见首测 08-again/09-easy 数据库），依赖该字段的统计学习时长随之为 0（推断）；卡片日程与计数不受本项影响。",
+    "quote": "每次评分写入的复习记录用时恒为 0",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议无 memory 组、无注入台账与影子会话；在本链两个出错 agent（agent-a4451f921e6af3983 规格作者、agent-aa9a625c96abf6daa 实现者）转录中检索「首次明确写入前的经验提示」「lesson-」「recall_hook」「shadow_recall」「a2h-bench」均 0 命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "评分与日程照常完成，但存下的复习记录用时与实际不一致，属看到/存下的数据和实际不一致的单项功能问题，判 C。"
+  },
+  "job": "issue-5493d2ff63052052826f",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "1a671adcdc1df1332e85dca9cd5f55f3f419f98720ed15b50d3f05a42b88362e"
+}

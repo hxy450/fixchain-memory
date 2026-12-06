@@ -1,6 +1,6 @@
 # 需授权、需初始化或依赖定位坐标的仓库方法，前置条件缺失时按源端分支处理（改走其他查询，或走与声明一致的错误通道），不静默返回空集合
 
-ID：`lesson-5c703b4b1128e37dbef5` · 版本：3
+ID：`lesson-5c703b4b1128e37dbef5` · 版本：4
 
 [本主题](index.md)
 
@@ -23,11 +23,13 @@ ID：`lesson-5c703b4b1128e37dbef5` · 版本：3
 3. 依赖定位的查询先把源端按“有权限且有坐标 / 无权限 / 坐标未知 / 定位失败”逐分支列出实际行为再映射：源端改走其他查询（如按当前城市）就照做；只有“查询条件有效且服务成功返回空”才表示空态，其余情形以结果联合或状态枚举单独返回，页面的“附近无…”空态只绑定真空数据。
 4. 接线时核对源端入口门槛（如无定位权限时转去选城页），不让无坐标状态以空列表进入列表页。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：3 张卡 · 3 次迁移 · 3 个应用
 
 ## 来源（按需复核）
 
 - [case-57f20aa343aa460f1661](../../../store/cases/case-57f20aa343aa460f1661/60d1a20c74f549cd66103f96a17201d743a789b62f174c6c86f3f9a6fedd68dd.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`60d1a20c74f549cd66103f96a17201d743a789b62f174c6c86f3f9a6fedd68dd`
+- [case-7db5af0774a04082ad72](../../../store/cases/case-7db5af0774a04082ad72/82e2c1467511f2c174143985f5afee9e49c91fee0684e5020033b23664e92109.json) · 结论：recommendation:3
+  卡片版本：`82e2c1467511f2c174143985f5afee9e49c91fee0684e5020033b23664e92109`
 - [case-afea6fdc0d6edca2222e](../../../store/cases/case-afea6fdc0d6edca2222e/49acc5f822d4bfe6ebacd5dc6d3c6a1e7b2583741326a4ccec47bb42d38fb9d2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`49acc5f822d4bfe6ebacd5dc6d3c6a1e7b2583741326a4ccec47bb42d38fb9d2`

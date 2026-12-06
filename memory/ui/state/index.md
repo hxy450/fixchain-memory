@@ -47,7 +47,7 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 例外：拆单例时还要保住它的存活期：AppStorageV2 里的对象在应用运行期间一直保留，页面关掉再进来拿到的仍是同一份状态；改成页面级实例后每次进入都从初值开始，原来靠单例跨次进入保留的筛选、选中项，要在创建实例时从持久化重读或由上层持有后传入，不让它悄悄回到初值。
 - [源端 Activity 实例字段承载的会话态映射为页面实例作用域：服务需要持有会话态时按页面实例创建，只有源端本就静态全局的状态才做单例](lesson-d9143de006714935afe2.lesson.md)
   - 时机：规格提取与服务实现阶段，为页面编排服务确定作用域（单例还是页面实例），并迁移源 Activity 的实例字段（待写数据、密钥映射、挂起状态）时
-  - 情境：源 Activity 把本次会话的数据放在实例字段里，Activity 重建或另开一个实例就是全新状态；目标规格把页面编排服务写成单例，实现者用 getInstance() 持有这些字段，并以 attach 时复位来近似实例重建。
+  - 情境：源 Activity 把本次会话的数据放在实例字段里，Activity 重建或另开一个实例就是全新状态；目标规格把页面编排服务写成单例，实现者用 getInstance() 持有这些字段，并以 attach 时复位来近似实例重建。 也包括源端 Activity 作用域的 ViewModel（by viewModels()）随 Activity 新建并在 init 查询，目标为跨页共享放进 AppStorageV2 等应用级单例，再用 initialized 标志只初始化一次。
   - 例外：源端该状态本就是静态全局的（如公共类的静态字段），此时可以映射为单例
 - [源端 data class copy/replaceAll 更新译为生成新实例替换并赋回 @Trace 状态；普通 DTO 不在下标元素或回调里原地改字段](lesson-3117bc9457610b1c2671.lesson.md)
   - 时机：功能实现阶段，把源端不可变更新函数（findAndUpdateXxx、copy、replaceAll）与 ViewModel 的局部替换写成 ArkTS 时

@@ -1,0 +1,203 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-f8bac6a6ccda0cf93c48",
+  "created_at": "2026-12-06T09:55:42.626588+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "源端后端读写的 Anki 牌组包被自定义 JSON 包替代，真实 .apkg 导不进也导不出",
+  "when": "数据层实现阶段，源端靠原生后端读写标准交换文件、目标工程暂无该后端时，决定导入导出的实现方式",
+  "description": "源应用的牌组包导入/导出经 Rust/JNI 后端处理标准格式（.apkg 为 ZIP，内含 collection.anki21b 或 collection.anki21 SQLite 与 media），规格要求行为等价、与其他客户端互通，目标工程尚未接入该后端。",
+  "summary": "① 安卓预期（钉住 d9bf072f）：导入经 AnkiDroid/src/main/java/com/ichi2/anki/BackendImporting.kt:19-26\nimportAnkiPackageUndoable → withCol{ importAnkiPackage(path, options) } 并 undoableOp；\nlibanki/src/main/java/com/ichi2/anki/libanki/Collection.kt:441-458 的 importAnkiPackage/exportAnkiPackage 直通后端；\n导出经 libanki/.../BackendImportExport.kt:48-64 exportAnkiPackage（withScheduling/withDeckConfigs/withMedia/legacy）\n与 AnkiDroid/.../export/ExportDialogFragment.kt:264-279 handleAnkiPackageExport。首测安卓现代包为 ZIP，\n含 collection.anki21b 与媒体，兼容包含 collection.anki21（evidence/first-pass/19-package-inspection.json）。\n② 首迁实际（生成检查点 execute-end=326ae5b3）：ImportExportService.ets 头注释第18-21行写\n「The Anki Rust backend is not available to ArkTS … deck package export writes a self-describing JSON bundle」；\nimportApkg（第603-610行）readTextSync 后 parseBundle，只认 kind=anki-harmony-bundle 的 JSON，真实 ZIP 包一律失败；\nexportApkg（第854-878行）把笔记和卡 JSON.stringify 后写进 .apkg，媒体不入包。首测 C19：\n导出的 .apkg 实为 JSON，安卓无法导入——evidence/first-pass/harmony/19-harmony.apkg 仅 1230 字节、非 ZIP，\n安卓导入报「500: invalid Zip archive: Could not find EOCD」（evidence/first-pass/android/19-android-error.xml），\n字段、牌组归属和媒体都无法交换。导入侧首测（C04/C16/C17）先被缺失的导入 HTML 页挡住（另列任务），\n返修报告第05行核明即使绕过页面 ImportExportService.ets:603 也只接受项目自有 JSON，Round4.apkg 等真实包导不进；\n导入失败时原集合不变（evidence/first-pass/harmony/17-after-retries.db.json）。\n③ 第一次写错：materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a84764b557cdd2f63.jsonl\n（Slice 9 / F009 实现者）L550 Write 首次创建 ImportExportService.ets，写入上述头注释、DeckPackageBundle（kind\n'anki-harmony-bundle'）、读 JSON 的 importApkg 与写 JSON 的 exportApkg。写前它在 L57-58 读到 F009 规格：\napkg 导入 → 后端 importAnkiPackage（规格第46行），ZipInputStream/commons-compress（apkg/colpkg）→ 后端模块解压，\n等级 HARD、行为等价（第99行），AC06 导入调后端、AC18 导出把四个选项映射到后端（第162、178行）；\nL197-198、L227-228 读到 BackendImporting.kt 与 BackendImportExport.kt。它在 L448 的思考里已写明\n「A true apkg is a ZIP containing collection.anki2 (SQLite) + media」，随后决定「exportApkg: real: write a JSON bundle\n… For external Anki apkg (zip), return a typed failure」，L506 又写「the reviewer may dislike a JSON masquerading as apkg」\n仍照此实现。输入已足以说明 .apkg 是与安卓/Anki 互通的 ZIP 格式；偏差在实现者把「后端缺失」改写成\n沿用 .apkg 扩展名的自定义 JSON 格式，而不是移植后端或上报阻塞。导入和导出是同一次决策、同一处写入。\n它在 L1131 回执把「Rust backend absent → local APKG bundle」列为 decision gap，编排者在根转录 L3579 收到后未处理，\n该片段原样保留到生成检查点。写前 L1-L549 无任何经验注入记录。\n④ 修复：refs/fixes/05 = 83bb6d6（父 3f8b8c0）新增 AnkiPackages.ets，经 taskpool 调用随 HAP 打包的\nlibanki_harmony.so（entry/src/main/native/backend，Anki 26.05 后端的 import_apkg），importApkg 对首字节不是「{」的文件\n改走 AnkiPackages.import，并删去头注释中的 JSON 包说明；refs/fixes/14 = d0a1361（父 683f246）新增 AnkiPackages.export\n调后端 export_apkg（现代/兼容、媒体、调度、牌组配置），exportApkg 按 nid:/cid:/did: 构造搜索后交后端，删除\ntoBundleNote/toBundleCard JSON 写出。fix14 对 DeckPickerPage.reportExportResult 的改动只是让导出失败时弹出错误，\n属于新导出路径的错误提示，不涉及包格式决策。集合包 colpkg 仍走 relationalStore 快照，不在这两次修复与本卡范围。\n⑤ 复测：evidence/repair/initial-repair-report.md 第05、14行，evidence/repair/checklist.md C04/C16/C17/C19，\nevidence/repair/repair-results.json 的 A04/A16/A17/A19 均为完备/可用。鸿蒙端 evidence/harmony/fix05-round4-db.txt\n新增 3 笔记 3 卡于 Round4::Geography，fix05-round4-duplicate-db.txt 重导跳过 3 条，fix05-round4-updated-db.txt\n按 GUID 更新 3 条，fix05b-broken.json 报 invalid Zip archive: Could not find EOCD 且 fix05b-broken-db.txt 原数据不变，\nfix05b-valid-learning-loaded.jpeg 重选有效包后进入学习；evidence/fix14-package-fingerprints.json 显示鸿蒙现代包含\ncollection.anki21b 与媒体、兼容包含 collection.anki21，evidence/harmony/fix14-fresh-modern-results-db.txt、\nfix14-fresh-legacy-results-db.txt 为安卓两种包导入鸿蒙的结果；安卓端 evidence/android/fix14-android-modern-imported.xml\n显示「3 new notes imported」，fix14-modern-collection.txt 与 fix14-modern-media-sha256.txt 核对字段与图片 SHA-256。\n影响范围：牌组包（.apkg）的导入和导出两项功能；CSV 导入、文本导出与集合备份不经此机制。功能分级 1（完不成操作）。\n",
+  "recommendations": [
+    "数据层实现者：源端经原生后端读写标准交换文件时，不要用自定义格式顶替并沿用原扩展名；目标缺后端就把它作为阻塞或决策缺口交给编排者，由计划选择移植后端（例如交叉编译源端 Rust 后端为原生库经 NAPI 调用）或用目标平台的 ZIP/SQLite 能力实现真实格式。",
+    "输出前做双向互通自检：取源端导出的现代包与兼容包导入目标，再把目标导出的包交源端导入，核对 ZIP 成员（collection.anki21b / collection.anki21、media）、笔记与卡数、GUID 和媒体哈希。",
+    "编排/收尾阶段：子代理回执把「后端缺失 → 本地替代格式」列为 decision gap 时，按功能缺口处理并分派补救，不把该切片记为完成。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\ImportExportService.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F009-import-export-backup.md",
+          "at": "2026-12-05T07:02:20.734Z",
+          "reason": "正常输入：Read 回执给出 apkg 导入经后端 importAnkiPackage（第46行）、ZipInputStream/commons-compress（apkg/colpkg）→ 后端模块解压且 HARD、行为等价（第99行）、AC06 导入调后端、AC18 导出四选项映射后端（第162、178行），足以说明包格式须与 Anki 后端一致（agent-a84764b557cdd2f63.jsonl:L57-L58）。"
+        },
+        {
+          "key": "C:/m/ankidroid/android/AnkiDroid/src/main/java/com/ichi2/anki/BackendImporting.kt",
+          "at": "2026-12-05T07:02:47.800Z",
+          "reason": "正常输入：Read 回执给出 importAnkiPackageUndoable 以包路径调用 withCol{ importAnkiPackage(path, options) } 并 undoableOp（源码第19-26行），即真实包由后端解析（agent-a84764b557cdd2f63.jsonl:L197-L198）。"
+        },
+        {
+          "key": "C:/m/ankidroid/android/libanki/src/main/java/com/ichi2/anki/libanki/BackendImportExport.kt",
+          "at": "2026-12-05T07:02:51.529Z",
+          "reason": "正常输入：Read 回执给出 exportAnkiPackage 把 withScheduling/withMedia/legacy/withDeckConfigs 交 backend.exportAnkiPackage（源码第48-64行），导出包由后端按 Anki 格式写出（agent-a84764b557cdd2f63.jsonl:L227-L228）。"
+        },
+        {
+          "key": "dba768f9-5302-41be-8865-db202e09cc0b:a84764b557cdd2f63",
+          "at": "2026-12-05T07:06:42.832Z",
+          "reason": "偏差起点：L448 思考已写明真实 apkg 是含 collection.anki2 与媒体的 ZIP，却决定 exportApkg 写 JSON bundle、真实 ZIP 包返回失败；L506 自认 JSON 冒充 apkg 仍照做。L550 Write 首次创建 ImportExportService.ets，写入「Rust backend is not available … self-describing JSON bundle」头注释、kind 'anki-harmony-bundle'、readTextSync+parseBundle 的 importApkg 与 JSON.stringify 的 exportApkg；该片段保留到 execute-end，导出的 .apkg 安卓报 Could not find EOCD。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\AnkiPackages.ets",
+      "reason": "fix05 新建、fix14 扩展的后端桥接文件，生成检查点 execute-end 中不存在（git cat-file 确认），生成期无写入可连；其根因就是 ImportExportService.ets 图中同一次 JSON 包决策，不另有生成来源。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前鸿蒙只认自家 JSON，安卓或 Anki 导出的真实 .apkg 导不进；鸿蒙导出的 .apkg 实为 1230 字节 JSON，安卓导入报 Could not find EOCD，牌组、字段与媒体无法互换（evidence/first-pass/harmony/19-harmony.apkg、evidence/first-pass/android/19-android-error.xml）。CSV 导入与集合备份不经此机制，导入失败时原集合不变。",
+    "quote": "导出的 .apkg 实为 JSON，安卓无法导入",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组、无注入台账、无影子会话；出错 agent 转录 agent-a84764b557cdd2f63.jsonl 在 L550 写入前（L1-L549）检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "牌组包导入与导出两项功能做不成，CSV 导入、文本导出和集合备份不经此机制，属单功能不可用，未到整个模块不可用。"
+  },
+  "job": "issue-f8bac6a6ccda0cf93c48",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "f180c37ec59795c15d1f226764d86d2969c3cea87757b66c7206cab568aea71a"
+}

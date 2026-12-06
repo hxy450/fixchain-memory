@@ -1,0 +1,212 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-c854da8510e3f0090b2d",
+  "created_at": "2026-12-06T11:17:31.427238+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "自建复习队列按主键取第一张学习卡，未按到期时间排序",
+  "when": "实现阶段，用自写代码替代安卓 Anki 后端队列（getQueuedCards），决定学习卡、复习卡、新卡的出队顺序时",
+  "description": "安卓端由 Anki 后端返回队列首卡，鸿蒙端改为在 ArkTS 中遍历卡表自选 topCard；卡片 due 的含义随队列不同（学习卡=秒级时间戳，日间学习卡和复习卡=学习日序号，新卡=位置），同一牌组可能同时有多张到期学习卡。",
+  "summary": "写前实际收到（F004 调度 slice 实现者 agent-a135f11dcb1563904）：Card.ets 模型说明 due 按队列含义不同\n（new queue: position；review queue: day number；learn queue: timestamp，L113–L114）；\nCollectionDb.ets 的 CardDao 同时有 getAll（ORDER BY id）和注明「ordered by due」的 getDueCards\n（ORDER BY due ASC, id ASC，L133–L134）；F004 规格写明安卓 Rust 后端 getQueuedCards 在鸿蒙\n「无等价后端；按 AC 行为等价重写」，AC02 要求 currentQueueState 返回顶卡（L29/L33）；\n安卓 Scheduler.kt 显示 currentQueueState 直接取后端队列第一张（L167–L168）。\n规格没有逐条写出后端出队排序键，但 due 语义、按 due 排序的查询和「与后端行为等价」的要求都已给出。\n本次输出却在 L365 思考中定下「learning (queue LEARN or DAY_LEARN_RELEARN) due<=nowSecs; else review; else new」，\nL367 Write 新建 SchedulerService.ets（回执 L368）：pickLearning、pickNew 遍历 getAll() 的主键序，\n返回第一条符合的卡、不比较 due；日间学习卡（queue=3，due 是学习日）也和秒级 nowSecs 比较。\n偏差位于实现者把后端队列改写成自建取卡这一环。全部生成转录里只有 L367 的写入载荷含 pickLearning/pickNew，\n后续写入没有改这一段，原样保留到生成检查点。\n\n① 安卓预期：钉住源码 libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt:101–128，\ncurrentQueueState 取 backend.getQueuedCards(fetchLimit = 1) 的首卡，出队顺序由 Anki 后端决定\n（gradle/libs.versions.toml:73，ankiBackend 0.1.68-anki26.05）；\nlibanki/src/test/java/com/ichi2/anki/libanki/SchedulerTest.kt:339–358 中日间学习卡 due=today+1（学习日），\n当天 sched.card 为空；:1026–1031 学习卡 due（秒）到了以后先出。双端复测时安卓先出 due 更早的 Round4 Beta\n（返修证据 C:\\m\\ankidroid\\repair\\evidence\\android\\fix19-android-ordered-db.txt：Beta 1796502974 早于 Alpha 1796503532；\nfix19-android-earliest-learning.xml 题面为 Round4 Beta）。\n② 首迁实际：生成检查点 execute-end（326ae5b3）SchedulerService.ets:131–138、:192–226 即上述写法，\n取卡来源 CollectionDb.ets:592–594 ORDER BY id。修前证据（evidence/repair/checklist.md X10）：\nDefault 两张学习卡，Fix04Front 卡 id 1796495827243、due 1796498961，填空卡 id 1796498341725、due 1796498828，\n冷启后先显示 due 更晚的 Fix04Front（C:\\m\\ankidroid\\repair\\evidence\\harmony\\fix12-moved-cold-db.txt、fix12-delete-cloze-before.json）。\n③ 第一次写错：materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a135f11dcb1563904.jsonl:L367\n（Write 新建 entry/src/main/ets/repositories/SchedulerService.ets），做法在同转录 L365 定下。\n④ 修复：refs/fixes/19（726ef31，父提交 349a602）只改 SchedulerService.ets：pickLearning 增加 today 参数，\n学习卡（queue=1）按 nowSecs、日间学习卡（queue=3）按 today 判到期，各取 due 最小、同 due 取 id 小者（precedes），\n先学习卡后日间学习卡；pickNew 按存储的 due 位置取；computeCounts 只计 due<=today 的日间学习卡\n（返修转录 materials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl L5065 补丁、L6026/L6029 提交）。\n⑤ 复测：evidence/repair/initial-repair-report.md 编号 19 行（L27）、checklist.md X10（L280–L283）、repair-results.json A08；\n两端同一 Round4 先后评 Alpha Good、Beta Again、Visual Easy，新卡耗尽后都先出期限更早的 Beta\n（C:\\m\\ankidroid\\repair\\evidence\\fix19-20-and-widget-comparison.png、evidence\\harmony\\fix19-harmony-ordered-db.txt、\nfix19-harmony-earliest-learning.json；返修转录 L5838–L6023）。\n不是返修回归：pickLearning 函数体在 execute-end 与 fix19 父提交 349a602 逐字相同；fix10（82f776f）只加了 learn-ahead 时的\n第二次 pickLearning 调用，fix11 只加了撤销后恢复原卡，二者沿用同一首条匹配逻辑。\n影响范围：只在同一牌组有两张以上到期学习卡时打乱出队先后，到期更早的卡被延后；学习仍能完成，已存卡片和复习记录不受影响。\n",
+  "recommendations": [
+    "实现阶段用自写代码替代后端队列时，先为每个队列写清排序键再取首卡：学习卡按 due 升序、同 due 按 id，日间学习卡和复习卡按学习日比较，新卡按存储的 due 位置；不要在主键序列表上返回第一条符合的卡。",
+    "比较 due 之前按队列区分单位：queue=1 与秒级 nowSecs 比，queue=2、queue=3 与 today 学习日比；计数用同样的到期条件，避免取卡和计数不一致。",
+    "规格提取阶段，若写明后端队列「无等价后端、按行为重写」，同时把后端出队顺序（学习卡按到期先后、新卡按位置）列为可判定的 AC，例如两张学习卡 due 不同时先出更早的一张。",
+    "自检：造两张学习卡，让主键小的那张 due 更晚，等两张都到期或冷启后核对先出的是 due 更早的那张。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\SchedulerService.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/models/Card.ets",
+          "at": "2026-12-05T07:02:32.383Z",
+          "reason": "正常输入：Read 回执给出 Card 类说明「due semantics differ by queue: new queue: position / review queue: day number / learn queue: timestamp」，足以说明学习卡要按时间戳比先后、新卡按位置（agent-a135f11dcb1563904.jsonl:L113–L114）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/database/CollectionDb.ets",
+          "at": "2026-12-05T07:02:35.784Z",
+          "reason": "正常输入：Read 回执含 CardDao.getDueCards「ordered by due」（ORDER BY due ASC, id ASC）和 getAll（ORDER BY id），写者写前已看到 getAll 按主键返回（agent-a135f11dcb1563904.jsonl:L133–L134）。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F004-scheduler-filtered.md",
+          "at": "2026-12-05T07:02:17.217Z",
+          "reason": "正常输入（有缺口）：回执写明 Rust 后端 getQueuedCards 在鸿蒙「无等价后端；按 AC 行为等价重写」，AC02 要 currentQueueState 返回顶卡；没有逐条列出后端出队排序键，但已要求与后端行为等价（agent-a135f11dcb1563904.jsonl:L29、L33）。"
+        },
+        {
+          "key": "C:/m/ankidroid/android/libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt",
+          "at": "2026-12-05T07:02:49.007Z",
+          "reason": "正常输入：Read 回执显示 currentQueueState 取 backend.getQueuedCards(fetchLimit = 1) 的首卡（源码 :101–128），说明顶卡顺序由后端队列决定，自建队列要复现这个顺序（agent-a135f11dcb1563904.jsonl:L167–L168）。"
+        },
+        {
+          "key": "agent-a135f11dcb1563904.jsonl",
+          "at": "2026-12-05T07:06:33.829Z",
+          "reason": "收到上述输入后，L365 思考定下「learning (queue LEARN or DAY_LEARN_RELEARN) due<=nowSecs」，L367 Write 新建 SchedulerService.ets（回执 L368）：pickLearning、pickNew 在 getAll() 主键序上返回首条符合的卡，不比较 due，queue=3 的学习日 due 也和秒比较。写前转录无经验注入。该片段在生成期没有再被改动，保留到 execute-end，由 refs/fixes/19 改为按 due 取卡。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "fix19 同时改了日间学习卡（queue=3）按学习日判到期、计数只计今日到期的日间学习卡，以及新卡按位置取；生成代码本身不写 queue=3，这两处只在导入含日间学习卡或自定义新卡位置的集合时出现，返修没有单独做设备复测，档位只按已复测的学习卡先后判。",
+    "Anki 后端（anki26.05）的出队排序实现不在钉住的安卓源码树内，安卓侧预期以 Scheduler.kt 的委托、SchedulerTest 用例和双端设备读回为据。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，同一牌组有两张以上到期学习卡时，鸿蒙按卡片主键先出 due 更晚的卡（返修实测冷启后先显示 due 更晚的 Fix04Front，fix12-moved-cold-db.txt），到期更早的卡被延后；学习仍能完成，已存数据不受影响。",
+    "quote": "冷启后先显示 due 更晚的 Fix04Front",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组、无注入台账和影子会话；出错的 agent-a135f11dcb1563904 转录在 L367 写入前没有「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall 记录（检索 0 命中），派工首条只有 slice 任务，取首条匹配的做法在 L365 自行定下。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "主操作（把到期卡学完）照常，只是到期更早的学习卡排到后面、学习先后与安卓不同，属子功能变差，没有显示错数据，判 D。"
+  },
+  "job": "issue-c854da8510e3f0090b2d",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "97f00749f32a4f5d582c202406d3e662ffd8ab74c0e5f388b1e84e381b215fe4"
+}

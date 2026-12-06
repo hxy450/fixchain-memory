@@ -1,0 +1,234 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-9e6c1a959b88796b53d6",
+  "created_at": "2026-12-06T09:53:03.136694+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "自写评分写入替代后端时漏递增复习次数、学习步间隔单位写错且不用事务",
+  "when": "功能实现阶段，用自写调度服务替代安卓后端的评分写入（answerCard），确定一次评分要更新哪些卡片、复习记录与计数字段时",
+  "description": "安卓评分由 Rust 后端 col.backend.answerCard 整体完成，源端 Kotlin 不含写入细节；目标端要在 relationalStore 上自行重写卡片调度、revlog 与当日计数的写入，规格只给行为验收项。",
+  "summary": "安卓预期（钉住 d9bf072f）：libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt:130-136、156-167 把评分整体交给后端 col.backend.answerCard，用时取 card.timeTaken；同仓 libanki/src/test/java/com/ichi2/anki/libanki/SchedulerTest.kt:170-253（test_learnV2）断言 left 为剩余学习步数、Good 进入下一步、学习步 revlog 记 ivl=-180、lastIvl=-30（负秒），:395-430（test_reviewsV2）断言评分后 reps 由 3 变 4。首测安卓库 evidence/first-pass/android/09-android-rerated.db.json：Alpha 新卡 Again 后 type/queue=1/1、factor=0、reps=1、left=2，revlog ivl=-60；Beta Easy 后 reps=1。\n生成写前实际收到：F004 规格写明后端 answerCard「无等价后端；按 AC 行为等价重写」，AC11 要求 delays=[1,10] 依次 1m/10m 后毕业；algo-io 写明调度写操作「事务包裹，失败回滚」和「Good 正常递增」；Card.ets 写明 reps 是 Review count、left 是 Remaining learning steps。对复习次数和原子写入，这些输入已正确、足够。\n本次输出却把一次评分写成：materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a135f11dcb1563904.jsonl L367 首次 Write SchedulerService.ets，answerCardInternal 只保存 applyTransition 结果而不递增 reps，revlog ivl 直接取 card.ivl（学习卡为 0 天），卡片、revlog、当日计数分三次独立写、没有事务；applyTransition 让新卡任一非 Easy 评分都排第一步（Good 也只排 1 分钟），left=delays.length-1，学习卡 factor 保持 2500。revlog ivl 的「天」单位另有上游：Base-1 模型 agent-a67282d9d80c71013.jsonl L264 写 ReviewLog.ets 时，feature-base §1.6 只列字段名、安卓源码没有 revlog 定义，它自行注明 ivl 为 days，a135f 在 L300-L301 读到后照写。\n首迁实际：execute-end 的 SchedulerService.ets:253-280、:306-341 即上述代码（与 L367 写入一致，生成期后续 Edit 未动这两段，refs/fixes/01-09 也未改此文件）。首测鸿蒙 evidence/first-pass/harmony/08-again.db.json：新卡 Again 后 reps=0、left=1、factor=2500，revlog ivl=0、lastIvl=0；09-easy.db.json：Easy 后 reps 仍为 0（checklist C08/C09 修前，返修方初判 0.5）。即首测新卡 Again 后 reps 仍为 0、revlog ivl=0。\n用户可见后果：评分主流程可完成、到期时间基本正确，但每次评分写错并持久化复习次数和历史。检查点 CardBrowserRepository.ets:911（浏览器复习次数列）、CardInfoService.ets:115（卡片信息）和 SearchService.ets:203（prop:reps 搜索）都直接读 card.reps，评分后仍显示 0 次（推断）；新卡点 Good 只排 1 分钟（安卓 10 分钟），要多答一次才毕业。范围限于评分写入这一路径，笔记内容不受影响；已写错的 reps 与历史不会自行更正。\n修复：refs/fixes/10（82f776f，父提交 37fc8d1 即 refs/fixes/09；提交见 materials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl L2830）的 diff 在 SchedulerService.ets 加 reps+1，学习卡 revlog ivl 改为 -(due-now) 秒，lastIvl 取上一条 revlog，新卡 Good 直接进第二步，left 改为剩余步数，学习卡 factor=0，并用同一个 relationalStore 事务写卡片、revlog 和当日计数（usn=-1）；CollectionDb.ets 给 DAO 加 transaction 参数，DatabaseBootstrap.ets 一次性把已有学习卡 left+1，两者是同一机制的接线和数据补正。\n复测：evidence/repair/initial-repair-report.md 第 10 行、evidence/repair/checklist.md C08/C09 修后、evidence/repair/repair-results.json A08/A09；鸿蒙 evidence/harmony/fix10-both-ratings-db.txt（Alpha reps=1、revlog ivl=-60；Beta reps=1、ivl=4）、fix10c-child-db.txt（left=2、factor=0、revlog ivl=-60）、fix10-cold-db.txt 与 fix10-cold-counts.json 冷启一致；安卓对照首测库与 evidence/android/fix10-clock.txt。复测条件：学习日边界 04:00，安卓 fuzz（Again 约 63 秒、Easy 5 日，鸿蒙 60 秒、4 日），安卓 EST、鸿蒙 CST 时钟取同一 UTC。\n同一提交里 AnswerTimerService 的用时测量（修前 revlog time=0）和 currentQueueState 的 learn-ahead 取卡是不同决策，列入未决，不归本卡。\n",
+  "recommendations": [
+    "用自写实现替代后端写操作时，先列出后端每次评分实际写的全部列（卡片 reps、left、factor、usn，revlog 的 ivl 符号与单位、lastIvl、time），逐列对照安卓端 SchedulerTest 等测试或真实数据库快照，再写实现；模型注释写明某列是计数时，评分路径必须更新它。",
+    "规格已要求事务包裹的多表写入（卡片、revlog、当日计数），实现时放进同一事务提交、失败整体回滚，不分成三次独立写。",
+    "写数据模型字段注释时只写源码或规格能证实的单位；revlog.ivl 这类由后端定义、源端 Kotlin 不可见的字段，标为待核或去查测试，不自行写成 days。",
+    "实现学习步时按配置把 left 记为含当前步的剩余步数，新卡 Good 直接进入下一步、学习卡 factor 记 0，并用 delays=[1,10] 的 Again/Good/Easy 三条路径核对 due、left 与 revlog。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/SchedulerService.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F004-scheduler-filtered.md",
+          "at": "2026-12-05T07:02:17.217Z",
+          "reason": "正常输入：Read 回执（agent-a135f11dcb1563904.jsonl L28→L33）第 105 行写后端 answerCard→ArkTS SchedulerService 直接读写 relationalStore、「无等价后端；按 AC 行为等价重写」，AC11 要求 delays=[1,10] 依次 1m/10m 后毕业，AC15 要求 answerCard 记录作答时间与用时；说明评分写入须由实现者完整重写。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F004-scheduler-filtered.algo-io.md",
+          "at": "2026-12-05T07:03:10.829Z",
+          "reason": "正常输入：Read 回执（同转录 L268→L269）第 62 行「调度写操作全部落在 relationalStore（cards/revlog/decks/deck_config），事务包裹，失败回滚」，第 32 行「Again 重置学习步骤…Good 正常递增」；对原子写入和新卡 Good 进步已足够。"
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/models/Card.ets",
+          "at": "2026-12-05T07:02:32.383Z",
+          "reason": "正常输入：Read 回执（同转录 L113→L114）第 52-57 行 reps 注释为 Review count、left 为 Remaining learning steps；足以要求每次评分递增 reps。"
+        },
+        {
+          "key": "agent-a67282d9d80c71013.jsonl",
+          "at": "2026-12-05T06:20:55.242Z",
+          "reason": "Base-1 模型任务输入 feature-base §1.6 只列 ReviewLog 字段名、无单位（L50→L51 第 91 行），查安卓源码只得到后端引用（L123→L124、L159→L160、L167→L168）；L264 Write ReviewLog.ets（回执 L265）却自行把 ivl、lastIvl 注成 Interval after/before the answer, days，未覆盖学习步记负秒的约定（安卓 SchedulerTest.kt:214-217 断言 ivl=-180）。revlog 单位这一支在此偏离。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/ankidroid/harmony/entry/src/main/ets/models/ReviewLog.ets",
+          "at": "2026-12-05T07:03:59.756Z",
+          "reason": "交付桥梁：a135f 的 Read 回执（agent-a135f11dcb1563904.jsonl L300→L301）读到 ivl 注释为 Interval after the answer, days，随后照此写 log.ivl = card.ivl。"
+        },
+        {
+          "key": "agent-a135f11dcb1563904.jsonl",
+          "at": "2026-12-05T07:06:33.829Z",
+          "reason": "已收到上述输入，L367 Write SchedulerService.ets（回执 L368）：answerCardInternal 不递增 reps，log.ivl=card.ivl，卡片、revlog、当日计数分三次写且无事务；applyTransition 新卡非 Easy 一律排 delays[0]、left=delays.length-1、factor 保持 2500。reps 与事务两项输入已足够，偏差在实现；revlog 单位沿用 ReviewLog.ets 注释。这两段与 execute-end 的 SchedulerService.ets:253-280、:306-341 一致。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 6
+        },
+        {
+          "from": 2,
+          "to": 6
+        },
+        {
+          "from": 3,
+          "to": 6
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "未核到生成期有 agent 读过安卓 SchedulerTest.kt；本卡不声称写者明知负秒约定，只归因它在已给出 reps 计数与事务要求时仍未写入。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/ankidroid/harmony/entry/src/main/ets/repositories/AnswerTimerService.ets",
+      "reason": "fix10 同时让隐藏计时器也计时。修前 ReviewerViewModel.ets:373-374 用显示计时器的 elapsedTimeMs 作 millisecondsTaken，默认不显示计时器时 revlog time=0（首测 08-again.db.json）；安卓 Card.kt:275-279 的 timeTaken 与是否显示无关（首测安卓 time=20798）。写者是 F003 评审切片 agent-aa9a625c96abf6daa.jsonl L362，属把显示开关当计时开关的另一决策，本卡未追其写前输入。SchedulerService.ets 同一提交里 currentQueueState 新卡用尽后按 learn-ahead 取学习卡也是队列选择的另一决策，同样未归因。"
+    },
+    {
+      "key": "C:/m/ankidroid/harmony/entry/src/main/ets/database/CollectionDb.ets",
+      "reason": "修复只为本卡的原子写入给 CardDao.save、RevlogDao.save、CollectionConfigDao.setValue 加 transaction 参数；生成期 DAO 写者 agent-a2b66bc772ceaf573.jsonl 只提供独立写接口，未见独立偏差，不单独归因。"
+    },
+    {
+      "key": "C:/m/ankidroid/harmony/entry/src/main/ets/database/DatabaseBootstrap.ets",
+      "reason": "修复新增一次性迁移，把已有学习卡 left+1，以适配本卡改正后的剩余步数编码；生成期写者 agent-a2b66bc772ceaf573.jsonl L234 无对应偏差，属同一机制的数据补正，不单独归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前每次评分后卡片复习次数仍为 0、学习步历史间隔记成 0、新卡 Good 只排 1 分钟，这些错值写入数据库；浏览器复习次数列、卡片信息和 prop:reps 搜索读到的是错的次数（推断）。",
+    "quote": "每次评分写错并持久化复习次数和历史",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组、注入台账和影子会话；两条出错链 agent-a135f11dcb1563904.jsonl（写前 L1-L367）与 agent-a67282d9d80c71013.jsonl（L1-L264）检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "评分主流程可完成，但复习次数、学习步历史和学习状态被写错并持久化，界面读到与实际不符的数据，属 C 的存错数据、看到的数据和实际不一致。"
+  },
+  "job": "issue-9e6c1a959b88796b53d6",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "583e62156f22aa61be4a31b3d83d6eeea4ab6f1d2a5bbbd1d959d95f4a436aea"
+}

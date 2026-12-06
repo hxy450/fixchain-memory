@@ -1,0 +1,65 @@
+{
+ "id": "lesson-d3c946854646e63a0228",
+ "sdk": {
+  "verified_on": "2026-12-06",
+  "docs_commit": "83bf79944890c81873f27332d3b02916b4d50471",
+  "docs_date": "2026-12-05",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "不涉及安卓平台资源和框架源码；依赖库 io.github.david-allison:anki-android-backend 0.1.68-anki26.05（源码包 BuildConfig 记上游 Anki 26.05，提交 e64c6b1a），上游 ankitects/anki 标签 26.05 的 rslib、proto、ftl"
+ },
+ "changes": [
+  {
+   "where": "做法第 1 步",
+   "before": "事务体里有 await 时用 createTransaction 得到的事务对象执行。",
+   "after": "用 createTransaction 得到的事务对象执行，事务内的每次写入都经这个事务对象（DAO 的写方法接收它），不调 RdbStore 自身的写方法（写事务开着时它们返回 14800024）；各写入都 await 完成才 commit，出错时 rollback；页面靠 on('dataChange') 刷新的，提交后另行通知刷新（事务对象的写入不触发它）。",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction（优先使用 createTransaction，不再推荐 beginTransaction；事务对象的增删改不被 on('dataChange') 监听到）；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，Interface (Transaction)（写事务存在时 RdbStore 的写操作返回 14800024）；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，commit（异步执行的 SQL 完成后再调 commit，否则可能丢失）；卡里修好并验证过（case-9e6c1a959b88796b53d6，DAO 接收事务参数后卡片、revlog、当日计数在同一事务里提交）",
+   "type": "写成明确做法"
+  }
+ ],
+ "entries": [
+  {
+   "step": "做法第 1 步",
+   "fact": "RdbStore.createTransaction(options?: TransactionOptions): Promise<Transaction>（API 14 起；import { relationalStore } from '@kit.ArkData'）创建事务对象并开始事务。TransactionOptions.transactionType 取 relationalStore.TransactionType 的 DEFERRED（默认：创建时只关闭自动提交，首次读或写时才真正开始读或写事务）、IMMEDIATE（创建即开始写事务，已有未提交的写事务时创建失败、返回 14800024）或 EXCLUSIVE（WAL 模式下同 IMMEDIATE）；一个 store 最多同时存在 4 个事务对象，再建返回 14800015；文档写明优先用 createTransaction、不再推荐 beginTransaction。用事务对象做的插入、删除、更新不会被 on('dataChange') 数据变更通知监听到。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-e.md，TransactionType；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-i.md，TransactionOptions；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.createTransaction",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "relationalStore.Transaction（API 14 起）的方法都返回 Promise：insert(table: string, values: ValuesBucket, conflict?: ConflictResolution): Promise<number>、batchInsert(table, values)、update(values, predicates, conflict?)、delete(predicates)、execute(sql: string, args?: Array<ValueType>): Promise<ValueType>、query、querySql，以及 commit(): Promise<void> 和 rollback(): Promise<void>；commit 或 rollback 之后这个事务对象和它创建的 ResultSet 都被关闭；用异步接口执行的 SQL 要等它们执行完成再调 commit，否则可能丢失这些 SQL 操作。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，commit；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，rollback；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，insert；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，Transaction.insert、Transaction.execute",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "relationalStore 默认 WAL 日志模式，常驻 4 个读连接、1 个写连接，同一时间只支持一个写事务：用 IMMEDIATE 或 EXCLUSIVE 建了写事务、或 DEFERRED 事务第一次写入升级成写事务以后，同一 RdbStore 自身的写操作返回 14800024（SQLite: The database file is locked），另建 IMMEDIATE 或 EXCLUSIVE 事务也返回 14800024；写事务占用越久、并发越高，14800024 出现越多。不同事务对象之间的操作相互隔离。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，Interface (Transaction)；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，约束限制",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "RdbStore.beginTransaction(): void（API 9 起）是同步接口，在 store 上开始事务、配 commit() / rollBack() 结束，不允许嵌套事务，不支持在多进程或多线程中使用；beginTrans(): Promise<number>（API 12 起）返回事务 ID 供 execute 指定事务，只支持向量数据库（StoreConfig 的 vector 为 true）。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，beginTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，beginTrans；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.beginTransaction、RdbStore.beginTrans",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 2 步",
+   "fact": "源端依赖 anki-android-backend 0.1.68-anki26.05（上游 Anki 26.05）时，后端 answerCard 在一个事务里写完一次评分，出错整体回滚：先把作答毫秒数截到牌组预设的作答用时上限（cap_answer_time_to_secs，内置缺省 60 秒），revlog 和牌组计数里记的都是截过的值；写入卡片的新调度状态，目标状态是普通学习状态或筛选牌组按评分重排时卡片 reps 加 1（筛选牌组的预览不加），评分前不是预览状态时还把卡片的 last_review_time 设为作答时刻；插入一条 revlog；给卡片所在牌组及其全部上级牌组的当日计数加量（评分前在新卡队列的加 new_studied，在复习或跨日学习队列的加 review_studied，在当日学习队列的这两项都不加，另累加作答毫秒数；牌组记的计数属于别的学习日时先清零再加）；按牌组预设可能埋藏同笔记的兄弟卡；成为 leech 时给笔记加 leech 标签（leech 动作为暂停时还暂停这张卡）。这些写入记在同一个撤销步里。",
+   "source": "io.github.david-allison:anki-android-backend 0.1.68-anki26.05 封装的上游 Anki 26.05（ankitects/anki 标签 26.05，提交 e64c6b1aee3e8d668fb8bbe084beada8e070d985），rslib/src/scheduler/answering/mod.rs Collection::answer_card、answer_card_inner、CardAnswer::cap_answer_secs、update_deck_stats_from_answer、CardStateUpdater::apply_normal_study_state；rslib/src/decks/stats.rs Collection::update_deck_stats、Deck::reset_stats_if_day_changed；rslib/src/collection/transact.rs Collection::transact",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "源端依赖 anki-android-backend 0.1.68-anki26.05（上游 Anki 26.05）时，后端的撤销以一次操作为单位：操作里改动的卡片、笔记、牌组（含当日计数）、牌组预设、标签、revlog、学习队列、配置、集合和笔记类型都记成可撤销的变更；撤销时在一个事务里按相反顺序逐项回放，并同时记下反向变更供重做；新增的 revlog 在撤销时按 id 删除，重做时把同一条（同一 id）重新插入。撤销栈只在打开的集合对象的内存里（关闭集合就没有了），最多保留 30 步；开始一个新的可撤销操作会清空重做栈；不记撤销的操作（transact_no_undo）和经数据库代理执行的非 select 语句会把撤销栈和重做栈一起清空。",
+   "source": "io.github.david-allison:anki-android-backend 0.1.68-anki26.05 封装的上游 Anki 26.05（ankitects/anki 标签 26.05，提交 e64c6b1aee3e8d668fb8bbe084beada8e070d985），rslib/src/undo/changes.rs UndoableChange；rslib/src/undo/mod.rs UNDO_LIMIT、UndoManager::begin_step、end_step、Collection::undo_inner、update_state_after_dbproxy_modification；rslib/src/revlog/undo.rs Collection::undo_revlog_change；rslib/src/collection/transact.rs Collection::transact、transact_no_undo；rslib/src/backend/dbproxy.rs update_state_after_modification",
+   "kind": "依赖库",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [],
+ "dropped_notes": 0
+}

@@ -1,0 +1,197 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d9f88874464d31453f21",
+  "created_at": "2026-12-06T10:43:55.566566+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "把“只剩默认牌组且集合无卡”的空集合判据写成“可见行数≤1且当前组无卡”",
+  "when": "页面接线/实现阶段，把源端 ViewModel 的空集合（初始状态）判据翻译成页面空态显示条件时",
+  "description": "源端用“牌组树唯一子节点就是默认组（按 ID 判）且整个集合无卡”决定显示空集合占位并隐藏牌组列表；目标页面手里只有可被搜索过滤的可见行列表、当前选中组卡数等局部数据，且目标端集合不一定预建默认组。",
+  "summary": "① 安卓预期：钉住源码 AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DeckPickerViewModel.kt:150–154\nflowOfDeckListInInitialState = tree.onlyHasDefaultDeck() && noCards；:724 onlyHasDefaultDeck() 判定\nchildren.singleOrNull()?.did == DEFAULT_DECK_ID；:389–400 reloadDeckCounts 用 withCol { isEmpty } 取整个集合是否无卡。\n即只有“唯一的顶层牌组就是 Default 且全库无卡”才进入空集合状态，一个自建空组不会被当成空集合。\n② 首迁实际：生成检查点 execute-end（326ae5b3）的 entry/src/main/ets/pages/DeckPickerPage.ets:447 以\nflatListWithHasSubDecks(this.deckFilterText, did) 取可见（可被过滤）的行，:468 取 cardCount(resolvedDeckId, true)\n即当前选中组子树卡数，:471 写 this.isEmptyCollection = this.decks.length <= 1 && totalCards === 0；\n:1260 isEmptyCollection 为真时整块用 EmptyState 代替牌组 List。判据丢了“唯一行是 Default”的身份条件，\n也把全库无卡换成了当前组无卡。修前证据：返修在修复 01 复测中，新集合（未建 Default）新建第一个空自建组\nR01Parent 后，页面仍显示 Collection is empty，牌组列表被隐藏（evidence/harmony/fix01-parent-created.json、.jpeg；\nmaterials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl L244、L283 抓取，\nL351 记为 checklist X04“仅有一个空自建牌组时被错误隐藏”，分级 1、来源生成）。fixes/01、fixes/02 只改\nEntryAbility.ets、Index.ets、OnboardingService.ets，修复 03 的父提交 15f7f83 中这两个目标文件与 326ae5b3 相同，\n所以该现象来自生成代码，不是返修引入。\n③ 生成期第一次写错：Stage 3 跨切片接线 agent（materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8375f9a47259280f.jsonl）\n在 L1062–L1063 grep 到 spec/baseline/features/F002-deck-management.md:45“空态：flowOfCollectionHasNoCards（col.isEmpty）\n与 flowOfDeckListInInitialState（仅默认卡组且无卡）”、:130、:155 F002-AC04“空集合仅默认卡组且无卡时显示空态占位\n… 真:src:…DeckPickerViewModel.kt:150”；输入正确、足够。它在 L1067 的思考里还写出了\nrows.length === 1 && rows[0].did === DEFAULT_DECK_ID && total cards === 0，并在 L1068–L1069 查到 DEFAULT_DECK_ID，\n但 L1074 的 Edit（回执 L1075，07:27:25Z）实际写成 this.decks.length <= 1 && totalCards === 0，\n卡数取 cardCount(resolvedDeckId, true)，注释仍写“only the default deck and no cards”。L1061 它假设“默认组总是存在”，\nL1926 自查时又把“列表只有一行”当成默认组。此前 agent-a4ea128a95573606d 只写了 isEmptyCollection 字段与\nFWD-REF 占位，没有判据；该行一直保留到生成检查点 :471。\n④ 修复提交：refs/fixes/03（a1c1537，父 15f7f83）删去 DeckPickerPage.ets 的 cardCount(resolvedDeckId) 与\ndecks.length <= 1 && totalCards === 0，改为 this.isEmptyCollection = result.isInitialCollection；\nDeckRepository.ets 给 DeckListResult 增加 isInitialCollection，在 flatListWithHasSubDecks 里用未过滤的\nDeckDao.getAll() 与全库 CardDao.getAll() 计算 cards.length === 0 && decks.every(deck.id === DEFAULT_DECK_ID)\n（返修转录 L508 apply_patch，L690/L693 提交回执）。\n⑤ 复测：evidence/repair/initial-repair-report.md 修复 03 行、evidence/repair/checklist.md C02“修后”与 X04、\nevidence/repair/repair-results.json A02。鸿蒙新建唯一空组 RepairParent 后立即显示该行\n（evidence/harmony/fix03-sole-empty-parent.json、.jpeg），长按出现 Rename deck / Create subdeck / Export / Delete deck\n（fix03-parent-menu.json），建 RepairParent::Child 后强停冷启层级仍在（fix03-cold-hierarchy.json），\n数据库两行牌组（fix03-hierarchy-db.txt）；安卓对照 evidence/first-pass/android/02-parent-menu.xml 父组长按同样有\nCreate subdeck（返修转录 L608–L665）。\n影响范围：只影响牌组列表页这一处空态判断，牌组已写入数据库、没有丢失；但该状态下用户看不到自己刚建的组，\n无法打开或长按它建子组、改名、删除。新集合未预建 Default 是另一处生成偏差（修复 04 的 DatabaseBootstrap），\n不在本卡；本卡的判据即使有 Default，也仍依赖可见行和当前组，与安卓的身份与全库判据不同。\n",
+  "recommendations": [
+    "接线/实现阶段翻译源端“初始/空集合”判据时，逐项保留三个条件：唯一节点的身份（did === 默认组 ID，而不是行数≤1）、全集合无卡（而不是当前选中组卡数）、基于未过滤的完整牌组集合（而不是受搜索过滤的可见行）。",
+    "不要假设源端后端隐式保证的默认数据在目标端一定存在（如 Default 牌组恒在）；判据依赖它时，先核对目标端初始化是否真的创建，再用“新集合只建一个自建空组”“只剩默认组且无卡”两组边界数据核对空态切换。",
+    "写完后把代码与自己读到的规格和计划逐条对照：本例规格写“仅默认卡组且无卡”、计划里也列出 did === DEFAULT_DECK_ID，最终 Edit 却丢掉了这一条件。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\pages\\DeckPickerPage.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F002-deck-management.md",
+          "at": "2026-12-05T07:27:20.149Z",
+          "reason": "正常输入：接线 agent 写前 grep 本规格，回执返回 :45“空态：flowOfCollectionHasNoCards（col.isEmpty）与 flowOfDeckListInInitialState（仅默认卡组且无卡）”、:130“@Local isEmptyCollection ← flowOfDeckListInInitialState”、:155 F002-AC04“空集合仅默认卡组且无卡时显示空态占位”并指向安卓 DeckPickerViewModel.kt:150；足以确定判据要同时看“唯一组是默认组”和“全集合无卡”（agent-a8375f9a47259280f.jsonl L1062–L1063）。"
+        },
+        {
+          "key": "agent-a8375f9a47259280f.jsonl",
+          "at": "2026-12-05T07:27:25.509Z",
+          "reason": "Stage 3 跨切片接线 agent 已收到上述规格，思考中也列出 rows.length === 1 && rows[0].did === DEFAULT_DECK_ID && total cards === 0（L1067），Edit 却写成 this.decks.length <= 1 && totalCards === 0，卡数取 cardCount(resolvedDeckId, true) 即当前选中组，并用可被搜索过滤的可见行计数（L1074，回执 L1075）。默认组身份条件与全库范围在此丢失，该行保留到生成检查点 DeckPickerPage.ets:471，修复 03 才改为 DeckRepository 依未过滤牌组与全库卡数判定。写前转录无经验注入记录。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "接线 agent 在工程根执行 Bash grep，目标包含 spec/baseline/features/F002-deck-management.md；回执返回该规格 :45 空态判据“仅默认卡组且无卡”与 col.isEmpty、:130 isEmptyCollection ← flowOfDeckListInInitialState、:155 F002-AC04，均在 L1074 写入前。",
+          "evidence": [
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8375f9a47259280f.jsonl",
+              "line": 1062
+            },
+            {
+              "source": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8375f9a47259280f.jsonl",
+              "line": 1063
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\DeckRepository.ets",
+      "reason": "同一根因的修复落点：refs/fixes/03 在此新增 DeckListResult.isInitialCollection 承载改正后的判据；生成检查点里该文件本身没有错误的空集合判断（写者 agent-a8c1a5feac9e9f2be 未被要求提供该判据），出错的接线 agent agent-a8375f9a47259280f 也没写过此文件，故归因只画 DeckPickerPage.ets 一条链，不另立偏差起点。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，新集合里新建第一个空的自建牌组后，牌组已写入数据库，牌组列表页仍显示 Collection is empty 并隐藏列表，用户无法打开或长按该组建子组（fix01-parent-created.json；返修转录 L244、L283）。只影响这一处列表入口，数据未丢失。",
+    "quote": "页面仍显示 Collection is empty，牌组列表被隐藏",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议无 memory 组、无注入台账和影子会话；出错 agent 转录 agent-a8375f9a47259280f.jsonl 全文检索「首次明确写入前的经验提示」「lesson-」「recall_hook」「shadow_recall」「a2h-bench」均 0 命中，L1074 写入前没有经验注入，“经验”字样只出现在 L14/L17 的 skill 说明文本里。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "界面显示“集合为空”与数据库里已有牌组不一致，并让该组的打开和长按菜单点不到；只影响列表页这一状态、页面其他操作照常，属 C 单功能不可用。"
+  },
+  "job": "issue-d9f88874464d31453f21",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "366eecd9aad01ab7d2209b75861edd4fd65cbf6c0ca48b3d73ed201814ad57ca"
+}

@@ -1,0 +1,215 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d14a522fdb27ec78056a",
+  "created_at": "2026-12-06T11:28:01.501759+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "规格把沙箱媒体文件写成以 file URI 交给 AVPlayer，复习卡片音频无法播放",
+  "when": "规格提取阶段，为平台媒体播放 API 写实现映射契约（播放源的取值域）时；实现阶段照该契约写本地音频播放器时",
+  "description": "源端用 MediaPlayer/ExoPlayer 按应用私有目录（如 collection.media）里的文件名或 file URI 播放卡片音视频，目标改用 HarmonyOS media.AVPlayer 播放沙箱内的本地文件。",
+  "summary": "① 安卓预期：AnkiDroid/src/main/java/com/ichi2/anki/cardviewer/SoundTagPlayer.kt:91–136 用 MediaPlayer 以\nsoundUriBase + 文件名（:105–109）setDataSource（:125），取得音频焦点后 start()（:133–136）；\nCardMediaPlayer.kt:160–162 autoplay 为真时进卡/翻面自动播放，:166 playAllForSide、:312 replayAll 供重播，\nres/menu/reviewer.xml:190 提供 Replay media。返修在同一 20 秒 WAV 上取证安卓 MediaPlayer 为 started\n（C:\\m\\ankidroid\\repair\\evidence\\android\\preflight-audio-playing.txt，materials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl L1732、L1746）。\n平台事实：OpenHarmony 文档 zh-cn/application-dev/reference/apis-media-kit/arkts-apis-media-AVPlayer.md 的 url 属性\n只列 fd://、http(s)、HLS 路径，沙箱文件指南 media/media/playback-url-setting-method.md 用 fs.open 取 fd 再拼 fd://；\nSDK @ohos.multimedia.media.d.ts 的 url 注释只给 Network:http，fdSrc 收 AVFileDescriptor。\n生成时工程内 .claude/skills/arkts-knowledge-verifier/references/real-migration-pitfalls.md #1 与\narkts-media-playback/SKILL.md:92–104 也写明 AVPlayer 不支持 file://，本地文件须用 fd。\n③ 生成首错：规格作者 agent-a4451f921e6af3983 写前读到的 feature-spec-template.md（同转录 L28–L29）要求：\n实现映射行跨端传递 URI/句柄时，契约列必须引用 SDK d.ts、arkts-knowledge-verifier 查证结论或参考集，\n禁止凭模型记忆。它在 L241 的思考里自述“I haven't verified … I'll keep plausible references”，\n随后 L243 Write F003-reviewer-study.md，在 §实现映射写下\n「MediaPlayer/ExoPlayer + 音频焦点 → AVPlayer + audioFocus | 媒体 URI 用沙箱 file URI（依据：@kit.MediaKit d.ts）」，\n该依据并未查过；主文件被截断后 L361 重写时原样保留此行。偏差位于规格提取的平台契约这一环。\n实现者 agent-aa9a625c96abf6daa 在 L42–L44 读到这行契约，L259–L260 又读到 F008 已有的\nAudioRecordingService.ets 同样用 player.url = fileUri.getUriFromPath(path)，\nL402 Write SoundTagPlayer.ets，注释写“media.AVPlayer with sandbox file:// URIs”，\n第 181 行 player.url = fileUri.getUriFromPath(this.mediaDir + '/' + file)；\n② 首迁实际：生成检查点 execute-end（326ae5b3）的 SoundTagPlayer.ets 与 L402 写入逐字相同（:12–13、:17、:181），\n到 refs/fixes/20 为止未被改动。修前设备上卡面显示“Repair Audio Check [sound:repair-tone.wav]”且未播放\n（返修转录 L5908、L5923）；从菜单点 Replay media 后 hilog 只见 AVPlayer 在 idle 态被 reset、release，\n未到 initialized/playing（L5941、L5967，C:\\m\\ankidroid\\repair\\evidence\\harmony\\preflight-harmony-audio-hilog.txt）；\nevidence/repair/device-preflight.md X03 记“修前显示裸 sound 标签且无当前应用音频焦点”。\n用户可见后果：修复前复习页带音频的卡片音频自动播放和手动重播都不出声，翻面、评分等主操作照常。\n卡片预览页 CardViewerRepository.ets 也 new SoundTagPlayer，同走 file URI 播放（未实测）。\n④ 修复：refs/fixes/21（7bbaa5e → 3b29b91，返修转录 L6413）在 SoundTagPlayer.ets 改用\nfileIo.openSync(mediaDir/文件, READ_ONLY) 取只读 fd，player.fdSrc = {fd, offset: 0, length: statSync 大小}，\nreleasePlayer 时关闭 fd，并加 generation 计数丢弃过期回调。\n⑤ 复测：只换 fdSrc 的首版构建上点 Replay media，取得本应用 PID 32373 的 MUSIC 音频焦点、AVPlayer notify completed\n（evidence/harmony/fix21-harmony-replay-audio-policy.txt:395–405、fix21-harmony-player-hilog.txt:1）；\nfix21b 重播 hilog 依次 initialized、prepared、playing（evidence/harmony/fix21b-harmony-replay-hilog.txt:431、453、477），\n最终包 evidence/harmony/final-audio-autoplay-policy.txt、final-audio-replay-policy.txt 均有 MUSIC 焦点；\nevidence/repair/initial-repair-report.md 第 21 行、evidence/repair/checklist.md X03 记录同一结论。\n同一提交里删掉 ReviewerService.ets 回退 autoplay=false、去掉卡面裸标签并加页内重播按钮，\n属于另外的生成决策，见 unresolved_targets：fdSrc 首版自动播放仍无焦点，正说明两者是不同根因。\n",
+  "recommendations": [
+    "规格提取阶段写平台媒体 API 的契约列前，先查 SDK d.ts 或官方文档确认 AVPlayer 播放源取值域：url 只收 fd://、http(s)、HLS；沙箱文件先 fileIo.open 取只读 fd，再设 fdSrc 或拼 fd://，不写 file URI。查不到依据就标待核，不写没读过的“依据”。",
+    "实现阶段照规格或已有代码沿用平台 API 的取值约定前，对照 arkts-media-playback、knowledge-verifier 的平台说明核一次；本地媒体用只读 fd 驱动 AVPlayer，release 时同时关闭 fd。",
+    "自测本地音频播放时，用一个真实文件分别走自动播放和手动重播，确认 AVPlayer 的 stateChange 到 playing，而不只看编译通过。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\SoundTagPlayer.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:\\m\\ankidroid\\harmony\\.claude\\skills\\a2h-spec\\templates\\feature-spec-template.md",
+          "at": "2026-12-05T05:24:26.300Z",
+          "reason": "正常输入：规格作者 Read 回执（agent-a4451f921e6af3983.jsonl L28–L29）第 66 行要求凡 ArkTS 目标引用平台 API 且跨端传递路径/URI/句柄，契约列必须写值域并引用 SDK d.ts、Skill(arkts-knowledge-verifier) 查证结论或参考集三者之一，禁止凭模型记忆。足以要求它先核 AVPlayer 能收哪种播放源。"
+        },
+        {
+          "key": "agent-a4451f921e6af3983.jsonl",
+          "at": "2026-12-05T05:34:55.287Z",
+          "reason": "规格作者在 L241 思考里自述依据未核、保留看似合理的引用；L243 Write F003-reviewer-study.md §实现映射写「媒体 URI 用沙箱 file URI（依据：@kit.MediaKit d.ts）」，L361 重写主文件原样保留。d.ts 与官方文档只给 fd://、http(s)、HLS，生成时已加载的 arkts-knowledge-verifier 指向的 real-migration-pitfalls #1 写明 file:// 不可用。偏差在此形成。",
+          "problem": true
+        },
+        {
+          "key": "C:\\m\\ankidroid\\harmony\\spec\\baseline\\features\\F003-reviewer-study.md",
+          "at": "2026-12-05T07:09:28.986Z",
+          "reason": "交付桥梁：实现者 Read 回执（agent-aa9a625c96abf6daa.jsonl L42、L44）第 128 行仍是「AVPlayer + audioFocus | 媒体 URI 用沙箱 file URI（依据：@kit.MediaKit d.ts） | HARD」，错误契约实际送达实现者。"
+        },
+        {
+          "key": "agent-aa9a625c96abf6daa.jsonl",
+          "at": "2026-12-05T07:12:40.544Z",
+          "reason": "实现者读到上述规格行，L260 又读到 AudioRecordingService.ets 同样用 fileUri.getUriFromPath 设 player.url；L395 思考直接 import fileUri，L402 Write SoundTagPlayer.ets 第 181 行 player.url = fileUri.getUriFromPath(this.mediaDir + '/' + file)，与 execute-end 版本逐字相同。本链确认它照规格传递，不另推定独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\repositories\\ReviewerService.ets",
+      "reason": "根因不同，不并入本卡：同一规格作者在 F003-reviewer-study.mapping.md（agent-a4451f921e6af3983.jsonl L266）写「卡组配置缺字段时用默认值（timer=false、autoplay=false…）」，实现者 L407 思考已注意到模型默认 autoplay=true 仍照规格在 ReviewerService.ets:148 写 fallback.autoplay=false（L408）；工程不预置 deck_config 行，未保存过选项的牌组都走该回退。安卓 libanki DeckConfig.kt:70 默认 autoplay=true，Decks.kt:413–416 缺省取 conf 1。fix21 只换 fdSrc 的首版上自动播放仍是 0 Audio Focus（evidence/harmony/fix21-harmony-autoplay-audio-policy.txt:393），删掉该行后 fix21b 自动播放取得焦点。机制是源端缺省值语义，建议另立一卡。"
+    },
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\viewmodels\\ReviewerViewModel.ets",
+      "reason": "fix21 在 renderSide 去掉 [sound:]/[video:] 标签并设 hasCardMedia。修前卡面显示裸标签文本（返修转录 L5923），安卓由 SoundUtils.kt:60–63 渲染成内联 playsound 按钮。这是卡面渲染未转换 av 标签的另一处生成决策，未追生成来源，功能分级未核，不并入本卡。"
+    },
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\pages\\ReviewerPage.ets",
+      "reason": "fix21 在有媒体时加页内 Replay media 按钮。修前溢出菜单已有 Replay media（返修转录 L5941），重播无声的原因是本卡的 file URI；页内按钮对应安卓的内联播放按钮，属卡面渲染/入口差异，未追生成来源，不并入本卡。"
+    },
+    {
+      "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\pages\\ReviewerFragmentPage.ets",
+      "reason": "同 ReviewerPage.ets：fix21 增加 hasCardMedia 参数和页内 Replay media 按钮，属卡面渲染/入口差异，未追生成来源，不并入本卡。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前复习页带音频的卡片完全无声：进卡不自动播放，从菜单点 Replay media 也不出声，AVPlayer 未进入播放（返修转录 L5941、L5967，device-preflight.md X03）。",
+    "quote": "卡片音频自动播放和手动重播都不出声",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组；出错链上的规格作者 agent-a4451f921e6af3983 与实现者 agent-aa9a625c96abf6daa 转录里检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "丢的是卡片音频播放这一项功能，翻面、评分等复习主操作照常，按单功能不可用判 C。"
+  },
+  "job": "issue-d14a522fdb27ec78056a",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "09b23a403c9bb9df56e6d607c8da8af06022235ed40a0f34ad04e5715eccb3aa"
+}

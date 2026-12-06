@@ -1,0 +1,228 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-64e08dc7b17774a33dd4",
+  "created_at": "2026-12-06T11:03:44.682980+00:00",
+  "migration_key": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+  "title": "异步载入已有笔记字段后，ForEach 键值不变导致输入框保留初始化空值",
+  "when": "功能接线阶段，把异步载入的已有记录写入已转换页面的字段列表状态、接通编辑已有记录入口时",
+  "description": "Android 编辑页载入已有记录后会重建字段输入行并填入原值；ArkUI 页面用 ForEach 渲染字段输入框，键值只由字段名、序号、置顶/展开等不随载入变化的属性组成，输入框文本只在子组件创建时由数据项初始化（TextArea({ text }) 单向初值、数据项不是可观察对象），页面初始状态还预置了与常见笔记类型同名的占位字段。",
+  "summary": "① 安卓预期：钉住的安卓源码（d9bf072f）NoteEditorFragment.kt:784 以 setNote(editorNote, onActivityCreation) 进入编辑，\n:2147-2185 setNote 在非 NOTE_ADDED 分支调用 populateEditFields；:1790-1792 populateEditFields 先 loadFieldEditLines 再 removeAllViews 重建字段区；\nnoteeditor/FieldState.kt:26-36、:63-73 的 createFields 为每个字段新建 FieldEditLine 并 setContent(fields[i][1])，\n值来自 NoteEditorFragment.kt:2516-2517 的 editorNote.items()。安卓首测编辑表单显示原字段 Front「Round4 Alpha FP326Edit」、Back「Updated Lyon」\n（C:\\m\\ankidroid\\repair\\evidence\\first-pass\\android\\12-edited-form.xml）。\n② 首迁实际：生成检查点 execute-end（326ae5b3）中 NoteEditorPage.ets:994-997 以 Front/Back 空值占位初始化 @Local fields，\n:1123-1128 的 applyEditorData 在 loadEditor 异步返回后用新 EditorFieldState 数组整体替换 this.fields；\nNoteEditorFragmentPage.ets:389-404 的 ForEach 键值为 field.name + index + sticky + expanded，:128 为 TextArea({ text: this.field.value })。\n已有 Basic 系笔记的字段名与占位同为 Front/Back，键值不变，ForEach 复用初始化时的空输入框。\n学习页 ReviewerPage.ets:439-448 在检查点已带 cardId 打开编辑页；fix06 只改浏览器两文件，两目标文件在 execute-end 与 refs/fixes/06 间无差异。\n首测时 A12 因导入阻断「无法验证」（evidence/repair/first-pass-results.json）；fix06 接通浏览器编辑入口后的修前截图里，\n从浏览器打开已导入笔记的编辑页，字段输入框为空，而类型 Round4 Basic、牌组 Round4::Geography、标签 round4 已载入\n（C:\\m\\ankidroid\\repair\\evidence\\harmony\\fix06-edit-alpha.json、fix06-edit-alpha.jpeg；返修转录 materials/repair/rollout-2026-12-05T13-08-11-01a24764-64b2-7320-be37-b72dcf905001.jsonl:L1741）。\n③ 第一次写错：Slice 5（F005 笔记编辑器）接线 agent 写前读到 F005 规格（materials/generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8aa6e56c7c0b4de9.jsonl:L49-L50），\n其第 59 行写明编辑时 Note.fields 经 FieldState.loadFieldEditLines 生成字段行再渲染，AC01 要求字段重建、AC36 要求 EDIT/PREVIEWER_EDIT 按 cardId 载入编辑；\n又读了安卓 FieldState.kt（同转录 L123-L124，createFields 新建行并 setContent）和转换阶段写好的 NoteEditorFragmentPage.ets（同转录 L90、L92，回执含上述键值与 TextArea 初值写法）。\n它却在同转录 L562（2026-12-05T06:59:51Z）把 P-S5-011 实现为 applyEditorData，直接把载入值写进同键列表、不让输入框重绑；\nL697（07:00:52Z）改同一 ForEach 子项块时保留原键值；L965（07:03:34Z）接上 args.cardId，使编辑已有笔记走到这条路径。\n转录里没有关于键值或重绑的推理。键值与占位字段最早由转换 agent 写出（agent-a706cba8ef3654ea0.jsonl:L828、L871、L877），\n当时页面只有预览夹具，载入笔记以 FWD-REF P-S5-011 留给 Slice 5；所以偏差落在载入接线这一环。此后到生成结束没有其他写者改动这几处。\n④ 修复：refs/fixes/07（55ba359，父提交 7768e68）在 NoteEditorPage.ets 新增 @Local fieldsRevision，applyEditorData 赋值前自增并传给子组件，\nNoteEditorFragmentPage.ets 新增 @Param fieldsRevision 并放进 ForEach 键值前缀；整条笔记载入时重建输入框，输入期间仍用同一控件\n（返修转录 L1723 打补丁，L1857 提交）。\n⑤ 复测：evidence/repair/initial-repair-report.md 第 07 行、evidence/repair/checklist.md 的 X07 与 C12、evidence/repair/repair-results.json 的 A12。\n鸿蒙编辑页初次打开即显示 Front「Round4 Beta」、Back「Second answer」（C:\\m\\ankidroid\\repair\\evidence\\harmony\\fix07-edit-existing-values.json）；\n改 Front 并加 rp07tag 后，数据库笔记 1750000000002 的字段为「Round4 BetaRP07EditedBeta」与「Second answer」，标签为 round4 rp07tag，身份不变\n（fix07-after-keyboard.json、fix07-saved-db.txt；返修转录 L1828-L1855）。\n影响范围：只影响编辑已有笔记，且笔记类型字段名、序号与 Front/Back 占位相同（Basic 系）；Cloze 等字段名不同的类型因键值变化而重建（据代码判断）。新增笔记本来就是空字段，不受影响。\n修前用户在编辑页看不到原字段，没法在原内容上修改；类型、牌组和标签正常显示。\n",
+  "recommendations": [
+    "功能接线时，把异步载入的记录写进 ForEach 渲染的输入列表前，先看子项键值与输入框绑定方式：键值不随载入变化、输入框只用创建时初值时，要给每次整条载入加会话/版本号进键值，或改成可观察数据项与双向绑定。",
+    "完成编辑已有记录的接线后，用一条字段名与页面占位相同的已有记录打开编辑页，先确认输入框显示存储值，再测保存。",
+    "转换阶段写由宿主注入、之后会被异步替换的列表时，在键值注释或 FWD-REF 里说明它不会响应整表替换，提醒接线方处理重绑。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\pages\\NoteEditorPage.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F005-note-editor.md",
+          "at": "2026-12-05T06:55:01.137Z",
+          "reason": "正常输入：Slice 5 写前 Read 回执（agent-a8aa6e56c7c0b4de9.jsonl:L49-L50）第 59 行写明编辑时 Note.fields 经 FieldState.loadFieldEditLines 生成字段行再渲染；AC01 要求按 FieldState.Type 重建字段，AC36 要求 EDIT/PREVIEWER_EDIT 按 cardId 载入编辑。已足以说明编辑已有笔记要把原字段显示到输入行。"
+        },
+        {
+          "key": "C:/m/ankidroid/android/AnkiDroid/src/main/java/com/ichi2/anki/noteeditor/FieldState.kt",
+          "at": "2026-12-05T06:55:18.711Z",
+          "reason": "正常输入：同转录 L123-L124 读安卓 FieldState.kt，回执含 createFields 为每个字段新建 FieldEditLine、setContent(fields[i][1]) 及 generateViewId；安卓载入笔记时会重建输入行并写入原值。"
+        },
+        {
+          "key": "agent-a8aa6e56c7c0b4de9.jsonl",
+          "at": "2026-12-05T07:03:34.124Z",
+          "reason": "Slice 5 接线 agent。L90/L92 已读到 NoteEditorFragmentPage 的 ForEach 键值（name+index+sticky+expanded）和 TextArea({ text: this.field.value }) 初值写法。L562（06:59:51Z）却把 P-S5-011 写成 applyEditorData，直接用新数组替换 this.fields，没有让输入框重绑；L965（07:03:34Z）接上 args.cardId，编辑已有笔记由此走到这条路径。Front/Back 同名时键值不变，输入框保留占位空值。检查点 NoteEditorPage.ets:1123-1128 仍是这段，refs/fixes/07 在此处加 fieldsRevision 自增。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\ankidroid\\harmony\\entry\\src\\main\\ets\\pages\\NoteEditorFragmentPage.ets",
+        "since": "2026-12-05T08:01:37.927Z",
+        "at": "2026-12-05T20:55:31.247Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/ankidroid/harmony/spec/baseline/features/F005-note-editor.md",
+          "at": "2026-12-05T06:55:01.137Z",
+          "reason": "正常输入：同上，F005 规格第 59 行与 AC01、AC36 要求编辑已有笔记时把 Note.fields 载入并渲染到字段行（agent-a8aa6e56c7c0b4de9.jsonl:L49-L50）。"
+        },
+        {
+          "key": "C:/m/ankidroid/android/AnkiDroid/src/main/java/com/ichi2/anki/noteeditor/FieldState.kt",
+          "at": "2026-12-05T06:55:18.711Z",
+          "reason": "正常输入：安卓 createFields 每次载入都新建 FieldEditLine 并 setContent 原值（同转录 L123-L124）。"
+        },
+        {
+          "key": "agent-a8aa6e56c7c0b4de9.jsonl",
+          "at": "2026-12-05T07:03:34.124Z",
+          "reason": "同一 Slice 5 agent。L677 扩展 EditorFieldState，L697（07:00:52Z）编辑 ForEach 子项块时保留只含 name/index/sticky/expanded 的键值，没有加入载入会话标识；配合 L562 的整表替换，同名字段沿用初始化时的空 TextArea。该键值最早由转换 agent 写出（agent-a706cba8ef3654ea0.jsonl:L828、L871，当时只有预览夹具，载入留 FWD-REF 给 Slice 5），本链从接线 agent 归因。检查点 NoteEditorFragmentPage.ets:403-404 仍是这一键值，refs/fixes/07 在键值前加 fieldsRevision。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前从浏览器或学习页打开已有 Basic 系笔记的编辑页，Front/Back 输入框为空，类型、牌组和标签正常显示；用户看不到原字段，没法在原内容上修改（fix06-edit-alpha.jpeg）。新增笔记不受影响。",
+    "quote": "从浏览器打开已导入笔记的编辑页，字段输入框为空",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议没有注入经验（无 memory 组、无注入台账、无影子会话）；出错的 agent-a8aa6e56c7c0b4de9.jsonl 和更早的转换转录 agent-a706cba8ef3654ea0.jsonl 里，检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 都是 0 命中，L562 写入前没有收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "编辑已有笔记这一项功能做不成，界面显示的字段和实际存储不一致；新增笔记和页面其他功能照常，所以判 C。"
+  },
+  "job": "issue-64e08dc7b17774a33dd4",
+  "metadata": {
+    "migration": {
+      "id": "ankidroid-dba768f9-5302-41be-8865-db202e09cc0b",
+      "project": "AnkiDroid"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-02f419789acd3069d019",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:56:38.075Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L24",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b.jsonl:L23",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:57:25.208Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L59",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a1ad9d74d47c774f6.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T03:58:47.063Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L550",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L549",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.7.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\ankidroid\\harmony",
+        "at": "2026-12-05T04:08:13.482Z",
+        "ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1216",
+        "request_ref": "generation/dba768f9-5302-41be-8865-db202e09cc0b/subagents/agent-a8268867b942423a2.jsonl:L1215",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "cc833b6d-2c44-49de-b611-d14fc8cb5ce4"
+      ]
+    }
+  },
+  "revision": "6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42"
+}

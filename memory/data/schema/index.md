@@ -1,6 +1,6 @@
 # data/schema
 
-Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符加引号与关键字列名）与升级路径（基线建表与迁移重放一致），以及手写插入语句对自增主键的处理；SQLiteOpenHelper 的建库时机与打开契约（版本分派、失败后重试），Cursor.getString 读数值列的文本形态；relationalStore 共享写入口的单语句执行与事务接口选择（事务体含 await 时用 Transaction 对象）；DAO 受影响行数取 update/delete 返回值
+Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符加引号与关键字列名）与升级路径（基线建表与迁移重放一致），以及手写插入语句对自增主键的处理；SQLiteOpenHelper 的建库时机与打开契约（版本分派、失败后重试），Cursor.getString 读数值列的文本形态；relationalStore 共享写入口的单语句执行与事务接口选择（事务体含 await 时用 Transaction 对象）；DAO 受影响行数取 update/delete 返回值；自写多表写操作及其撤销的事务范围
 
 [上一级](../index.md)
 
@@ -40,3 +40,6 @@ Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符
   - 时机：数据层实现阶段，用 relationalStore 重写 SQLiteOpenHelper 子类的打开、建表与版本处理时；规格写“升级路径不迁移”“onCreate 即唯一入口”一类决策时
   - 情境：源 helper 以 super(context, name, factory, VERSION) 构造并覆写 onCreate/onUpgrade，DAO 每次经 getWritableDatabase/getReadableDatabase 取库；目标用 getRdbStore 单例、store.version 与缓存的初始化 Promise 实现。
   - 例外：源 helper 还覆写了 onConfigure 或 onOpen（如开启外键约束、WAL、执行 PRAGMA）时，基类在每次打开时都会调用它们（onConfigure 在版本比较之前、onOpen 在版本处理之后）；按这条补分派骨架时把这些每次打开都要做的设置一并保留，不只留建表和升级。其中外键约束在 SQLite 里逐连接生效：安卓 setForeignKeyConstraintsEnabled 由连接池应用到每条连接，onConfigure、onOpen 里 execSQL 的 PRAGMA foreign_keys 落在执行写语句和读写事务的主连接上；RdbStore 没有库级的外键开关，查询与事务走其他连接，打开时用 executeSql 执行一次 PRAGMA 覆盖不到它们，外键与级联改用随库保存的触发器保留（见本主题 Room 外键落到 RdbStore 的经验）。源端构造时另传了 minimumSupportedVersion 的，库内版本大于 0 且低于它时基类先删库再按版本 0 重新建表，这一支也照源端保留。
+- [自写替代整体提交的多表写操作及其撤销时，同一事务写入全部表；撤销记录保存每处写入的逆操作并在一个事务里回放，不只存主记录快照](lesson-d3c946854646e63a0228.lesson.md)
+  - 时机：数据层实现阶段，用本地数据库自写源端由后端或框架整体完成的多表写操作（如一次评分同时写卡片、复习日志与当日计数），并实现它的撤销与重做时
+  - 情境：源端一次操作在一个事务里写多张表，撤销由后端的可撤销操作（undoableOp 一类）整体回滚；目标在 relationalStore 上自建写入与撤销栈，主实体有前后快照，日志表与计数表另行写入。

@@ -1,6 +1,6 @@
 # 列表条目以新对象替换或整表重建时，ForEach/Repeat 键要包含会变且需要显示的字段；要稳定键就改为可观察实例原位更新
 
-ID：`lesson-2e636699fa65aefd63f0` · 版本：11
+ID：`lesson-2e636699fa65aefd63f0` · 版本：12
 
 [本主题](index.md)
 
@@ -34,7 +34,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 
 - 行内状态（如下载完成后的按钮）在设备上不刷新时，检索写入新对象而键不含实例分量的列表
 
-来源支持：11 张卡 · 10 次迁移 · 10 个应用
+来源支持：12 张卡 · 11 次迁移 · 11 个应用
 
 ## 来源（按需复核）
 
@@ -44,6 +44,8 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
   卡片版本：`2d96e8e412fe7051eadf2b0ba2655ebed61ff4e00228f5b46ae371d6f3dbc89c`
 - [case-5184da257133ebcc7073](../../../store/cases/case-5184da257133ebcc7073/20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de.json) · 结论：diagnosis, recommendation:2
   卡片版本：`20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de`
+- [case-64e08dc7b17774a33dd4](../../../store/cases/case-64e08dc7b17774a33dd4/6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42`
 - [case-69d294e4afbc31f4ab87](../../../store/cases/case-69d294e4afbc31f4ab87/b426bf289b3ab29edf8e3b1bbd9bbceff3b4226f8ffc9a32916a25b48a9e31c3.json) · 结论：diagnosis, recommendation:3, recommendation:4
   卡片版本：`b426bf289b3ab29edf8e3b1bbd9bbceff3b4226f8ffc9a32916a25b48a9e31c3`
 - [case-746bb8fab046be7fe43e](../../../store/cases/case-746bb8fab046be7fe43e/115340fc89316b52b644718565080eb28d5c51ff60289a26a2792f743e8746bb.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4

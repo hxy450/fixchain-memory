@@ -1,6 +1,6 @@
 # ui/web
 
-Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原生标题栏与 H5 自带导航栏按页面状态的显隐，整页滚动中 wrap_content WebView 的测高与锁定自身滚动，导航拦截区分用户导航与程序装载、loadData 的挂接时机，WebSettings 排版（viewport）的显式落实，未设 WebViewClient 时链接的默认外部打开，未做设置的 WebView 按 Android 默认值对齐
+Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原生标题栏与 H5 自带导航栏按页面状态的显隐，整页滚动中 wrap_content WebView 的测高与锁定自身滚动，导航拦截区分用户导航与程序装载、loadData 的挂接时机，WebSettings 排版（viewport）的显式落实，未设 WebViewClient 时链接的默认外部打开，未做设置的 WebView 按 Android 默认值对齐；WebViewClient 拦截供给的私有目录媒体与依赖包网页的来源映射（onInterceptRequest 与虚拟源 baseUrl）
 
 [上一级](../index.md)
 
@@ -30,6 +30,9 @@ Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原�
   - 时机：界面实现阶段，把未设置 WebViewClient 的 Android WebView 迁移为 ArkWeb、确定链接点击的导航处理与外链打开写法时；复用其他页面已有的外链打开函数时
   - 情境：源 Activity 只 findViewById 后 loadUrl 本地 asset HTML，没有 setWebViewClient；HTML 含页内锚点与外部 http(s) 链接；目标拦截外链后用 startAbility 打开，工程其他页面可能照抄同一个外链函数。
   - 例外：源端设置了 WebViewClient 并覆写 shouldOverrideUrlLoading：按其逻辑实现；源端设置了 WebViewClient 但没有覆写 shouldOverrideUrlLoading：默认实现返回 false，链接照常在 WebView 内打开，不按本条把外链交给浏览器；应用自己用 loadUrl 发起的加载（含远程 http(s) 首页）在源端不经这一判定、照常在 WebView 里打开；本条只管页面内点击、脚本和重定向发起的导航，拦截时放行应用自己发起的加载
+- [源端 WebView 内容由 WebViewClient 拦截供给时按来源映射：私有目录文件经 onInterceptRequest 返回，拿不到的网页改原生实现](lesson-e8a7ef1b6303da2cfaf4.lesson.md)
+  - 时机：规格提取与 Web 页面实现阶段，决定 ArkWeb 卡面或页面里的 HTML、图片、音频从哪里加载时
+  - 情境：源端以 loadDataWithBaseURL 或本地服务地址加载 HTML，WebViewClient.shouldInterceptRequest 按请求路径从应用私有目录读文件，或把页面请求转到依赖包内的网页资源（如后端包 assets 下的页面，不在源码树里）；目标用 ArkWeb Web 的 loadData 或 src 渲染，文件在沙箱 filesDir 下。
 - [隐藏 Web 生成 PDF：HTML 写进沙箱文件用 file:// 作 src 加载，onPageEnd 对上该地址再 createPdf，主框架失败立即报错](lesson-a5a33a314f674390bdaa.lesson.md)
   - 时机：服务实现阶段，为 HTML→PDF 导出选择隐藏 ArkWeb Web 组件装载应用内生成 HTML 的方式，并确定 createPdf 的触发与失败判定时
   - 情境：源端用 WebView.loadDataWithBaseURL 加载内存中的 HTML 字符串，在 onPageFinished 后打印；目标用不可见的 Web 组件加 WebviewController.createPdf，HTML 由应用生成（可能内嵌 base64 图片），结果写入经系统保存选择器新建的文件。

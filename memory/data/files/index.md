@@ -1,6 +1,6 @@
 # data/files
 
-文件系统操作与导入导出：fileIo 建目录、移动与复制在目标已存在时的行为与幂等写法；导入导出按源端运行时与库默认语义实现（OOM 兜底、选择数量上限、zip 压缩方式、picker 显示名解码）；源端后台线程里的拷贝与导入改用异步 IO 或 taskpool；OutputStream 覆盖写改 fileIo 时的 TRUNC、短写与字节视图切片；gzip 损坏识别从抛异常改为魔数校验
+文件系统操作与导入导出：fileIo 建目录、移动与复制在目标已存在时的行为与幂等写法；导入导出按源端运行时与库默认语义实现（OOM 兜底、选择数量上限、zip 压缩方式、picker 显示名解码）；源端后台线程里的拷贝与导入改用异步 IO 或 taskpool；OutputStream 覆盖写改 fileIo 时的 TRUNC、短写与字节视图切片；gzip 损坏识别从抛异常改为魔数校验；原生后端承载的交换文件格式与同步协议在目标无后端时的实现路线（真实格式、N-API 移植或显式占位，不以自拟格式冒充）
 
 [上一级](../index.md)
 
@@ -20,6 +20,9 @@
   - 时机：规格提取与数据层实现阶段，把源端导入导出的异常兜底、压缩流、系统选择器返回值与数量限制映射为目标平台实现时
   - 情境：Android 导入导出只在 catch(OutOfMemoryError) 时提示文件过大、没有大小阈值；用 ZipOutputStream 打包且未调用 setMethod；以 getFileName 一类 helper 取 DISPLAY_NAME；选择器用 EXTRA_ALLOW_MULTIPLE 不限数量。目标使用 DocumentViewPicker 返回的 URI，系统 zip API 不能控制 entry 名与时间而改手写容器；规格可能把 OOM 兜底写成“读前长度预检”，派工也写了“文件大小上限校验”。 也包括源端保存对话框允许文件名留空、只补后缀，得到“.json”这类只有扩展名的名字再作为 MediaStore DISPLAY_NAME 写入（安卓落盘为“_.json”），目标改用 DocumentViewPicker.save，以 newFileNames 预填文件名。
   - 例外：确需上限或不同压缩方式时登记为有意偏离，并写明数值来源与可见影响
+- [源端交给原生后端的交换文件格式或同步协议，目标没有后端时不用自拟格式或猜测的请求冒充：按上游源码实现真实格式或移植后端，依据取不到就保留显式占位](lesson-b8836938793765a90c23.lesson.md)
+  - 时机：架构与规格阶段，为后端承载的导入导出、同步选实现路线时；数据层实现阶段落地导入导出或同步客户端、解除格式或协议占位时；编排收尾阶段处理“后端缺失”类回执时
+  - 情境：源端标准交换文件（如 ZIP 内含 SQLite 与媒体的牌组包）或增量、完整同步协议由原生后端读写，Kotlin 层只有薄封装，看不到字节格式；规格要求与源端及其他客户端互通、行为等价，目标工程没有该后端，规格把协议标为未知或待抓包。
 - [源端在后台线程执行的文件拷贝与导入改用异步 IO 或 taskpool：async 函数里调用 *Sync 接口仍阻塞主线程](lesson-ff5e8fbfb9ed491d99ee.lesson.md)
   - 时机：服务层实现阶段，把源端 AsyncTask、线程池或后台线程里的文件拷贝、读写与批量导入翻译为 ArkTS，并核对规格要求的并发或后台执行时
   - 情境：源端在 AsyncTask.doInBackground、executeOnExecutor(THREAD_POOL_EXECUTOR) 或 Executor 中拷贝附件、读写大文件，多个 URI 并行处理；规格或附录写明目标用 taskpool 并发、主线程只收束结果；实现者手里有 fileIo.copyFileSync、openSync/readSync 等同步接口。

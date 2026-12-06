@@ -1,14 +1,14 @@
 # app/playback
 
-音视频播放：AVPlayer 封装的异步装载并发与停止复位、错误通道与 Promise 拒绝，应用包 rawfile 资源经 fdSrc 设源，封装类释放方法按重载与宿主销毁分开，控制门面同步路径的回退来源，跨实现组合切换步骤时的入口守卫，视频页 surface 绑定与画面比例；短提示音的音频并发（混播/焦点）与播放中重入；源端 SoundPool 短音效改用 media.SoundPool；退后台继续播放所需的 AVSession 与音频长时任务；需要缓冲态、缓冲位或共享播放器时 AVPlayer + XComponent 与 Video 组件的取舍
+音视频播放：AVPlayer 封装的异步装载并发与停止复位、错误通道与 Promise 拒绝，本地媒体经 fd 设源（应用包 rawfile 用 fdSrc，沙箱文件用只读 fd），封装类释放方法按重载与宿主销毁分开，控制门面同步路径的回退来源，跨实现组合切换步骤时的入口守卫，视频页 surface 绑定与画面比例；短提示音的音频并发（混播/焦点）与播放中重入；源端 SoundPool 短音效改用 media.SoundPool；退后台继续播放所需的 AVSession 与音频长时任务；需要缓冲态、缓冲位或共享播放器时 AVPlayer + XComponent 与 Video 组件的取舍
 
 [上一级](../index.md)
 
 ## 本级经验
 
-- [AVPlayer 播放应用包内 rawfile 资源时用 getRawFd(Sync) 的 {fd, offset, length} 设 fdSrc，不把描述符拼成 fd://N?offset= 形式的 url；源端 SoundPool 短音效改用 media.SoundPool，三个字段传给 load](lesson-1267d6cabb117824c67a.lesson.md)
-  - 时机：规格提取阶段为音视频资源加载写平台 API 契约时；播放服务实现阶段为 AVPlayer 绑定应用包内 rawfile 资源时；为源端短音效（解码后 1MB 以内）选择目标播放 API 时
-  - 情境：源端用 SoundPool.load(context, R.raw.x) 或 MediaPlayer.create(context, R.raw.x) 播放 res/raw 资源，资源迁到 resources/rawfile：MediaPlayer 与较长音频目标用 AVPlayer，SoundPool 预加载的短音效目标用 media.SoundPool；resourceManager.getRawFd/getRawFdSync 返回整个 HAP 的 fd 加该资源在 HAP 内的 offset/length；AVPlayer 有 url 与 fdSrc（AVFileDescriptor）两种设源方式。 SoundPool.load 有 uri 与 (fd, offset, length) 两种重载。改用 media.SoundPool 的前提是源端那条音效解码后在 1MB 以内（44.1kHz、16bit 立体声约 5.6 秒）；源端拿 SoundPool 放更长的音频（如循环背景音）时，超出部分会被截掉，这一条走 AVPlayer，不按第 1 步改成 SoundPool。
+- [AVPlayer 本地媒体只经 fd 设源：沙箱文件只读打开后设 'fd://' + fd，rawfile 用 getRawFd(Sync) 的 {fd, offset, length} 设 fdSrc，不传 file:// 也不拼 fd://N?offset=；SoundPool 短音效改用 media.SoundPool](lesson-1267d6cabb117824c67a.lesson.md)
+  - 时机：规格提取阶段为音视频资源加载写平台 API 契约时；播放服务实现阶段为 AVPlayer 绑定应用包内 rawfile 资源时；为源端短音效（解码后 1MB 以内）选择目标播放 API 时；播放服务实现阶段为 AVPlayer 绑定沙箱里下载或导入的媒体文件时
+  - 情境：源端用 SoundPool.load(context, R.raw.x) 或 MediaPlayer.create(context, R.raw.x) 播放 res/raw 资源，资源迁到 resources/rawfile：MediaPlayer 与较长音频目标用 AVPlayer，SoundPool 预加载的短音效目标用 media.SoundPool；resourceManager.getRawFd/getRawFdSync 返回整个 HAP 的 fd 加该资源在 HAP 内的 offset/length；AVPlayer 有 url 与 fdSrc（AVFileDescriptor）两种设源方式。 SoundPool.load 有 uri 与 (fd, offset, length) 两种重载。改用 media.SoundPool 的前提是源端那条音效解码后在 1MB 以内（44.1kHz、16bit 立体声约 5.6 秒）；源端拿 SoundPool 放更长的音频（如循环背景音）时，超出部分会被截掉，这一条走 AVPlayer，不按第 1 步改成 SoundPool。 也包括源端用 MediaPlayer/ExoPlayer 按应用私有目录里的文件名或 file URI 播放下载、导入的媒体（如卡片音频），目标改用 AVPlayer 播放沙箱文件。
 - [AVPlayer 错误只经一条通道上报，Promise 调用接 catch 并按状态表调用](lesson-d0736ecd82af68edb87a.lesson.md)
   - 时机：播放服务实现阶段，映射 ExoPlayer 的单次 onPlayerError，并调用 AVPlayer 的 prepare/play/pause/stop/reset 时
   - 情境：AVPlayer 同时有 on('error') 与 stateChange('error') 两条错误通道，控制方法返回 Promise；参考模板可能同时处理两条通道、prepare() 也不接 catch。

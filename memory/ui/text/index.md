@@ -60,8 +60,8 @@
   - 时机：界面实现阶段，为动态文本新建或转写带 %d/%s 占位的 string.json 资源，并在 Text 等组件中用 $r('app.string.x', 参数) 显示时
   - 情境：源端用字符串拼接（如 "$n %"）或 String.format/getString 生成含字面百分号的文本，Android 格式串里字面百分号写作 %%；目标在 base/element/string.json 建带占位符的资源，由组件的 $r(name, args) 格式化显示。
   - 例外：资源值不带格式参数、按原文直接显示时，百分号不参与格式化，按源文案原样写
-- [带参字符串/复数资源的 %s/%1$s 占位只传字符串：数值先 toString()，$r 收到数值得空串，resourceManager 接口抛错](lesson-cf670f808b1a42227083.lesson.md)
-  - 时机：界面实现阶段，把 stringResource(R.string.x, n) 一类带参字符串资源写成 $r(app.string.x, …) 时；把 getString/getQuantityString 带格式参数的调用改写为 resourceManager.getStringSync、getIntPluralStringValueSync 等接口时（含编译修复替换复数接口时）
+- [带参字符串/复数资源按源端实参在 $r 中传参，%s/%1$s 只传字符串：数值先 toString()，$r 收到数值得空串，resourceManager 接口抛错](lesson-cf670f808b1a42227083.lesson.md)
+  - 时机：界面实现阶段，把 stringResource(R.string.x, n) 一类带参字符串资源写成 $r(app.string.x, …) 时；把 getString/getQuantityString 带格式参数的调用改写为 resourceManager.getStringSync、getIntPluralStringValueSync 等接口时（含编译修复替换复数接口时）；把安卓 getString(R.string.x, 实参) 生成的对话框、提示正文接到已转换的字符串资源时
   - 情境：Android 字符串资源用 %1$s 接收 Long/Int（如 “%1$s comments”），String.format 的 %s 对数值实参取 toString()，源端不用先转字符串；目标 $r 的格式化参数按占位符类型匹配。安卓框架的 Resources.getQuantityString(id, n) 只用 n 选复数形式、不做格式化；工程另写了同名扩展函数把它展开成 getQuantityString(id, n, n) 时，n 才同时作为数量与格式参数；资源转换保留 %1$s/%1$d 原样，同名资源在各语言目录里的占位类型可能不一致。
 - [源端 textAllCaps（含 Material、AppCompat、MaterialComponents 主题下 Button 与 AlertDialog 按钮样式默认的全大写；Holo 与 Material3 主题的按钮默认不全大写）必须显示为全大写，按资源原样不是可接受的降级：取资源字符串后按当前 locale toLocaleUpperCase（Resource 参数先 getStringSync），封装成共享 allCaps 复用；textCase(UpperCase) 只转拉丁字母，不用它代替](lesson-cce58a1538fedfda3695.lesson.md)
   - 时机：界面实现或返修阶段，把安卓 textAllCaps（含按钮样式默认的全大写）移植为 ArkUI 文本，确定取字符串方式与 locale 标签，或给多个页面的按钮统一做大小写变换时
