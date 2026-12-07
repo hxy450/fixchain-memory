@@ -1,6 +1,6 @@
 # app/media
 
-媒体与文件的用户可见性：SaveButton 安全控件的样式与授权时序、picker 导入导出、沙箱产物的导出、本地文件的播放 URI，以及按序浏览媒体时后续项的图片预取，以及长内容保存为图片时的快照尺寸限制与分段渲染；保存到相册或文件的权限、URI 取 fd 与下载任务生命周期；本应用最近媒体以自身保存的 URI 为准（整库查询的读权限）、带系统确认框接口的用户取消与失败区分、查看或分享媒体的 Want 类型与读授权
+媒体与文件的用户可见性：SaveButton 安全控件的样式与授权时序、picker 导入导出、沙箱产物的导出、本地文件的播放 URI，以及按序浏览媒体时后续项的图片预取，以及长内容保存为图片时的快照尺寸限制与分段渲染；保存到相册或文件的权限、URI 取 fd 与下载任务生命周期；本应用最近媒体以自身保存的 URI 为准（整库查询的读权限）、带系统确认框接口的用户取消与失败区分、查看或分享媒体的 Want 类型与读授权；系统选择器与外部打开交来的授权 URI 取 fd，源端目录树授权在手机端的替代
 
 [上一级](../index.md)
 
@@ -52,3 +52,9 @@
   - 时机：ViewModel 或页面逻辑迁移阶段，处理源端图片预加载、缓存预热等性能行为，决定实现、平台替代还是登记缺口时
   - 情境：源端 ViewModel 在加载或每次推进后按规则挑出后续若干项（如跳过已处理、已跳过项和视频）并主动预取（如 Coil imageLoader.enqueue），规格含对应的性能验收项；目标页面只用 Image 组件按需显示当前项，没有独立的预加载服务。
   - 例外：已有批准的决策放弃该性能行为，并在迁移报告或占位登记中留有记录；第 1 步的 createImageSource(uri) 只接受应用沙箱路径：后续项是媒体库 URI 时先用 fileIo 按 URI 打开取得 fd，再用 createImageSource(fd) 解码；是网络地址时先下载进沙箱再解码，不把这类地址直接传给 uri 重载
+- [源端靠 OPEN_DOCUMENT_TREE 目录授权找同目录文件时，手机端改为多选同目录文件逐个持久授权，不把单个文件 URI 当目录作用域](lesson-ff714984849efa8762e5.lesson.md)
+  - 时机：规格提取与数据层实现阶段，为依赖目录树授权的同目录文件发现（外挂字幕自动匹配、下一个文件）确定鸿蒙授权方案时
+  - 情境：安卓用 ACTION_OPEN_DOCUMENT_TREE 取得文件夹持久授权，再在该目录内按文件名匹配字幕、按名称排序找下一个文件；鸿蒙目标设备为手机，DocumentViewPicker 的文件夹选择模式（DocumentSelectMode.FOLDER）在 API 26 之前的手机上不开放（API 23 的 SDK 声明写 selectMode 只支持 2in1 设备；文档写从 API 26.0.0 起手机支持 FOLDER），规格却写了 selectFolder() 或保留“目录选择器打开”的验收。
+- [选择器或外部打开交来的带 authority 的 file:// 授权 URI 原样交给 fileIo.openSync 取 fd，不去掉前缀当路径](lesson-90560f641a08ae0e5455.lesson.md)
+  - 时机：规格提取阶段把源端媒体源 URI 的建源方式映射为鸿蒙取 fd 或 url 的规则时；实现阶段编写选择器或外部打开 URI 到 fd 的转换时
+  - 情境：源端用 ACTION_OPEN_DOCUMENT 或外部 ACTION_VIEW 拿到 content:// URI，原样交给播放器或解码器；目标改用 DocumentViewPicker 或外部 Want，交回的是带 authority 的 file://docs/… 授权 URI；规格样例或参考片段只有安卓式的 file:///sdcard/…，或写着“file:// 即绝对路径”。

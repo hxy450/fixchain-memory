@@ -1,0 +1,31 @@
+# 接线删除等不可逆操作时照源端处理函数保留确认步骤与可删除条件，不按“事件 → 服务”直连成直接删除
+
+## 何时使用
+
+跨文件接线阶段，把控制栏或列表的删除、清空、覆盖事件接到页面处理函数与服务层时
+
+## 适用情境
+
+源端点击删除先弹确认框，确认后才释放占用并删除文件，删除按钮还要求真实的可删除能力（如按 URI 判断能否删除）；目标页面持有删除事件，服务层提供不可逆的文件删除，接线者只按事件去向接线，没有打开规格的验收条款或源端方法。
+
+## 原因
+
+删除类处理函数的确认步骤写在源端方法体里，不在控件或服务签名上；按“事件 → 服务”直连能编译、能删，确认框、可删除判断与作用域保护却一并消失，误触即丢文件。
+
+## 做法
+
+1. 接不可逆操作的处理函数前打开源端对应方法或规格的验收条款核对确认步骤：源端先弹确认框的，目标先确认再执行，确认文案用已迁移的源端字符串，取消不产生副作用。
+2. 可删除标志取真实能力检查的结果，不用“有媒体”代替；确认后执行前再核对当前目标仍是用户确认的那一个（异步检查返回时比对 URI）。
+
+来源支持：1 张卡 · 1 次迁移 · 1 个应用
+
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-05（提交 83bf7994）；安卓 平台资源 android-37.0（另比对 android-30）；源码 android-36.1；appcompat 1.0.0、1.8.0，material 1.0.0、1.14.0（Google Maven 的 aar）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+- 〔做法第 1 步〕安卓框架 Dialog（含 AlertDialog）在代码没调 setCancelable(false) 时可取消（mCancelable 初值 true）：按返回键或返回手势时，Dialog 默认的返回处理都走 onBackPressed()，可取消时调用 cancel()（子类覆写了 onBackPressed 或另注册了返回回调的除外）；Android 9 起外接键盘按 ESC 键也调用 cancel()。点在对话框窗口外（抬起点落在窗口边界加窗口触摸阈值之外，或收到 ACTION_OUTSIDE）时，只有窗口设了点外关闭（主题 windowCloseOnTouchOutside 为 true，或代码调了 setCanceledOnTouchOutside(true)；代码调的 setCanceledOnTouchOutside 优先于主题）才调用 cancel()，没设或代码调了 setCanceledOnTouchOutside(false) 时点外部不关闭。cancel() 先把取消消息投递出去（setOnCancelListener 设的监听随后在创建对话框的线程、通常是主线程上回调，每次显示只发一次），再调 dismiss() 关闭对话框——在主线程调用时窗口当场移除，之后依次回调 OnCancelListener、OnDismissListener；整个过程不经过任何按钮的点击监听。代码调了 setCancelable(false) 时，返回键和点外部都不会关闭对话框（窗口设了点外关闭时 ESC 键仍直接 dismiss()、不发取消回调）；对不可取消的对话框调 setCanceledOnTouchOutside(true) 会把它重新设为可取消。
+- 〔做法第 1 步〕框架对话框主题 Theme.Material.Dialog.Alert、Theme.Material.Light.Dialog.Alert、ThemeOverlay.Material.Dialog.Alert（Theme.Material、Theme.Material.Light 的 alertDialogTheme）、Theme.DeviceDefault.Dialog.Alert、Theme.DeviceDefault.Light.Dialog.Alert（Theme.DeviceDefault、Theme.DeviceDefault.Light 的 alertDialogTheme）在应用主题和代码都没另设时，windowCloseOnTouchOutside 取 @bool/config_closeDialogWhenTouchOutside（设在 Theme.Material.BaseDialog、Theme.Material.Light.BaseDialog、ThemeOverlay.Material.BaseDialog），平台资源 values/config.xml 里这项为 true（这是设备可用 overlay 改的 config 资源，这里说的是没改时）；手机竖屏、手机横屏、平板以及电视、手表变体取值相同，android-30 与 android-37.0 相同；即这些主题下点对话框外部会取消对话框。Theme.Material.Dialog.NoFrame 把它设为 false，最底层的 Theme 为 false。PhoneWindow 在 targetSdk ≥ 11（HONEYCOMB）时读这个主题属性，框架 AlertDialog 的构造函数另调了 alwaysReadCloseOnTouchAttr()，不论 targetSdk 都读；主题里的 true 只在代码没调过 setCanceledOnTouchOutside 时生效，代码调的不论先后都优先。
+- 〔做法第 1 步〕AppCompat 与 Material 组件库的对话框主题在应用主题和代码都没另设时，android:windowCloseOnTouchOutside 也是 true：appcompat 1.0.0 与 1.8.0 的 Theme.AppCompat.Dialog.Alert、Theme.AppCompat.Light.Dialog.Alert、ThemeOverlay.AppCompat.Dialog.Alert（Theme.AppCompat 系的 alertDialogTheme）为 true（设在 Base.V7.Theme.AppCompat.Dialog、Base.V7.Theme.AppCompat.Light.Dialog、Base.V7.ThemeOverlay.AppCompat.Dialog，values-v21 等限定目录里的重定义没有改它）；material 库自身没有设这一项，它的对话框覆盖层都经 ThemeOverlay.AppCompat.Dialog.Alert 继承到 Base.V7.ThemeOverlay.AppCompat.Dialog，同为 true：material 1.0.0 与 1.14.0 的 ThemeOverlay.MaterialComponents.Dialog.Alert（Theme.MaterialComponents 系的 alertDialogTheme），material 1.14.0 的 ThemeOverlay.Material3.Dialog.Alert（Theme.Material3 系的 alertDialogTheme）、ThemeOverlay.MaterialComponents.MaterialAlertDialog 和 ThemeOverlay.Material3.MaterialAlertDialog（两系各自的 materialAlertDialogTheme）以及 Material3Expressive 的同名覆盖层（material 1.0.0 里没有两个 MaterialAlertDialog 覆盖层和 Material3 系覆盖层）；手机竖屏、手机横屏、平板取值相同。
+- 〔做法第 1 步〕UIContext.showAlertDialog(options: AlertDialogParamWithConfirm | AlertDialogParamWithButtons | AlertDialogParamWithOptions): void（首段 @since 10）弹出警告弹窗，自定义组件里用 this.getUIContext() 取 UIContext。确认、取消两个按钮用 AlertDialogParamWithButtons：message: ResourceStr 必填；title?: ResourceStr 没设时不显示标题；primaryButton、secondaryButton 都必填，类型 AlertDialogButtonBaseOptions，其中 value: ResourceStr 必填（为 null 时该按钮不显示）、action: VoidCallback 必填（点该按钮时回调），另有可选的 enabled、defaultFocus、style: DialogButtonStyle、fontColor、backgroundColor。文案字段是 ResourceStr，可直接传 $r('app.string.<名字>') 资源。弹窗获焦且没用 Tab 键走焦时 primaryButton 默认响应 Enter 键，defaultFocus 为 true 时这项不生效。
+- 〔做法第 1 步〕ArkUI AlertDialog 的关闭方式：应用没把 autoCancel 设为 false 时（默认 true），点遮罩层会关闭弹窗，并回调 cancel（AlertDialogParam.cancel：点击遮罩层关闭弹窗时的回调）；autoCancel 为 false 时点遮罩不关闭。不论 autoCancel 怎么设，按钮的 action 只在点该按钮时回调。API 12 起注册了 onWillDismiss 时，点遮罩、侧滑、三键 back、键盘 ESC 这几种交互关闭都先回调 onWillDismiss(action: DismissDialogAction)、不立刻关闭，调 action.dismiss() 才关闭，action.reason 给出触发关闭的操作类型（不会是 CLOSE_BUTTON）。文档没写按三键 back 关闭时是否回调 cancel。isModal 没设时为 true，弹窗有蒙层；设为 false 时没有蒙层。
+- 〔做法第 2 步〕安卓存储访问框架（SAF）的文档能不能删由文档提供方在 COLUMN_FLAGS 里声明：带 DocumentsContract.Document.FLAG_SUPPORTS_DELETE（1 << 2）才表示可删除；这是提供方的声明，删除调用本身不检查这个标志，提供方没有覆写 DocumentsProvider.deleteDocument 时，基类的实现抛 UnsupportedOperationException。DocumentsContract.deleteDocument(ContentResolver, Uri) 针对带这个标志的文档，提供方先要求调用方对该 URI 有写权限再删除；删除成功返回 true；失败时，targetSdk ≥ 26（O）的应用收到提供方抛出的 FileNotFoundException 或运行时异常（如没有写权限的 SecurityException、不支持删除的 UnsupportedOperationException），其余情况（含 targetSdk < 26）记日志后返回 false。同一列里的 FLAG_SUPPORTS_WRITE（1 << 1）只表示能写入内容（openOutputStream 能成功），和可删除是两个标志。
+- 〔做法第 2 步〕fileUri.FileUri（从 @kit.CoreFileKit 导入 fileUri，类首段 @since 10）的构造 constructor(uriOrPath: string) 接受三类 URI：应用沙箱 file://<bundleName>/<sandboxPath>、公共目录文件类（file://docs/ 开头，后接公共目录下的路径）、公共目录媒体类 file://media/<mediaType>/IMG_DATETIME_ID/<displayName>，也可传有效路径，格式无效时抛 14300002。文档写它的 path 属性按系统约定的字符串替换规则把 URI 转成沙箱路径（百分号编码解码后拼回原处），转换时不校验路径，不保证转出的路径能访问；声明里 FileUri 继承 uri.URI，path 的注释是「URI 的 path 部分」。只去掉 'file://' 前缀时，剩下的串以 bundleName、docs 或 media 开头，不是沙箱路径：文档示例里沙箱路径 /data/storage/el2/base/haps/entry/files/test 对应的 URI 是 file://<bundleName>/data/storage/el2/base/haps/entry/files/test。
+- 〔做法第 2 步〕fileIo（从 @kit.CoreFileKit 导入）的 access(path: string, mode?: AccessModeType): Promise<boolean> 按沙箱路径检查：不传 mode 时只查文件或目录是否存在（存在为 true，否则 false）；mode 为 AccessModeType.WRITE(2)、READ(4)、READ_WRITE(6) 时校验对应权限，校验不过以错误码 13900012（Permission denied）拒绝，不是返回 false。只带 path 的形式首段 @since 9，mode 参数和 AccessModeType 首段 @since 12。fileIo.unlink(path: string): Promise<void> 删除文件，失败时以 13900001（Operation not permitted）、13900002（No such file or directory）、13900012（Permission denied）、13900027（Read-only file system）等错误码拒绝。
+- 〔做法第 2 步〕经系统 Picker 选到的文件 URI 权限有限：DocumentViewPicker（选文档类文件）的 select() 返回的 URI 是临时读写权限，AudioViewPicker 的 select() 返回的是临时只读权限，退出应用后台后这两种临时权限失效，要长期访问需另做持久化授权；PhotoAccessHelper 的 PhotoViewPicker（选图片、视频）的 select() 返回的 URI 是只读权限。

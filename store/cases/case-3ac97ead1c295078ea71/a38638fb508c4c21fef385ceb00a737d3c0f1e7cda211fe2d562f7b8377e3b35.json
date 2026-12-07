@@ -1,0 +1,184 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-3ac97ead1c295078ea71",
+  "created_at": "2026-12-06T18:55:59.678670+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "把Activity前后台保存与释放挂到非@Entry子组件的onPageShow/onPageHide，退到后台不保存也不暂停",
+  "when": "执行编排派工与跨文件接线阶段，把Android Activity的onStart/onPause/onStop映射到ArkUI页面生命周期挂点时",
+  "description": "Android单Activity播放器在onPause保存进度、onStop释放播放器、onStart重建并续播；鸿蒙端播放页是唯一@Entry宿主页里Navigation的首页内容（@ComponentV2子组件，既非@Entry也非NavDestination）。",
+  "summary": "安卓预期（钉住源码 C:\\m\\justplayer\\android，app/src/main/java/com/brouken/player/PlayerActivity.java）：\nL721-734 onStart→initializePlayer；L745-749 onPause→savePlayer；L751-760 onStop→releasePlayer(false)；\nL1404-1427 释放前若正在播放置 restorePlayState，L1373-1378 重建后据此续播；L1381-1398 savePlayer 只在可 seek 时写位置。\n即返回或按 Home 离开时先保存进度、再停掉播放，回前台从保存处恢复并续播。F007 规格 AC26/27/31 也写明「进入后台即保存」「每次进入前台」「退到后台后播放器被释放」，决策 D-019 要求切后台策略以 Android 实测 J13 为准。\n\n首迁实际（生成检查点 execute-end=65f01fa4，C:\\m\\justplayer\\harmony）：PlayerPage.ets L80-81 是 @ComponentV2 export struct PlayerPage，\nEntryPage.ets L23-44 才是唯一 @Entry，以 Navigation(){ PlayerPage() } 承载它；PlayerPage.ets L260-283 却把 onStart 挂在 onPageShow、\nonPause（及 autoPiP）挂在 onPageHide，L234-258 把 onStop 挂在只在组件销毁时触发的 aboutToDisappear 且只 flush；EntryAbility 的 onForeground/onBackground 只打日志。\nonPageShow/onPageHide 只对 @Entry 路由页触发（OpenHarmony 文档 reference/apis-arkui/arkui-ts/ts-custom-component-lifecycle.md 的 onPageShow/onPageHide 两节），\n所以这两个挂点从不执行：返回退出不保存进度，按 Home 后台仍继续播放。首测时 J07/J13 因 J02 黑屏均「无法验证」（evidence/repair/first-pass-results.json）；\n返修在 fix03 状态（该段生命周期代码与 execute-end 相同）复现：Alpha 25s 返回退出后冷启从 1s 播放，播放中按 Home 约 4s 后进度从 4s 推到 10s\n（evidence/repair/initial-repair-report.md 第 04 条；修前图 C:\\m\\justplayer\\repair\\evidence\\f03-c07-*.jpeg、f03-c13-playing-*.jpeg）。\n\n生成会话里的偏离：编排者（根会话）10:33 亲自派工把 PlayerPage 从 NavDestination 改成 Navigation 首页内容\n（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl L2397），11:02 给 Slice 1 派工却写「aboutToDisappear/onPageHide 调 saveState」（同转录 L2637），\n而 slice 计划 slice-03-F007.md 只写 handler onPause/onStart/onStop、未指定 ArkUI 挂点。Slice 1 写前已判断 PlayerPage 不是 @Entry、onPageHide 不会触发\n（subagents/agent-a9758874fd1432405.jsonl L174），仍在 L353-354 首次把 onPageHide 写进 PlayerPage，只加注释「留给宿主接线」，\nsource-notes 记了「页面可见性保存仅覆盖销毁路径」（L383），返回信封却是 decision_gaps: []（L468），缺口没交到编排者。\n11:15 编排者给组 1 收尾者派工「PlayerPage onPageShow/onPageHide/aboutToDisappear 生命周期 → onStart/onPause/onStop 语义」（根转录 L2690）。\n收尾者写前读到含上述注释的 PlayerPage（subagents/agent-a69a76560006f114e.jsonl L99-100）和 EntryPage（L147-148），\n仍在 L266-267 删掉注释，把 onStart 接到新写的 onPageShow、onPause 接到 onPageHide、onStop 接到 aboutToDisappear；\n自检时它自己写下 onPageShow 只对 @Entry 页触发、这里可能不触发，结论却是 Acceptable（L676），信封风险项也没列（L695）。\n组 2/3 收尾者之后又把设置返回、onNewWant、引导和 autoPiP 挂到同一对钩子上，未改变本项机制，未单独复测，不计入判档。\n\n修复（refs/fixes/04，0dfe584→fb34a7e）：EntryAbility.onForeground/onBackground 发布 APP_FOREGROUND_CHANGED（PlayerEventIds 新增令牌），\nPlayerPage 订阅后以 onAppForeground/onAppBackground 取代 onPageShow/onPageHide：后台先保存、非 PiP 时暂停，回前台只恢复离开时正在播放的媒体；\n初始化完成后补调 onStart；seekable 改为要求时长>0；PlaybackService.pause 可等待，PlayerViewModel.saveState 在时长未知时不覆盖进度\n（提交回执 materials/repair/rollout-2026-12-02T01-59-57-01a2358d-7210-7472-b377-8cc0865017e8.jsonl L685-686）。该机制保留到 refs/fixes/24（366628d）。\n复测：选 Alpha 后 25s 暂停，返回退出及冷启仍为 25s；播放约 26s 按 Home，约 4s 后从 27s 继续到 29s，与 Android 后台冻结、返回续播一致\n（C:\\m\\justplayer\\repair\\evidence\\f04-c07-*.jpeg、f04-c13-*.jpeg、f04-c07-c13-log.txt；C:\\m\\justplayer\\repair\\checklist.md C07/C13 通过）。\n\n与 fix05 的关系：05 是 onLaunchWant 里 applyApiAccess 把字幕参数存在位硬编码为 true，普通冷启动被当作外部 API 模式关闭持久化，\n由另一写者（a4b62bfe14470af0c，11:44 Write）在 F009 接线时写入，和本项挂点选择不是同一决策，只在 C07 冷启症状上叠加。\n",
+  "recommendations": [
+    "编排者派生命周期接线时，先按自己定下的宿主形态选挂点：onPageShow/onPageHide/onBackPress只在@Entry路由页触发；Navigation首页内容或普通子组件收不到。整应用前后台（Android onStart/onStop、Home、返回退到后台）用UIAbility onForeground/onBackground转发到页面，应用内push/pop才用NavDestination onShown/onHidden或宿主转发。",
+    "迁移onStop→releasePlayer时保留“退到后台即停播”的效果：后台先保存再暂停（PiP除外），回前台只恢复离开时正在播放的媒体；不要把onStop映射到只在组件销毁时触发的aboutToDisappear。",
+    "worker或收尾者发现挂点不会触发时，不以注释或“Acceptable”放行：写进返回信封的decision_gaps/风险或登记handoff；收尾者删除前序“未接线”注释前先确认缺口已真正接上。",
+    "最小检查：在挂点里打日志确认真实触发；设备上播放中按Home等4秒回来看进度是否冻结，返回退出后冷启看进度是否保留。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:main",
+          "at": "2026-12-01T11:02:53.799Z",
+          "reason": "编排者10:33已派工把PlayerPage改为Navigation首页内容、去掉NavDestination（根转录L2397），10:58/11:02规划时却写“onPageShow/onPageHide save position”（L2606、L2627），并向Slice 1派工“aboutToDisappear/onPageHide 调 saveState”（L2637）。slice-03计划只写handler onPause/onStart/onStop，onPageHide这一@Entry专用挂点由编排者引入，与它自己定的宿主形态矛盾。",
+          "problem": true
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a9758874fd1432405",
+          "at": "2026-12-01T11:08:40.450Z",
+          "reason": "Slice 1写前判断PlayerPage是Navigation里的@ComponentV2、不是@Entry，onPageHide不会触发（agent-a9758874fd1432405.jsonl L174）；仍在L353-354首次把onPageHide写进PlayerPage并注明“留给宿主接线”，source-notes记“页面可见性保存仅覆盖销毁路径”（L383），返回信封decision_gaps却为[]（L468），缺口没有交回编排者。",
+          "problem": true
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:main",
+          "at": "2026-12-01T11:15:25.563Z",
+          "reason": "编排者没有拿到Slice 1的缺口，给组1收尾者派工“PlayerPage onPageShow/onPageHide/aboutToDisappear 生命周期 → Slice 3 PersistenceViewModel（onStart/onPause/onStop 语义）”（根转录L2690），把onStop也指到只在销毁时触发的aboutToDisappear。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/EntryPage.ets",
+          "at": "2026-12-01T11:15:55.559Z",
+          "reason": "正常输入：收尾者Read回执显示EntryPage是唯一@Entry，以Navigation(){ PlayerPage() }承载播放页（agent-a69a76560006f114e.jsonl L147-148）；连同L99-100读到的PlayerPage注释“PlayerPage is the Navigation content (not an @Entry)”，足以判断onPageShow/onPageHide在PlayerPage上不会触发。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a69a76560006f114e",
+          "at": "2026-12-01T11:23:23.978Z",
+          "reason": "收尾者读到上述宿主结构和注释后，按派工在L266-267删去注释，把onStart接到新写的onPageShow、onPause接到onPageHide、onStop接到aboutToDisappear（只flush）；自检时写下onPageShow只对@Entry页触发、这里可能不触发，结论却是Acceptable（L676），信封风险项未列（L695）。该挂点代码原样保留到execute-end的PlayerPage.ets L260-283，被fix04整体替换。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "fix04在onForeground/onBackground新增前后台事件发布。生成期该文件的两个回调只是模板日志，没有任何派工要求在这里转发生命周期；缺少转发是PlayerPage图中挂点选择的结果，无独立的生成写入可归因。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/events/PlayerEventIds.ets",
+      "reason": "fix04只新增APP_FOREGROUND_CHANGED令牌，服务于上面的转发；生成期无与本项相关的写入可归因。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+      "reason": "fix04把pause()改为可等待，是新后台路径“先暂停再保存”的配套改动，不是生成期独立偏差。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+      "reason": "fix04改的是配套项：pause()返回Promise，saveState在时长未知时不覆盖进度。后者对应Android savePlayer只在可seek时写位置（PlayerActivity.java L1388-1390），生成期由Slice 1以haveMedia代替（11:06:52 Write），属另一处映射决策，修前没有单独的用户可见症状，本卡不归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在播放页返回退出不保存进度，冷启后从旧位置播放（Alpha 25s退出后从1s开始）；播放中按Home，约4秒后回来进度已从4s推到10s，后台没有停播。影响只在播放页的进度保存和前后台切换。",
+    "quote": "返回退出不保存进度，按 Home 后台仍继续播放",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无memory组、无注入台账和影子会话；根会话与agent-a9758874fd1432405、agent-a69a76560006f114e转录中检索“首次明确写入前的经验提示”、lesson-、recall_hook、shadow_recall、a2h-bench均0命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "播放主操作照常，丢的是退出保存进度和后台停播这两项播放页次要功能，看到的进度与离开时不一致，属单功能不可用。"
+  },
+  "job": "issue-3ac97ead1c295078ea71",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "a38638fb508c4c21fef385ceb00a737d3c0f1e7cda211fe2d562f7b8377e3b35"
+}

@@ -1,6 +1,6 @@
 # ui/interaction
 
-点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型
+点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工
 
 [上一级](../index.md)
 
@@ -52,6 +52,9 @@
   - 时机：界面实现阶段，为任何可点击元素（列表行、对话框文字按钮、ImageButton/图标按钮、标题栏动作钮）用 stateStyles 写按压态时；把带 Modifier.clickable/toggleable/selectable，或 Card、Surface(onClick) 的 Compose 容器转成挂 onClick 的 ArkUI 容器时；把 ListView、PreferenceActivity 中由主题 listSelector 提供按压态的可点击行转成 ArkUI 列表行时；把 GridView 条目转成 Grid/GridItem 时
   - 情境：源端容器经 clickable/toggleable（可带 role = Button、Switch）或 Card/Surface(onClick) 响应点击，没有把 indication 设为 null，按压时由主题提供涟漪或状态层；目标用 Column/Row/Stack 加 .onClick 实现，ArkUI 通用容器默认没有按压反馈（Button 自带的按压效果除外）。 也包括 View 体系的 ListView、PreferenceActivity 行没有把 background 或 listSelector 设为 null，按压态由主题选择器（如 Holo 暗色 list_selector_holo_dark）提供；写者在 d.ts 里找不到通用容器的 stateEffect，就放弃了按压态。 也包括 GridView 条目：GridView 未改写 listSelector 与 drawSelectorOnTop，Activity 主题分散在 res/values 与 values-v11/v14 等多个 styles.xml，低 minSdk 的旧工程在新设备上走 values-v11+ 的 Holo 父主题。 也包括 Material 主题（values-v21 的 android:Theme.Material*）下，列表选择器、标题栏按钮背景（?attr/actionBarItemBackground）与无边框按钮背景解析到 &lt;ripple&gt; drawable，规格或兄弟页只给出一个“按压色”。
   - 例外：源端显式 indication = null 或自定义 indication 时，按源端写法处理；列表或网格在布局、样式或代码里设了 drawSelectorOnTop=true 时，选择器画在条目内容之上，按压层按盖在内容上的叠层处理，不按底色；View 体系的条目根布局自己设了不透明背景（纯色或不带按压项的 drawable）时，画在内容下面的列表选择器被盖住，源端按下没有可见变化，目标也不加按压态；条目背景本身是带 pressed 项的 selector 时按该项取色；目标用自带按压效果的 Button 承载点击时，不再叠加；确需在 Button 上用 stateStyles 写按压态时，先把 stateEffect 设为 false，否则内置按压色会叠在状态样式的底色上
+- [源端在同一手势回调里切换模式又换按钮图标，目标拆成多个回调时，图标回调只投影展示，不调用撤销刚进入模式的复位方法](lesson-2b43830bbe313b3635ff.lesson.md)
+  - 时机：跨文件接线阶段，把手势协调器发出的模式、图标等通知回调接到页面状态与共享服务时
+  - 情境：源端在缩放开始等手势回调里同时把显示模式切到缩放并把按钮图标换成“适应屏幕”；目标把它拆成“进入缩放模式”“更新图标”一类独立回调，在同一手势里先后触发，页面再把各回调接到共享的缩放服务（含复位到适应屏幕的方法）。
 - [源端在触发瞬间读取锚点窗口位置时，目标在点击回调里取本次手势坐标或即时查询，onAreaChange 缓存只作兜底；锚点取源端传入的同一元素](lesson-963bf871aa4e910a8fc8.lesson.md)
   - 时机：界面实现与修复阶段，为从点击处发出的动效或气泡（完成彩纸、锚点提示）确定起点坐标与锚点元素时
   - 情境：源端在动效或弹窗被调用时用 getLocationInWindow 读取传入锚点 View 的当下窗口中心；目标列表项存在 translate 平移、LazyForEach/Repeat 节点复用或弹层内滚动，写者准备用 onAreaChange 缓存控件位置。

@@ -1,6 +1,6 @@
 # ui/dialog
 
-弹窗：V2 页面可用的弹窗载体、源端真弹窗不以页面叠层充当、按源 Dialog 类型选择呈现形态（路由约束不改变弹窗形态）、弹窗内二级选择器的层级、按源布局还原弹窗内容、源 Dialog 用 setView 注入自定义内容时的承载方式，ComponentContent 弹窗回调的取值时机，源端每次调用新建的对话框按调用独立实例，页内对话框的打开触发点；源端委托共享详情弹窗与分享弹层时复用目标共享组件，依附式弹窗的宿主页归属，展开后才加载数据的弹层；页内覆层承载 Activity 级 Dialog 时的挂载层级与按钮行定高；锚定下拉（PopupWindow showAsDropDown、框架 ActionBar 溢出面板，含子菜单箭头与标题头）的弹出容器，同页多个工具面板逐个选择形态；源端应用内分享面板的形态与逐渠道映射，第三方 Helper 按配置对象渲染的弹窗；页内遮罩承载对话框时的无障碍模态（显示期间隐藏背景）；弹窗外观与窗口几何、半模态 bindSheet 见子主题；Compose DropdownMenu、cascade 级联与居中 Popup 菜单的锚点、遮罩与原地切层；openCustomDialog 构建器读取的当前编辑项与关闭路径的状态清理
+弹窗：V2 页面可用的弹窗载体、源端真弹窗不以页面叠层充当、按源 Dialog 类型选择呈现形态（路由约束不改变弹窗形态）、弹窗内二级选择器的层级、按源布局还原弹窗内容、源 Dialog 用 setView 注入自定义内容时的承载方式，ComponentContent 弹窗回调的取值时机，源端每次调用新建的对话框按调用独立实例，页内对话框的打开触发点；源端委托共享详情弹窗与分享弹层时复用目标共享组件，依附式弹窗的宿主页归属，展开后才加载数据的弹层；页内覆层承载 Activity 级 Dialog 时的挂载层级与按钮行定高；锚定下拉（PopupWindow showAsDropDown、框架 ActionBar 溢出面板，含子菜单箭头与标题头）的弹出容器，同页多个工具面板逐个选择形态；源端应用内分享面板的形态与逐渠道映射，第三方 Helper 按配置对象渲染的弹窗；页内遮罩承载对话框时的无障碍模态（显示期间隐藏背景）；弹窗外观与窗口几何、半模态 bindSheet 见子主题；Compose DropdownMenu、cascade 级联与居中 Popup 菜单的锚点、遮罩与原地切层；openCustomDialog 构建器读取的当前编辑项与关闭路径的状态清理；删除等不可逆操作接线时保留源端确认步骤
 
 [上一级](../index.md)
 
@@ -38,6 +38,9 @@
 - [按源弹层类型逐个选呈现形态：居中 CustomDialog/AlertDialog（含框架生成的 ListPreference 选项框：无确定钮、留 CANCEL）用居中卡片，底部面板才用 bindSheet，锚定菜单按锚点弹出；形态不同的面板不共用一个弹窗；定长密码框输满即校验](lesson-21db515a505be4845497.lesson.md)
   - 时机：页面接线与界面实现阶段，为源端 DialogHelper 一类函数弹出的确认或输入弹窗选择承载形态与校验触发方式时；对齐同页多个工具面板（如阅读页的设置、更多、发弹幕）的容器、锚点与交互步骤时
   - 情境：源端经 CustomDialog/AlertDialog 加自定义布局弹出居中卡片，卡内可能有定长格子密码框（输满即比对、失败提示），根视图点击关闭；目标公共弹窗封装只有确认/提示类，带输入的弹窗需要在页面内自建。也包括源端同页多个工具面板容器各不相同（底部 PopupWindow 面板、锚定在标题栏右上角带箭头的弹出菜单、先编辑再在内容上拖动定位的多步弹层），目标现有实现用一个固定高度、带拖动条与关闭按钮的 bindSheet 承载全部面板。也包括源端 MaterialAlertDialogBuilder（含 setView 输入、下拉）对话框，工程惯例或规格并列给出 bindSheet/CustomDialog。也包括 AlertDialog.Builder…setView(ListView) 的列表选择框被规格写成 bindSheet 半模态加 List；按钮的上下文菜单被写成锚定 bindPopup 或 bindMenu，丢了长按入口与标题图标。也包括 android.preference.ListPreference 的选项对话框：由框架生成的居中 AlertDialog，代码中看不到 Builder，规格却写成 Select 或 bindSheet。 改换承载形态时保留源对话框的取消路径：源端没有 setCancelable(false) 时返回键能取消、点外是否关闭照源端；居中卡片用页内条件浮层承载时返回键不由系统代管，要在页面返回回调里先关最上层弹窗，打开弹窗时按返回只关弹窗、页面仍在。
+- [接线删除等不可逆操作时照源端处理函数保留确认步骤与可删除条件，不按“事件 → 服务”直连成直接删除](lesson-b7b20f4118fb5d93c6e7.lesson.md)
+  - 时机：跨文件接线阶段，把控制栏或列表的删除、清空、覆盖事件接到页面处理函数与服务层时
+  - 情境：源端点击删除先弹确认框，确认后才释放占用并删除文件，删除按钮还要求真实的可删除能力（如按 URI 判断能否删除）；目标页面持有删除事件，服务层提供不可逆的文件删除，接线者只按事件去向接线，没有打开规格的验收条款或源端方法。
 - [源对话框带目标系统弹窗没有的槽位（setView 注入的复选框等自定义布局、Compose AlertDialog 的 icon）时改用自定义弹窗承载，不写成 AlertDialog.show 的参数，也不自行省略](lesson-18fca50f9c801cb282ec.lesson.md)
   - 时机：界面实现阶段，把 Android AlertDialog/MaterialAlertDialogBuilder 或 Compose AlertDialog 转换为 ArkUI 弹窗、确定弹窗 API 与参数结构时
   - 情境：源对话框在标题、正文和正负按钮之外还 setView 注入自定义布局（如“不再提示”复选框），确认回调读取其中控件的状态并写偏好；目标准备用 AlertDialog.show 弹出。也包括 Compose AlertDialog 传了 icon = { Icon(...) }，目标准备改用没有图标槽的 showAlertDialog/AlertDialog.show，并以“仅视觉降级”或“与兄弟页同模式”为由省略图标。

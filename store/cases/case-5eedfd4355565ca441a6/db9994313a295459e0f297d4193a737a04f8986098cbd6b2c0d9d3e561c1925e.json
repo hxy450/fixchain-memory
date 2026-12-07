@@ -1,0 +1,229 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5eedfd4355565ca441a6",
+  "created_at": "2026-12-06T19:03:00.455651+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "视频显示模式（FIT/ZOOM）没有落到 AVPlayer 的视频面缩放：默认拉伸、裁切无效",
+  "when": "规格与实现阶段，把安卓 PlayerView 的显示模式（AspectRatioFrameLayout FIT/ZOOM）迁到 AVPlayer + XComponent 视频面、并为裁切按钮和恢复偏好接线时",
+  "description": "源端用 AspectRatioFrameLayout.setResizeMode(FIT/ZOOM) 让视频保持比例居中或裁切铺满，默认 FIT；目标端由 AVPlayer 渲染到铺满页面的 XComponent(SURFACE)，规格却把显示模式映射成 Image/Video 组件的 objectFit。",
+  "summary": "【安卓预期】钉住源码 C:\\m\\justplayer\\android（6df39ae7）app/src/main/java/com/brouken/player/PlayerActivity.java:413-425 裁切按钮在 RESIZE_MODE_FIT 与 RESIZE_MODE_ZOOM 间切换并提示 Crop/Fit；:1287-1293 initializePlayer 按 mPrefs.resizeMode 应用显示模式，ZOOM 时恢复 scale；Prefs.java:61 默认 RESIZE_MODE_FIT，即保持视频比例、留黑边。\n【首迁实际】生成检查点 execute-end（65f01fa4）：VideoSurfaceComponent.ets 的 XComponent(SURFACE) 宽高均为 100%；PlaybackService.ets 全文没有 videoScaleType，AVPlayer 用默认 VIDEO_SCALE_TYPE_FIT，把画面拉伸到整个视频面；ScaleService.objectFit() 返回 ImageFit.Cover/Contain，但全工程无调用方；PlayerPage.ets:668-672 onAspectClicked 只镜像 resizeMode/videoScale 并弹提示，VideoSurfaceComponent 只收到 videoScale。修前证据：首轮 01 修好首帧后（03 之前）的 C:\\m\\justplayer\\repair\\evidence\\f01-j02-b.jpeg 中 480×270 的 Alpha 被拉满 1320×2856 竖屏，烧录字样纵向变形；补验基线 6b3ab14 上 C:\\m\\justplayer\\major-review-1202\\evidence\\m04-h-crop-real.jpeg 点 Crop 只改提示和图标，画面不裁切，上下黑边与 Fit 相同（code-review-report.md M04）。核对 refs/fixes/01–15：只有 03 碰过 videoScaleType，没有提交改过 onAspectClicked、ScaleService 或 VideoSurfaceComponent 的缩放，所以 16 的修前状态在生成终点同样存在（终点时两种模式都被拉伸，裁切同样无效）。\n【生成会话第一次写错】\n(1) 规格：F011 规格作者 materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-ac87b3ce399169077.jsonl 写前读到 PlayerActivity.java 380-469、1270-1409（L157-L158、L171-L172），L352 写出 F011-display-adaptation.md：把 RESIZE_MODE_FIT/ZOOM 映射为「Video .objectFit(Contain/Cover) + .scale」，数据流写「ScaleService.apply → VideoSurfaceComponent .objectFit」，依据写成「ArkUI 通用属性 scale/objectFit」；同一文件把渲染容器写成 XComponent/Video。objectFit 是 Image/Video 组件属性，对 AVPlayer 输出的 XComponent 视频面不起作用，规格也没有提 AVPlayer.videoScaleType。F001 render、F007 render 两个附录同样写成「XComponent 外层容器 objectFit」。\n(2) 接线：G3 group-closer agent-a2e76e7060dc00e89.jsonl 在 L198-L199 读了 F011 的 objectFit 对接点，L365 自己判断「objectFit doesn't apply to XComponent (it's raw surface)… doesn't map cleanly」，随后只接 applyScale；L585 把 PlayerPage.onAspectClicked 改成只镜像状态并弹提示，L627 的 VideoSurfaceComponent 调用只传 videoScale，没有换成可生效的机制，也没有记录缺口。此前 G2 closer（agent-a4b62bfe14470af0c.jsonl:L692）写的 onAspectRatioClicked 同样只翻转 OSD 状态，F002 按规格把画面效果交给 F011。Slice 12（agent-a223bbb3f8be1ebc1.jsonl:L390）照规格写出 ScaleService.objectFit()，L162-L163 grep 已看到 VideoSurfaceComponent 没有 objectFit，派工要求它不改组件。\n(3) 播放内核：Slice 1 agent-a9758874fd1432405.jsonl 写前读了 VideoSurfaceComponent（L94-L95，XComponent 100%×100%）、arkts-video-playback SKILL.md（L216-L217，第 7 节第 4 条「XComponent width/height='100%' 拉伸视频 → 按 letterbox 计算实际宽高」，检查清单要求 letterbox 尺寸齐）、AVPlayer d.ts 2600-2899 行（L255-L256，含 videoScaleType，默认 VIDEO_SCALE_TYPE_FIT），以及 PlayerActivity.java 1179-1498（L119-L120）。L334 写出的 PlaybackService.ets 却在 prepare/prepared 路径不设 videoScaleType，也没有保持比例的处理，默认画面因此被拉伸。\n【修复提交】refs/fixes/03（25fdc0f→0dfe584）在 PlaybackService.applyPreparedParams 设 videoScaleType=VIDEO_SCALE_TYPE_SCALED_ASPECT；refs/fixes/16（d2c6a57→2592615）在 PlaybackService 增加 videoCrop、setVideoCrop() 和 videoScaleType()，按裁切状态在 FIT_CROP 与 SCALED_ASPECT 间切换；PlayerPage 在 onAspectClicked、恢复偏好、双指开始处调用 setVideoCrop，PlayerViewModel 转发。两次修改落在同一机制上：AVPlayer.videoScaleType 决定视频面怎样缩放，生成期把 FIT/ZOOM 映射到了对视频面不起作用的 objectFit，因此合成一张卡。提交回执见 repair/rollout-2026-12-02T01-59-57-01a2358d-7210-7472-b377-8cc0865017e8.jsonl:L526-L527、repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl:L1366-L1367。\n【复测】evidence/repair/initial-repair-report.md 第 03 项：竖屏改为按比例居中、画幅完整，修后 C:\\m\\justplayer\\repair\\evidence\\f03-fit-b.jpeg、f03-seek25-a.jpeg，Android 对照 C:\\m\\justplayer\\first-pass\\evidence\\android\\j02-advance.png；evidence/repair/review-fix-report.md M04：2592615 实际裁切后画面铺满屏幕，切回后黑边恢复，旋转后控制仍在屏内，见 C:\\m\\justplayer\\major-review-1202\\evidence\\m04-f16-crop.jpeg、m04-f16-fit-again.jpeg、m04-f16-rotated.json，Android 对照 m04-a-crop-real.png、m04-a-fit-real.png。\n【用户影响】修复前播放页上每个与屏幕比例不同的视频默认都被拉伸变形；点 Crop 只改提示和图标，画面不裁切；保存的 ZOOM 偏好恢复后也不生效。播放、暂停、进度不受影响，不涉及数据损坏。\n",
+  "recommendations": [
+    "规格阶段映射视频显示模式时，先确认目标渲染组件是否支持所选属性：AVPlayer + XComponent(SURFACE) 下 objectFit 对视频面不起作用，FIT/ZOOM 应映射到 AVPlayer.videoScaleType（SCALED_ASPECT 保持比例居中，自 API 20；FIT_CROP 保持比例裁切铺满），或按视频宽高计算 XComponent 尺寸再裁切；依据写 SDK 声明，不写「通用属性」。",
+    "实现播放内核时，如果视频面宽高为 100%，AVPlayer 默认的 VIDEO_SCALE_TYPE_FIT 会把画面拉伸到整个视频面；在 prepared 后按当前显示模式设置 videoScaleType，或在视频面组件上按视频宽高做 letterbox，不能把显示模式整个留给其他切片。",
+    "接线时发现规格给的机制在目标组件上不成立，不要只接状态和提示，要改用能生效的机制，或把缺口写进回执/brief；验收时用一段宽高比不同于屏幕的视频，在默认和切换裁切后各截一张图看画面。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/VideoSurfaceComponent.ets",
+          "at": "2026-12-01T11:03:04.856Z",
+          "reason": "正常输入：Slice 1 写前读到视频面组件，XComponent(SURFACE) 的 width/height 都是 100%，只接受 videoScale，可见视频面与页面等大，缩放方式需要由播放器设定（agent-a9758874fd1432405.jsonl:L94-L95）。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:10.925Z",
+          "reason": "正常输入：Read 1179-1498 行，含 1287-1293 的 playerView.setResizeMode(mPrefs.resizeMode)；默认 FIT 保持比例，足以说明默认画面不应被拉伸（agent-a9758874fd1432405.jsonl:L119-L120）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/.claude/skills/arkts-video-playback/SKILL.md",
+          "at": "2026-12-01T11:03:29.956Z",
+          "reason": "正常输入：派工列出的 suggested skill，回执原文第 7 节第 4 条「XComponent width/height='100%' 拉伸视频 → 按 letterbox 计算实际宽高」，检查清单要求 letterbox 尺寸计算齐（agent-a9758874fd1432405.jsonl:L216-L217）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.multimedia.media.d.ts",
+          "at": "2026-12-01T11:05:17.718Z",
+          "reason": "正常输入：Read 2600-2899 行，回执含 AVPlayer.videoScaleType 及「By default, the VIDEO_SCALE_TYPE_FIT will be used」，说明播放器本身有可设置的视频面缩放类型（agent-a9758874fd1432405.jsonl:L255-L256）。"
+        },
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:40.883Z",
+          "reason": "Slice 1 播放内核：已读到视频面铺满、skill 警告 100% 会拉伸、d.ts 列出 videoScaleType，L334 Write 的 PlaybackService.ets 却在 prepare/prepared 路径不设 videoScaleType，也没有保持比例的处理，留下默认 VIDEO_SCALE_TYPE_FIT 的拉伸；转录中没有讨论宽高比或 letterbox。该片段保留到生成终点（生成期没有其他写者改 PlaybackService），refs/fixes/03 在 applyPreparedParams 补上 SCALED_ASPECT，refs/fixes/16 改为按裁切状态在 FIT_CROP/SCALED_ASPECT 间切换。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T09:47:39.844Z",
+          "reason": "正常输入：F011 规格作者 Read 380-469 行（413-425 裁切按钮 FIT↔ZOOM 切换并提示 Crop/Fit）和 1270-1409 行（1287-1293 按偏好应用 resizeMode/scale），源端语义清楚：FIT 保持比例，ZOOM 裁切铺满（agent-ac87b3ce399169077.jsonl:L157-L158、L171-L172）。"
+        },
+        {
+          "key": "agent-ac87b3ce399169077.jsonl",
+          "at": "2026-12-01T09:53:46.200Z",
+          "reason": "规格偏差起点：L352 Write F011-display-adaptation.md，把 RESIZE_MODE_FIT/ZOOM 映射为「Video .objectFit(Contain/Cover) + .scale」，依据写成「ArkUI 通用属性 scale/objectFit」，数据流写「VideoSurfaceComponent .objectFit」，但同文件把渲染容器写成 XComponent/Video；objectFit 对 AVPlayer 的 XComponent 视频面不起作用，规格没有给出 videoScaleType 等可行机制。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F011-display-adaptation.md",
+          "at": "2026-12-01T11:51:43.691Z",
+          "reason": "交付桥梁：G3 closer 用 sed/grep 读回的 F011 仍写着「→ VideoSurfaceComponent .objectFit」和对接点「objectFit ← resizeMode == ZOOM ? Cover : Contain」（agent-a2e76e7060dc00e89.jsonl:L198-L199）。"
+        },
+        {
+          "key": "agent-a2e76e7060dc00e89.jsonl",
+          "at": "2026-12-01T11:55:14.119Z",
+          "reason": "接线时出现新的偏差：L365 自己判断「objectFit doesn't apply to XComponent (it's raw surface)… doesn't map cleanly」，却只接 applyScale；L585 Edit 把 PlayerPage.onAspectClicked 写成只镜像 ScaleService 的 resizeMode/videoScale 并 showResizeNotice，L627 的 VideoSurfaceComponent 调用只传 videoScale。裁切切换因此没有到达视频面，也没有记录缺口。该片段保留到补验基线（01–15 均未改），refs/fixes/16 在 onAspectClicked、恢复偏好和双指开始处加 setVideoCrop。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "G3 closer 用 Bash 执行 sed -n '1,80p' 与 grep -A 30 '## 对接点' 读取 F011-display-adaptation.md，回执返回「→ VideoSurfaceComponent .objectFit」数据流和「objectFit ← resizeMode == ZOOM ? Cover : Contain」对接点；这是该 closer 写 PlayerPage 前对规格的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 198
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 199
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+      "reason": "refs/fixes/16 在此只新增 setVideoCrop() 转发，把 PlayerPage 接到 PlaybackService 新增的接口。生成期 F011 规格把裁切路由到 ScaleService→VideoSurfaceComponent.objectFit，不经过 ViewModel，所以这个文件没有可单独归因的生成写入；成因见 PlaybackService.ets 和 PlayerPage.ets 两张图。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前播放页上与屏幕比例不同的视频默认被拉伸变形（f01-j02-b.jpeg）；点 Crop 只改提示和图标，画面不裁切（m04-h-crop-real.jpeg），保存的 ZOOM 偏好也不生效。播放本身照常，不涉及数据损坏。",
+    "quote": "点 Crop 只改提示和图标，画面不裁切",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "这次迁移按协议没有注入经验（无 memory 组、无台账、无影子会话）；在 Slice 1、F011 规格作者、G3 closer 三条出错转录里检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench，均 0 命中，偏离写入前没有收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "裁切单项功能用不了，ZOOM 偏好设置不生效，默认画面比例显示错误；播放主操作照常，按单功能不可用判 C。"
+  },
+  "job": "issue-5eedfd4355565ca441a6",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "db9994313a295459e0f297d4193a737a04f8986098cbd6b2c0d9d3e561c1925e"
+}

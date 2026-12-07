@@ -1,11 +1,15 @@
 # ui/navigation/hosts
 
-Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工具栏、包住导航宿主的 SideBarContainer 抽屉壳的内置控制按钮，自绘抽屉对源端默认侧滑与拖动归位的承接）、嵌入页取栈、单 Activity 壳内 loadChildFragment 子页的壳内回退栈与嵌入承载、半透明卡片式 Activity 的透明 DIALOG 路由、路由跳板和跨页面共享生命周期，外部入口（推送、快捷方式）宿主导航执行器的可用性守卫；NavHost 四向自定义转场到 customNavContentTransition 与页面绑定，导航目的地内 LocalLifecycleOwner 的 ON_STOP/ON_RESUME 接到 onHidden/onShown；Activity 切换转场（overridePendingTransition(0,0) 与未调用时的主题默认窗口动画）；单容器 Fragment 事务（replace+addToBackStack、popBackStack、finish）与 Activity/Fragment 生命周期回调到 NavPathStack、NavDestination 的映射；共享标题栏 AttributeModifier 与页面自设 menus/title 的冲突
+Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工具栏、包住导航宿主的 SideBarContainer 抽屉壳的内置控制按钮，自绘抽屉对源端默认侧滑与拖动归位的承接）、嵌入页取栈、单 Activity 壳内 loadChildFragment 子页的壳内回退栈与嵌入承载、半透明卡片式 Activity 的透明 DIALOG 路由、路由跳板和跨页面共享生命周期，外部入口（推送、快捷方式）宿主导航执行器的可用性守卫；NavHost 四向自定义转场到 customNavContentTransition 与页面绑定，导航目的地内 LocalLifecycleOwner 的 ON_STOP/ON_RESUME 接到 onHidden/onShown；Activity 切换转场（overridePendingTransition(0,0) 与未调用时的主题默认窗口动画）；单容器 Fragment 事务（replace+addToBackStack、popBackStack、finish）与 Activity/Fragment 生命周期回调到 NavPathStack、NavDestination 的映射；共享标题栏 AttributeModifier 与页面自设 menus/title 的冲突；Activity 前后台回调在非 @Entry、非 NavDestination 页面上的挂点
 
 [上一级](../index.md)
 
 ## 本级经验
 
+- [Activity 前后台回调迁到非 @Entry 页面时不挂 onPageShow/onPageHide，经 UIAbility 前后台事件转发](lesson-07314584ed8ed0272dde.lesson.md)
+  - 时机：执行编排派工与跨文件接线阶段，把源 Activity 的 onStart/onPause/onStop（保存进度、停播、续播）映射到 ArkUI 页面挂点时
+  - 情境：源端单个 Activity 在 onStart 初始化、onPause 保存、onStop 释放，返回退出与按 Home 都走这组回调；目标把该页做成 Navigation 首页内容或 @Entry 页里的普通子组件（不是 @Entry，也不是 NavDestination），派工或实现把保存与停播写在 onPageShow、onPageHide 或 aboutToDisappear 上。
+  - 例外：页面本身是经 router 进入的 @Entry 页：onPageShow/onPageHide 随页面显隐与应用前后台触发，可以直接挂；页面是 NavDestination：应用内覆盖与退后台按 onShown/onHidden 处理，见 lesson-19dd006e049c3f9d7563
 - [Fragment 事务与生命周期迁到 Navigation：按调用点与覆盖类型逐条映射，不压成同步 pop 与 onShown/onHidden](lesson-dedd435cae5c3c976be2.lesson.md)
   - 时机：规格提取与页面实现阶段，把单 Activity 的 FragmentTransaction（replace+addToBackStack、popBackStack(Immediate)、finish）与 onPostCreate、onResume、onPause、onStop、onActivityCreated、onDestroyView 等回调映射到 NavPathStack 与 NavDestination 时
   - 情境：源 Activity 用一个 fragment_container 承载列表与详情 Fragment：切换时 replace（每次新建 Fragment）并 addToBackStack，详情返回走 popBackStack，外部入口直达时 finish()；Fragment 依赖 onActivityCreated→init 在每次视图创建时重建界面，onResume/onPause 负责注册与挂起。目标用 pushPathByName/pop 与 NavDestination 的 onShown/onHidden/onReady，同名页面可能被栈复用。

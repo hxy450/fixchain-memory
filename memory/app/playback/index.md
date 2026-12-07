@@ -1,6 +1,6 @@
 # app/playback
 
-音视频播放：AVPlayer 封装的异步装载并发与停止复位、错误通道与 Promise 拒绝，本地媒体经 fd 设源（应用包 rawfile 用 fdSrc，沙箱文件用只读 fd），封装类释放方法按重载与宿主销毁分开，控制门面同步路径的回退来源，跨实现组合切换步骤时的入口守卫，视频页 surface 绑定与画面比例；短提示音的音频并发（混播/焦点）与播放中重入；源端 SoundPool 短音效改用 media.SoundPool；退后台继续播放所需的 AVSession 与音频长时任务；需要缓冲态、缓冲位或共享播放器时 AVPlayer + XComponent 与 Video 组件的取舍
+音视频播放：AVPlayer 封装的异步装载并发与停止复位、错误通道与 Promise 拒绝，本地媒体经 fd 设源（应用包 rawfile 用 fdSrc，沙箱文件用只读 fd），封装类释放方法按重载与宿主销毁分开，控制门面同步路径的回退来源，跨实现组合切换步骤时的入口守卫，视频页 surface 绑定与画面比例；短提示音的音频并发（混播/焦点）与播放中重入；源端 SoundPool 短音效改用 media.SoundPool；退后台继续播放所需的 AVSession 与音频长时任务；需要缓冲态、缓冲位或共享播放器时 AVPlayer + XComponent 与 Video 组件的取舍；源端轨道选择（音轨、内嵌字幕轨）的枚举与切换，媒体会话的播放/暂停命令，错误态到播放页的投影，方向锁定与画中画比例所需的解码视频尺寸，显示模式（适应、裁切）到 videoScaleType
 
 [上一级](../index.md)
 
@@ -27,6 +27,15 @@
 - [控制门面的同步访问路径也要具备源端懒加载 getter 的回退来源](lesson-cd4a69e85ec59eabf5b9.lesson.md)
   - 时机：播放功能实现阶段，把源端控制器懒加载的当前媒体 getter 翻译为 seekTo、getPosition、getDuration 等同步路径时
   - 情境：源 getter 在服务未运行时从偏好中保存的当前媒体 id 读库；目标服务实例只在起播后持有当前媒体，门面把 getter 做成异步方法、同步路径只读服务实例。
+- [方向锁定、画中画比例等源端取播放器 Format 的输入用 AVPlayer 解码后的视频宽高，不用 XComponent 或容器尺寸](lesson-5de1e93b92a35bcb31ea.lesson.md)
+  - 时机：播放页接线与播放服务实现阶段，为按视频方向锁屏、画中画宽高比等提供视频尺寸输入时
+  - 情境：源端用 player.getVideoFormat() 的宽高与旋转角，经 isPortrait、getRational 一类工具决定方向锁定和画中画比例；目标的播放服务封装 AVPlayer、尚未暴露视频尺寸，页面手里现成的只有 XComponent 或全屏容器的 onAreaChange 尺寸。
+- [源端 MediaSession 绑定播放器时，AVSession 注册 play/pause 等控制命令并接到播放服务，不只发布元数据和播放态](lesson-44311e5668127c2ea2ef.lesson.md)
+  - 时机：规格提取与播放服务实现阶段，把安卓绑定播放器的媒体会话映射为 AVSession、确定会话服务接口时
+  - 情境：安卓用 media3 的 MediaSession.Builder(context, player) 把播放器直接交给系统媒体控制（媒体键、耳机或蓝牙按键、系统播控），系统下发的播放与暂停由会话转给播放器；目标用 AVSession 承载会话，播放状态与 play/pause 由单一播放服务持有，会话服务接口只定了激活、发布元数据、发布播放态与释放。
+- [源端 onPlayerError 释放播放器或弹错误提示时，目标把服务错误态投影到播放页：显示错误与控制栏，清掉上一条媒体的画面与派生状态](lesson-a5b91f246ee2c0a7978c.lesson.md)
+  - 时机：播放功能实现与跨文件接线阶段，把播放服务的错误回调接到页面状态、控制层和错误提示时
+  - 情境：源端在 onPlayerError 中按错误类型释放播放器（回到无媒体、可重新打开），或弹出带详情的错误提示（控制栏不可见时暂存，可见后补展示）；目标用 AVPlayer 加 XComponent，错误经服务事件发布到 ViewModel，再由页面同步函数把快照字段投影到控制层与提示服务。
 - [源端依赖缓冲态、缓冲位或多卡共享播放器时用 AVPlayer + XComponent，不选 ArkUI Video 组件](lesson-cf077549fd5c1fa1a49a.lesson.md)
   - 时机：规格提取与界面、功能实现阶段，为视频查看器与列表内嵌视频选定播放器路线，并映射缓冲状态、缓冲位置、共享播放器与前后台暂停时
   - 情境：源端用 ExoPlayer/media3：Player.Listener 区分 BUFFERING/READY、轮询 bufferedPosition、Lifecycle ON_PAUSE/ON_RESUME 暂停恢复，列表内多张卡共享一个播放器；目标决策基线写 AVPlayer，但页面规格或先生成的页面把 Video 组件列为可选或先例。
@@ -38,7 +47,10 @@
   - 时机：规格提取阶段为 MediaPlayer/ExoPlayer 写 AVPlayer 映射行与生命周期验收时；服务实现阶段接入 AVPlayer，并向配置写者交接 module.json5 声明时
   - 情境：源端在页面或宿主里内联播放音频（录音附件等），宿主 onPause/onStop 不调用 pause/stop/release，只有显式停止、播完或退出才停，退后台后继续播到结束；目标 AVPlayer 未接 AVSession、未申请长时任务，module.json5 也没有 backgroundModes 与 KEEP_BACKGROUND_RUNNING。
   - 例外：AVPlayer 没有另设 audioRendererInfo 时，纯音频源的 usage 默认是 STREAM_USAGE_MUSIC（含视频的源默认 STREAM_USAGE_MOVIE），都属于媒体类，第 2 步的 AVSession 不能省；只有工程已把 usage 设成媒体类、游戏类以外的类型时，才只需音频播放类长时任务、不必接 AVSession。不要为省掉 AVSession 去改原有的 usage。
-- [视频页按对应源 Activity 绑定 surface，源端等比适配时 XComponent 按视频宽高比内接](lesson-6b4950ca1655ae7bcb8f.lesson.md)
-  - 时机：功能实现阶段，移植视频播放页的 surface 绑定时机与画面尺寸时
-  - 情境：源新版播放视图在控制器就绪后即挂接播放器、默认等比适配，旧版页另有“surface 就绪且 PLAYING”双守卫；目标用 XComponent(SURFACE) 加共享 AVPlayer 引擎。
-  - 例外：源端 PlayerView 设了 resize_mode（fill、zoom、fixed_width、fixed_height）或源页本来就铺满拉伸时，按源端那一种映射，不一律改成内接；裁切铺满对应 AVPlayer 的 VIDEO_SCALE_TYPE_FIT_CROP。；工程已把 AVPlayer.videoScaleType 设为 VIDEO_SCALE_TYPE_SCALED_ASPECT（API 20 起，等比缩放、短边居中）时，平台已经按宽高比内接，XComponent 可以铺满根区域，不必再按宽高比计算尺寸。
+- [源端音轨、内嵌字幕轨可选时，AVPlayer 用 getTrackDescription 枚举、selectTrack 切换，内嵌字幕 cue 送入应用字幕层](lesson-ee214ffe525b13431841.lesson.md)
+  - 时机：功能实现阶段，播放内核与字幕服务落地轨道枚举、手动选轨、首选音轨语言和内嵌文本轨显示时；接线收尾阶段发现服务缺这些方法、要决定补实现还是降级时
+  - 情境：源端用 ExoPlayer DefaultTrackSelector（setPreferredAudioLanguages、TrackSelectionOverride）选择音轨与文本轨，持久化所选轨道与首选音轨语言，内嵌字幕（MKV SRT、MP4 tx3g 等）由 SubtitleView 显示；目标用 AVPlayer 播放，字幕由应用内文本覆盖层按播放位置显示，SDK 文档里外挂字幕接口（addSubtitleFromFd/Url、subtitleUpdate）写得最明确。
+- [视频页按源 Activity 绑定 surface，源端等比适配时 XComponent 按视频宽高比内接，切换显示模式用 videoScaleType](lesson-6b4950ca1655ae7bcb8f.lesson.md)
+  - 时机：规格提取与功能实现阶段，移植视频播放页的 surface 绑定时机、画面尺寸与显示模式（适应与裁切切换、按偏好恢复）时
+  - 情境：源新版播放视图在控制器就绪后即挂接播放器、默认等比适配，旧版页另有“surface 就绪且 PLAYING”双守卫；目标用 XComponent(SURFACE) 加共享 AVPlayer 引擎。 也包括源端用裁切按钮在 RESIZE_MODE_FIT 与 RESIZE_MODE_ZOOM 间切换并持久化模式，规格把它映射成 XComponent 或外层容器的 objectFit。
+  - 例外：源端 PlayerView 设了 resize_mode（fill、zoom、fixed_width、fixed_height）或源页本来就铺满拉伸时，按源端那一种映射，不一律改成内接；裁切铺满（zoom）对应 AVPlayer 的 VIDEO_SCALE_TYPE_FIT_CROP；拉伸铺满（fill，或源页本来就铺满拉伸）对应 VIDEO_SCALE_TYPE_FIT（AVPlayer 没设 videoScaleType 时就是它）；fixed_width、fixed_height 没有对应的 videoScaleType，保持 XComponent 的宽（或高）等于根区域、另一边按视频宽高比算出。；工程已把 AVPlayer.videoScaleType 设为 VIDEO_SCALE_TYPE_SCALED_ASPECT（API 20 起，等比缩放、短边居中）时，平台已经按宽高比内接，XComponent 可以铺满根区域，不必再按宽高比计算尺寸。

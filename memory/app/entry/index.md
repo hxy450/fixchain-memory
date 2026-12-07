@@ -1,6 +1,6 @@
 # app/entry
 
-入口 Ability 与应用级配置：onCreate/onDestroy 中基础设施的显式初始化时机、需要补上的平台级守护，系统配置变化（源 Activity 未声明 configChanges 时的重建语义，含旋转、非托管对话框与 NonConfigurationInstance 取回）在 onConfigurationUpdate 与页面中的承接与跟随系统字号的 configuration，以及 module.json5 中入口 Ability 的 skills（深链、App Links 的 domainVerify）声明、桌面快捷方式（shortcuts）声明与外部 Want 的入口分支；冷启动首帧前按偏好同步恢复主题的时机；进程回收后页面栈恢复（setRestoreEnabled、restoreWindowStage、recoverable）；AndroidManifest 各 intent-filter 到 skills 的逐条映射与入口载荷键；System.exit 式重启迁为 restartApp 并携带界面状态；被第三方拉起并回传结果的入口（terminateSelfWithResult 单一出口）、singleton 入口经 onNewWant 收到的新请求的观察与重放、外部一次性请求在设备就绪回调中消费；setContent 组合副作用与 onCreate 语句的执行先后，配置回调按真实变化把关（应用自设语言会回灌）
+入口 Ability 与应用级配置：onCreate/onDestroy 中基础设施的显式初始化时机、需要补上的平台级守护，系统配置变化（源 Activity 未声明 configChanges 时的重建语义，含旋转、非托管对话框与 NonConfigurationInstance 取回）在 onConfigurationUpdate 与页面中的承接与跟随系统字号的 configuration，以及 module.json5 中入口 Ability 的 skills（深链、App Links 的 domainVerify）声明、桌面快捷方式（shortcuts）声明与外部 Want 的入口分支；冷启动首帧前按偏好同步恢复主题的时机；进程回收后页面栈恢复（setRestoreEnabled、restoreWindowStage、recoverable）；AndroidManifest 各 intent-filter 到 skills 的逐条映射与入口载荷键；System.exit 式重启迁为 restartApp 并携带界面状态；被第三方拉起并回传结果的入口（terminateSelfWithResult 单一出口）、singleton 入口经 onNewWant 收到的新请求的观察与重放、外部一次性请求在设备就绪回调中消费；setContent 组合副作用与 onCreate 语句的执行先后，配置回调按真实变化把关（应用自设语言会回灌）；外部拉起参数转交给多布尔取 OR 的模式开关时的实参来源
 
 [上一级](../index.md)
 
@@ -22,6 +22,9 @@
 - [入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参数）识别通知点击，不用 want.uri 是否 undefined 区分普通启动](lesson-093cd8135633a73be55c.lesson.md)
   - 时机：入口实现阶段，在 UIAbility 的 onCreate/onNewWant 解析器里区分提醒（通知）点击入口与普通桌面启动，并决定何时弹失效提示时
   - 情境：源端只在启动 Intent 带专用 extra（如通知任务 ID）时进入通知分支；目标让提醒 WantAgent 带自定义 URI（如 &lt;scheme&gt;://reminder/&lt;id&gt;）与参数打开同一个 EntryAbility，每次 onCreate/onNewWant 都调用解析器，判为无效的入口会弹提示或面板。
+- [把入站解析结果转交给多个布尔取 OR 的模式开关时，每个实参取自解析结果：缺字段复用已算好的总标志或传 false，不用字面量 true 占位](lesson-04411c75e623ea82281d.lesson.md)
+  - 时机：跨切片接线阶段，在入口或页面冷启动处理器里把已解析的外部拉起参数转交给持久化等全局模式开关接口时
+  - 情境：源端按外部 Intent 是否携带某几个 extras 关闭持久化等全局模式（任一存在即关闭），桌面图标普通启动不带这些 extras、保持默认；目标的入站解析状态已算好总标志，页面上的转交接口却按多个布尔参数取 OR，解析状态里缺其中某个字段。
 - [深链 intent-filter 迁移时声明 module.json5 skills（App Links 加 domainVerify），用隐式 Want 验收](lesson-d77baa7494930d485425.lesson.md)
   - 时机：入口与导航接线阶段，把源端 Activity 的 VIEW/BROWSABLE intent-filter 迁成 UIAbility 的 Want 接收与路由解析时；以及规格提取阶段描述深链映射时
   - 情境：源 AndroidManifest 在启动 Activity 上声明 VIEW+BROWSABLE、http/https 与固定 host 的 intent-filter；目标 module.json5 的入口 Ability skills 仍是脚手架默认的 HOME 一项。 也包括 intent-filter 带 android:autoVerify="true"（App Links），或决策写明 https 由域名校验的 App Linking 承载。也包括导航图 navDeepLink 的 uriPattern 或分享/复制链接由常量拼接（如 "$baseUrl/item/{id}"），深链规格的源码锚点没有列入 AndroidManifest。也包括 scheme 常量定义在外部库里、仓库内看不到取值。

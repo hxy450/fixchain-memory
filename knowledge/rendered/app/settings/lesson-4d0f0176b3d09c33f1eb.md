@@ -6,7 +6,7 @@
 
 ## 适用情境
 
-源端设置用 DataStore/SharedPreferences 持久化，并被主题、计时器、反馈等运行期代码实时读取；目标端的设置页、偏好仓库、主题状态和消费页面由不同任务编写，靠占位登记传递“持久化并立即生效”的契约。也包括源端设置保存除远端同步外还更新本地配置缓存并发刷新事件（如排序设置保存后各列表按新配置排序），目标只写远端设置；以及源端切换视图即写偏好、启动时读取恢复，目标只改内存状态。也包括应用内语言选择只调用持久化的偏好语言接口，而规格要求保存后立即切换。
+源端设置用 DataStore/SharedPreferences 持久化，并被主题、计时器、反馈等运行期代码实时读取；目标端的设置页、偏好仓库、主题状态和消费页面由不同任务编写，靠占位登记传递“持久化并立即生效”的契约。也包括源端设置保存除远端同步外还更新本地配置缓存并发刷新事件（如排序设置保存后各列表按新配置排序），目标只写远端设置；以及源端切换视图即写偏好、启动时读取恢复，目标只改内存状态。也包括应用内语言选择只调用持久化的偏好语言接口，而规格要求保存后立即切换。 也包括偏好名像播放行为（repeat、loop），源端却只在构建控制栏时读取它、决定是否加入某个切换按钮。
 
 ## 例外与边界
 
@@ -18,7 +18,7 @@
 
 ## 做法
 
-1. 为每个开关写出“键 → 读取点 → 效果”：主题类接到全局主题状态（@ObservedV2/@Trace），由应用入口在启动和 onConfigurationUpdate 时应用（如 ApplicationContext.setColorMode）；渲染样式类接到对应组件的分支；反馈类在事件分支里读开关再播放或振动。
+1. 为每个开关写出“键 → 读取点 → 效果”：主题类接到全局主题状态（@ObservedV2/@Trace），由应用入口在启动和 onConfigurationUpdate 时应用（如 ApplicationContext.setColorMode）；渲染样式类接到对应组件的分支；反馈类在事件分支里读开关再播放或振动。 “读取点”按源码实际读取的位置取，不按键名推断效果：源端只在构建控制栏时读取的偏好只决定按钮是否出现，接到该按钮的可见性参数（不写成常量 false）；按钮切换的会话内状态（如单曲循环）由按钮点击维护，不把偏好直接设成播放器的循环属性。
 2. 页面转换遇到按偏好切换的渲染分支时，两个分支都实现并以源端默认值为初值，或在该位置登记指向设置切片的前向占位；不要静态只写一个分支。
 3. 反馈类：本地提示音用 rawfile 加 AVPlayer（resourceManager.getRawFd 设给 fdSrc）；振动移植源端封装，并在 module.json5 的 requestPermissions 声明 ohos.permission.VIBRATE。
 4. 收尾 grep 偏好 getter 与状态字段：除默认值和 setter 外没有读取点的开关就是没完成。
@@ -26,9 +26,9 @@
 6. 切换即持久化、启动恢复的界面状态，写入与恢复两端都落地：切换时先持久化再更新状态，恢复放在偏好异步加载完成之后，非法值按源端规则回退。
 7. 应用内语言切换核对所选 API 的生效时机：偏好语言接口（setAppPreferredLanguage）按偏好在应用启动时加载资源；要求保存后立即切换时另行让当前进程即时生效（来源采用 ApplicationContext.setLanguage），并刷新已显示的代码内取值文案，以 SDK 声明或真机确认。
 
-来源支持：6 张卡 · 4 次迁移 · 4 个应用
+来源支持：7 张卡 · 5 次迁移 · 5 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-05（提交 83bf7994）；安卓 media3-ui、media3-common、media3-exoplayer 1.0.0、1.11.1（Google Maven 源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕ApplicationContext.setColorMode 只能在主线程调用；可设深色、浅色或不设置（COLOR_MODE_NOT_SET，跟随系统主题模式）
 - 〔做法第 1 步〕Ability.onConfigurationUpdate（UIAbility 继承）在系统配置更新时回调，参数是更新后的配置
 - 〔做法第 3 步〕vibrator.VibrateTime 按系统默认强度持续振动，duration 单位毫秒
@@ -38,3 +38,6 @@
 - 〔做法第 7 步〕i18n.System.setAppPreferredLanguage 设置应用偏好语言，资源在应用启动时按偏好语言加载；设成 default 时应用语言跟随系统，应用冷启动后生效
 - 〔做法第 7 步〕ApplicationContext.setLanguage 设置应用语言，自 API 21 起提供，只能在主线程调用
 - 〔做法第 7 步〕卡里真机上保存语言时调用 ApplicationContext.setLanguage，当前进程的语言即时切换；此前用 getStringSync 取出、存在代码里的文案不会自己变，要重新取
+- 〔适用情境 / 做法第 1 步〕media3-ui 的 PlayerControlView（1.0.0 与 1.11.1 相同）：重复切换按钮只在 repeatToggleModes 不是 RepeatModeUtil.REPEAT_TOGGLE_MODE_NONE 时显示；布局属性 repeat_toggle_modes 和代码 setRepeatToggleModes 都没设时取 DEFAULT_REPEAT_TOGGLE_MODES，即 REPEAT_TOGGLE_MODE_NONE(0)，按钮不显示。设成 REPEAT_TOGGLE_MODE_ONE（数值 1，与 Player.REPEAT_MODE_ONE 相同）后，点按钮按 RepeatModeUtil.getNextRepeatMode 在 Player.REPEAT_MODE_OFF 与 REPEAT_MODE_ONE 之间轮换并调用 player.setRepeatMode（设成 REPEAT_TOGGLE_MODE_ALL(2) 时在 OFF 与 ALL 之间，ONE|ALL(3) 时按 OFF→ONE→ALL 轮换），按钮图标和内容描述随 player.getRepeatMode() 刷新（重复模式在别处被改时也跟着刷新）；没有关联播放器或播放器不支持 COMMAND_SET_REPEAT_MODE 时按钮显示为禁用、图标为 OFF。设回 NONE 时，播放器当前不是 REPEAT_MODE_OFF 的会被设回 OFF；模式集合只剩 ONE（或只剩 ALL）而播放器当前是 ALL（或 ONE）时改成 ONE（或 ALL）。
+- 〔做法第 1 步〕media3 Player 的重复模式：REPEAT_MODE_OFF(0) 不重复，REPEAT_MODE_ONE(1) 在播放中无限重复当前 MediaItem，REPEAT_MODE_ALL(2) 无限重复整个时间线；ExoPlayer 实例创建时重复模式为 REPEAT_MODE_OFF，没有调用方调 setRepeatMode 时一直不重复——会调它的不只应用代码，PlayerControlView 的重复切换按钮（用户点击时）和它的 setRepeatToggleModes 也会调。ExoPlayer 在 REPEAT_MODE_ONE、REPEAT_MODE_ALL 下播到结尾接着重播当前项或转到下一项（最后一项之后回到第一项），不进入 STATE_ENDED；REPEAT_MODE_OFF 下播完最后一项才进入 STATE_ENDED（1.0.0 与 1.11.1 相同）。
+- 〔做法第 1 步〕AVPlayer.loop: boolean（从 @kit.MediaKit 导入 media，首段 @since 9）是循环播放的动态属性，应用没设时为 false；为 true 时播放到结尾跳回开头重播并触发 endOfStream 事件，不上报 completed；为 false 时播放到结尾经 stateChange 上报 completed；直播状态不支持设置。可设置的状态：文档写 prepared、playing、paused，声明注释写 prepared、playing、paused、completed。

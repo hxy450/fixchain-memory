@@ -1,0 +1,209 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-e7e6a3b2cf7c786c38c8",
+  "created_at": "2026-12-06T19:08:53.116935+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "把「显示重复按钮」偏好当成播放循环开关，并把重复按钮固定隐藏",
+  "when": "播放内核与控制栏接线阶段，把设置偏好映射到播放器状态或控制栏按钮可见性、为内置切换按钮接点击回调时",
+  "description": "源端用一个布尔偏好决定是否往控制栏加入播放器内置的切换按钮（如ExoPlayer的repeat toggle，模式为REPEAT_MODE_ONE），播放模式由按钮在会话内切换；目标端控制栏组件以showX参数和onXClick事件承接，播放器另有loop等可直接设置的属性。",
+  "summary": "【安卓预期】钉住源码 C:\\m\\justplayer\\android（6df39ae7）：app/src/main/java/com/brouken/player/PlayerActivity.java:333\nsetRepeatToggleModes(Player.REPEAT_MODE_ONE)；:598-599 先把 exo_repeat_toggle 从默认控制条移除；:626-628 仅当\nmPrefs.repeatToggle 为真才 controls.addView(exoRepeat)；:1158-1160 设置页返回只 loadUserPreferences + updateSubtitleStyle；\n全源码没有按该偏好调用 setRepeatMode，而 initializePlayer 对 skipSilence 偏好有 setSkipSilenceEnabled（:1256-1257）。\nres/values/strings.xml:31 的偏好说明是 “Extra control to allow indefinitely loop video (requires app restart)”。\n即偏好只决定是否多出一个“单条循环”按钮，循环与否由按钮切换、初始不循环（补验 Android 证据\nC:\\m\\justplayer\\major-review-1202\\evidence\\m05-a-repeat-toolbar.xml 中 exo_repeat_toggle 的 content-desc 为 “Current mode: Repeat none”）。\n\n【首迁实际】生成检查点 execute-end（65f01fa4）：PlayerPage.ets:1614 controls 传 showRepeat: false，:1665-1666 onRepeatClick 为空体，\n:1277 设置返回 onActivityResult 里 vm.setLoop(snapshot.repeatToggle)；PlayerViewModel.ets:165 打开媒体时\nthis.service.setLoop(prefs.getSnapshot().repeatToggle)，PlaybackService 在 prepared 后把它写成 AVPlayer.loop。\n这些行在 refs/fixes/01–17 间未被改动（git log -S 只命中 6f3ea62），来源是生成。\n修前复现：补验报告 evidence/repair/review-fix-report.md M05 行“基线启用偏好后重开仍没有按钮，源码把偏好直接传给 AVPlayer.loop”；\nevidence/repair/code-review-report.md M05 指出 PlayerPage 固定隐藏 Repeat、PlayerViewModel 把设置值用作实际循环状态；\n补验 rollout materials/repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl L1730-L1748\n在修前包上开启设置（m05-h-repeat-setting-enabled.jpeg）后返回截 m05-h-before-repeat-no-control 并查看。\n用户可见后果：启用重复设置后播放页始终没有重复按钮，无法按需开关单条循环；按代码，启用后每次打开媒体、每次从设置返回都把\nAVPlayer.loop 设为真，所有视频自动循环且播放页没有入口关闭。只影响播放页这一项功能，默认关闭时不出现；不涉及数据保存。\n\n【生成会话首次写错】两处决策，分两张图：\n(1) PlayerViewModel.ets：Slice 1 worker（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a9758874fd1432405.jsonl）\n写前读到页面规格第33行“exo_repeat_toggle（Prefs.repeatToggle）”属于动态按钮行（L44-L45），并读了 initializePlayer 1179-1498（L119-L120），\n其中偏好只应用 skipSilence 等、没有任何循环设置；派工只要求 PlaybackService 提供 setLoop(repeatOne) API，F001 规格与本 slice 账本都没有提到循环。\n它在 L340（11:06:52Z）Write 的 restoreLastMedia 中把 repeatToggle 直接作为 setLoop 参数——按字段名把“显示按钮”偏好当成了循环状态，输入正确且足够，偏差在实现者。\n(2) PlayerPage.ets：G2 group-closer（同目录 agent-a4b62bfe14470af0c.jsonl）负责把 PlayerControlsComponent 接进 PlayerPage 并接设置返回。\n它读到组件声明 @Param showRepeat 控制 repeatButton()、@Event onRepeatClick（L90-L91），读到 PlaybackPrefsBridge 把 repeatToggle 标为\n“控制条状态”且 REQUEST_SETTINGS 源码锚点只做 loadUserPreferences + updateSubtitleStyle（L149-L150），也读到上述 ViewModel 的 setLoop(repeatToggle)（L110-L111）。\nL314 规划时只写“Set showPip false, showRepeat false”，L692（11:44:54Z）Write 中把 showRepeat 写成常量 false、onRepeatClick 留空，\n并在 onActivityResult 照 ViewModel 的做法再加 vm.setLoop(snapshot.repeatToggle)，没有把可见性来源作为缺口上报。\n交付缺口：F002-AC03“repeatToggle=true 时才把重复按钮加入控制栏”（spec/baseline/features/F002-controls-osd.md:159）没有被这名 closer 读到——\n派工只写“参数见 Slice4 信封/组件签名”，Slice 4 信封只列 showRepeat 参数名（根转录 L2784），它用 awk 抽 F002“对接点”节返回空（L199-L200）；\n但组件参数、PrefsSnapshot.repeatToggle 与桥接注释已足以让接线者去查该参数的来源，故仍把常量化判为本处偏差。\n后续 G3 closer（agent-a2e76e7060dc00e89.jsonl）L321 grep 已返回页面规格第33行，L651 改同一段时只把 showPip 接成能力检测、showRepeat 仍保留 false，未改变本问题。\n\n【修复】refs/fixes/18（4fe961e→6f3ea62，提交回执 rollout L1842-L1843）：PlayerPage 新增 @Local showRepeat/repeatOne，onStart 与\nSETTINGS_CHANGED 订阅从 Prefs.repeatToggle 只取可见性，偏好关闭时同时关循环；onRepeatClick 切换 repeatOne 并 setLoop；\nonActivityResult 删去 setLoop(snapshot.repeatToggle)；PlayerViewModel 删去打开媒体时的 setLoop(repeatToggle)，新增 repeatOne 并在换源时 setLoop(false)；\nPlayerControlsComponent 新增 repeatOne 参数给图标着色。\n\n【复测】review-fix-report M05：重启后按钮存在，选中后实际帧从 24.75 秒回到 3.50 秒并继续到 5.00 秒\n（C:\\m\\justplayer\\major-review-1202\\evidence\\m05-f18-repeat-toolbar.jpeg、m05-f18-repeat-end.jpeg、m05-f18-repeat-wrap-b.jpeg）；\n补验 results.json M05b“重复设置和跨片尾循环”before fail / after pass，最终包另有 final-m05-repeat-end.jpeg、final-m05-repeat-wrap.jpeg。\n",
+  "recommendations": [
+    "内核/ViewModel实现阶段：把偏好应用到播放器属性前，先在源码查该偏好的全部读取点；源码只在构建控制条时读取的偏好（本例PlayerActivity.java:626的repeatToggle）只能控制按钮可见性，不能因名字含repeat/loop就写成AVPlayer.loop。可对照initializePlayer里实际应用了哪些偏好（本例只有skipSilence等）。",
+    "控制栏接线阶段：组件已声明的showX可见性参数和onXClick事件不能接成常量false和空回调；先在feature spec验收项或页面spec里找条件来源（本例F002-AC03、page_0001第33行），确实找不到时作为缺口上报，而不是静默隐藏。",
+    "源端按钮是播放器内置的切换控件（ExoPlayer repeat toggle、REPEAT_MODE_ONE）时，迁移要补齐会话内状态：按钮切换单条循环并调用setLoop、图标随状态着色、换源时复位；偏好只负责是否显示该按钮。",
+    "设置返回刷新逻辑以源码onActivityResult对应分支为准（本例只重载偏好和字幕样式），不额外把偏好应用为播放状态。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/ui/page_0001_PlayerActivity.md",
+          "at": "2026-12-01T11:02:58.109Z",
+          "reason": "正常输入：Slice 1 worker的Read回执第33行写明动态按钮行中exo_repeat_toggle受Prefs.repeatToggle决定是否出现，说明该偏好是控制条按钮的可见性条件（agent-a9758874fd1432405.jsonl:L44-L45）。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:10.925Z",
+          "reason": "正常输入：Read initializePlayer 1179-1498，播放器构建时只应用tunneling、languageAudio、skipSilence（:1256-1257）等偏好，没有任何repeat/loop设置；足以排除“偏好即循环状态”（同转录L119-L120）。"
+        },
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:52.650Z",
+          "reason": "偏差起点：派工只要求PlaybackService提供setLoop(repeatOne)，F001规格未提循环；它却在Write的restoreLastMedia中写this.service.setLoop(prefs.getSnapshot().repeatToggle)，把显示按钮的偏好当成循环开关（同转录L340-L341）。该行保留到生成检查点PlayerViewModel.ets:165，refs/fixes/18删除。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:52.650Z",
+          "reason": "上游偏差：Slice 1 worker把repeatToggle写成setLoop参数（见上一图），写入PlayerViewModel.ets（agent-a9758874fd1432405.jsonl:L340-L341）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+          "at": "2026-12-01T11:35:38.662Z",
+          "reason": "交付桥梁：G2 closer的Read回执第165行仍是this.service.setLoop(prefs.getSnapshot().repeatToggle)，其setLoop(repeatOne)接口也在同一回执中（agent-a4b62bfe14470af0c.jsonl:L110-L111）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/PlayerControlsComponent.ets",
+          "at": "2026-12-01T11:35:36.160Z",
+          "reason": "正常输入：Read回执显示组件声明@Param showRepeat并以if (this.showRepeat)渲染repeatButton()，按钮点击发@Event onRepeatClick；接线者需为两者提供真实来源和处理（agent-a4b62bfe14470af0c.jsonl:L90-L91）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackPrefsBridge.ets",
+          "at": "2026-12-01T11:35:48.649Z",
+          "reason": "正常输入：Read回执给出REQUEST_SETTINGS源码锚点PlayerActivity.java:1158-1160只做loadUserPreferences + updateSubtitleStyle，并把repeatToggle注释为设置返回需刷新的“控制条状态”（agent-a4b62bfe14470af0c.jsonl:L149-L150）。"
+        },
+        {
+          "key": "agent-a4b62bfe14470af0c.jsonl",
+          "at": "2026-12-01T11:44:54.127Z",
+          "reason": "偏差：G2 group-closer在L314规划“showRepeat false”，L692 Write把controls的showRepeat写成常量false、onRepeatClick留空，并在onActivityResult照ViewModel再加vm.setLoop(snapshot.repeatToggle)，与桥接注释所引源码锚点不符；F002-AC03未交付到它（L199-L200抽取为空），但已收到的组件签名与偏好字段足以要求查来源或上报缺口。三处保留到检查点PlayerPage.ets:1614、1665-1666、1277，refs/fixes/18改为偏好控制可见性、按钮切换repeatOne。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/PlayerControlsComponent.ets",
+      "reason": "配套改动，未单独归因：生成检查点的组件已有showRepeat可见性参数、repeatButton()和onRepeatClick事件（Slice 4 worker agent-aa45af0763a5485ce.jsonl L325首写），按钮只是被PlayerPage传入常量false而不出现；refs/fixes/18仅新增repeatOne参数让图标随单条循环状态着色，属于随会话状态补齐的显示反馈，未发现该文件独立的生成偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "启用「Repeat toggle」设置并重开后，播放页始终没有重复按钮，无法按需开关单条循环；设置值还被当作循环状态，启用后打开的视频都自动循环且播放页无法关闭（review-fix-report M05；补验rollout L1730-L1748）。默认关闭时不出现，只影响这一项功能。",
+    "quote": "启用重复设置后播放页始终没有重复按钮",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议无memory组、无注入台账和影子会话；两名出错agent（agent-a9758874fd1432405、agent-a4b62bfe14470af0c）转录检索“首次明确写入前的经验提示”、lesson-、recall_hook、shadow_recall、a2h-bench均0命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单项功能（按需单条循环）做不成、设置不生效，主播放照常，属C。"
+  },
+  "job": "issue-e7e6a3b2cf7c786c38c8",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "5cf23b7561745b8cc577ecf16296944525efb089e55b3b3fd5e1f690fbbdee99"
+}

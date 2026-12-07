@@ -1,0 +1,183 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-2bfe8e32209a7844cb9a",
+  "created_at": "2026-12-06T19:05:29.766625+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "片尾删除接线成无确认直删，尾屏可见性只置真不复位而外泄到新媒体",
+  "when": "跨文件接线阶段，把控制栏的片尾删除事件接到页面处理函数、并维护尾屏删除/下一条按钮可见性时",
+  "description": "源端在每次播放状态变化时按「有媒体且已结束或接近结尾」重算尾屏按钮，删除按钮还要求真实可删除能力，点击后先弹确认框再执行删除；目标端由页面持有尾屏状态，把删除事件交给服务层执行不可逆的文件删除。",
+  "summary": "五项核对。\n(1) 安卓预期（MSI C:\\m\\justplayer\\android，6df39ae7）：app/src/main/java/com/brouken/player/PlayerActivity.java:1475-1485 在每次 onPlaybackStateChanged 都调用 setEndControlsVisible(haveMedia && (STATE_ENDED || 距结尾 4 秒内))，离开结尾即隐藏；:2161-2166 删除按钮还要求 Utils.isDeletable(mediaUri)（Utils.java:420-447）；:567 删除按钮点击走 askDeleteMedia，:2168-2185 先弹 delete_query 确认框，确认后才 releasePlayer + deleteMedia，无下一条则 haveMedia=false 并隐藏尾屏控件。\n(2) 首迁实际：生成检查点 execute-end（65f01fa4）的 entry/src/main/ets/pages/PlayerPage.ets:231、:453 写 isDeletable = haveMedia；:464-467 只在 ENDED 时置 osd.endControlsVisible = true，:1511-1512 的 onVideoEndReached 也只置 true，全工程没有任何地方把它置回 false；:604-634 的 onDeleteRequested 注释为「Tail-end delete: delete first」，不弹确认，直接 osd.isDeletable → osd.deleteMedia（PlayerOsdService 内 fileIo.unlinkSync）。这些片段在 refs/fixes/10（补验基线 6b3ab14）和 refs/fixes/16 中原样未变。补验修前证据：major-review 的 evidence/m03-before-h-controls.jpeg（MSI C:\\m\\justplayer\\major-review-1202\\evidence\\，由返修转录 repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl L467 拍摄）显示换源后 Alpha 播放到 00:02 时中心仍有垃圾桶按钮；results.json 场景 M05a「结尾删除取消及确认」before=fail；evidence/repair/code-review-report.md M05 记 Android :2162 按真实删除能力显示、:2168 先确认，鸿蒙 PlayerPage.ets:645 直接删除、续播后仍可能显示旧结尾控件。\n(3) 生成会话首次写错：G2 group-closer（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a4b62bfe14470af0c.jsonl）L692 的整文件 Write（2026-12-01T11:44:54Z）首次写出上述三处：isDeletable = vm.haveMedia、ENDED 时只置 endControlsVisible = true、onDeleteRequested「delete first」。此前 PlayerPage 的写入（如 agent-ab09034570f8dc45c.jsonl L616 的骨架）都不含这些片段，后续写者（agent-a2e76e7060dc00e89 等）也没改动它们。\n写前实际收到：派工首条（同转录 L1）只写「Slice4 handlers …onDeleteRequested… → PlayerViewModel / PlayerOsdService」；L30-L31 读到 slice-04-F002.md，其中 onDeleteRequested 属 Slice 4 Step 3d 接线，删除与权限的输入指向 features/F002-controls-osd.md；L90-L91 读到 PlayerControlsComponent，头注释锚定 PlayerActivity.setEndControlsVisible「尾屏 delete/next 条件（2161-2166）」，组件仅在 endControlsVisible && isDeletable 时渲染删除键，可见条件由页面给；L289-L290 的 grep 返回 ui-manifest「Batch 3 … 弹层：… 错误/删除确认」。被引用的 F002 规格本身正确且充分：第 39 行写「删除分支：delete → 确认对话框」，F002-AC43 要求先弹 delete_query 确认框，AC48 要求删除键需 haveMedia 且 isDeletable；delete_query、delete_confirmation 字符串资源也已迁移。closer 在 L199-L200 只抽取各 feature 的「对接点」小节（F002 没有该小节，返回为空），之后没有打开 F002 验收条款或安卓源码，就把删除处理写成直删，把尾屏状态写成只置真、并用 haveMedia 代替可删除判定。偏差位于「正确规格/锚点 → 接线实现」这一环，本链在此停止上溯。\n(4) 修复：refs/fixes/17（父提交 2592615 → 4fe961e，fix(17): require confirmation before deleting the ended document）。PlayerPage 改为每次同步按 ended = haveMedia && ENDED 双向设置 endControlsVisible，换态先清 isDeletable，只在结束时异步 osd.isDeletable(uri) 且回来时 URI 仍相同才显示删除；onDeleteRequested 改为 showAlertDialog（delete_query、取消、delete_confirmation），确认后 deleteConfirmedMedia 再校验尾屏态、当前 URI、可删除性才删除并回空态；无媒体时屏蔽视频层。同一提交的 PlayerOsdService 把路径解析改成 new fileUri.FileUri(uri).path（首次写 getPathFromUri 编译失败，见 build-fix-report 的编译修正，编译部分不制卡），PlaybackService release 清位置/时长，PlayerViewModel 无媒体时释放旧播放器；这三个文件列为未决目标。\n(5) 复测：evidence/repair/review-fix-report.md M05 行（4fe961e 只展示可写结束文档，确认时重校当前 URI 和权限；Android 与鸿蒙取消后同一哈希，确认只删除 ZDisposable）；major-review results.json M05a after=pass；鸿蒙 evidence/m05-f17-h-delete-dialog.jpeg、m05-f17-h-cancel-sha.txt（取消后哈希 721187b3…）、m05-f17-h-file-results.txt（ZDisposable 消失，Tracks.mkv/Tracks.mp4 保留）；Android 对照 evidence/m05-a-delete-confirm.png、m05-a-delete-file-results.txt；返修转录 L1552 复测、L1588-L1589 提交回执。\n用户可见后果：修复前上一条媒体播完后，删除键一直留在后续打开的新媒体上（Alpha 播放 2 秒时仍可见），而且对任何有媒体的情况都显示；点下去不弹确认，代码路径直接对当前正在播放的媒体走删除。片尾删除这项功能没有原版的确认与作用域保护。修前设备上未实际点下删除键，旧路径解析能否真删掉授权文档未核，因此本卡不声称修前已发生文件丢失。功能分级按返修口径为 1（问题来源：生成）。\n",
+  "recommendations": [
+    "接线阶段实现带不可逆副作用的处理函数（删除、清空、覆盖）前，先打开 slice 引用的 feature 验收条款或安卓对应方法核对是否有确认步骤；本例 F002-AC43 与 PlayerActivity.askDeleteMedia 要求先弹 delete_query 确认框，确认文案资源已迁移，不能按「handler → 服务」直连成直删。",
+    "由状态派生的按钮可见性要在每次状态同步时按条件重新计算 true/false（本例为有媒体且已结束），不要只在条件成立时置真；换源、release、回空态后都要回到隐藏。",
+    "可删除标志取真实能力检查的结果（异步 isDeletable(uri)，返回时核对仍是同一 URI），不要用 haveMedia 代替；确认后执行删除前，再次核对当前 URI 仍是用户确认的那一个。",
+    "派工与规格交接时，对破坏性操作在派工提示里写明确认步骤与可见性条件的 AC 编号（如 F002-AC43/AC48），避免接线者只按 handler 去向接线。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/plans/slices/slice-04-F002.md",
+          "at": "2026-12-01T11:35:27.138Z",
+          "reason": "正常输入：closer 在 L30-L31 读到 Slice 4 计划，onDeleteRequested 是 PlayerPage 的 Step 3d 接线项，删除与权限的输入指向 features/F002-controls-osd.md（#实现映射/#迁移关注点）。所指 F002 规格第 39 行「delete → 确认对话框」、AC43（先弹 delete_query）、AC48（删除键需 haveMedia 且 isDeletable）正确且充分；closer 未打开该规格。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/PlayerControlsComponent.ets",
+          "at": "2026-12-01T11:35:36.160Z",
+          "reason": "正常输入：L90-L91 读回执头注释锚定 PlayerActivity.setEndControlsVisible「尾屏 delete/next 条件（2161-2166）」，组件只在 endControlsVisible && isDeletable 时渲染删除键并上抛 onDeleteClick，可见条件与可删除判定由页面按安卓条件提供。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/ui-manifest.md",
+          "at": "2026-12-01T11:38:00.010Z",
+          "reason": "正常输入：L289-L290 的 grep 回执返回「Batch 3 (P0): 0001 PlayerActivity — 弹层：…错误/删除确认」，说明删除确认框是播放页应有的弹层。"
+        },
+        {
+          "key": "agent-a4b62bfe14470af0c.jsonl",
+          "at": "2026-12-01T11:44:54.127Z",
+          "reason": "G2 group-closer 收到上述输入后，L692 整文件 Write 把 onDeleteRequested 写成「Tail-end delete: delete first」，无确认直接 isDeletable → deleteMedia；把尾屏状态写成 ENDED 时只置 endControlsVisible = true（onVideoEndReached 同样只置真），没有复位；用 isDeletable = vm.haveMedia 代替真实可删除判定。三处原样保留到 execute-end（PlayerPage.ets:231、:453、:464-467、:604-634、:1511-1512），由 refs/fixes/17 修改。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "closer 在 harmony 工程根执行 grep -nE 读取 spec/baseline/ui-manifest.md（L289 请求），L290 回执返回 Batch 3「弹层：…错误/删除确认」等行；这是 L692 写入前对该文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a4b62bfe14470af0c.jsonl",
+              "line": 289
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a4b62bfe14470af0c.jsonl",
+              "line": 290
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "修前未在鸿蒙设备上点下删除键，旧 PlayerOsdService.toFilePath 只剥掉 file:// 前缀，能否解析系统选择器授权文档的真实路径未核；本卡只归因确认缺失与尾屏作用域，不归因删除路径解析。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlayerOsdService.ets",
+      "reason": "refs/fixes/17 把 toFilePath 从剥掉 file:// 前缀改成 new fileUri.FileUri(uri).path（首次 getPathFromUri 编译失败属编译修正）。修前设备未实际执行删除，缺旧路径解析失效的首迁实测证据，生成写者也未在本卡追溯，五项中第 2 项不足。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+      "reason": "refs/fixes/17 在 release 时清位置与时长，属删除后回空态的配套清理；修前删除路径未在设备上触发，缺这一处的修前可见后果与生成写入追溯。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+      "reason": "refs/fixes/17 在无媒体时释放旧播放器，属删除后回空态的配套清理；修前删除路径未在设备上触发，缺这一处的修前可见后果与生成写入追溯。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前播完一条媒体后，删除键一直留在后续打开的新媒体上（Alpha 播放 2 秒截图 m03-before-h-controls.jpeg），点下去不弹确认就对当前媒体走删除；片尾删除没有原版的确认与作用域保护。修前未核实文件真被删掉。",
+    "quote": "片尾删除这项功能没有原版的确认与作用域保护",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移无 memory 组、无注入台账和影子会话；出错的 closer 转录 agent-a4b62bfe14470af0c.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中，L692 写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "片尾删除这一项功能未按原版的确认和作用域完成，属单功能不可用；修前未核实真实删掉文件，不按不可逆数据丢失判 B。"
+  },
+  "job": "issue-2bfe8e32209a7844cb9a",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "d8918fe3987c0df9a6f6d0dd1518fba7834d032d88ee106bed57e5fcdefc413a"
+}

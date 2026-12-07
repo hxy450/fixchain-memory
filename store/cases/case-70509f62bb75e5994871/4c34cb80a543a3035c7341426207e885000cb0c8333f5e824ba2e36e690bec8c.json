@@ -1,0 +1,257 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-70509f62bb75e5994871",
+  "created_at": "2026-12-06T18:53:42.612432+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "未核SDK即断言AVPlayer不能枚举和切换音轨，音轨选择与默认音轨语言均未落地",
+  "when": "功能实现阶段，播放内核服务层落地规格映射中的轨道枚举、手动选轨与首选音轨语言时；以及接线收尾阶段发现服务缺规格声明的方法、要决定是否按平台能力降级时",
+  "description": "源端用ExoPlayer DefaultTrackSelector的setPreferredAudioLanguages与TrackSelectionOverride选择音轨，并持久化audioTrackId与languageAudio（default/device/ISO3）；目标端播放内核基于AVPlayer，规格已把它映射到PlaybackService.selectAudioTrack与AVPlayer的selectTrack等轨道接口。",
+  "summary": "【安卓预期】钉住源码 C:\\m\\justplayer\\android（6df39ae7）手机端：app/src/main/java/com/brouken/player/PlayerActivity.java:1198-1210 按 languageAudio 的 default/device/具体 ISO3 三分支调用 setPreferredAudioLanguages（device 取 Utils.java:725-735 getDeviceLanguages）；:1391 退出时 updateMeta 保存 getSelectedTrack(TRACK_TYPE_AUDIO)；:1573 播放就绪后 setSelectedTracks(subtitleTrackId, audioTrackId)，:1726-1755 用 TrackSelectionOverride 应用音轨；:596、:632 把 media3 设置按钮（含音轨列表）放回手机控制栏；res/xml/root_preferences.xml:14-18 提供「Default audio track」设置。\n【写前输入】Slice 1（F001 播放内核）worker agent-a9758874fd1432405 写前完整读到 spec/baseline/features/F001-playback-core.md：第114行实现映射把 DefaultTrackSelector + setPreferredAudioLanguages / TrackSelectionOverride 映射为 PlaybackService.selectAudioTrack(id) + PlaybackPrefsSnapshot.languageAudio，难度 HARD、「行为等价，API 形态不同」，依据写明 AVPlayer selectTrack d.ts；第173-175行 AC15-17 要求 languageAudio=default/device/ISO3 三种首选音轨语言（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a9758874fd1432405.jsonl:L34-L35）。它还读到 PlayerActivity.java 1179-1628 段（含 1198-1210、1573，同转录 L119-L126）。派工清单的「API 至少」没有点名 selectAudioTrack，但要求整读 F001 并以它为准；该 worker 当时使用的 SDK 文件 openharmony/ets/api/@ohos.multimedia.media.d.ts 在第2372、2382、2396行声明 getTrackDescription、getSelectedTracks、selectTrack（@since 12），第3851行有 trackChange 事件。它在 L249-L250 只 grep 了 prepare/play/seek/setSpeed 和状态事件，没有查轨道接口。输入正确且足够。\n【生成首次写错】同一 worker 在 L334（2026-12-01T11:06:40Z）Write C:\\m\\justplayer\\harmony\\entry\\src\\main\\ets\\services\\PlaybackService.ets，写成「AVPlayer exposes no track enumeration; publish empty lists」，prepared 时只发布空 TracksChangedPayload，没有 selectAudioTrack，也没有消费 languageAudio；L340（11:06:52Z）Write PlayerViewModel.ets，在 TRACKS_CHANGED 订阅处写「AVPlayer has no track enumeration; F005 consumes this list when available」，只打日志、不保存轨道，打开媒体时既不重放已保存的 audioTrackId，也不按 languageAudio 选轨。source notes（L383）把它列成「AVPlayer 无 audioSessionId / 轨道枚举…轨道选择归 F005」，回执 decision_gaps 为空（L468）。偏差在规格到实现这一环：把规格写明可用的平台接口判成「平台没有」。\n【传递到 PlayerPage】Slice 4 的 source notes 也引用了这条注释（「PlayerViewModel 注释明确 AVPlayer 无轨道枚举」）。G2 group-closer agent-a4b62bfe14470af0c 先在 L110-L111 读到上述 ViewModel 注释，在 L217-L218 grep 到 PlaybackService 里没有 selectAudioTrack，在 L224 推断「Per plan/D-020, AVPlayer has no track switching」，没有回查 SDK。随后它在 L692（11:44:54Z）Write PlayerPage.ets，onTrackSelectionApply 对 AUDIO 只记 selectedAudioId、写偏好，并打「audio track switch unsupported (AVPlayer)」日志；onSettingsReturned 也只重读 speed/repeat/skipSilence/字幕样式，不重读 languageAudio。本链只确认传递，不另判 closer 是独立起点。\n【首迁实际】生成检查点 execute-end（65f01fa4）中，PlaybackService.ets:506-508 始终发布空轨道，PlayerPage.ets:581-585 的 AUDIO 分支只降级记账，PlayerViewModel 与 PlaybackService 都没有读取 languageAudio。补验基线 6b3ab14 与 65f01fa4 相比，01-10 没有改这三处轨道代码（已核 diff），所以补验的修前证据同样代表生成终点。修前证据：补验 code-review-report M01（基线 PlaybackService.ets:532 发布空轨道，PlayerPage.ets 音轨操作没有播放器调用），checklist M01 写明 Android 可见两条 AAC，鸿蒙只有 Auto/None、实际回调为空（补验验收目录 MSI C:\\m\\justplayer\\major-review-1202 的 evidence/m01-before-a-audio-list.png、evidence/m01-before-h-only-none.jpeg）；results.json 中 M01b 双 AAC 切换和 M06a 影响播放的偏好修前均为 fail。用户可见后果：鸿蒙音轨面板没有可选音轨，无法切换到日语 AAC；设置里的默认音轨语言能保存，但播放始终用默认轨，即设置不生效。\n【修复】refs/fixes/12（5cc4768→bbbbd5b）：PlaybackService 在 prepared/trackChange 时用 getTrackDescription + getSelectedTracks 读取音视频轨并发布，新增 selectAudioTrack(selectTrack)；PlayerViewModel 保存 tracks，并在轨道到达后应用已保存的手选；PlayerPage 对 AUDIO 调用 vm.selectAudioTrack。refs/fixes/23（47f77b4→7dcbb25）：PlayerViewModel 新增 applyAudioPreference，按「手选优先 → 设备语言列表或指定 ISO3 语言匹配真实轨语言 → 默认轨」选轨；PlayerPage 从设置返回时调用。23 依赖 12 新增的枚举结果和 selectTrack 通路。两者补的是同一处生成决策漏掉的同一机制，所以合成一张卡。\n【复测】evidence/repair/review-fix-report.md M01 行（bbbbd5b，MP4 播放中所选底层索引变更）和第二轮「默认音轨语言未参与选择」行（refs/fixes/23）；补验 evidence/m01-final-audio-before.txt、evidence/m01-final-audio-after.txt（AVPlayer selected tracks 由 [0,1] 变为 [0,2]）、evidence/r2-h-audio-jp-log.txt（音频管线收到 32 kHz）、evidence/r2-h-audio-pref-cold-log.txt（冷启打开新 URI 也切到日语轨）；Android 对照 evidence/r2-a-aac-english.txt、evidence/r2-a-aac-japanese.txt。results.json 中 M01b、M06a 修后均为 pass。\n",
+  "recommendations": [
+    "播放内核等服务层实现时，规格映射写了平台接口（如 AVPlayer selectTrack）而你准备写「平台不支持」之前，先在当前 SDK 的 d.ts 中按接口名和能力关键词（getTrackDescription、getSelectedTracks、selectTrack、trackChange）grep；命中就实现，确实没有才降级，并把检索证据写进 source notes 和回执的 decision_gaps，不能只留代码注释。",
+    "落地音轨能力时，把枚举、手选和首选语言作为同一条通路一起实现：prepared 和 trackChange 时读取轨道及语言并发布；打开新 URI 时按「手选优先 → languageAudio（default/device/ISO3）匹配轨语言 → 默认轨」选择；从设置页返回时重新应用。",
+    "接线或收尾阶段发现下游服务缺少规格声明的方法（如 selectAudioTrack）时，先核 SDK 是否有对应平台能力，再决定补服务方法还是降级；不要把上游代码注释当成平台限制的证据。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F001-playback-core.md",
+          "at": "2026-12-01T11:02:56.280Z",
+          "reason": "正常输入：Read 回执第114行把 DefaultTrackSelector/setPreferredAudioLanguages/TrackSelectionOverride 映射到 PlaybackService.selectAudioTrack(id) + languageAudio，依据为 AVPlayer selectTrack d.ts；第173-175行 AC15-17 规定三种首选音轨语言。足以要求服务层实现轨道枚举、选择和首选语言（agent-a9758874fd1432405.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:12.189Z",
+          "reason": "正常输入：两次 Read 回执包含 1198-1210 的 languageAudio 三分支 setPreferredAudioLanguages，以及 1573 的 setSelectedTracks(subtitleTrackId, audioTrackId)（agent-a9758874fd1432405.jsonl:L119-L120、L125-L126）。"
+        },
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:40.883Z",
+          "reason": "Slice 1 worker 读到上述规格和源码后，只 grep 了 SDK 的 prepare/seek/setSpeed 等成员（L249-L250），没有查同一 d.ts 第2372-2396行的 getTrackDescription/getSelectedTracks/selectTrack。L334 Write PlaybackService 时写「AVPlayer exposes no track enumeration」并只发布空轨道，没有 selectAudioTrack 和 languageAudio 应用。规格到实现在此偏离。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F001-playback-core.md",
+          "at": "2026-12-01T11:02:56.280Z",
+          "reason": "正常输入：同上，第114行 selectAudioTrack + languageAudio 映射与 AC15-17 首选语言要求（agent-a9758874fd1432405.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:12.189Z",
+          "reason": "正常输入：读到 languageAudio 三分支（1198-1210）与就绪后恢复 audioTrackId（1573）（agent-a9758874fd1432405.jsonl:L119-L126）。"
+        },
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:52.650Z",
+          "reason": "L340 Write PlayerViewModel：TRACKS_CHANGED 订阅注释「AVPlayer has no track enumeration; F005 consumes this list when available」，只记日志、不保存轨道；打开媒体时不重放 audioTrackId，也不按 languageAudio 选轨。refs/fixes/12 和 refs/fixes/23 修的正是这两处。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F001-playback-core.md",
+          "at": "2026-12-01T11:02:56.280Z",
+          "reason": "正常输入：规格已给出 PlaybackService.selectAudioTrack 与 AVPlayer selectTrack 依据（agent-a9758874fd1432405.jsonl:L34-L35）。"
+        },
+        {
+          "key": "agent-a9758874fd1432405.jsonl",
+          "at": "2026-12-01T11:06:52.650Z",
+          "reason": "偏差起点：L334、L340 先后写出 PlaybackService（无 selectAudioTrack、空轨道）和带「AVPlayer has no track enumeration」注释的 PlayerViewModel。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+          "at": "2026-12-01T11:35:38.662Z",
+          "reason": "交付桥梁：G2 closer 的 Read 回执仍含「AVPlayer has no track enumeration」注释（agent-a4b62bfe14470af0c.jsonl:L110-L111）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+          "at": "2026-12-01T11:37:03.179Z",
+          "reason": "交付桥梁：closer 用 grep 查 selectAudioTrack/selectSubtitleTrack，只返回 setSpeed 等方法，确认服务里没有选轨接口（agent-a4b62bfe14470af0c.jsonl:L217-L218）。"
+        },
+        {
+          "key": "agent-a4b62bfe14470af0c.jsonl",
+          "at": "2026-12-01T11:44:54.127Z",
+          "reason": "接收上述两份文件后，L224 推断「Per plan/D-020, AVPlayer has no track switching」，没有回查 SDK。L692 Write PlayerPage，onTrackSelectionApply 的 AUDIO 分支只记 selectedAudioId 并写「AVPlayer exposes no audio-track switch API (D-020 downgrade)」；onSettingsReturned 也不重读 languageAudio。本链确认传递，不另推定独立起点。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "closer 用 Bash 进入工程，对 entry/src/main/ets/services/PlaybackService.ets grep selectAudioTrack/selectSubtitleTrack/setSpeed/getSnapshot；回执只返回 setSpeed 等行，没有选轨方法。随后 L224 据此推断要降级，说明它写前已收到「服务无选轨接口」这一状态。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a4b62bfe14470af0c.jsonl",
+              "line": 217
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a4b62bfe14470af0c.jsonl",
+              "line": 218
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，双 AAC 视频在鸿蒙音轨面板里没有可选音轨，用户无法切到日语音轨；设置里的默认音轨语言保存后不影响播放，始终用默认轨（m01-before-h-only-none.jpeg，results.json M01b/M06a 修前 fail）。只影响播放页的音轨选择和这一项设置，视频本身照常播放。",
+    "quote": "鸿蒙音轨面板没有可选音轨，无法切换到日语 AAC",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议无 memory 组、无注入台账、无影子会话。已在出错的 agent-a9758874fd1432405.jsonl 与传递者 agent-a4b62bfe14470af0c.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench，均为 0 命中；偏离写入前没有收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单项功能（手动切换音轨）做不成，一项设置（默认音轨语言）不生效，但播放主操作照常，属于 C 档。"
+  },
+  "job": "issue-70509f62bb75e5994871",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "4c34cb80a543a3035c7341426207e885000cb0c8333f5e824ba2e36e690bec8c"
+}

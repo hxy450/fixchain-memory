@@ -1,6 +1,6 @@
 # 迁移设置开关、设置保存与持久化的界面状态时为每项落实运行期消费方：只调持久化 setter、只写远端设置不算完成
 
-ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：5
+ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：6
 
 [本主题](index.md)
 
@@ -10,7 +10,7 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：5
 
 ## 适用情境
 
-源端设置用 DataStore/SharedPreferences 持久化，并被主题、计时器、反馈等运行期代码实时读取；目标端的设置页、偏好仓库、主题状态和消费页面由不同任务编写，靠占位登记传递“持久化并立即生效”的契约。也包括源端设置保存除远端同步外还更新本地配置缓存并发刷新事件（如排序设置保存后各列表按新配置排序），目标只写远端设置；以及源端切换视图即写偏好、启动时读取恢复，目标只改内存状态。也包括应用内语言选择只调用持久化的偏好语言接口，而规格要求保存后立即切换。
+源端设置用 DataStore/SharedPreferences 持久化，并被主题、计时器、反馈等运行期代码实时读取；目标端的设置页、偏好仓库、主题状态和消费页面由不同任务编写，靠占位登记传递“持久化并立即生效”的契约。也包括源端设置保存除远端同步外还更新本地配置缓存并发刷新事件（如排序设置保存后各列表按新配置排序），目标只写远端设置；以及源端切换视图即写偏好、启动时读取恢复，目标只改内存状态。也包括应用内语言选择只调用持久化的偏好语言接口，而规格要求保存后立即切换。 也包括偏好名像播放行为（repeat、loop），源端却只在构建控制栏时读取它、决定是否加入某个切换按钮。
 
 ## 例外与边界
 
@@ -22,7 +22,7 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：5
 
 ## 做法
 
-1. 为每个开关写出“键 → 读取点 → 效果”：主题类接到全局主题状态（@ObservedV2/@Trace），由应用入口在启动和 onConfigurationUpdate 时应用（如 ApplicationContext.setColorMode）；渲染样式类接到对应组件的分支；反馈类在事件分支里读开关再播放或振动。
+1. 为每个开关写出“键 → 读取点 → 效果”：主题类接到全局主题状态（@ObservedV2/@Trace），由应用入口在启动和 onConfigurationUpdate 时应用（如 ApplicationContext.setColorMode）；渲染样式类接到对应组件的分支；反馈类在事件分支里读开关再播放或振动。 “读取点”按源码实际读取的位置取，不按键名推断效果：源端只在构建控制栏时读取的偏好只决定按钮是否出现，接到该按钮的可见性参数（不写成常量 false）；按钮切换的会话内状态（如单曲循环）由按钮点击维护，不把偏好直接设成播放器的循环属性。
 2. 页面转换遇到按偏好切换的渲染分支时，两个分支都实现并以源端默认值为初值，或在该位置登记指向设置切片的前向占位；不要静态只写一个分支。
 3. 反馈类：本地提示音用 rawfile 加 AVPlayer（resourceManager.getRawFd 设给 fdSrc）；振动移植源端封装，并在 module.json5 的 requestPermissions 声明 ohos.permission.VIBRATE。
 4. 收尾 grep 偏好 getter 与状态字段：除默认值和 setter 外没有读取点的开关就是没完成。
@@ -30,7 +30,7 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：5
 6. 切换即持久化、启动恢复的界面状态，写入与恢复两端都落地：切换时先持久化再更新状态，恢复放在偏好异步加载完成之后，非法值按源端规则回退。
 7. 应用内语言切换核对所选 API 的生效时机：偏好语言接口（setAppPreferredLanguage）按偏好在应用启动时加载资源；要求保存后立即切换时另行让当前进程即时生效（来源采用 ApplicationContext.setLanguage），并刷新已显示的代码内取值文案，以 SDK 声明或真机确认。
 
-来源支持：6 张卡 · 4 次迁移 · 4 个应用
+来源支持：7 张卡 · 5 次迁移 · 5 个应用
 
 ## 来源（按需复核）
 
@@ -44,5 +44,7 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：5
   卡片版本：`aafb9ed3eff98a0e7fb2895f5a9746cefafd47ed4d207e81bf6d1d798ade8095`
 - [case-aa417e7659460a46d12a](../../../store/cases/case-aa417e7659460a46d12a/70fb16ce7736014c65a1c396af453fd8f7c2aefaba0e391fb855aaec5dc01223.json) · 结论：recommendation:2, recommendation:6
   卡片版本：`70fb16ce7736014c65a1c396af453fd8f7c2aefaba0e391fb855aaec5dc01223`
+- [case-e7e6a3b2cf7c786c38c8](../../../store/cases/case-e7e6a3b2cf7c786c38c8/5cf23b7561745b8cc577ecf16296944525efb089e55b3b3fd5e1f690fbbdee99.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`5cf23b7561745b8cc577ecf16296944525efb089e55b3b3fd5e1f690fbbdee99`
 - [case-ea1fc6a0711a8176b79c](../../../store/cases/case-ea1fc6a0711a8176b79c/e474aa6b1ced5f050bd53894e758c8a5691e9b282cd93e1555b9724a58fedbc7.json) · 结论：diagnosis, recommendation:2, recommendation:3
   卡片版本：`e474aa6b1ced5f050bd53894e758c8a5691e9b282cd93e1555b9724a58fedbc7`

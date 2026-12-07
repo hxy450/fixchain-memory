@@ -1,0 +1,183 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-f7a232a0ce80c3169d8c",
+  "created_at": "2026-12-06T19:10:46.989452+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "把双指缩放的「切换图标」回调接成重置缩放服务，缩放刚进入就被撤销",
+  "when": "跨文件接线阶段，把手势协调器发出的状态/图标通知回调接到页面状态与共享缩放服务时",
+  "description": "源端在双指缩放开始时同时切换 resizeMode 为 ZOOM 并把裁切按钮图标换成 fit_screen；目标端把图标更新拆成独立回调（如 onFitIcon），紧跟在进入缩放模式的回调之后触发，页面再把各回调接到共享的 ScaleService。",
+  "summary": "安卓预期（C:/m/justplayer/android 钉在 6df39ae7）：app/src/main/java/com/brouken/player/CustomPlayerView.java:331-353\nonScaleBegin 把 resizeMode 切到 ZOOM，L349-350 只把裁切按钮的图片换成 ic_fit_screen_24dp；L313-327 onScale 按\nfactor + (1-factor)/3*2 归一后 setScale 放大画面；L355-370 onScaleEnd 仅在 mScaleFactor - mScaleFactorFit < 0.001 时才回 FIT。\nsetScale(1) 加切换模式只发生在按钮点击（PlayerActivity.java:414-426），不在图标更新里。\n写前实际收到：G3 group-closer（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl）\nL129 读到 ScaleService.ets：beginPinch「非 ZOOM → 切 ZOOM 并把 scale 置为 fit」、resetToFit「回到 FIT：scale=1、FIT」、\nsurfaceScale「FIT 恒 1.0」；L199 读到 F011 规格「aspectIcon ← resizeMode == ZOOM ? fit_screen : aspect_ratio」；\nL361 读到 GestureCoordinator.onPinchStart 注释「非 ZOOM 首次进入 ZOOM，隐藏控制栏、显示 fit_screen 图标」，\n代码先调 host.onZoomModeEntered() 再调 host.onFitIcon()。这些输入已足以说明 onFitIcon 只是进入 ZOOM 后的图标通知，\n图标应由 resizeMode 投影。本次输出却在 L645（Edit，回执 L646，2026-12-01T11:55:19Z）把 G2 closer 先前接的\n`this.videoScale = 1.0` 改成 `this.scaleService.resetToFit()` 并回写 resizeMode/videoScale（思考 L602、L638 写明\n「onFitIcon→scaleService.reset」）。偏差位于接线环节：把图标通知当成「回到 FIT」的动作。\n首迁实际（生成检查点 execute-end=65f01fa4）：PlayerPage.ets L1504-1507 的 onFitIcon 调 resetToFit；GestureCoordinator.ets\nL588-589 在每次 FIT 态开始双指时先进入 ZOOM 再触发 onFitIcon，于是 beginPinch 刚写入的 ZOOM 立刻被重置为 FIT；\nPlayerPage.ets L734 起的 onPinchScale 取 surfaceScale()，FIT 下恒为 1.0，下一次双指又从 FIT 开始。\n结果是双指缩放回调都到达，画面始终保持原大小，双指放大视频这一项功能做不成；影响范围限于播放页双指缩放，播放与其他控件照常。\n修前证据在补验基线（refs/fixes/23=7dcbb25 加日志探针）上取得：C:/m/justplayer/major-review-1202/evidence/r2-h-scale-probe-trace.txt\n记录 begin 与连续 update 回调，同时刻的 r2-h-scale-probe-frame.jpeg 画面仍为 FIT 原大小。git 核对：execute-end..refs/fixes/23\n未改 GestureCoordinator、GestureLayerComponent、ScaleService、VideoSurfaceComponent，PlayerPage 的 onFitIcon 块原样保留\n（fix16 只在 onPinchStart 加 setVideoCrop(false)），所以生成终点同样存在。\n修复：refs/fixes/24（父 7dcbb25 → 366628d）删除 PlayerPage.ets 中 onFitIcon 回调的 resetToFit 及随后的 resizeMode/videoScale 复位\n（返修转录 materials/repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl L4029，提交回执 L4077-L4078）；\n同一提交把 VideoSurfaceComponent 的 .scale() 换成 setXComponentSurfaceRect，该部分见未决目标。\n复测：evidence/repair/review-fix-report.md「第二轮核实后修复」表「双指缩放回调清掉自己的缩放状态」、evidence/repair/code-review-report.md\n第二轮 M04c；补验 results.json 的 M04c after=pass；C:/m/justplayer/major-review-1202/evidence/r2-h-pinch-final-before.jpeg、\nr2-h-pinch-final-after.jpeg（画面约放大两倍）、r2-h-pinch-final-still.jpeg、r2-h-pinch-final-run.txt（Pass 1）；\n安卓参照 r2-a-pinch-ref-after.png 同样放大。\n",
+  "recommendations": [
+    "接线阶段区分「图标/展示通知」与「用户动作」：只对应源端 setImageResource 的回调不调用会改模式或数值的服务方法；按钮图标由 resizeMode 投影得出即可。",
+    "接一个回调前先看发出方的调用顺序：若它紧跟 onZoomModeEntered 在同一手势里触发，里面不能调 resetToFit 之类撤销刚写入状态的方法；接完沿 开始→更新→结束 走一遍，确认更新阶段 surfaceScale 不恒为 1。",
+    "验收双指缩放时比对实际画面尺寸，不只看回调日志或百分比提示。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/ScaleService.ets",
+          "at": "2026-12-01T11:51:30.052Z",
+          "reason": "正常输入：Read 回执给出 beginPinch 非 ZOOM 时切 ZOOM、resetToFit 回到 FIT/scale=1、surfaceScale FIT 恒 1.0，并列出 CustomPlayerView.onScaleBegin/onScaleEnd 锚点；足以看出在进入缩放后调用 resetToFit 会撤销缩放（agent-a2e76e7060dc00e89.jsonl:L128-L129）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F011-display-adaptation.md",
+          "at": "2026-12-01T11:51:43.691Z",
+          "reason": "正常输入：Bash 读取回执含「aspectIcon ← resizeMode == ZOOM ? fit_screen : aspect_ratio」，说明 fit_screen 图标是 ZOOM 态的投影（agent-a2e76e7060dc00e89.jsonl:L198-L199）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/GestureCoordinator.ets",
+          "at": "2026-12-01T11:52:48.831Z",
+          "reason": "正常输入：Bash 读取回执含 onPinchStart 注释「非 ZOOM 首次进入 ZOOM，隐藏控制栏、显示 fit_screen 图标」，代码先 onZoomModeEntered() 后 onFitIcon()；足以确定 onFitIcon 是进入 ZOOM 后的图标通知（agent-a2e76e7060dc00e89.jsonl:L360-L361）。"
+        },
+        {
+          "key": "agent-a2e76e7060dc00e89.jsonl",
+          "at": "2026-12-01T11:55:19.063Z",
+          "reason": "G3 group-closer 收到上述输入后，Edit 把 onFitIcon 从 videoScale = 1.0 改成 scaleService.resetToFit() 并回写 resizeMode/videoScale，使每次双指开始刚进入的 ZOOM 被立即重置为 FIT、画面不放大（同转录 L602、L638 思考，L645-L646 写入）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "G3 closer 在 L198 用 Bash 进入工程根 sed/grep 读取 F011-display-adaptation.md，L199 回执返回 aspectIcon ← resizeMode == ZOOM ? fit_screen : aspect_ratio 等对接点内容；这是写入 L645 之前对该规格的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 198
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 199
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "G3 closer 在 L360 用 Bash sed -n '560,640p' 读取 GestureCoordinator.ets，L361 回执返回 onPinchStart 注释「显示 fit_screen 图标」及先 onZoomModeEntered() 后 onFitIcon() 的调用顺序；这是写入 L645 之前对发出方的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 360
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a2e76e7060dc00e89.jsonl",
+              "line": 361
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/VideoSurfaceComponent.ets",
+      "reason": "refs/fixes/24 同时把 Stack 上的 .scale() 换成按缩放调用 setXComponentSurfaceRect，注释称 SURFACE 用自身渲染边界、ArkUI scale 变换不改视频层。但返修的修前探针与中间构建（r2-scale-surface）都仍带 onFitIcon 重置，videoScale 恒为 1，没有单独验证「保留 .scale() 且去掉重置」时画面是否放大；本机 OpenHarmony 文档的 XComponent 参考只列出 SURFACE 类型不支持的动态属性（不含 scale），也没说明父容器 scale 不作用于 surface；补验报告的根因只写回调清掉缩放状态。.scale() 是否构成独立的生成期功能偏差核不上（缺修前单独复现与平台依据），不归因。生成期写入者为 slice 12 worker agent-ab09034570f8dc45c（10:23:07Z）、agent-a229ab9d7b176d07e（10:59:12Z 改为 videoScale）与 G3 closer（11:53:48Z 加 applyScale）。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在鸿蒙播放页双指缩放，回调都到达但画面始终保持原大小，双指放大视频这一项功能做不成；播放与其他控件照常（修前 r2-h-scale-probe-trace.txt、r2-h-scale-probe-frame.jpeg）。",
+    "quote": "画面始终保持原大小，双指放大视频这一项功能做不成",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组、无注入台账和影子会话；出错的 G3 closer 转录 agent-a2e76e7060dc00e89.jsonl 在 L645 写入前检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单项功能（双指缩放）完全做不成，播放主操作不受影响，按单功能不可用判 C。"
+  },
+  "job": "issue-f7a232a0ce80c3169d8c",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "3c1ba37206bff27448de0c703009186cd27c632368f8420792be52f11e1e7ab1"
+}

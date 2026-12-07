@@ -1,0 +1,177 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-7e6870d0c022ee16d116",
+  "created_at": "2026-12-06T18:56:15.849316+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "worker 回执里的 module.json5 文件打开 skill 移交项被编排者漏转，鸿蒙未注册系统文件打开入口",
+  "when": "迁移执行编排阶段，汇总 slice worker 回执、把其中的共享配置移交项（module.json5 skills）转派给收尾者或登记为延后工作时",
+  "description": "安卓 Activity 以 intent-filter（ACTION_VIEW + content/file scheme + video/* mime）接收文件管理器的外部打开；鸿蒙侧需在 module.json5 的 EntryAbility skills 声明 ohos.want.action.viewData 与 uris。该声明不属于任何 .ets 产出文件，slice worker 无共享配置写权，只能在回执中上报给编排者/收尾者。",
+  "summary": "【安卓预期】钉住源码 C:\\m\\justplayer\\android（6df39ae7）app/src/main/AndroidManifest.xml:81-104 为导出的 PlayerActivity 声明 VIEW + DEFAULT/BROWSABLE、scheme content/file/http/https、mimeType video/* 等；PlayerActivity.java:266-285 冷启动取 getData → resetApiAccess → updateMedia，:796-812 onNewIntent 的 ACTION_VIEW 同样 updateMedia → initializePlayer。首测 Android 从 Files 打开 Beta，ACTION_VIEW 带读写授权，帧内 00:00:16→00:00:19（evidence/repair/first-pass-results.json J12）。\n【写前输入】Slice 9（F009 外部打开）worker 实际读到 F009-external-intent.md（L47-48：「数据承载: 系统 Want（入站）+ AbilityResult（回传）+ manifest intent-filter 声明」，AC32/AC33 要求 VIEW filter 的 scheme/mime 集合逐项声明）和安卓 manifest 的 VIEW intent-filter（L141-142）。它无 module.json5 写权（派工 L1「产出（只写这些）」只列 IntentApiService/ExternalIntentState），在 L226 判断「module.json5 skills config is shared config → closer/deferred-work」，并在最终回执 L422 第 5 条写明「module.json5 `skills` (VIEW/SEND/MAIN/PREFERENCES/SHORTCUT entities+uris+mime; no pathPattern) is deferred config → closer/deferred-work」。按 _common.md 约定，这类 deferred-work 由 worker 信封上报、group-closer 收口时登记。上游 spec 把 AC32/AC33 的标的写成 PlayerPage.onLaunchWant、plan slice-09 的 modifies_files 只有 PlayerPage.ets，没有任何步骤拥有 module.json5 skills，因此 worker 回执是该要求唯一的载体。\n【偏差】主会话（materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl）在 L2740/L2750 收到含第 5 条的 Slice 9 回执；此前它在 L2682 亲自处理过已登记的 module.json5 延后项 P-S2-006（Python 脚本只加 READ_IMAGEVIDEO 权限，结果 L2685），是生成期 module.json5 的最后写者。L2858 规划 G2 收尾时只列「Slice 9: PlayerPage onLaunchWant/onNewWant/onFinish + EntryAbility」，L2860 派给 G2 closer（agent-a4b62bfe14470af0c）的第 6 条也只有 PlayerPage/EntryAbility 接线与 terminateSelfWithResult，丢掉了 module.json5 skills；也没有为它登记 deferred-work 行。G2 closer 未读 slice-09 source-notes，只改了 EntryAbility/PlayerPage；FV-1 与 L3144 终检只对账 registry 行，因此无人补 skill。生成会话里首次写错的位置即主会话 L2860 这次派工（目标文件 module.json5 停留在 L2682 的写出状态）。\n【首迁实际】生成检查点 execute-end（65f01fa4）的 C:\\m\\justplayer\\harmony\\entry\\src\\main\\module.json5:36-45 只有 entity.system.home + ohos.want.action.home 一个 skill。首测 J12：鸿蒙系统 Open with 只有 File Preview，无 Just Player，系统带授权的打开入口不可达（evidence/repair/first-pass-results.json J12；首轮清单 C:\\m\\justplayer\\repair\\checklist.md C12「仅 File Preview，缺 Just Player」，分级 1 / 生成）。用户在系统文件管理器的打开方式里找不到 Just Player，无法用本应用打开视频；应用内选择器播放不受影响。\n【修复】refs/fixes/06（4bb46ce→5008474）在 module.json5 EntryAbility skills 新增 {actions:[ohos.want.action.viewData], uris:[{scheme:file, type:general.video, linkFeature:FileOpen}]}（返修转录 repair/rollout-2026-12-02T01-59-57-01a2358d-….jsonl L798 打补丁、L984-L985 提交回执）。同提交另改 EntryAbility/PlayerPage/PlayerEventIds 的入站 Want 交付时序与 PlaybackService 的表面就绪后 prepare，属不同机制，见 unresolved_targets。\n【复测】evidence/repair/initial-repair-report.md 第 06 项：修后 Files 对 Beta 的打开方式列出 Just Player 与 File Preview（C:\\m\\justplayer\\repair\\evidence\\f06-c12-chooser.json），入站 file://docs/…/Beta.mp4 flags=2（f06r-c12-log.txt），烧录 Beta 00:00:01→00:00:03（f06r-beta-a.jpeg、f06r-beta-b.jpeg）；最终包 C12 冷启 Beta 03→06s、运行中从 Alpha 切入 Beta 15→17s（final-h-c12-*），清单 C12 通过。补验终点 refs/fixes/24（366628dd）的 module.json5 仍保留该 file skill。\n",
+  "recommendations": [
+    "编排者汇总 slice worker 回执时，把其中每条共享配置移交项（module.json5 skills/权限等）原文转进收尾者派工，或当场按 deferred-work 登记 registry 行；不要只转述页面/Ability 代码接线。",
+    "规格与计划阶段，安卓导出组件的每个 intent-filter（action + scheme + mimeType）都映射成 module.json5 skills 的一条契约，并给出拥有该文件的步骤；不要把声明类 AC 的标的写成页面 handler。",
+    "终检前逐条对照安卓 AndroidManifest 的导出 intent-filter 与 module.json5 skills（如文件打开需 viewData + uris{scheme:file,type:general.video,linkFeature:FileOpen}），缺项不能只靠 registry 对账放行。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/module.json5",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/android/app/src/main/AndroidManifest.xml",
+          "at": "2026-12-01T09:23:29.087Z",
+          "reason": "正常输入：主会话在迁移开始时用 sed 读取 manifest 第 1-120 行，回执含 PlayerActivity 的 VIEW + DEFAULT/BROWSABLE、scheme content/file、mimeType video/* intent-filter（安卓 AndroidManifest.xml:81-104），足以知道鸿蒙要注册文件打开 skill（主转录 L43-L45）。之后 L2716 派 Slice 9 时也要求 worker 读「AndroidManifest intent-filter」。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:main",
+          "at": "2026-12-01T11:35:23.549Z",
+          "reason": "偏差起点：主会话 L2740/L2750 收到 Slice 9 worker（agent-a0e20355b20273c99.jsonl L422）回执，第 5 条写明 module.json5 skills 是交 closer/deferred-work 的延后配置；它在 L2682 亲自处理过已登记的 module.json5 延后项 P-S2-006（Python 脚本只加 READ_IMAGEVIDEO，结果 L2685），却在 L2858 规划与 L2860 派给 G2 closer 的接线清单中只写 Slice 9 的 PlayerPage/EntryAbility 接线，漏掉 module.json5 skills，也未登记 deferred-work；module.json5 因此停在 L2682 写出的只有 home skill 的状态直到 execute-end。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "主会话 Bash 进入安卓工程并 sed -n '1,120p' app/src/main/AndroidManifest.xml，回执返回 PlayerActivity 的 VIEW intent-filter（content/file scheme + video/*），这是它写前已收到的安卓入口声明。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl",
+              "line": 43
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl",
+              "line": 45
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "主会话用 Python 脚本读写 entry/src/main/module.json5，在 requestPermissions 中加入 READ_IMAGEVIDEO 并写回，回执 ok True 且 grep 显示新权限；这是生成期对 module.json5 的最后一次写入，skills 仍只有 home。",
+          "evidence": [
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl",
+              "line": 2682
+            },
+            {
+              "source": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl",
+              "line": 2685
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "同提交把冷启改为先 await applyInboundWant 再 loadContent、热启改为发布 EXTERNAL_MEDIA_OPENED，属入站 Want 交付时序这一不同机制。生成终点 EntryAbility.ets:18-20 不等待偏好写入即在 :69 loadContent，但返修在 L798 与 skill 一并预防式改入，试装（f06-c12-*、f06-warm-*）都在改后取证，缺生成终点上隔离出的修前用户可见失败，未单独归因。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+      "reason": "同提交删除 onPageShow 内的 onNewWant、改订阅 EXTERNAL_MEDIA_OPENED 刷新媒体，并加 backgroundUri 判断（后者改的是 fix04 新增的 onAppForeground 路径）。热启依赖 Navigation 子组件 onPageShow 的机制与 fix04 已证实的生命周期回调问题相同，不属于本卡 skill 注册根因；缺独立修前证据，未单独归因。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/events/PlayerEventIds.ets",
+      "reason": "仅新增 EXTERNAL_MEDIA_OPENED 事件令牌，服务于上述热启刷新改动，随 EntryAbility/PlayerPage 的入站时序机制一并未决。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/PlaybackService.ets",
+      "reason": "冷启表面竞态（initialized 时表面未就绪仍 prepare，只有进度推进、画面黑）是不同根因：首轮清单把它单列为 X06、0.5、「返修试装 06 暴露的初始化时序」（C:\\m\\justplayer\\repair\\checklist.md，修前 f06-c12-later.jpeg，修后 f06r-beta-a/b.jpeg）。生成终点 PlaybackService.ets:254-262 的 initialized 分支同样无条件 prepare，但 fix01 已把表面绑定改到 initialized 态，生成期是否独立造成用户可见黑屏缺修前隔离证据，需单独 job 核实。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前用户在系统文件管理器的打开方式里只有 File Preview，找不到 Just Player，无法从文件管理器用本应用打开视频；应用内选择器播放不受影响（首测 J12、清单 C12）。",
+    "quote": "打开方式里找不到 Just Player，无法用本应用打开视频",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移按协议未注入经验（无 memory 组、无注入台账、无影子会话）；已在出错的主会话、Slice 9 worker 与 G2 closer 转录中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench，均 0 命中，偏离写入前没有收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "安卓能进、鸿蒙没有入口：单一的外部文件打开功能做不成，主操作（应用内选片播放）照常，属 C 单功能不可用。"
+  },
+  "job": "issue-7e6870d0c022ee16d116",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "26467e46f79d256acea17db0ea72f2e56b144644aba5cefd6eee58598dc42385"
+}

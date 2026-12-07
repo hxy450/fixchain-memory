@@ -1,0 +1,297 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-370fcc72bcf94313e14e",
+  "created_at": "2026-12-06T19:13:09.076260+00:00",
+  "migration_key": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+  "title": "手机端拿不到目录授权时把单个视频当作目录作用域，致同目录字幕自动加载与下一条失效",
+  "when": "规格提取与数据层实现阶段，为依赖目录树授权的同目录字幕自动匹配和下一条确定鸿蒙授权方案时",
+  "description": "安卓用 ACTION_OPEN_DOCUMENT_TREE 取得文件夹持久授权（scopeUri），再在该目录内按文件名匹配外挂字幕、按名称排序找下一个视频；鸿蒙目标设备为 phone、API 23，DocumentViewPicker 的 FOLDER 选择模式在该版本只对 2in1 设备开放。",
+  "summary": "五项核对如下。\n1) 安卓预期（C:\\m\\justplayer\\android，6df39ae7）：app/src/main/java/com/brouken/player/PlayerActivity.java:386-392 长按 Open、:569-575 点 Next 时，手机首次弹 askForScope（:2066-2085，文案 res/values/strings.xml:14 request_scope：授权最上层视频文件夹以自动加载外挂字幕、跳到目录下一文件）；确认后 :1684-1688 以 ACTION_OPEN_DOCUMENT_TREE 请求目录，:1146-1156 以 READ|WRITE 持久化、updateScope、searchSubtitles；:1988-2023 searchSubtitles 在 scope 内用 SubtitleUtils.findSubtitle（SubtitleUtils.java:144-181）取同名字幕，:2027-2064 findNext 用 SubtitleUtils.findNext（:183-214）取同目录下一个视频，:2162-2165 Next 可见、:2214-2221 skipToNext。\n2) 首迁实际（C:\\m\\justplayer\\harmony 标签 execute-end=65f01fa4）：FilePickerService.ets:88-99 pickDirectory 用视频后缀、maxSelect=1 的 DocumentViewPicker 只选一个视频，把该文件 URI 直接当 scopeUri 返回（注释写「退回选择器选中项作为作用域锚点」）；FileAccessService.ets:178-190 onPickedScopeDir 把它以 READ|WRITE persistPermission 后 updateScope；PlayerPage.ets:1205-1225 requestDirectoryAccess 接上这条链，:1075-1099 skipToNext 把它交给 AdjacentFileService.findNext（:50-94），后者把 scope 当目录做 findUriInScope/findDocInScope，再对父目录 fileIo.listFileSync（:167），单个文件的授权覆盖不到相邻文件；SubtitleService.searchSiblings 只有定义、没有调用方。修前证据：补验首轮在 2c96d0d 上判 M01d、M05c 为 fail（这条链的代码与 execute-end 相同，期间只有 fix13 给 FilePickerService 加了无关的 activateDocumentRead），原话「目标当前仍以单视频选择代替目录授权，无法给同目录匹配视频和 SRT 建立相应权限」「文档选择实际返回视频而非目录……下一条流程不可验收」（materials/repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl:L2217、L2326；C:\\m\\justplayer\\major-review-1202\\results.json 的 M01d/M05c before=fail；同目录 checklist.md 的 M01、M05 行；evidence/repair/code-review-report.md:45、:63）。用户可见后果：在播放器里确认授权后，同目录字幕不自动加载，下一条无法进入同目录下一个视频；播放本身、手选外挂字幕不受影响，只影响本地文件的这两项子功能。\n3) 生成会话首次写错：规格作者 materials/generation/1ef5abbe-0d35-415b-89f6-7d580d37de57/subagents/agent-a40adfa2864e15b49.jsonl:L317-L318（2026-12-01T09:51:25Z）写出 F006-file-access.md:58「DocumentViewPicker.select()/selectFolder() … requestDirectoryAccess() 写 scopeUri」与 AC21「目录选择器打开且初始位置为 Movies」，PD-C6-F006-01 只 supersede AC07-09，没有核对手机端能力（SDK @ohos.file.picker.d.ts 的 selectMode 注明 Only 2-in-1 devices are supported，该转录无任何 DocumentSelectMode/FolderSelection 查询）；实现者 agent-a350fd436536baec5.jsonl:L399-L400（11:09:54Z）新建 FilePickerService.ets，写出上述单视频 pickDirectory，L412-L413 写 FileAccessService.onPickedScopeDir；接线者 agent-a69a76560006f114e.jsonl:L105-L108 读到这两个服务后，在 L284-L285 把 PlayerPage.requestDirectoryAccess 接到 pickDirectory。\n4) 修复 refs/fixes/22（941679d→47f77b4）：删除 pickDirectory、onPickedScopeDir、askForScope 与 AdjacentFileService.findNext 调用；新增「Related files」入口，pickRelatedDocuments 以 FILE 模式、maxSelectNumber=100 多选视频与字幕并逐个 persistPermission，累积写入新偏好 relatedDocuments（PreferencesKeys/PrefsSnapshot/PreferencesStore/PrefsService）；relatedVideos/relatedSubtitles 按 file://docs/ 父路径加同名（或语言后缀）匹配字幕与下一条，skipToNext 先 canOpenDocument 再以 restoreLastMedia(play) 播放；配套按钮与三套字符串。\n5) 复测：C:\\m\\justplayer\\major-review-1202\\results.json 的 M01d、M05c after=pass（Alpha 14、35 秒自动显示两段 SRT；Alpha 播完点下一条进入 Beta 并续播），鸿蒙证据 evidence/r2-h-related-only-fixtures.jpeg、r2-h-related-selected-srt.json、r2-h-auto-srt-first.jpeg、r2-h-auto-srt-second.jpeg、r2-h-next-first.jpeg、r2-h-next-later.jpeg、r2-final-next-beta-first.jpeg；安卓对照 evidence/m05-a-folder-list.xml、m05-a-folder-authorization.xml（DocumentsUI 授权同一目录的 Alpha.mp4、Alpha.srt、Beta.mp4）；platform_limits 的 M05c-tree 记 API 23 phone 未开放 FOLDER；evidence/repair/review-fix-report.md「第二轮核实后修复」中「单文档被当成整目录授权」一行；提交回执 materials/repair/rollout-2026-12-02T11-07-16-01a23782-89b9-7063-99bd-77047dea1122.jsonl:L3510-L3511。\n归因：安卓手机端本有该功能，偏差在生成终点已存在且影响功能（点下一条完不成操作、同目录字幕自动加载缺失，功能分级 1），不是新增要求、外观、复刻原版或返修回归；fix22 的新入口是在 API 23 平台限制下恢复原功能的替代做法，所用的多选与逐文件持久授权在生成时同样可用。偏差分两层：规格把目录树授权映射成手机上并不存在的目录选择，没有写出手机端缺口与替代；实现者拿不到目录选择后自行改成单文件「作用域锚点」，既没有登记缺口，也没有让按目录遍历的消费方（F012 findNext、F005 字幕搜索）改用可用的数据，功能在界面上照常出现却静默失效。\n",
+  "recommendations": [
+    "规格提取阶段：安卓功能依赖 ACTION_OPEN_DOCUMENT_TREE 的目录授权来找同目录字幕或下一条时，先在目标 SDK 的 @ohos.file.picker.d.ts 与选择器指南核对目标 deviceTypes 是否支持 DocumentSelectMode.FOLDER（本例 phone、API 23 不支持，仅 2in1）；不支持就在 PD 中写明缺口和手机端替代（例如多选文档、逐个 persistPermission、按父 URI 加文件名匹配），不要写不存在的 selectFolder() 或保留「目录选择器打开」的验收标准。",
+    "实现阶段：拿不到目录授权时，不要把单个选中文件的 URI 当作 scopeUri 交给按目录遍历的消费方；用 DocumentViewPicker 的 FILE 模式加 maxSelectNumber>1 让用户明确选择同目录的视频与字幕，逐个持久授权并持久化这组 URI，按 file://docs/ 父路径与同名或语言后缀匹配字幕、按名称排序找下一条；做不到就登记缺口并改写入口，不留一个看起来可用的空流程。",
+    "接线与自检：对作用域授权做端到端检查——在同一目录准备视频、同名 SRT 和下一个视频，授权后确认字幕自动显示、播完点下一条真正切换，而不只确认弹窗和选择器出现。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/FilePickerService.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T09:48:03.303Z",
+          "reason": "正常输入：规格作者 Read 回执给出 REQUEST_CHOOSER_SCOPE_DIR 分支以 READ|WRITE 持久化目录并 updateScope、searchSubtitles（1146-1156），requestDirectoryAccess 用 ACTION_OPEN_DOCUMENT_TREE（1684-1688），askForScope（2066-2085）；足以说明 scope 必须是可遍历的目录（agent-a40adfa2864e15b49.jsonl:L150-L153、L172-L173）。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a40adfa2864e15b49",
+          "at": "2026-12-01T09:51:25.300Z",
+          "reason": "规格层偏差：Write F006-file-access.md，把目录授权写成 PD-C6-F006-01 替代路径「DocumentViewPicker.select()/selectFolder() … requestDirectoryAccess() 写 scopeUri」（:58），保留 AC21「目录选择器打开且初始位置为 Movies」、AC55「目录读写」，PD 只 supersede AC07-09；SDK 的 selectMode 仅 2in1 可用，而该转录未查任何目录选择能力，手机端缺口和替代都没写（同转录 L317-L318）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F006-file-access.md",
+          "at": "2026-12-01T11:03:03.061Z",
+          "reason": "交付桥梁：实现者整文件 Read，回执含 :58 的 selectFolder() 替代路径、AC11/AC19 目录作用域授权后触发字幕搜索、AC21 目录选择器（agent-a350fd436536baec5.jsonl:L42-L43）。需求本身（scope 是目录、供字幕与下一条使用）写得清楚，平台映射不可行。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:28.803Z",
+          "reason": "正常输入：实现者 Read 回执给出 1080-1174（含 SCOPE_DIR 分支 1146-1156）、1605-1734（含 requestDirectoryAccess 1684-1688）、380-407 长按 Open 与 2060-2094 askForScope（agent-a350fd436536baec5.jsonl:L174-L177、L184-L187）。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a350fd436536baec5",
+          "at": "2026-12-01T11:09:54.289Z",
+          "reason": "实现层偏差：收到要求目录作用域的规格与安卓源码后，Write 新建 FilePickerService.ets，pickDirectory 用视频后缀、maxSelect=1 选单个视频并把该 URI 当 scopeUri 返回，注释「HarmonyOS 无 ACTION_OPEN_DOCUMENT_TREE 一一对等；退回选择器选中项作为作用域锚点」；未登记缺口，也未改用多选逐文件授权（同转录 L399-L400）。该片段保留到 execute-end 的 :88-99，fix22 整段替换为 pickRelatedDocuments 等。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/FileAccessService.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/justplayer/harmony/spec/baseline/features/F006-file-access.md",
+          "at": "2026-12-01T11:03:03.061Z",
+          "reason": "实现者整文件 Read：AC11/AC19 要求目录作用域授权成功后以 READ|WRITE 持久化、写 scopeUri、触发 searchSubtitles；:58 的 selectFolder() 映射不可行（agent-a350fd436536baec5.jsonl:L42-L43）。"
+        },
+        {
+          "key": "C:/m/justplayer/android/app/src/main/java/com/brouken/player/PlayerActivity.java",
+          "at": "2026-12-01T11:03:26.793Z",
+          "reason": "正常输入：实现者 Read 回执含 SCOPE_DIR 分支 1146-1156，updateScope 存的是 OPEN_DOCUMENT_TREE 返回的目录（agent-a350fd436536baec5.jsonl:L176-L177）。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a350fd436536baec5",
+          "at": "2026-12-01T11:10:13.553Z",
+          "reason": "同一实现者 Write 新建 FileAccessService.ets：pickDirectory 委托到单视频选择，onPickedScopeDir 把返回的文件 URI 当目录以 READ|WRITE persistPermission 后 updateScope、markScopeAsked（execute-end :178-190、:246-247），onOpenLongPress/onNextPress 继续把用户导向这条作用域流程（同转录 L412-L413）。fix22 删除这些方法。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/justplayer/harmony/entry/src/main/ets/pages/PlayerPage.ets",
+        "since": "2026-12-01T12:19:04Z",
+        "at": "2026-12-02T17:50:55.480Z"
+      },
+      "nodes": [
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a350fd436536baec5",
+          "at": "2026-12-01T11:10:13.553Z",
+          "reason": "偏差起点：已写出单视频 pickDirectory（L399-L400）与把它当目录持久化的 onPickedScopeDir（L412-L413）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/FilePickerService.ets",
+          "at": "2026-12-01T11:15:43.975Z",
+          "reason": "交付桥梁：组接线者 Read 回执含 pickDirectory 单视频选择及「退回选择器选中项作为作用域锚点」注释（agent-a69a76560006f114e.jsonl:L107-L108）。"
+        },
+        {
+          "key": "C:/m/justplayer/harmony/entry/src/main/ets/services/FileAccessService.ets",
+          "at": "2026-12-01T11:15:43.824Z",
+          "reason": "交付桥梁：组接线者 Read 回执含 pickDirectory 委托与 onPickedScopeDir（agent-a69a76560006f114e.jsonl:L105-L106）。"
+        },
+        {
+          "key": "1ef5abbe-0d35-415b-89f6-7d580d37de57:a69a76560006f114e",
+          "at": "2026-12-01T11:17:54.383Z",
+          "reason": "按派工把 askForScope/requestDirectoryAccess 接到 FileAccessService.pickDirectory → onPickedScopeDir（Edit L284-L285），该片段保留到 execute-end PlayerPage.ets:1170-1225；skipToNext（:1075-1099）再用 scopeUri 调 AdjacentFileService.findNext。本链确认传递，不另推定接线者独立失职；fix22 改为 onRelatedFilesClicked/selectRelatedFiles/refreshRelatedFiles。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "规格作者的上游输入 feature-base.md 已把 SAF ACTION_OPEN_DOCUMENT/OPEN_DOCUMENT_TREE 粗映射为 DocumentViewPicker/persistPermission 并写「见 F006」（agent-a40adfa2864e15b49.jsonl:L41-L42），派工也写 HARD-DIV：SAF→FilePicker；本卡把具体到 selectFolder() 的规格写入作为规格层偏差，未再上溯 feature-base 的写者。",
+    "生成终点 SubtitleService.searchSiblings 没有调用方，授权后也不触发字幕搜索；即使接上，单文件作用域也列不出父目录。fix22 以关联文档匹配一并替代，本卡未单独归因这处接线遗漏。",
+    "首迁只读评测 J09 在作用域提示处点了取消，没有覆盖这条路径；修前设备结论取自补验首轮（代码与 execute-end 相同）。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/components/PlayerControlsComponent.ets",
+      "reason": "fix22 为新入口加的 Related files 按钮与 onRelatedFilesClick 事件，属替代机制的配套接线；生成终点该文件没有承载本偏差的片段，归因见上面三张图。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/viewmodels/PlayerViewModel.ets",
+      "reason": "fix22 新增 getMediaUri 与 restoreLastMedia(play)，供关联文件匹配和下一条自动播放使用；生成终点该文件没有承载本偏差的片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/models/PreferencesKeys.ets",
+      "reason": "fix22 新增 RELATED_DOCUMENTS 偏好键，用于持久化已授权文档集合；属替代机制的配套存储，生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/models/PrefsSnapshot.ets",
+      "reason": "fix22 新增 relatedDocuments 快照字段；属替代机制的配套存储，生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/preferences/PreferencesStore.ets",
+      "reason": "fix22 新增 relatedDocuments 读取与 updateRelatedDocuments 落盘；属替代机制的配套存储，生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/ets/preferences/PrefsService.ets",
+      "reason": "fix22 新增 updateRelatedDocuments 转发；属替代机制的配套存储，生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/resources/base/element/string.json",
+      "reason": "fix22 新增 related_files、related_files_help、no_accessible_next 字符串；属新入口文案，生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/resources/zh_CN/element/string.json",
+      "reason": "同 base 字符串，fix22 新增的新入口中文文案；生成终点无对应偏差片段。"
+    },
+    {
+      "key": "C:/m/justplayer/harmony/entry/src/main/resources/zh_TW/element/string.json",
+      "reason": "同 base 字符串，fix22 新增的新入口繁体文案；生成终点无对应偏差片段。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在播放器里确认目录授权后，同目录外挂字幕不会自动加载，播完点下一条也进不了同目录下一个视频；播放和手选字幕照常（补验首轮 M01d、M05c fail）。",
+    "quote": "同目录字幕不自动加载，下一条无法进入同目录下一个视频",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "job 写明本次迁移无经验注入（无 memory 组、无影子会话）；规格作者 a40adfa2864e15b49、实现者 a350fd436536baec5、接线者 a69a76560006f114e 的转录检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中，偏离写入前没有收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "播放器主操作照常，同一页面上的同目录字幕自动加载与下一条两项功能做不成，属单功能不可用。"
+  },
+  "job": "issue-370fcc72bcf94313e14e",
+  "metadata": {
+    "migration": {
+      "id": "just-player-1ef5abbe-0d35-415b-89f6-7d580d37de57",
+      "project": "Just Player"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-69fa1a89eef18039e127",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:23:26.948Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L36",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L35",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\justplayer\\harmony",
+        "at": "2026-12-01T09:47:45.053Z",
+        "ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1378",
+        "request_ref": "generation/1ef5abbe-0d35-415b-89f6-7d580d37de57.jsonl:L1377",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "df2a8f68-164c-47ac-989a-af473e517095"
+      ]
+    }
+  },
+  "revision": "d0f74fee8ee08a958596a9714fb7800b4e7c669841fb47728fef60e7e58765e2"
+}
