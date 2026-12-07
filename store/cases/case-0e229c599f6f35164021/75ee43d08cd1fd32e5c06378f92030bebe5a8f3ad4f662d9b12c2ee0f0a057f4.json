@@ -1,0 +1,156 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-0e229c599f6f35164021",
+  "created_at": "2026-12-06T18:57:51.313125+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "待播页只在出现时读一次队列快照，未订阅队列变更事件，页面外出队后列表停在旧集",
+  "when": "功能切片接线阶段，把页面上的数据占位（FWD-REF）替换为真实状态源、决定列表何时刷新时",
+  "description": "Android 列表页通过 LiveData/Rx 持续观察共享队列或播放状态（如 UpNextFragment 观察 upNextLive、listDataLive）；目标端由单例 Store 经 EventBus 广播变更（如 UP_NEXT_CHANGED），页面实例作为主界面标签页或播放器面板长期存活，队列还会被页面之外的播放完成、媒体控件、其他页的 Play next 改动。",
+  "summary": "安卓预期：UpNextFragment.kt L374-L379 用 playerViewModel.upNextLive.observe 把每次队列变化 submitList 到列表，\nL381-L386 用 listDataLive 更新 adapter.isPlaying；upNextLive 来自 PlayerViewModel.kt L201-L202 的\nupNextQueue.getChangesObservableWithLiveCurrentEpisode 与 L237-L268 的 upNextPlusData（MSI 源码\nC:\\m\\pocketcasts\\android\\modules\\features\\player\\src\\main\\java\\au\\com\\shiftyjelly\\pocketcasts\\player\\）。\n因此当前集自然播完出队后，待播页头部立即换成下一集。\n\n写前输入：Slice 1（F001）worker 读到的 F001 规格（agent-aa6e2402b013691bf.jsonl L57→L60）已写明\n「UpNextPage(page_0016): @Local upNextItems ← upNextState；@Local isPlaying ← playbackState.isPlaying」\n「离散命令（播放错误、切集、队列变更）走 EventHub PLAYER_STATE_CHANGED / UP_NEXT_CHANGED」，\n并有 F001-AC19「单集完成时……移出 Up Next……自动播放」；它读的 EventIds.ets（L170→L172）注明\nUP_NEXT_CHANGED 对应 UpNextQueue.changesFlow；它自己在 L461 写的 UpNextStore.ets 每次改队列都 emit\nUP_NEXT_CHANGED。转换器先前只放了 FWD-REF P-S1-113（loadQueue，resolve_by=Slice 1 Step 3d），\n把业务接线正确地延后给 Slice 1（agent-a8d0b469e7921234a.jsonl L431），输入正确且足够。\n\n偏差：同一 worker 在 L573（06:58:51Z）替换占位时，把 UpNextPage 写成只在 aboutToAppear 调一次\nloadQueue，此后只有本页自己的排序、重排、清空、点播操作后才 applyQueue；没有订阅 UP_NEXT_CHANGED，\n当前行也没有绑定播放态。冻结检查点 execute-end（9487a4bc）的 UpNextPage.ets L53-L56 仍是这一写法；\n全工程 UP_NEXT_CHANGED 只在 EventIds.ets:18 定义、UpNextStore.ets:361 发出，没有任何订阅者。\n之后 FV-1 接入 EpisodeRow 时把当前行写成 isPlaying: true（agent-ab6490187c51763e3.jsonl L300），\n沿用了未绑定播放态的状态。\n\n修前表现：首测时队列前提未到达（first-pass-results P11–P13「无法验证」，Up Next 空白），无法观察。\n返修补上自然续播（fix08）后，C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P13-natural-transition.json\n（09:19Z，尚未加订阅）里播放器已切到 Revolutions Launch，P13-post-transition.json 的 up_next_episodes\n只剩 Revolutions Launch、Alpha，而下层 Up Next 标签页列表仍是 Update- One Year Later（0:00）在头部、\nRevolutions Launch 在待播行，与切换前 P05-long-player-first.json 完全相同：队列已变而 Up Next 页仍显示已出队的集。\nchecklist.md L250 记为 X07，L279 定为生成、0.5。\n\n修复：refs/fixes/19（bbe376d，父提交 4390c8b）在 aboutToAppear 订阅 UP_NEXT_CHANGED、aboutToDisappear 取消，\n当前行改读 PlaybackFacade 状态（标题、剩余时间、isPlaying），播放键改 togglePlayPause\n（返修转录 L2305 补订阅、L3808 改当前行、L4050 提交）。同次提交另加 statusInset 顶部留白，属沉浸式布局\n另一机制，本卡不归因。复测：09:56Z 的 P13-final-queue-after.json（已含订阅）待播行已刷新、只剩头部仍是\nRevolutions Launch，原因是返修 fix12（73060a2）把当前行移出 ForEach、改为按值把 this.upNextItems[0]\n传给 @Builder；L3808 让 playingRow 直接读状态后，P13-v28-before/after/db 显示短集完成后列表头和迷你播放器\n都切到 Update- One Year Later、数据库短集出队（initial-repair-report.md 第 19 项，checklist.md L270、L279，\nrepair-results.json P13）。头部按值传参这一残留属返修引入，不计入本卡的生成期归因；本卡只归因\nSlice 1 未把页面接到队列变更事件与播放态。\n影响范围：主界面 Up Next 标签页与播放器内嵌的 Up Next 面板在页面停留期间，凡由页面之外改动的队列\n（自然播完出队、媒体控件下一集等）都不刷新；数据库队列本身正确，只是显示错。\n",
+  "recommendations": [
+    "功能切片替换页面数据占位时，把规格里「字段 ← 状态源」的绑定落实为订阅：aboutToAppear 订阅 Store 广播的变更事件（本例 UP_NEXT_CHANGED）并重新取数，aboutToDisappear 取消；不要只在出现时读一次快照、只在本页操作后刷新。",
+    "写完 Store 的 emit 后全工程检索该事件名，展示同一数据的每个页面都应有对应 on/off；事件只有发出者、没有订阅者即为漏接。",
+    "接线自检时模拟页面之外的状态变化（当前集自然播完出队、媒体控件下一集、其他页 Play next），确认停留中的列表头部、播放态与剩余时间随之更新；当前行 isPlaying 也绑定播放状态，不写死。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/UpNextPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "正常输入：Slice 1 worker Read 回执给出 UpNextPage 的 upNextItems ← upNextState、isPlaying ← playbackState.isPlaying，队列变更走 EventHub UP_NEXT_CHANGED，以及 AC19 完成后出队并自动播下一集；足以要求页面持续跟随队列（agent-aa6e2402b013691bf.jsonl L57、L60）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/events/EventIds.ets",
+          "at": "2026-12-06T06:54:31.396Z",
+          "reason": "正常输入：Base 事件常量回执注明 UP_NEXT_CHANGED 对应 UpNextQueue.changesFlow，可直接用于订阅（同转录 L170、L172）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:58:51.410Z",
+          "reason": "已收到上述规格与事件常量，并在 L461 自己写出每次改队列都 emit UP_NEXT_CHANGED 的 UpNextStore；L573 替换 FWD-REF P-S1-113 时却只在 aboutToAppear 调一次 loadQueue，未订阅 UP_NEXT_CHANGED、未绑定播放态，页面外的出队不再刷新列表。该写法保留到 execute-end 的 UpNextPage.ets L53-L56，由 refs/fixes/19 补订阅修正。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "当前集自然播完出队、播放器已切到下一集后，停留中的 Up Next 页仍把已播完的集列在头部、已出队的集仍在列表中，显示与数据库队列不一致（P13-natural-transition.json、checklist.md L250）。",
+    "quote": "队列已变而 Up Next 页仍显示已出队的集",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移未注入经验（无 memory 组、无影子会话）；出错的 Slice 1 worker 转录 agent-aa6e2402b013691bf.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L573 写入前未收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "看到的队列数据和实际保存的不一致，属判法 v5 的 C 档；主操作播放与续播本身照常，范围限于 Up Next 页显示。"
+  },
+  "job": "issue-0e229c599f6f35164021",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "75ee43d08cd1fd32e5c06378f92030bebe5a8f3ad4f662d9b12c2ee0f0a057f4"
+}

@@ -1,0 +1,212 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-da87e0e5e76048120111",
+  "created_at": "2026-12-06T19:30:19.808610+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "播放效果只写全局设置，未按节目覆盖（overrideGlobalEffects）保存、加载与切换作用域",
+  "when": "功能切片实现阶段，编写播放门面的效果保存、单集加载设速，以及播放器效果面板时",
+  "description": "Android 播放效果（倍速、修剪静音、音量增强）有全局与单节目两级：Podcast.overrideGlobalEffects 为真时读写节目自己的 playbackEffects，否则读写全局设置；播放器 Effects 面板用 All podcasts / This podcast 分段切换作用域，加载单集时按节目覆盖选择效果。目标端已有节目级效果的存储接口和节目设置页。",
+  "summary": "安卓预期（钉住源码 15a5a7b0，MSI C:\\m\\pocketcasts\\android）：\nmodules/features/player/.../player/viewmodel/PlayerViewModel.kt L716-L725 saveEffects 在 podcast.overrideGlobalEffects 时\n写节目效果（updateEffectsBlocking），否则写 globalPlaybackEffects，二者都 updatePlayerEffects；L727-L738 分段 Tab\n只对当前播放节目生效，切换时写 override 并应用对应效果；L270-L290 效果面板按 override 取节目或全局效果；\nplayer/view/EffectsFragment.kt L292-L309 显示 All podcasts / This podcast 分段栏；\nmodules/services/repositories/.../playback/PlaybackManager.kt L2414-L2418 加载单集时 override 为真用节目效果、否则用全局。\n\n写前输入：Slice 1（F001）worker 完整 Read 了 F001 规格（agent-aa6e2402b013691bf.jsonl L57→L60，回执 53445 字），\n其中 F001-AC69「保存播放效果：播客 overrideGlobalEffects 时写播客效果，否则写全局设置；两种路径最后都调用 updatePlayerEffects」、\nF001-AC70「效果设置分段 Tab 仅对当前播放播客生效，切换全局/本播客写 override 并应用对应效果」已写明安卓规则与目标方法\n（PlayerHeaderModel.saveEffects / selectEffectsScope）；派工（同转录 L1）要求「倍速、修剪、音量增强按 spec 状态机」。\n它在思考中也列出要做 selectEffectsScope（L242、L386）。输入正确且足够；它只读了 PlayerViewModel.kt 前 200 行（L251），\n没读到 saveEffects 原文，但规格已给出同一规则。\n\n偏差：同一 worker 在 L478（06:57:33Z）写 PlaybackFacade.updateEffects 时只调 setGlobalPlaybackSpeed /\nsetGlobalAudioEffectVolumeBoost / setGlobalTrimMode，loadCurrent 里 options.speed 固定取 getGlobalPlaybackSpeed()；\nL520 写 PlayerHeaderModel.saveEffects 注释为「Save effects to global settings ... (F001-AC69)」，直接转调 updateEffects；\nL412 写的 PlaybackStateModel 没有任何作用域字段；L657（06:59:56Z）重写 PlayerContainerPage 的 effectsSheet 只放一列倍速档位，\n没有 All podcasts / This podcast 切换。L865 自评时仍把 AC69 计为已覆盖、AC70 记为 partial。\n冻结检查点 execute-end（9487a4bc）原样保留：PlaybackFacade.ets L215-L224 只写全局、L407 加载只用全局倍速；\nPlayerContainerPage.ets L313-L321 效果面板无作用域切换；PlaybackStateModel.ets L80-L88 无作用域字段。\n与此同时，F002 已生成的节目设置页（PodcastPage → PodcastSettingsPage → Playback effects）通过\nPodcastSettingsViewModel.ets L144-L182 把 override 开关与节目倍速写进数据库，但播放路径从不读取。\n用户可见后果：节目级倍速已存库却从不应用到播放；在播放器里调倍速总是改所有节目的全局倍速，无法只给当前节目设 1.5×。\n首测（first-pass-results.json P10、checklist.md L99）因未取得固定集播放状态记为「不完备/无法验证」，\n代码观察已指出「PlaybackFacade.ets:216 写全局倍速……缺安卓的单节目应用范围」；修前鸿蒙证据仅 baseline 11-catalog-after-tap.json。\n安卓同状态证据 C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\34-speed-scope.xml、47-speed-after-cold.xml 显示\nAll podcasts / This podcast 与 1.5x，冷启保留。返修方初判功能分级 0.5；按功能优先口径，节目设置不生效可算 1 分，二者都在制卡范围。\n\n修复：refs/fixes/17（f6a88ff，父提交 f88265f）让 updateEffects 在 usePodcastEffects 时调 PodcastRepository.updatePlaybackEffects，\n新增 setPodcastEffectsScope / effectsFor / applyEffects，加载与恢复时按节目效果设速；PlaybackStateModel 增 usePodcastEffects；\n效果面板加 All podcasts / This podcast 切换（返修转录 rollout-…01a24a7d….jsonl L1864 编辑、L3723 提交）。\n同次提交把倍速档位换成 AVPlayer 离散档并在 PlaybackEngine.mapSpeed 补 0.5x/3x：离散倍速是平台限制，档位映射属引擎另一决策，本卡不归因。\n复测：initial-repair-report.md 第 17 项、checklist.md L247/L267、repair-results.json P10：This podcast 1.5× 时\n12.260 秒操作区间媒体推进 18.036 秒，1.0× 对照 12.447 秒推进 11.888 秒；暂停、冷启、重开页面仍为 This podcast 与 1.5×\n（C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P10-measurements-wall.txt、P10-one-rate-end.json、P10-onepointfive-rate-end.json、P10-cold-scope.jpeg）。\n",
+  "recommendations": [
+    "实现播放效果保存时，先查规格与源码有无节目级覆盖标志（如 overrideGlobalEffects）：保存按标志分流写节目或全局，加载单集设速、恢复上次播放时也按同一标志选效果，不要一律读写全局设置。",
+    "规格 AC 点名了目标方法（如 selectEffectsScope）时，逐条核对方法确实存在并接到界面；效果面板要提供与源端相同的作用域切换（All podcasts / This podcast），状态模型里留出当前作用域字段。",
+    "目标端已有另一页面写入的节目级设置（节目设置页的自定义效果）时，全工程检索其字段的读取方；只有写入、没有播放路径读取即为漏接。自评覆盖率前按 AC 判据实际验算，不凭注释里写了 AC 编号就计为完成。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/PlaybackFacade.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "正常输入：Slice 1 worker 完整 Read 回执含 F001-AC69（override 时写节目效果，否则写全局，二者都应用到播放器）与 F001-AC70（分段 Tab 切换全局/本播客并应用对应效果），足以指导效果保存与加载按节目分流（agent-aa6e2402b013691bf.jsonl L57、L60）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:57:33.773Z",
+          "reason": "已收到上述规格，L478 Write 的 PlaybackFacade.updateEffects 只写 setGlobalPlaybackSpeed/VolumeBoost/TrimMode，loadCurrent 的 options.speed 固定取 getGlobalPlaybackSpeed()，从不读 Podcast.overrideGlobalEffects；节目级倍速因此存库而不生效。该片段保留到 execute-end 的 PlaybackFacade.ets L215-L224、L407，由 refs/fixes/17 改为按节目覆盖分流。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/PlayerContainerPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "正常输入：同一 Read 回执中的 F001-AC70 要求效果面板提供全局/本播客分段 Tab，切换时写 override 并应用对应效果（agent-aa6e2402b013691bf.jsonl L60）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:59:56.552Z",
+          "reason": "L657 重写 PlayerContainerPage 时 effectsSheet 只放倍速档位列表、applySpeed 直接转 headerModel.saveEffects（全局），没有 All podcasts / This podcast 切换，用户无法只为当前节目设倍速；execute-end 的 L313-L321 仍如此，fix17 补上切换按钮并接 setPodcastEffectsScope。档位列表改为 AVPlayer 离散档属平台限制，不在本归因内。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/PlaybackStateModel.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "正常输入：规格状态字段清单（L172）未单列作用域字段，但同一回执的 F001-AC70 要求分段 Tab 反映并切换当前节目作用域，实现需要在状态里携带当前作用域（agent-aa6e2402b013691bf.jsonl L60）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:56:33.331Z",
+          "reason": "L412 Write 的 PlaybackStateModel 只有 playbackSpeed/isVolumeBoosted/trimMode，没有任何节目作用域标志，属于同一次「效果只按全局实现」决策的状态侧；execute-end 的 L80-L88 仍如此，fix17 增加 usePodcastEffects 供面板显示与切换。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/services/media/PlaybackEngine.ets",
+      "reason": "fix17 在 mapSpeed 补 0.5x（SDK @since 12）与 3x（@since 13）离散档映射；该函数由 Base-6B（agent-a46f74a358b411c21.jsonl L356）另行写出，属倍速档位映射的另一决策，且 AVPlayer 只支持离散倍速是平台限制，不属于本卡「效果只写全局、未按节目范围应用」的根因，本卡不归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，节目设置里打开自定义效果并设的倍速虽已存库，播放该节目时仍按全局倍速；播放器效果面板没有 All podcasts / This podcast，调倍速总是改所有节目（execute-end 代码、checklist.md L99）。",
+    "quote": "节目级倍速已存库却从不应用到播放",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移未注入经验（无 memory 组、无影子会话）；出错的 Slice 1 worker 转录 agent-aa6e2402b013691bf.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L412/L478/L657 写入前未收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "节目级播放效果设置不生效、单节目作用域无法设置，属判法 v5 的 C 档「设置不生效」；全局倍速与播放主操作照常。"
+  },
+  "job": "issue-da87e0e5e76048120111",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "a40052206bcdcd8ad28749cfb60bc2075d46c0a3dfca0a70f93905c594d798d1"
+}

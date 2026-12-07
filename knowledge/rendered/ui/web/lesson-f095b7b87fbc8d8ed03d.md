@@ -21,7 +21,7 @@
 1. onLoadIntercept 先判 isMainFrame() 且 isRequestGesture()，再分发外链；确需按 URL 判断时先打印真实 getRequestUrl()。
 2. 以 onControllerAttached 置位为前提调用 loadData，未挂接时缓存数据、挂接后补发一次。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境〕安卓 shouldOverrideUrlLoading 不为应用自己用 loadUrl() 发起的导航回调，只报网页发起（如 JavaScript）、用户点击和 HTTP 重定向的导航；POST 请求也不回调

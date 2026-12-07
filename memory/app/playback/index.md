@@ -9,6 +9,9 @@
 - [AVPlayer 本地媒体只经 fd 设源：沙箱文件只读打开后设 'fd://' + fd，rawfile 用 getRawFd(Sync) 的 {fd, offset, length} 设 fdSrc，不传 file:// 也不拼 fd://N?offset=；SoundPool 短音效改用 media.SoundPool](lesson-1267d6cabb117824c67a.lesson.md)
   - 时机：规格提取阶段为音视频资源加载写平台 API 契约时；播放服务实现阶段为 AVPlayer 绑定应用包内 rawfile 资源时；为源端短音效（解码后 1MB 以内）选择目标播放 API 时；播放服务实现阶段为 AVPlayer 绑定沙箱里下载或导入的媒体文件时
   - 情境：源端用 SoundPool.load(context, R.raw.x) 或 MediaPlayer.create(context, R.raw.x) 播放 res/raw 资源，资源迁到 resources/rawfile：MediaPlayer 与较长音频目标用 AVPlayer，SoundPool 预加载的短音效目标用 media.SoundPool；resourceManager.getRawFd/getRawFdSync 返回整个 HAP 的 fd 加该资源在 HAP 内的 offset/length；AVPlayer 有 url 与 fdSrc（AVFileDescriptor）两种设源方式。 SoundPool.load 有 uri 与 (fd, offset, length) 两种重载。改用 media.SoundPool 的前提是源端那条音效解码后在 1MB 以内（44.1kHz、16bit 立体声约 5.6 秒）；源端拿 SoundPool 放更长的音频（如循环背景音）时，超出部分会被截掉，这一条走 AVPlayer，不按第 1 步改成 SoundPool。 也包括源端用 MediaPlayer/ExoPlayer 按应用私有目录里的文件名或 file URI 播放下载、导入的媒体（如卡片音频），目标改用 AVPlayer 播放沙箱文件。
+- [AVPlayer 进入 completed 时由播放门面调用单集完成处理（标记已播、出队、按完成前是否在播决定续播），不只映射成界面状态](lesson-a7ffd565d36f5b8ac0d4.lesson.md)
+  - 时机：播放功能实现阶段，把平台播放器的状态回调接到播放门面的完成、出队与续播处理时
+  - 情境：源端由播放器结束事件（如 ExoPlayer STATE_ENDED 经本地播放器回调到播放管理器的 onCompletion）驱动标记已播、移出队列并自动播放下一项；目标的 AVPlayer 封装把 'completed' 并入状态快照回调，门面另有完成处理方法。
 - [AVPlayer 错误只经一条通道上报，Promise 调用接 catch 并按状态表调用](lesson-d0736ecd82af68edb87a.lesson.md)
   - 时机：播放服务实现阶段，映射 ExoPlayer 的单次 onPlayerError，并调用 AVPlayer 的 prepare/play/pause/stop/reset 时
   - 情境：AVPlayer 同时有 on('error') 与 stateChange('error') 两条错误通道，控制方法返回 Promise；参考模板可能同时处理两条通道、prepare() 也不接 catch。
@@ -32,7 +35,7 @@
   - 情境：源端用 player.getVideoFormat() 的宽高与旋转角，经 isPortrait、getRational 一类工具决定方向锁定和画中画比例；目标的播放服务封装 AVPlayer、尚未暴露视频尺寸，页面手里现成的只有 XComponent 或全屏容器的 onAreaChange 尺寸。
 - [源端 MediaSession 绑定播放器时，AVSession 注册 play/pause 等控制命令并接到播放服务，不只发布元数据和播放态](lesson-44311e5668127c2ea2ef.lesson.md)
   - 时机：规格提取与播放服务实现阶段，把安卓绑定播放器的媒体会话映射为 AVSession、确定会话服务接口时
-  - 情境：安卓用 media3 的 MediaSession.Builder(context, player) 把播放器直接交给系统媒体控制（媒体键、耳机或蓝牙按键、系统播控），系统下发的播放与暂停由会话转给播放器；目标用 AVSession 承载会话，播放状态与 play/pause 由单一播放服务持有，会话服务接口只定了激活、发布元数据、发布播放态与释放。
+  - 情境：安卓用 media3 的 MediaSession.Builder(context, player) 把播放器直接交给系统媒体控制（媒体键、耳机或蓝牙按键、系统播控），系统下发的播放与暂停由会话转给播放器；目标用 AVSession 承载会话，播放状态与 play/pause 由单一播放服务持有，会话服务接口只定了激活、发布元数据、发布播放态与释放。 也包括目标把 AVPlayer 封装成底层引擎、另有业务层播放门面，会话服务先于门面生成、由启动接线决定把哪个对象交给它的情形。
 - [源端 onPlayerError 释放播放器或弹错误提示时，目标把服务错误态投影到播放页：显示错误与控制栏，清掉上一条媒体的画面与派生状态](lesson-a5b91f246ee2c0a7978c.lesson.md)
   - 时机：播放功能实现与跨文件接线阶段，把播放服务的错误回调接到页面状态、控制层和错误提示时
   - 情境：源端在 onPlayerError 中按错误类型释放播放器（回到无媒体、可重新打开），或弹出带详情的错误提示（控制栏不可见时暂存，可见后补展示）；目标用 AVPlayer 加 XComponent，错误经服务事件发布到 ViewModel，再由页面同步函数把快照字段投影到控制层与提示服务。

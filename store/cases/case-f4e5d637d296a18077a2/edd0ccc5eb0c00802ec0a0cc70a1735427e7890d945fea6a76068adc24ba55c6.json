@@ -1,0 +1,168 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-f4e5d637d296a18077a2",
+  "created_at": "2026-12-06T19:28:56.078193+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "播放器进度条只在出现时拷贝一次位置，且只在拖动松手时定位",
+  "when": "界面实现阶段，把源端由播放状态驱动的进度条转换为 ArkUI Slider，确定滑块数值来源和提交定位的事件时",
+  "description": "源端进度控件在每次更新时接收最新播放位置（仅拖动中忽略），点按轨道或拖动松手都会提交定位；目标页用 @ComponentV2 的 @Param 接收父组件传来的位置，并另设 @Local 保存拖动中的本地值。",
+  "summary": "1）安卓预期：nowplaying/PlayerSeekBar.kt L30-57 的 AndroidView update 每次重组都调用 setCurrentTime(playbackPosition)，\nview/PlayerSeekBar.kt L61-68 只在 seeking 时忽略外部位置，L107-117 由 onStartTrackingTouch/onStopTrackingTouch 提交定位\n（点按轨道和拖动松手都会走到 stop），PlayerHeaderFragment.kt L1252-1272 把 headerData.positionMs 传入并调用 seekToMs\n（C:\\m\\pocketcasts\\android，钉在 15a5a7b0）。首测里安卓点进度条最左端即到 00:00（evidence/repair/first-pass-results.json P09）。\n2）首迁实际：生成检查点 execute-end（9487a4bc）的 PlayerHeaderPage.ets 用 @Param positionSecs 接收位置，\n@Local localPosition 只在 aboutToAppear 里赋值一次（L38、L53-62），Slider 的 value 绑 localPosition，onChange 只在\nSliderChangeMode.End 时调用 onSeek（L207-221）；PlayerContainerPage.ets L140-146 每次把 playbackState.positionMs 传给\npositionSecs，但子组件不再读它。首测 P09 因无法建立播放器状态记为无法验证；返修修前实点（materials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L3491、L3527，\nC:\\m\\pocketcasts\\repair\\evidence\\harmony\\P09-verified-seek/plus30/minus10.json）点进度条后显示 0:33，再按快进 30 秒、后退 10 秒，\n已播时间仍停在 0:33，即进度条和已播时间不随实际播放位置更新；返修在 L3570 记录“进度条只在打开时读取一次位置”。\n3）生成首次写错：Stage 1 页面转换 agent 写前已读到页面规格（headerData 的进度来自 PlayerViewModel 实时流，\nmaterials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-a8d0b469e7921234a.jsonl L88）和\nnowplaying/PlayerSeekBar.kt 全文（同转录 L207，update 块每次重设位置）；同转录 L411 的 Write（回执 L412）却把位置写成\naboutToAppear 一次性拷贝，并只在 End 提交定位。其后 Slice 1 接线 agent（agent-aa6e2402b013691bf.jsonl L632-L642）只把\nonSeek 接到 PlayerHeaderModel，Slice 21 聊天 agent 只加聊天入口，两者都没改这段位置同步与事件判断，偏差保留到生成终点。\n点按一半是目标平台事件语义的遗漏：ArkUI slider.d.ts 中轨道点按报 SliderChangeMode.Click（The user moves the thumb by\ntouching or clicking the track），不是 End，所以点进度条只移动本地滑块、不实际定位。\n4）修复：refs/fixes/16（f88265f，父提交 73fc41b）在 PlayerHeaderPage 加 @Monitor('positionSecs')，非拖动时把 positionSecs\n同步到 localPosition；用 isScrubbing 标记 Begin/Moving；End 与 Click 都调用 onSeek（返修转录 L3556 编辑、L3707 提交）。\n同提交另带 PlaybackFacade/PlaybackEngine 的服务层改动（16-seek.patch），不在本卡归因范围，见未决目标。\n5）复测：evidence/repair/initial-repair-report.md L32、evidence/repair/checklist.md L246 与 L266、evidence/repair/repair-results.json\nP09 记为可用：下载长集实测定位 00:33、快进 01:03、后退 00:53、向后越界归零、切页仍是同一集\n（C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P09-final-seek/forward/back/zero/return.json；安卓对照\nC:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\P09-seek.png、P09-boundary.png）。\n影响范围只在全屏播放器的进度条与已播时间显示及点按定位；拖动松手仍会定位，不涉及保存数据损坏。\n",
+  "recommendations": [
+    "界面实现阶段，源端每次更新都把最新播放位置推给进度控件时，不要只在 aboutToAppear 把 @Param 拷进 @Local；用 @Monitor 监听该 @Param，在非拖动状态同步本地值（或直接绑定 @Param，只在拖动期间用本地值）。",
+    "把安卓 SeekBar 的 stop tracking 提交映射到 ArkUI Slider 时，SliderChangeMode.End（拖动松手）和 Click（点按轨道）都要提交定位；Begin/Moving 只更新本地显示并标记拖动中。",
+    "写完后自检：逐个检查由 @Param 初始化的 @Local，确认父组件更新该 @Param 后界面是否需要跟随；搜索 aboutToAppear 中形如 this.x = this.param 的一次性赋值。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/PlayerHeaderPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0014_PlayerHeaderFragment.md",
+          "at": "2026-12-06T06:15:55.814Z",
+          "reason": "正常输入：页面规格把源码锚点指向 nowplaying/PlayerSeekBar.kt，状态接口写明 headerData（标题/进度/时长/章节）来自 PlayerViewModel.listDataRx 实时流，并要求用 Slider 子组件承载进度（agent-a8d0b469e7921234a.jsonl L86-L88）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/player/src/main/java/au/com/shiftyjelly/pocketcasts/player/view/nowplaying/PlayerSeekBar.kt",
+          "at": "2026-12-06T06:16:25.890Z",
+          "reason": "正常输入：Read 回执给出 AndroidView 的 update 块每次重组都 setCurrentTime(playbackPosition)，以及 onSeekPositionChangeStop → onSeekToPosition；足以说明进度控件要持续跟随外部播放位置（同转录 L206-L207）。"
+        },
+        {
+          "key": "agent-a8d0b469e7921234a.jsonl",
+          "at": "2026-12-06T06:19:17.560Z",
+          "reason": "偏差起点：读到上述输入后，Write 生成 PlayerHeaderPage，@Local localPosition 只在 aboutToAppear 中取一次 positionSecs，之后父组件更新 @Param 不再同步；Slider onChange 只在 SliderChangeMode.End 调 onSeek，轨道点按（Click）不定位（同转录 L411-L412）。修前实点显示快进、后退后已播时间仍停在 0:33（返修转录 L3527）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "转换 agent 写前没有读 view/PlayerSeekBar.kt 的 onStart/StopTrackingTouch，也没收到 ArkUI Slider Click 语义的提示；点按一半只归因为实现者对目标平台事件语义的遗漏，不声称输入明确写了点按定位。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/PlaybackFacade.ets",
+      "reason": "fix16 同提交（16-seek.patch）把 seekToMs 改为夹取到 [0,duration] 并 await 持久化，属门面层另一处生成写法，不是本卡视图根因；进度不跟随、点按不定位由视图层两处偏差即可解释，门面原写法是否单独造成可复现的用户可见偏差未核，未归因。"
+    },
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/services/media/PlaybackEngine.ets",
+      "reason": "fix16 同提交补 AVPlayer seekDone 监听，回写 snapshot.positionMs；属引擎层 seek 完成事件处理的另一处生成写法（另一根因候选），未核其生成写者与单独的用户可见后果，未归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前全屏播放器的进度条和已播时间停在打开时的位置，快进、后退后仍显示 0:33，与实际播放位置不一致；点按进度条只动本地滑块、不实际定位，拖动松手仍可定位（返修转录 L3527、L3570）。",
+    "quote": "进度条和已播时间不随实际播放位置更新",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移按协议无 memory 组、无注入台账和影子会话；出错的转换 agent-a8d0b469e7921234a.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L411 写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "看到的播放位置和实际不一致、点按定位这一项做不成，但播放、拖动定位等主操作照常，属单功能不可用。"
+  },
+  "job": "issue-f4e5d637d296a18077a2",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "edd0ccc5eb0c00802ec0a0cc70a1735427e7890d945fea6a76068adc24ba55c6"
+}

@@ -1,0 +1,64 @@
+{
+ "id": "lesson-f475e1fbb8f0b6658b4b",
+ "sdk": {
+  "verified_on": "2026-12-06",
+  "docs_commit": "83bf79944890c81873f27332d3b02916b4d50471",
+  "docs_date": "2026-12-05",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "源码 android-36.1（android.database.sqlite.SQLiteDatabase）；AOSP platform/external/sqlite（android-11.0.0_r48 的 SQLite 3.28.0，android-16.0.0_r1 的 3.44.3、3.44.4）；androidx.room room-common 2.0.0、2.8.5 源码包（取自 Google Maven）"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "做法第 3 步",
+   "fact": "安卓 SQLiteDatabase 以 CONFLICT_REPLACE 写入时（insertWithOnConflict 拼出 INSERT OR REPLACE，replace() 也走它）：发生 UNIQUE 约束冲突，先删除造成冲突的已有行再插入或更新当前行，不报错；NOT NULL 冲突时把 NULL 换成该列定义的 DEFAULT 值，列没定义 DEFAULT 则按 ABORT 处理（这时 insertWithOnConflict 抛 SQLException，replace() 捕获后记日志、返回 -1）；CHECK 约束冲突时，CONFLICT_REPLACE 的注释写按 IGNORE 处理（跳过这一行、不报错），但安卓自带的 SQLite 实现（Android 11 的 3.28.0，Android 16 的 3.44.3、3.44.4）和 SQLite 官方文档都按 ABORT 处理，以实现为准：同样抛 SQLException、replace() 返回 -1，这一行不写入；为满足约束删行时，注释写不触发这些行的删除触发器，实现和官方文档是只在打开 PRAGMA recursive_triggers 时才触发（SQLite 默认关闭，安卓没改这个默认），没打开时不触发。这些处理只在出现约束冲突时发生：业务列既不是主键也没有 UNIQUE 约束（只有普通索引或没有索引）、写入的行也没带已存在的主键值时，不会冲突，旧行不被删除，同一业务值每写一次就多一行。",
+   "source": "android.database.sqlite.SQLiteDatabase#CONFLICT_REPLACE；android.database.sqlite.SQLiteDatabase#insertWithOnConflict；android.database.sqlite.SQLiteDatabase#replace（捕获 SQLException 返回 -1）；AOSP platform/external/sqlite 的 sqlite3.c，sqlite3GenerateConstraintChecks（CHECK 冲突时 OE_Replace 改按 OE_Abort，REPLACE 删行只在 SQLITE_RecTriggers 时带删除触发器，SQLITE_DEFAULT_RECURSIVE_TRIGGERS 默认 0，与 SQLite 官方文档 lang_conflict.html 的 REPLACE 一段一致）https://android.googlesource.com/platform/external/sqlite/+/refs/tags/android-11.0.0_r48/dist/sqlite3.c、https://android.googlesource.com/platform/external/sqlite/+/refs/tags/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c、https://android.googlesource.com/platform/external/sqlite/+/refs/tags/android-16.0.0_r1/dist/sqlite-autoconf-3440400/sqlite3.c",
+   "kind": "安卓平台",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 3 步",
+   "fact": "relationalStore 的 ConflictResolution（API 10）有 ON_CONFLICT_NONE=0、ON_CONFLICT_ROLLBACK=1、ON_CONFLICT_ABORT=2、ON_CONFLICT_FAIL=3、ON_CONFLICT_IGNORE=4、ON_CONFLICT_REPLACE=5，文档要求用枚举名而不是数值；ON_CONFLICT_REPLACE 表示冲突发生时在插入或更新当前行之前删除导致约束违例的已有行、命令继续执行，ON_CONFLICT_IGNORE 表示跳过违反约束的行、继续处理后续行；各模式的说明都只针对冲突发生时。带冲突模式的写入接口：RdbStore.insert(table: string, values: ValuesBucket, conflict: ConflictResolution): Promise<number>（API 10，成功返回行 ID，否则返回 -1）、insertSync(table, values, conflict?)（API 12）、batchInsertWithConflictResolution(table: string, values: Array<ValuesBucket>, conflict: ConflictResolution): Promise<number>（API 18）、Transaction.insert(table, values, conflict?)（API 14）；import { relationalStore } from '@kit.ArkData'。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-e.md，ConflictResolution；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，insert；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，batchInsertWithConflictResolution；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.insert、RdbStore.insertSync、RdbStore.batchInsertWithConflictResolution、Transaction.insert",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 3 步",
+   "fact": "Room（room-common 2.0.0 与 2.8.5 注释一致）：@PrimaryKey(autoGenerate = true) 让 SQLite 生成唯一 id，Insert 时非空整数字段为 0、可空整数字段为 null 视为未设（没写 autoGenerate 时为 false，不自动生成）；@Index 没写 unique 时是普通索引，unique = true 才拒绝重复；@Insert 没写 onConflict 时为 OnConflictStrategy.ABORT（冲突时中止事务，2.8.5 的注释写明事务回滚），@Insert(onConflict = OnConflictStrategy.REPLACE) 的说明是替换旧数据并继续事务，2.8.5 的注释另写：返回行 id 的 Insert 方法在 REPLACE 下不会返回 -1，在 IGNORE 下没插入的行返回 -1。",
+   "source": "androidx.room:room-common 2.0.0、2.8.5，androidx.room.PrimaryKey#autoGenerate、androidx.room.Index#unique、androidx.room.Insert#onConflict、androidx.room.OnConflictStrategy#REPLACE、androidx.room.OnConflictStrategy#ABORT（源码包 https://dl.google.com/android/maven2/androidx/room/room-common/2.0.0/room-common-2.0.0-sources.jar、https://dl.google.com/android/maven2/androidx/room/room-common/2.8.5/room-common-2.8.5-sources.jar）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 1 步",
+   "fact": "Room 的 @Transaction 用在抽象 Dao 的非抽象方法上时，生成的实现在一个数据库事务里执行原方法体，方法体不抛异常就标记事务成功，方法体里的删除和插入一起提交；@Insert、@Update、@Delete 方法本身总在事务里执行，加 @Transaction 没有影响；2.8.5 的注释另写 Room 同一时刻最多执行一个事务，其余排队、先来先执行。",
+   "source": "androidx.room:room-common 2.0.0、2.8.5，androidx.room.Transaction（源码包 https://dl.google.com/android/maven2/androidx/room/room-common/2.0.0/room-common-2.0.0-sources.jar、https://dl.google.com/android/maven2/androidx/room/room-common/2.8.5/room-common-2.8.5-sources.jar）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "relationalStore 事务：RdbStore.createTransaction(options?: TransactionOptions): Promise<Transaction>（API 14）创建一个事务对象并开始事务，没传 options 时为 DEFERRED；Transaction 上有 insert、delete(predicates: RdbPredicates)、update、commit()、rollback()；不同事务对象之间相互隔离；用事务对象做的插入、删除、更新不会被 on('dataChange') 监听到；一个 store 同时最多存在四个事务对象，超过返回 14800015；文档写明优先用 createTransaction。旧接口 beginTransaction()、commit()、rollBack()（API 9）不允许嵌套事务，也不支持在多进程或多线程中使用。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，beginTransaction；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.createTransaction、Transaction.insert、Transaction.delete、Transaction.commit、Transaction.rollback",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "relationalStore 判断查询有没有命中：RdbStore.query / querySql 返回的 ResultSet 在结果集为空时 goToFirstRow(): boolean 返回 false（声明注释，import { relationalStore } from '@kit.ArkData'，API 9；同一声明另列错误码 14800012「ResultSet is empty or pointer index is out of bounds」）；rowCount 是结果集的行数；ResultSet 用完要调用 close()，不关闭可能引起 FD 泄漏和内存泄漏。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-ResultSet.md，goToFirstRow；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-ResultSet.md，属性；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-ResultSet.md，close；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，ResultSet.goToFirstRow、ResultSet.rowCount、ResultSet.close",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 1 步",
+   "fact": "request.agent.remove(id: string): Promise<void>（import { request } from '@kit.BasicServicesKit'，API 10）移除属于调用方的任务：任务正在处理时被强制停止，调用后任务对象和它的回调被释放，任务已移除或不存在报 21900006；文档对 remove 的说明只涉及任务本身，没有提到删除已写出的文件。删除文件的接口是 fileIo.unlink(path: string): Promise<void> 或 unlinkSync(path: string)（import { fileIo } from '@kit.CoreFileKit'，API 9）。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-basic-services-kit/js-apis-request.md，request.agent.remove；鸿蒙 SDK 的 ets/api/@ohos.request.d.ts，agent.remove；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，unlink、unlinkSync",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [],
+ "dropped_notes": 1
+}

@@ -1,0 +1,174 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-e9655629aa5069246156",
+  "created_at": "2026-12-06T19:15:08.389664+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "播放门面只把 AVPlayer 的 completed 当界面状态，自然播完不触发单集完成与自动续播",
+  "when": "功能切片实现阶段，编写播放门面、把平台播放器的状态回调接到单集完成与队列续播处理时",
+  "description": "安卓由播放器结束事件（ExoPlayer STATE_ENDED → LocalPlayer.onCompletion → PlayerEvent.Completion → PlaybackManager.onPlayerEvent）驱动 onCompletion 完成标记已播、出队和自动播放下一集；鸿蒙的 AVPlayer 封装把 'completed' 状态并入快照监听回调，门面另写了 onCompletion 方法，需要自己把两者接起来。",
+  "summary": "1. 安卓预期（钉住源码 C:\\m\\pocketcasts\\android，15a5a7b0）：repositories/playback/SimplePlayer.kt:291 Player.STATE_ENDED -> onCompletion()；LocalPlayer.kt:154-155 onCompletion() 发 PlayerEvent.Completion(episodeUuid)；PlaybackManager.kt:2699-2706 onPlayerEvent 先过滤非当前播放器（:2701），Completion 分支调 onCompletion(event.episodeUUID)；PlaybackManager.kt:1771 起的 onCompletion 先记下 hadSleepAfterEpisode、wasPlaying（:1777-1778），uuid 不符则忽略（:1798），随后从 Up Next 移除当前集（:1811）、标记 COMPLETED（:1814），autoPlay = … && wasPlaying（:1864），loadCurrentEpisode(play = autoPlay)（:1875）。安卓首测让 Update- One Year Later 播到结尾，队首切到 Revolutions Launch，系统会话更新并新建 MP3 解码器，该集出队（evidence/repair/checklist.md L126；C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\P13-transition-1.png、P13-decoder.txt）。\n\n2. 首迁实际（标签 execute-end，9487a4bc）：PlaybackEngine.ets:303-330 handleStateChange 已把 AVPlayer 'completed' 映射为 PlaybackEngineState.COMPLETED 并 notify 给监听者；PlaybackFacade.ets:70-72 订阅了引擎快照，但 :430-454 onEngineSnapshot 只把快照写成界面状态、持久化进度，COMPLETED 不调用任何完成处理；:267-277 onCompletion 唯一调用点是 :192-194 快进越界分支。另外 PlaybackStateModel.ets:125-138 把 COMPLETED 映射为 EMPTY，:456-476 onUpNextCurrentChanged 按切集当时的 isPlaying 决定是否播放，即使走到完成也会丢掉安卓那份 wasPlaying。所以鸿蒙单集自然播完后不标记完成、不出队，也不自动播放下一集，播放停在结尾；只有用户快进越界才会完成。首测证据：evidence/repair/checklist.md L126（C13：鸿蒙未进入带队列的播放状态；PlaybackFacade.ets:430 的引擎状态回调没接自然完成触发 onCompletion，现有调用点位于快进越界分支），evidence/repair/first-pass-results.json P13 为不完备、无法验证（入口问题挡住，设备上没有走到结尾，后果按检查点代码和修后对照确定）。影响范围：每一集自然播完都不进入下一集，只影响完成与续播这一项，播放、暂停、手动切集照常。\n\n3. 生成期最初写错：Slice 1（F001 播放与队列）agent-aa6e2402b013691bf.jsonl（materials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/）在 L478 Write PlaybackFacade.ets（06:57:33Z）写出上述 onEngineSnapshot 与 onCompletion。写前实际读到：F001-playback.md（L57 读，L60 回执）的 F001-AC19“单集完成时标记 COMPLETED、移出 Up Next……并在队列仍有下一集时自动播放”，源 PlaybackManager.onCompletion → 标 PlaybackFacade.onCompletion，主文件还指明状态机在 F001-playback.state-machine.md（其转移表 PLAYING --Completion--> 出队并自动播放；该附录未打开）；Base 的 PlaybackEngine.ets（L156 读，L157 回执）带 COMPLETED 状态和 onStateChange 监听，是引擎事件的唯一出口；LocalPlayer.kt（L269 读，L270 回执）:154-155 播放结束发 PlayerEvent.Completion。输入已正确且足够，输出却只给快进越界接了完成，没有把引擎的 COMPLETED 接到 onCompletion。该 agent 之后在 L484、L683-L687 的 Edit 不涉及这两段，生成期没有其他写者改过它们，检查点代码与 L478 一致。\n\n4. 修复：refs/fixes/08（父 92c9e6b → 2fc859f）在 onEngineSnapshot 中，快照为 COMPLETED 且 episodeUuid 是当前集时调用 onCompletion；onCompletion 加 completing 防重入，只对已加载的当前集生效，先取 sleep-after-episode 再写 EpisodePlayingStatus.COMPLETED，然后 playNextInQueue；onUpNextCurrentChanged 的 shouldPlay 加上 completing，让下一集自动播放；队列清空时 stop（返修 materials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L1257 编辑、L2207 提交）。同一提交另含加载/暂停竞跑的改动（loadCurrent 经 loadWork 串行、playNow 的 setAsCurrent 不再回调重复加载、PlaybackEngine 只认当前 AVPlayer 实例的事件、pause 只在 playing 时调用），还把 updatePlayingStatus 的数字字面量 2、1 换成枚举（工程 EpisodeEnums.ets 中 COMPLETED=3、IN_PROGRESS=2）。这两类机制不同，本卡不归因，见未决说明。\n\n5. 复测：evidence/repair/initial-repair-report.md L24（08：长集到 253.472 秒后转入 Revolutions Launch，媒体会话资产标识、活动音轨和数据库位置切到短集，长集完成并出队）；evidence/repair/checklist.md L224（C13 修后）、L270（C13/P13 由 08、19 修复，最终通过）；evidence/repair/repair-results.json P13 完备、可用；双端证据 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P13-natural-transition.jpeg、P13-transition-metadata.txt、P13-transition-audio.txt、P13-post-transition.json（长集 playing_status=3、played_up_to=253.472，待播队首为 Revolutions Launch），安卓对照见第 1 项。\n",
+  "recommendations": [
+    "实现播放门面时，把安卓 PlaybackManager.onPlayerEvent 的每个事件分支逐一对到鸿蒙引擎回调：引擎快照进入 COMPLETED（AVPlayer 'completed'）且属于当前已加载单集时，必须调用单集完成处理，不能只映射成界面状态；快进越界只是另一个入口。",
+    "完成处理先记下完成前是否在播（对应安卓 wasPlaying），再标记已播、出队，由这个值决定下一集是否自动播放；切集回调不要用完成后的状态重新判断，那时已经不是播放中。",
+    "写完门面后，按规格里每条“源:X → 标:Y”检索 Y 的调用方，确认有生产路径触发它（如 AC19 的 onCompletion 需由自然结束触发）。只有手动入口的视为未接线，规格指向的状态机附录也要打开核对。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/PlaybackFacade.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "正常输入：Slice 1 读回的主规格 F001-AC19 写明单集完成时标记 COMPLETED、移出 Up Next，队列有下一集时自动播放，映射为源 PlaybackManager.onCompletion → 标 PlaybackFacade.onCompletion；还指明状态机细节在 state-machine 附录。这足以要求门面接上自然完成（agent-aa6e2402b013691bf.jsonl:L57-L60）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/services/media/PlaybackEngine.ets",
+          "at": "2026-12-06T06:54:29.736Z",
+          "reason": "正常输入：读回的 Base 引擎有 PlaybackEngineState.COMPLETED，handleStateChange 把 AVPlayer 'completed' 映射过去并通知 onStateChange 监听者，这是门面能收到自然结束的唯一出口（agent-aa6e2402b013691bf.jsonl:L156-L157）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/playback/LocalPlayer.kt",
+          "at": "2026-12-06T06:55:14.185Z",
+          "reason": "正常输入：读回的安卓源码 :154-155 onCompletion() 发 PlayerEvent.Completion(episodeUuid)，说明单集完成由播放器结束事件驱动，不只来自快进（agent-aa6e2402b013691bf.jsonl:L269-L270）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:57:33.773Z",
+          "reason": "Slice 1 在 L478 Write PlaybackFacade.ets：onEngineSnapshot 只把快照写成界面状态，COMPLETED 不调用 onCompletion；onCompletion 只在 skipForward 越界时调用，切集是否播放按当时的 isPlaying 判断。自然播完因此不标记完成、不出队、不续播。这段代码原样留到 execute-end（PlaybackFacade.ets:430-454、:267-277、:192-194），refs/fixes/08 才接上。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/services/media/PlaybackEngine.ets",
+      "reason": "fix08 在此只加了两条：stateChange/timeUpdate/error 只处理当前 AVPlayer 实例的事件（对应安卓 PlaybackManager.kt:2701 的 this.player != player 过滤），pause 只在 playing 时调用。这属于加载/暂停竞跑，是另一机制，不是自然完成未接线那处生成决策；生成期引擎已把 'completed' 映射为 COMPLETED 并通知监听者，自然完成不依赖这些改动。首测 C05 鸿蒙未取得播放入口（evidence/repair/checklist.md L54），返修在 rollout L481 读代码后与 08 一并修改，没有竞跑造成功能后果的修前设备证据，五项核对缺第 2 项，另一根因，未制卡。"
+    },
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/UpNextStore.ets",
+      "reason": "fix08 只给 setAsCurrent 加 notifyPlayback 参数，让 playNow 不再经切集回调触发第二次 loadCurrent。它和 PlaybackFacade 的 loadWork 串行化同属加载竞跑机制，同样缺修前功能证据，是另一根因，未制卡。同一提交在 PlaybackFacade 里把 updatePlayingStatus 的数字字面量 2、1 改成枚举（工程枚举 COMPLETED=3、IN_PROGRESS=2；Slice 1 在 L192-L193 读到的 ModelContracts.ets 注释仍写 0/1/2），这是枚举取值契约的另一根因，修前也没有设备证据，一并留作未决。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前鸿蒙单集自然播到结尾后不标记已播、不出队，也不自动播放待播队列的下一集，播放停在结尾；只影响完成与续播这一项，播放、暂停和手动切集照常（首测设备未走到结尾，按检查点代码与修后 P13-natural-transition 对照确定）。",
+    "quote": "自然播完后不标记完成、不出队，也不自动播放下一集",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移按协议未注入经验（无 memory 组、无影子会话）；出错的 Slice 1 转录 agent-aa6e2402b013691bf.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中，L478 写入前没有收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "队列自动续播和完成标记这一项功能做不成，主播放、暂停照常，属单功能不可用，不到模块级。"
+  },
+  "job": "issue-e9655629aa5069246156",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "3d539267605199e79a7e7a2646e25e85d297f673fd74bb30be2c4b3d3fe7bf7b"
+}

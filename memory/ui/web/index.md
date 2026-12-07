@@ -18,6 +18,9 @@ Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原�
   - 时机：规格映射、页面实现与 HTML 产出阶段，把 WebView（含未调用任何 WebSettings 的 WebView）迁移到 ArkWeb、确定 Web 属性时
   - 情境：源 WebView 通过设置按设备宽排版；目标 HTML 由独立服务产出，可能没有 viewport 声明。也包括源 Activity 只 loadUrl 本地 asset HTML、未修改任何 WebSettings，本地 HTML 没有 viewport meta；写者提出“对齐 Android 默认值”，只落实了 JS 一项。
   - 例外：HTML 已有 viewport meta 的保留原样（包括其中的 width、initial-scale、user-scalable 等），只给没有声明的输出路径补，不要统一覆盖成 width=device-width, initial-scale=1。；补的 viewport meta 只在 Web 解析它时起作用：在 2in1 上不管怎么设都不解析；工程改过 User-Agent、其中没有 Mobile 字段时默认也不解析，这时要显式写 metaViewport(true)，“保持默认解析”不够。
+- [loadDataWithBaseURL 迁 ArkWeb：本地 HTML 先编码再注入，不带 baseUrl 的 loadData 在 # 处截断](lesson-ae01da44bd61842f0e9b.lesson.md)
+  - 时机：界面实现阶段，把源端 WebView 加载本地 HTML 字符串迁到 ArkWeb Web 组件、决定内容注入方式与时机时；规格提取阶段写这类映射时
+  - 情境：源端用 WebView.loadDataWithBaseURL（带 baseUrl）渲染格式化后的 HTML，内联 CSS 颜色或锚点链接含 #；目标 Web 在异步取到 HTML 后才条件创建。
 - [宿主原生标题栏与 H5 自带导航栏按 H5 当前状态双向决定显隐；单页 H5 的状态从页面内容判断](lesson-1a5fbc237ad071a62aaa.lesson.md)
   - 时机：WebView 页面实现与修复阶段，加载的第三方 H5 有的状态自带导航栏、有的没有，决定宿主原生返回/标题栏在 H5 各页面状态下是否显示时
   - 情境：目标页用 Web 加载第三方单页 H5，宿主自带返回与标题栏；H5 首页没有自己的导航栏，而结果、查单、选择城市等子状态自带返回栏，状态切换时 URL 可能不变。

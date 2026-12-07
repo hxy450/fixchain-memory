@@ -1,0 +1,253 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-f5237295e94b3dfacf6e",
+  "created_at": "2026-12-06T19:07:45.431731+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "详情页加载只查本地库，漏移植源码本地未命中时从服务端取数并以未关注状态落库的分支",
+  "when": "规格提取与功能切片实现阶段，移植详情页 ViewModel 的加载数据来源（本地查询及本地未命中时的服务端取数）时",
+  "description": "安卓详情页 ViewModel 先查本地数据库，未命中时经 switchIfEmpty / downloadMissing 一类分支调用 findOrDownload，从服务端取回条目和子项并以未订阅状态写库；目标端可从搜索、发现页或分享链接打开尚未关注、本地无缓存的条目。",
+  "summary": "【安卓预期】PodcastViewModel.loadPodcast 先 podcastManager.findPodcastByUuid(uuid) 读本地，随后 .downloadMissingPodcast(uuid, podcastManager)\n（C:\\m\\pocketcasts\\android\\modules\\features\\podcasts\\src\\main\\java\\au\\com\\shiftyjelly\\pocketcasts\\podcasts\\viewmodel\\PodcastViewModel.kt:160-186）；\n本地为空时 switchIfEmpty 调 findOrDownloadPodcast(uuid, waitForSubscribe = true)（同文件 :978-984），\nPodcastManagerImpl.findOrDownloadPodcast 在本地无记录时 addPodcast(uuid, sync = false, subscribed = false, shouldAutoDownload = false)\n（C:\\m\\pocketcasts\\android\\modules\\services\\repositories\\src\\main\\java\\au\\com\\shiftyjelly\\pocketcasts\\repositories\\podcast\\PodcastManagerImpl.kt:128-135、:162），\n经 SubscribeManager.addPodcastRxSingle（SubscribeManager.kt:114、:166-176）从服务端下载节目与单集写库。即首次打开未关注节目也能看到简介和单集，并可在页内关注。\n【写前输入与偏差形成】规格作者 agent-ad253a2a379002b80 完整 Read 了上述 PodcastViewModel.kt 与 PodcastManagerImpl.kt（回执含 downloadMissingPodcast、findOrDownloadPodcast，\nmaterials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-ad253a2a379002b80.jsonl L179-L180、L227-L228），派工要求逐 feature 完整覆盖、穷举流程与错误；\n但 L416 写出的 F002-subscription-refresh.md 只在对接点写「@Local podcast ← PodcastRepository.findPodcastByUuid」，AC01 只写加载成功 Loading→Loaded、AC02 只写抛错进 Error，\n没有任何关于本地未命中时从服务端取数、以未关注状态落库的条目。偏差先出现在源码到规格这一步。\n切片实现者 agent-ae395b2ba4b112738（Slice 2 F002）读到这份规格（L48-L49），同时按派工读了 4-slice-worker.md（L30-L31：第二段差异清单须列「spec 没写但源码有的隐式逻辑」，第三段须覆盖全部异常分支），\n并完整 Read 了 PodcastManagerImpl.kt（L258-L259，含 findOrDownloadPodcast → addPodcast(subscribed = false)）与 PodcastViewModel.kt（L270-L271，含 downloadMissingPodcast）。\n输入中的源码与差异清单规则已足以要求补上未命中分支；它在 L540 写的 Spec Gap List 六项均未提及此分支，\nL552 写 SubscribeService.ets 时移植了 PodcastManagerImpl 的 subscribeToPodcastOrThrow 与带 subscribed 参数的 addPodcast（addPodcastInternal），却漏掉两者之间的 findOrDownloadPodcast，addPodcastInternal 只有 subscribed=true 的调用方；\nL618 写 PodcastViewModel.ets 时 loadPodcast 只调 this.repo.findPodcastByUuid(uuid)，为空即置 Error「Podcast not found」，subscribe() 在 podcast 为空时直接返回。实现者照规格对接点写、未按读到的源码纠正，是第二个偏差点。\n【首迁实际】生成检查点 execute-end（9487a4bc）中 PodcastViewModel.ets:56 仍为本地查询、:53/:59 为「Podcast not found」，:103-104 subscribe() 在 podcast 为空时返回；\n整个 entry 无任何 findOrDownload/预览取数调用（git grep execute-end），搜索与发现页也不先写库。首测访客库为空：checklist C03 记「库显示 No podcasts found」\n（C:\\m\\pocketcasts\\repair\\baseline\\evidence\\harmony\\26-podcast-library.json），C02/C03 固定结果点按未进入详情（11-catalog-after-tap.json）；initial-repair-report.md §01 记\n「PodcastViewModel.ets:54 只读本地节目，首次访客没有可显示的数据」。首测时入口另被搜索回调无接收方、Index.ets 丢路由参数挡住（同一修复 01 一并修正，不属本卡根因），\n所以没有修前停在「Podcast not found」的截图；即使入口接通，未关注节目的详情页只能进入 Error「Podcast not found」，简介、单集列表、关注和打开单集都做不成，已关注、已在本地库的节目不受影响。\n【修复】refs/fixes/01（b20ebde，父提交 9487a4bc）：PodcastViewModel.ets 改调 SubscribeService.getInstance().loadForPreview(uuid)；\nSubscribeService 新增 loadForPreview / cachePodcast：本地无记录时请求 getPodcastAndEpisodes，校验返回 UUID，在一个事务内以未关注状态写入节目与全部单集，同 UUID 在途请求复用；\naddPodcastInternal 先复用预览记录，关注时再走 subscribeToExisting 与自动下载。\n【复测】initial-repair-report.md §01 与 checklist C02/C03 修后通过：HAP 构建安装成功，鸿蒙由在线搜索打开 Mike Duncan 的 The History of Rome，核对简介、关注节目、打开两集详情后返回；\nC:\\m\\pocketcasts\\repair\\evidence\\harmony\\01-show-after-search.json 显示节目标题、简介、Follow 按钮和单集列表，catalog-state\\query.txt 证实节目 UUID e4b6efd0-0424-012e-f9a0-00163e1b201c 与两集 UUID 已落库\n（返修转录 materials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L432 取证、L551 提交）。\n",
+  "recommendations": [
+    "规格提取阶段描述详情页数据来源时，把源码加载链里本地未命中的分支（如 downloadMissingPodcast → findOrDownloadPodcast → addPodcast(subscribed = false)）写成单独的验收标准和对接点，不只写本地查询函数名。",
+    "切片实现阶段移植 load 方法时，沿 Rx/Flow 链逐个算子对照（filter、switchIfEmpty、flatMap）；本地查询返回空时按源码补服务端取数并以未关注状态落库，规格没写而源码有的分支列入 Spec Gap List 并实现。",
+    "实现后按空库首次访客自检：清空 App 数据，从搜索或发现页打开一个未关注条目，应能看到简介和子项并可关注，而不是 Not found。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "entry/src/main/ets/features/f002/PodcastViewModel.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/viewmodel/PodcastViewModel.kt",
+          "at": "2026-12-06T05:40:50.910Z",
+          "reason": "正常输入：规格作者 Read 回执给出 loadPodcast 先 findPodcastByUuid 读本地（:167），再 .downloadMissingPodcast（:186），后者在本地为空时调 findOrDownloadPodcast（:978-984）；足以说明首次打开未关注节目要从服务端取数（agent-ad253a2a379002b80.jsonl L179-L180）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/podcast/PodcastManagerImpl.kt",
+          "at": "2026-12-06T05:40:56.667Z",
+          "reason": "正常输入：同一规格作者 Read 回执含 findOrDownloadPodcast 在本地无记录时 addPodcast(sync = false, subscribed = false)（:128-135）（agent-ad253a2a379002b80.jsonl L227-L228）。"
+        },
+        {
+          "key": "agent-ad253a2a379002b80.jsonl",
+          "at": "2026-12-06T05:43:20.572Z",
+          "reason": "读到上述源码后，L416 Write F002-subscription-refresh.md：对接点只写「@Local podcast ← PodcastRepository.findPodcastByUuid」，AC01/AC02 只覆盖加载成功与抛错，漏掉本地未命中时从服务端取数并以未关注状态落库的分支；源码到规格在此首次偏离。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F002-subscription-refresh.md",
+          "at": "2026-12-06T06:54:06.158Z",
+          "reason": "交付桥梁：切片实现者 Read 回执仍只有 findPodcastByUuid 的对接点与成功/抛错两条加载 AC，没有未命中取数要求（agent-ae395b2ba4b112738.jsonl L48-L49）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/.claude/skills/a2h-execute/references/agent-prompts/4-slice-worker.md",
+          "at": "2026-12-06T06:54:04.613Z",
+          "reason": "正常输入：派工规则要求第二段差异清单列出「spec 没写但源码有的隐式逻辑（触发条件 + 代码引用）」，第三段覆盖全部异常分支（agent-ae395b2ba4b112738.jsonl L30-L31）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/podcast/PodcastManagerImpl.kt",
+          "at": "2026-12-06T06:55:47.133Z",
+          "reason": "正常输入：实现者完整 Read，回执含 findOrDownloadPodcast → addPodcast(subscribed = false)（:128-135）（agent-ae395b2ba4b112738.jsonl L258-L259）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/viewmodel/PodcastViewModel.kt",
+          "at": "2026-12-06T06:55:48.972Z",
+          "reason": "正常输入：实现者完整 Read，回执含 loadPodcast 的 .downloadMissingPodcast（:186）与 findOrDownloadPodcast（:978-984）（agent-ae395b2ba4b112738.jsonl L270-L271）。"
+        },
+        {
+          "key": "agent-ae395b2ba4b112738.jsonl",
+          "at": "2026-12-06T06:59:53.434Z",
+          "reason": "已读到源码未命中分支与差异清单规则，L540 的 Spec Gap List 却未列此分支；L618 Write PodcastViewModel.ets 时 loadPodcast 只调 repo.findPodcastByUuid，为空即 Error「Podcast not found」，subscribe() 在 podcast 为空时返回。该片段原样保留到检查点 9487a4bc（:56、:59、:103-104），由 refs/fixes/01 改为 loadForPreview。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 8
+        },
+        {
+          "from": 5,
+          "to": 8
+        },
+        {
+          "from": 6,
+          "to": 8
+        },
+        {
+          "from": 7,
+          "to": 8
+        },
+        {
+          "from": 8,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "entry/src/main/ets/features/f002/SubscribeService.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F002-subscription-refresh.md",
+          "at": "2026-12-06T06:54:06.158Z",
+          "reason": "输入：规格数据流只写订阅链（已存在则 subscribeToExisting，否则 subscribeToServer），没有未命中预览取数；其形成见 PodcastViewModel 图（agent-ae395b2ba4b112738.jsonl L48-L49）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/.claude/skills/a2h-execute/references/agent-prompts/4-slice-worker.md",
+          "at": "2026-12-06T06:54:04.613Z",
+          "reason": "正常输入：差异清单须列 spec 没写但源码有的隐式逻辑（agent-ae395b2ba4b112738.jsonl L30-L31）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/podcast/PodcastManagerImpl.kt",
+          "at": "2026-12-06T06:55:47.133Z",
+          "reason": "正常输入：实现者 Read 回执中 subscribeToPodcastOrThrow（:124-126）、findOrDownloadPodcast（:128-135，本地无则 addPodcast(subscribed = false)）、addPodcast（:162）相邻（agent-ae395b2ba4b112738.jsonl L258-L259）。"
+        },
+        {
+          "key": "agent-ae395b2ba4b112738.jsonl",
+          "at": "2026-12-06T06:58:59.670Z",
+          "reason": "L552 Write SubscribeService.ets：移植了 subscribeToPodcastOrThrow 与带 subscribed 参数的 addPodcastInternal，却没有移植相邻的 findOrDownloadPodcast，addPodcastInternal 只被 subscribeOnQueue/subscribeToPodcastOrThrow 以 subscribed=true 调用，未关注节目没有取数落库入口。refs/fixes/01 在此文件补 loadForPreview/cachePodcast 并让 addPodcastInternal 复用。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "首测入口被搜索回调与路由参数问题挡住，没有修前停在「Podcast not found」的屏幕证据；首迁表现依据检查点代码与首测空库证据。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，首次访客或未关注的节目从搜索、发现页、分享链接打开时，详情页只能显示「Podcast not found」，简介、单集、关注和打开单集都做不成；已关注节目不受影响（initial-repair-report.md §01、checklist C02/C03）。",
+    "quote": "未关注节目的详情页只能进入 Error「Podcast not found」",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移按协议无 memory 组、无注入台账和影子会话；在出错的 agent-ad253a2a379002b80.jsonl 与 agent-ae395b2ba4b112738.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "未关注节目的详情页整页进不去，浏览、关注和打开单集连同其他功能都做不成，属页面整个达不到用途，判 B。"
+  },
+  "job": "issue-f5237295e94b3dfacf6e",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "3f3240cdef272988e4a3e3791e01a85f3cc0737d166003464734b79a9bf8ecfd"
+}

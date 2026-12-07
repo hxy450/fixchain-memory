@@ -1,0 +1,175 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-59c53f8b77fe3e029ba7",
+  "created_at": "2026-12-06T19:36:07.085039+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "列表行 SwipeRowLayout 的滑动动作在 UI 规格中漏记、界面转换也未补，待播行不能左滑移除",
+  "when": "UI 规格提取阶段整理列表行交互，以及界面转换阶段把源列表行转成 ListItem 时，确定行滑动动作（swipe actions）",
+  "description": "安卓列表行布局的根是 SwipeRowLayout，Adapter/ViewHolder 通过 SwipeRowActions 工厂为行绑定左右滑动作（如待播行左滑移除），Fragment 把 onSwipeAction 交给 SwipeActionViewModel 执行；目标用 ArkUI List/ListItem 实现同一列表。",
+  "summary": "本卡由 fix12 拆出，只归因待播行的滑动移除；同一提交的拖拽重排另有卡，不在本卡归因。\n安卓预期（钉住源码 C:\\m\\pocketcasts\\android，15a5a7b0）：待播行布局 modules/features/player/src/main/res/layout/adapter_up_next.xml L2 的根是 SwipeRowLayout；\nUpNextEpisodeViewHolder.kt L63 取该根为 swipeLayout，L100 把滑动回调交给 onSwipeAction，L172-L174 用 swipeRowActionsFactory.upNextEpisode(episode) 绑定动作；\nmodules/services/views/src/main/java/au/com/shiftyjelly/pocketcasts/views/swipe/SwipeRowActions.kt L112-L121 的 upNextEpisode 定义 rtl1 = RemoveFromUpNext（L117；另有 ltr1/ltr2 移到顶部/底部、rtl2 加入播放列表）；\nUpNextFragment.kt L287-L297 把 onSwipeAction 交给 swipeActionViewModel.handleAction，SwipeActionViewModel.kt L226 分派到 L74-L82 的 removeFromUpNext → playbackManager.removeEpisode。\n首测安卓即用左滑移除了 Revolutions Launch（C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\93-queue-remove-gesture.xml）。\n规格提取（偏差起点）：UI 规格作者 materials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-abe8d4a1d6da1b1a4.jsonl 在 L174-L175 完整读到 UpNextFragment.kt，\n其中 L133 注入 swipeRowActionsFactory、L139-L142 创建 SwipeActionViewModel、L287-L297 把行的 onSwipeAction 交给 handleAction；同一会话 L7 载入的 arkts-component-builder 也写明“交互保持……SwipeAction 保留”。\n它在 L405 Write spec/baseline/ui/page_0016_UpNextFragment.md 时，页面结构只写了拖拽（L27）与多选顶栏（L24），转换决策表（L31-L39）没有行滑动动作，也没有追到 SwipeRowActions.upNextEpisode。\n同批 page_0045 同样漏记，而其他批次的 page_0019（b2-04）、page_0041（b2-02）都写了“滑动动作 → ListItem.swipeAction”，说明同类源码输入足以写出这一项。\n传递：功能规格作者 agent-a6eec6606a1845523.jsonl 只读到 page_0016（L218-L219），L327 写 F001-playback.md 时 UpNextPage 一行（检查点 L185）也只列“拖拽重排/排序/清空/空态”，业务接线因此没有滑动移除任务。\n界面转换（未纠正）：agent-a8d0b469e7921234a.jsonl 在 L91-L92 读到上述规格，L224-L225 读到 UpNextAdapter.kt 接收 swipeRowActionsFactory 与 onSwipeAction（源码 L81、L86），L248-L249 读到 adapter_up_next.xml 根为 SwipeRowLayout，L116 还读过 page_0019 的“滑动动作 → ListItem.swipeAction”映射；\nL429 规划 UpNextPage 时只按规格列结构，L431 Write UpNextPage.ets 的 ForEach/ListItem 无 swipeAction，转换报告（L695）把 adapter_up_next 只映射为“下载标记 + 拖拽把手”，前向引用 P-S1-113..118 也没有登记行滑动动作。\n首迁实际（标签 execute-end，9487a4bc）：UpNextPage.ets L237-L283 的 queuedRow 和 L344-L353 的 ForEach/ListItem 都没有 swipeAction 或滑动手势，整个 entry 的 swipeAction 只出现在 BookmarksPage、PlaylistsPage。\n首测 evidence/repair/first-pass-results.json P12 为“不完备/无法验证”：鸿蒙 Up Next 为空、固定队列前提未到达（evidence/repair/checklist.md L113-L119），没有鸿蒙修前设备证据，本项缺失由检查点代码确认。\n检查点仍有两条替代移除路径（据检查点代码）：Up Next 多选（L179-L181 进入多选，L128-L137 点行切换选择，L217 点多选栏后 L118-L126 逐条 removeEpisode；行上没有选中标记），以及单集详情菜单的 Remove from Up Next（EpisodePage.ets L211-L212、L290）。\n用户可见后果：待播行左滑没有反应，只能改用多选或单集详情菜单移除；只影响这一个移除入口，队列数据不受损。\n修复 refs/fixes/12（216bf1b → 73060a2，返修转录 materials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L1381 编辑、L3169-L3171 提交）：\n新增 removeAction(uuid) 按钮（文案 remove_from_up_next，点击调用 upNextStore.removeEpisode 后刷新列表），待播 ListItem 加 .swipeAction({ end: { builder: () => this.removeAction(item.uuid) } })。\n安卓滑动菜单里的移到顶部/底部、加入播放列表返修未补，本卡不归因。\n复测：返修转录 L3129/L3141 用 uitest uiInput swipe 左滑短集、hit “Remove from Up Next” 后取库；evidence/repair/checklist.md L238 记“滑开短集的移除并执行，队列仍含 Alpha 当前项和长集”，\nevidence/repair/initial-repair-report.md L30 记“待播队列允许……滑动移除”，evidence/repair/repair-results.json P12 为“完备/可用”；\n双端证据为 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P12-fixed-remove-option.json、P12-fixed-removed.json、P12-removed-db.json 与安卓 C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\93-queue-remove-gesture.xml。\n",
+  "recommendations": [
+    "UI 规格提取时，Fragment/Adapter 出现 swipeRowActionsFactory、onSwipeAction，或行布局根为 SwipeRowLayout，就追到 SwipeRowActions 对应工厂方法（本例 upNextEpisode），把每个方向的动作（rtl1 RemoveFromUpNext 等）写进页面结构和转换决策表（→ ListItem.swipeAction），不要只写拖拽与多选。",
+    "界面转换时，读到行布局根是 SwipeRowLayout 或 Adapter 接收 onSwipeAction，而规格没写滑动，就按源码补 ListItem.swipeAction，或把“行滑动动作未实现”登记到前向引用和转换报告，不要在结构映射里静默丢掉。",
+    "自检：对源行布局根为 SwipeRowLayout 的每个列表，grep 目标页 ListItem 是否带 swipeAction；真机用 uitest uiInput swipe 左滑一行，确认出现 Remove from Up Next，执行后查库确认该集已出队。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "entry/src/main/ets/pages/UpNextPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/player/src/main/java/au/com/shiftyjelly/pocketcasts/player/view/UpNextFragment.kt",
+          "at": "2026-12-06T05:30:31.968Z",
+          "reason": "正常输入：UI 规格作者 Read 回执给出完整 UpNextFragment.kt，含 L133 注入 swipeRowActionsFactory、L139-L142 SwipeActionViewModel、L287-L297 把待播行 onSwipeAction 交给 handleAction，足以说明待播行带滑动动作、需记入规格（agent-abe8d4a1d6da1b1a4.jsonl L174-L175）。"
+        },
+        {
+          "key": "agent-abe8d4a1d6da1b1a4.jsonl",
+          "at": "2026-12-06T05:32:49.707Z",
+          "reason": "读到上述滑动接线（且 L7 的 arkts-component-builder 要求 SwipeAction 保留）后，L405 Write page_0016_UpNextFragment.md 只记拖拽（L27）与多选顶栏，转换决策表无行滑动动作，也未追到 SwipeRowActions.upNextEpisode 的 RemoveFromUpNext；滑动移除在规格提取处第一次丢失。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0016_UpNextFragment.md",
+          "at": "2026-12-06T06:15:55.980Z",
+          "reason": "交付桥梁：界面转换 agent 的 Read 回执即 b2-08 所写规格，页面结构与转换决策表只有拖拽排序、多选顶栏，没有待播行滑动动作（agent-a8d0b469e7921234a.jsonl L91-L92）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/player/src/main/res/layout/adapter_up_next.xml",
+          "at": "2026-12-06T06:16:33.929Z",
+          "reason": "正常输入：界面转换 agent 的 Read 回执显示待播行布局根为 au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowLayout（L2、L139）；此前 L224-L225 读到的 UpNextAdapter.kt 也把 swipeRowActionsFactory、onSwipeAction 传给待播行（agent-a8d0b469e7921234a.jsonl L248-L249）。"
+        },
+        {
+          "key": "agent-a8d0b469e7921234a.jsonl",
+          "at": "2026-12-06T06:19:35.393Z",
+          "reason": "收到缺滑动的规格，同时读到源行根 SwipeRowLayout、UpNextAdapter 的 onSwipeAction 和 page_0019 的“滑动动作 → ListItem.swipeAction”映射（L116），L429 仍只按规格规划，L431 Write UpNextPage.ets 的 ForEach/ListItem 无 swipeAction，转换报告（L695）和前向引用 P-S1-113..118 都未登记行滑动动作；未纠正规格遗漏，把缺口写进目标文件。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前待播行左滑没有反应、拿不到 Remove from Up Next，移出单集只能改用多选（行上无选中标记）或单集详情菜单（据生成检查点代码；首测 P12 未到达队列前提）；只影响这一个移除入口，队列数据不受损。",
+    "quote": "待播行左滑没有反应，只能改用多选或单集详情菜单移除",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移未注入经验（无 memory 组、job 无注入台账、无影子会话）；在出错的 agent-abe8d4a1d6da1b1a4.jsonl 与 agent-a8d0b469e7921234a.jsonl 中检索“首次明确写入前的经验提示”、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，偏离写入前未收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "移出队列项这一主操作仍可经多选或单集详情菜单完成，缺的是滑动这个子入口，属于换一个合理方式才能做成，功能分级 0.5。"
+  },
+  "job": "issue-59c53f8b77fe3e029ba7",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "a48307dab91787774ea101efdb677145eaeee235dd697f752f19ec3b7b5f9af4"
+}

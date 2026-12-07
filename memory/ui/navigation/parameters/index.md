@@ -23,6 +23,10 @@
   - 时机：跨页回传接线阶段，确定子页成功出栈的调用与来源页读取回传结果的触发点时；规格或基础设施阶段定义回传通道时
   - 情境：源端用 savedStateHandle 的 addReturn/ConsumeReturn 在子页返回后把结果交给来源页；目标来源页用 NavPathStack.pushPathByName(name, param, onPop) 或共享返回值通道接收，生产页与消费页由不同任务分别实现。
   - 例外：只给源端会写回传结果的出栈点补 result：源端取消、系统返回等路径不调用 addReturn 时，目标保持不带 result 的出栈，来源页 onPop 不触发正对应源端没有回传；系统返回、侧滑返回本身不带 result，不触发 onPop，需要在取消时也收到通知的，要单独写取消分支，不靠给所有出栈点硬塞 result。
+- [源端 Fragment 在 onAttach 把宿主强转为 Listener 时，目标页的导航回调不写成默认空实现的可选 @Event](lesson-c45dcbba307e9998b13f.lesson.md)
+  - 时机：页面转换与功能切片实现阶段，把源端由宿主统一接收的导航回调（Listener 接口）落到目标页面组件、而宿主接线可能交给其他任务时
+  - 情境：源 Fragment 在 onAttach 中把宿主 Activity 强转为自定义 Listener，结果、建议、历史等点击都经 listener 打开详情；目标页面被多个宿主挂载（主框架浮层、其他页的浮层、Navigation 路由），写页面的任务只有页面文件写权，宿主接线按流程交给后续任务。
+  - 例外：源端用安全转换（as? Listener）或空检查调用、宿主可以不实现且未实现时点击本就无响应的，照源端保留可选回调。
 - [源端带结果回调的选择器（show(..., 当前值) { result -&gt; 写回 }）改为路由页或弹窗打开时，同一改动接通结果回传并写回当前编辑状态](lesson-14509c64bd43100ce443.lesson.md)
   - 时机：界面实现阶段，把源端带回调的选择弹层（文案库、素材库等）改成 ArkUI Navigation 跳转或弹窗，并接到编辑项时
   - 情境：Android 以 DialogFragment.show(..., 当前值) { result -&gt; 写回控件 } 打开选择器；迁移后调用页 pushPathByName 打开同名目的地，目标页参数类只带初始值，或其加载、选中仍是前向引用。
@@ -30,7 +34,7 @@
   - 时机：功能接线阶段，把列表项点击 → 启动目标页的链路迁成目标导航调用时；路由核验阶段比对跳转一致性时
   - 情境：源端点击处理在 startActivity 之前先把当前列表（过滤后）交给共享播放器或仓库（如 setPlaylist(list, position, true)），目标页只显示共享状态；目标跳转参数只带 id 一类字段。
 - [源页面从 arguments、Intent extras 或缓存接收的实体键与数据，在目标以显式入参承接并由宿主真实传入](lesson-289cab2abd4268b26ce0.lesson.md)
-  - 时机：界面转换与接线阶段，为 Tab 子组件、多实例子页或详情页定义入参，并在宿主或调用方挂载、跳转时；撤回或调整宿主传给子页面的参数时
+  - 时机：界面转换与接线阶段，为 Tab 子组件、多实例子页或详情页定义入参，并在宿主或调用方挂载、跳转时；生成按名字构造目的地的 Navigation 路由表（pageMap、navDestination 分发函数）时；撤回或调整宿主传给子页面的参数时
   - 情境：源 Fragment 经 newInstance/arguments 或宿主 setCurrentCity 获得城市、ID 等实体键，详情 Activity 经 Intent Serializable 或首页缓存拿到首页数据；目标子组件以 @Param 或路由参数接收，宿主可能新增无参 Builder 挂载，或子组件改读全局选中状态。也包括子页面声明带默认值的状态参数（如当前分组类型），源端据此切换新增按钮与条目元信息，宿主在接线中写了该参数又删掉。
   - 例外：「不让子组件改读全局选中状态」针对源端由宿主或启动方逐个传入实体键的子页；源端子页本来就从与宿主共享的状态读取（同一 Activity 级的共享 ViewModel、全局单例），且同一时刻只有一个实例时，目标照源端读共享状态，不强行改成入参。多实例子页仍按各自的入参承接。
 - [源页面由点击回调经 ViewModel 副作用导航时，逐个导航出口在目标 onClick 落实际跳转与参数，不留只含注释的回调](lesson-32af50a1dfb0c1c254af.lesson.md)

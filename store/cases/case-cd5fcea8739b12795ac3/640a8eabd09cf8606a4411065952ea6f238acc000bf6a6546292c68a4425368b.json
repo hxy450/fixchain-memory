@@ -1,0 +1,179 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-cd5fcea8739b12795ac3",
+  "created_at": "2026-12-06T19:28:05.537063+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "移植安卓归档方法时只保留写归档标记，漏掉取消下载与移出待播队列",
+  "when": "数据层实现阶段，把安卓 Manager 的业务操作（如单集归档）移植成鸿蒙 Manager/Repository 方法，或在上层包装已有门面方法时",
+  "description": "安卓业务方法除写库标志外，还在私有 helper 里联动取消下载、删除副本、移出播放队列等副作用（调用方签名常带 playbackManager 等协作对象）；鸿蒙侧按方法名新建或包装同名门面方法。",
+  "summary": "【安卓预期】EpisodeFragmentViewModel.kt L275-279 的 archiveClicked 调 episodeManager.archiveBlocking(episode, playbackManager)；\nEpisodeManagerImpl.kt L562-576 的 archiveBlocking 写归档标记后调 cleanUpEpisode：downloadQueue.cancel(uuid) 并 playbackManager.removeEpisode(...)；\nDownloadManager.kt L116-118、L233-283 的 cancel 重置下载状态并删除已下载文件（源码 C:\\m\\pocketcasts\\android，钉在 15a5a7b0）。\n首测安卓归档 Revolutions Launch 后该集从 Downloads 和 Up Next 移除（C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\109-archived-download-list.xml、110-archived-queue.xml）。\n\n【首迁实际】生成检查点 execute-end（9487a4bc）里，单集详情 Archive 开关 EpisodeDetailModel.ets L266-268 调 EpisodeRepository.archive；\nEpisodeRepository.ets L197-199 的 archive 只转调 f002/EpisodeManager.ets L103-105 的 archiveEpisode，后者只执行 episodeDao.updateArchived。\n即归档只写归档标记，不删除下载副本也不移出待播队列。首测 C17（evidence/repair/checklist.md L158-L164，first-pass-results.json P17）因鸿蒙未能到达该集只做了代码核对，\n记录「EpisodeManager.ets:103 仅更新归档标记，缺安卓归档时的下载和队列处理」；修前用户可见后果依冻结代码核定：归档后该集从节目列表隐藏，\n但下载状态和文件保留、仍列在 Downloads，Up Next 中仍排着这一集，用户需另行删除下载、移出队列。范围只涉及单集详情的 Archive 开关这一入口。\n\n【生成首次写错】Slice 2（F002）worker agent-ae395b2ba4b112738 在 L298-L299 完整读到 EpisodeManagerImpl.kt，回执含 L562-576 的 archiveBlocking 与 cleanUpEpisode；\n随后为节目页新增门面方法时（L696 思考写「EpisodeDao has updateArchived... add archiveEpisode」），L697 Edit 把 archiveEpisode 写成只调 updateArchived，丢掉了源方法里的取消下载与移出队列。\n这是源码正确、足够而输出偏离的起点。Slice 9（F004）worker agent-abb351cf91fc66a27 写前在 L140-L141 读到 EpisodeFragmentViewModel.kt（只见 archiveBlocking(episode, playbackManager) 调用，未展开其实现），\nL179-L180 读到上述只写标志的 EpisodeManager.ets；F004 规格 AC23 也只写「On 归档并关闭宿主对话框」。它在 L568 Write EpisodeRepository.ets，\n把 archive 写成直接转调 archiveEpisode，按同名门面沿用了缺副作用的实现；该片段保留到生成检查点，本链确认传递，不另推定其独立失职。\n\n【修复】refs/fixes/14（d91d484，父提交 38fabec）在 EpisodeRepository.archive(uuid, true) 里先 downloadManager.cancel(uuid, EPISODE)，再 facade.getUpNext().removeEpisode(uuid)，最后写归档标记；\n提交标题「fix(14): [C17][1][生成] 归档没有清除下载副本和待播队列项」，返修转录 repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L3203 提交。\n同一提交把 PodcastPage 的 Show/Hide archived 文案改对，属另一生成决策且为文案问题，见未决目标。\n\n【复测】evidence/repair/initial-repair-report.md「13 及 14」条、checklist.md L240 与 L274：归档短集后普通列表隐藏，原文件不在，下载状态回到 0，队列中短集移除；\nShow archived 能打开同一集，Unarchive 还原列表，文件和队列保持移除；repair-results.json P17 修后完备、可用。\n鸿蒙证据 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P17-archived-db.json、P17-archived-file.txt、P17-show-archived-visible.json、P17-restored-db.json，设备操作见返修转录 L3169-L3213。\n核定功能分级 0.5：归档主操作能完成，但下载与队列的联动结果缺失（返修初判 1）。\n",
+  "recommendations": [
+    "移植安卓 Manager 的业务方法时，沿方法体读完它调用的私有 helper（如 archiveBlocking→cleanUpEpisode），把写库、取消下载并删副本、移出 Up Next 等副作用逐条列出，在鸿蒙方法里逐项实现或登记缺口；不要只保留 DAO 写标志。",
+    "在 Repository/ViewModel 包装已有鸿蒙门面方法前，对照安卓调用点传入的协作对象（如 archiveBlocking(episode, playbackManager) 的 playbackManager）核对门面是否实现了相应副作用；未实现就在本层补齐或回报，不按同名假定等价。",
+    "验收归档类开关时同时核对节目列表可见性、下载状态与文件、待播队列三处结果，不只看归档标记。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f004/EpisodeRepository.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/podcast/EpisodeManagerImpl.kt",
+          "at": "2026-12-06T06:55:55.771Z",
+          "reason": "正常输入：Slice 2 worker Read 完整源文件，回执含 L562-570 archiveBlocking（写归档标记后调 cleanUpEpisode）与 L572-576 cleanUpEpisode（downloadQueue.cancel 加 playbackManager.removeEpisode），足以确定归档要联动取消下载、移出队列（agent-ae395b2ba4b112738.jsonl L298-L299）。"
+        },
+        {
+          "key": "agent-ae395b2ba4b112738.jsonl",
+          "at": "2026-12-06T07:00:57.743Z",
+          "reason": "Slice 2（F002）worker 已读到上述源码，为节目页补门面方法时 Edit 写出 archiveEpisode(uuid, archived) 只调 episodeDao.updateArchived，丢掉 cleanUpEpisode 的取消下载与移出待播；源码到鸿蒙门面在此偏离（同转录 L696 思考、L697-L698 Edit 与回执）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f002/EpisodeManager.ets",
+          "at": "2026-12-06T07:13:11.278Z",
+          "reason": "交付桥梁：Slice 2 写入后无其他写者，Slice 9 worker Read 回执 L103-105 仍是只写归档标记的 archiveEpisode（agent-abb351cf91fc66a27.jsonl L179-L180）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/view/episode/EpisodeFragmentViewModel.kt",
+          "at": "2026-12-06T07:13:06.052Z",
+          "reason": "Slice 9 写前输入：回执 L275-279 archiveClicked 调 episodeManager.archiveBlocking(episode, playbackManager)，只给出调用与协作对象，未展开副作用；F004 规格 AC23 同样只写归档并关闭宿主对话框（agent-abb351cf91fc66a27.jsonl L140-L141、L32-L33）。"
+        },
+        {
+          "key": "agent-abb351cf91fc66a27.jsonl",
+          "at": "2026-12-06T07:16:18.213Z",
+          "reason": "Slice 9（F004）worker 读到只写标志的鸿蒙门面后，Write EpisodeRepository.ets 把 archive(episodeUuid, archived) 写成直接 await episodeManager.archiveEpisode，把门面缺的副作用带进目标；该片段保留到 execute-end（L197-199），fix14 在此补 downloadManager.cancel 与 UpNext.removeEpisode（同转录 L568-L569）。本链确认传递。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/pages/PodcastPage.ets",
+      "reason": "另一根因，不制卡：fix14 同一提交把 showingArchived 时的开关文字从 show_archived 改为 podcast_hide_archived（安卓 PodcastAdapter.kt L415 显示 Hide archived）。冻结版（9487a4bc PodcastPage.ets L481-484、L658-663）两种状态都显示 Show archived，但 onClick 仍调 vm.toggleShowArchived 正常切换，只是文案错误，按本轮口径属外观/文案 0 分；该文字最早见于 agent-a8d0b469e7921234a 06:20 的页面 Write，由 Slice 2 沿用，与归档副作用不是同一生成决策。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在单集详情点 Archive，该集只从节目列表隐藏，下载副本和 Downloads 条目仍在，Up Next 里仍排着这一集，用户需另行删除下载、移出队列；范围限单集详情 Archive 开关。",
+    "quote": "归档只写归档标记，不删除下载副本也不移出待播队列",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移按协议无 memory 组、无注入台账与影子会话；出错的 agent-ae395b2ba4b112738 与 agent-abb351cf91fc66a27 转录中检索经验提示、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，写前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "归档主操作能完成，缺的是取消下载与移出队列这两项联动结果，属主操作能用但子功能缺失，判 D。"
+  },
+  "job": "issue-cd5fcea8739b12795ac3",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "640a8eabd09cf8606a4411065952ea6f238acc000bf6a6546292c68a4425368b"
+}

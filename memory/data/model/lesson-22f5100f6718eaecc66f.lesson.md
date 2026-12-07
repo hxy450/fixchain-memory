@@ -1,6 +1,6 @@
 # 宿主或适配层给展示型 UI 模型赋值时逐字段按源端绑定取值：code/ID 经源端格式化器或本地目录转换，颜色随图标一起下传，无源数据时保留构建器回退
 
-ID：`lesson-22f5100f6718eaecc66f` · 版本：2
+ID：`lesson-22f5100f6718eaecc66f` · 版本：3
 
 [本主题](index.md)
 
@@ -26,7 +26,7 @@ ID：`lesson-22f5100f6718eaecc66f` · 版本：2
 
 - 对展示有疑问时，用含提醒、重复、成员等字段的真实记录核对可见文本与图标是源端文案，而非原始值。
 
-来源支持：3 张卡 · 1 次迁移 · 1 个应用
+来源支持：4 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
@@ -36,3 +36,5 @@ ID：`lesson-22f5100f6718eaecc66f` · 版本：2
   卡片版本：`1f6ff7c8d7fdd7a93e12ec27d499ba7f9ba6f4e20a0f30f0b74983830a97b754`
 - [case-c2923d8f21d1ab03bb58](../../../store/cases/case-c2923d8f21d1ab03bb58/c3e6d5b334120e7651f4bb91708a704d5f5057e12a7d8e033f3c914d37828707.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`c3e6d5b334120e7651f4bb91708a704d5f5057e12a7d8e033f3c914d37828707`
+- [case-fec5fc991bee6bf5f5e8](../../../store/cases/case-fec5fc991bee6bf5f5e8/ba9a61af3b990af3c68e52ed223976041b973cb35a3a3f2e58ee01b80e997964.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`ba9a61af3b990af3c68e52ed223976041b973cb35a3a3f2e58ee01b80e997964`

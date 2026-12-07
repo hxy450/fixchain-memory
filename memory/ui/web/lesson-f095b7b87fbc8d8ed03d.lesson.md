@@ -1,6 +1,6 @@
 # ArkWeb 导航拦截按请求属性区分用户导航，loadData 在控制器挂接后调用
 
-ID：`lesson-f095b7b87fbc8d8ed03d` · 版本：2
+ID：`lesson-f095b7b87fbc8d8ed03d` · 版本：3
 
 [本主题](index.md)
 
@@ -25,9 +25,11 @@ ID：`lesson-f095b7b87fbc8d8ed03d` · 版本：2
 1. onLoadIntercept 先判 isMainFrame() 且 isRequestGesture()，再分发外链；确需按 URL 判断时先打印真实 getRequestUrl()。
 2. 以 onControllerAttached 置位为前提调用 loadData，未挂接时缓存数据、挂接后补发一次。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-52eeaf34db06cf768e53](../../../store/cases/case-52eeaf34db06cf768e53/90f73a54eaf74849a38b6de8cb51e63b11f662082641d6c04e120318b94edde6.json) · 结论：recommendation:2
+  卡片版本：`90f73a54eaf74849a38b6de8cb51e63b11f662082641d6c04e120318b94edde6`
 - [case-60d268b503cb75aa01a2](../../../store/cases/case-60d268b503cb75aa01a2/605080daf061210e5f6af0009285307c9775bcc32d8df798b8a5c90ec0a2a113.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`605080daf061210e5f6af0009285307c9775bcc32d8df798b8a5c90ec0a2a113`

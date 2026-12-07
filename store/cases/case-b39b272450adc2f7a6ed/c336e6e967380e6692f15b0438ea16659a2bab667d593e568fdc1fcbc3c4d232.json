@@ -1,0 +1,219 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-b39b272450adc2f7a6ed",
+  "created_at": "2026-12-06T18:59:27.102320+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "单集详情的下载入口绕过下载功能的持久队列，自建引擎调用与内存路径表，移除时副本留在磁盘",
+  "when": "功能切片实现阶段，为页面数据层接入由另一功能负责的下载队列等生产能力时",
+  "description": "源端页面的下载与移除经共享下载队列完成（enqueue/cancel、持久任务标识、按库内记录的路径删除文件）；目标规格把下载标为另一功能的生产接口、本功能只做消费侧，而负责该能力的切片与本切片并行、写前尚未产出代码。",
+  "summary": "五项核对。\n① 安卓预期：EpisodeFragmentViewModel.kt:199-218（C:\\m\\pocketcasts\\android\\modules\\features\\podcasts\\src\\main\\java\\au\\com\\shiftyjelly\\pocketcasts\\podcasts\\view\\episode\\）中，\ndeleteDownloadedEpisode 调 downloadQueue.cancel 并 disableAutoDownload，downloadEpisode 可取消时 cancel、未下载时 downloadQueue.enqueue；\nEpisodeFragment.kt:554-576 的下载按钮只调这两个方法。队列实现 DownloadManager.kt:185-205 经 setReadyForDownload 把任务标识写库，\n:227-272 removeFromQueue/cleanUpDownloads 按库内 downloadedFilePath 删除 File，冷启后仍能删。\n② 首迁实际：生成检查点 execute-end（9487a4bc）的 features/f004/EpisodeRepository.ets 中，startDownload 直接调底层\nDownloadService.start(context, uuid, url, context.cacheDir + '/episode_' + uuid + 扩展名)，路径只记在内存 Map downloadPaths，\n状态由 initialize() 挂到引擎 onStatusChange 的自建映射写库；deleteDownloadedEpisode 只调 downloadService.remove(uuid)\n（仅停止、移除内存表里的 request.agent 任务，不删文件），再把状态改回 DownloadNotRequested、downloaded_file_path 清空。\n冷启后内存任务表与 downloadPaths 都为空。EpisodeDetailModel.ets 在 setup 里调 repository.initialize()，下载态只在自身动作后重算。\n这条入口与 f011 DownloadManager 的持久队列（任务标识、约束、重试、按库内路径删文件）完全分开。\n首测 C06/C08/C20 鸿蒙未取得下载前提，Downloads 为空（C:\\m\\pocketcasts\\repair\\baseline\\evidence\\harmony\\28-downloads-empty.jpeg；\nevidence/repair/checklist.md C20 段记 EpisodeRepository.ets:162 有删除路径但未能实测），修前问题由检查点代码确认。\n后果：单集详情里确认移除后列表与按钮显示已删除，副本文件却留在磁盘，占用的空间不释放；\n从详情发起、冷启前未完成的下载不在持久队列里，内存路径丢失后无法写回文件路径。波及单集详情页的下载与移除入口。\n③ 生成会话首次写错：F004 切片 agent-abb351cf91fc66a27 写前已读 F004-episode.md（L33：依赖 F011（下载队列））、\nmapping 附录（L53：下载/播放/分享/转录均为消费其它 feature 的生产接口，本功能只规约消费侧）、races 附录（L51：点击入队前判 isDownloadCancellable，可取消→cancel，否则 enqueue）、\n安卓 EpisodeFragmentViewModel.kt（L141 回执含 downloadQueue.cancel/enqueue）。写前 L332、L400 的推理决定直接用 DownloadService.start 并自己订阅状态写库；\nmaterials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-abb351cf91fc66a27.jsonl L568 Write EpisodeRepository.ets（07:16:18Z）、\nL604 Write EpisodeDetailModel.ets（07:16:39Z）落下自建路径。写时 f011 目录尚不存在（L63-L74 列目录只有 f001/f002/f007/f008/f012/f020/f022），\n因为计划把 Slice 9（F004）与 Slice 13（F011）排在同一并行组，EpisodePage.onDownloadClick 在 slice-13 计划里属 Slice 13 的 cross_slice_edits；\n但输入已写明下载是消费 F011 队列，生产方未就绪时应留 forward-ref 或报决策缺口，而不是自建第二条下载通路。\n之后未纠正：F011 切片 agent-ab25e0af8e38dd5ce 在 L912 发现 EpisodeRepository 直接调 DownloadService、绕过 DownloadManager，\n其信封（L1171）decision_gaps ① 写「需 closer 二选一收敛」；根会话 L3391 收到该回执，L3399 只继续派发下一组切片，此后没有派 group closer，\n该路径原样保留到 execute-end。EpisodeRepository.ets 生成期只有该 F004 agent 写过。\n④ 修复：refs/fixes/10（e016c18，父 87b434f）把 startDownload/cancelDownload/deleteDownloadedEpisode/cancelAll 改调 f011\nDownloadManager.enqueue/cancel/cancelAll，删除 downloadPaths、自建状态映射与 extensionFor；EpisodeDetailModel 改为 attachDownloadContext，\n订阅 DOWNLOAD_STATUS_CHANGED 并在 applyEpisodeFields 里按库内记录刷新下载态。同提交的 DownloadDao 原子领取另列未决目标。\n⑤ 复测：evidence/repair/initial-repair-report.md §09–18（第 29 行）；evidence/repair/checklist.md L229（C06：Retry 后长集下载，SHA-256 与夹具一致）、\nL241（C20：确认 Remove 后短集文件不存在、库内路径为空、节目仍关注，再下载并实际播放）、L263、L277；\n双端证据 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P20-removed-file.txt（files/episodes 下该集文件 No such file）、P20-after-removal-db.json、\nP20-downloads-after-removal.json、P20-redownload-db.json、P06-harmony-downloads.json，安卓对照 C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\105-downloads-after-delete.xml。\n",
+  "recommendations": [
+    "功能切片实现者：规格把下载、队列等标为其他功能的生产接口时，不直接调用底层下载引擎、不自建状态映射和内存路径表；生产方代码尚未产出，就在入口留 forward-ref 指向生产切片，或在信封 decision_gaps 写明，由收尾统一接到生产方队列。",
+    "实现删除下载时，对照源端 removeFromQueue/cleanUpDownloads 核三点：文件路径取自持久记录，删除动作真的删文件，冷启后再删仍生效；只停止或移除内存里的任务不算删除副本。",
+    "编排主线程：worker 回执里出现「并发切片绕过本切片队列、需二选一收敛」这类决策缺口时，进入编译门前派 closer 收敛到单一入口，不只继续派发下一组。",
+    "计划阶段：页面所属切片要消费另一切片的生产接口时，把生产切片写进依赖或在两边切片文件都写明接线归属，避免同组并行时消费方自造实现。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f004/EpisodeRepository.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F004-episode.md",
+          "at": "2026-12-06T07:12:36.242Z",
+          "reason": "正常输入：Read 回执的范围段写「依赖: … F011（下载队列）」，对接点段 onDownload → downloadEpisode/deleteDownloadedEpisode，AC21 锚到 EpisodeFragmentViewModel.kt:208 的取消或入队（agent-abb351cf91fc66a27.jsonl L32-L33）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F004-episode.mapping.md",
+          "at": "2026-12-06T07:12:38.143Z",
+          "reason": "正常输入：mapping 附录写明「下载/播放/分享/转录均为消费其它 feature 的生产接口，本功能只规约消费侧」，足以排除本切片自建下载通路（同转录 L52-L53）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F004-episode.races.md",
+          "at": "2026-12-06T07:12:38.003Z",
+          "reason": "正常输入：races 附录写下载按钮点击入队前判 isDownloadCancellable，可取消→cancel，否则 !isDownloaded→enqueue，杜绝重复任务；即经队列取消或入队（同转录 L50-L51）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/view/episode/EpisodeFragmentViewModel.kt",
+          "at": "2026-12-06T07:13:06.052Z",
+          "reason": "正常输入：Read 回执 L199-L218 显示 deleteDownloadedEpisode 调 downloadQueue.cancel，downloadEpisode 调 downloadQueue.cancel/enqueue（同转录 L140-L141）。"
+        },
+        {
+          "key": "aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b:abb351cf91fc66a27",
+          "at": "2026-12-06T07:16:18.213Z",
+          "reason": "偏差输出：已收到上述输入，L332、L400 推理决定直接用 DownloadService.start 并自订阅状态写库；L568 Write EpisodeRepository.ets 写出 cacheDir 路径、内存 downloadPaths、initialize() 自建状态映射，deleteDownloadedEpisode 只调 downloadService.remove 并清库内路径、不删文件。确认移除后列表与按钮显示已删除，副本文件却留在磁盘；该片段原样保留到 execute-end，fix10 改为调 f011 DownloadManager。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f004/EpisodeDetailModel.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F004-episode.mapping.md",
+          "at": "2026-12-06T07:12:38.143Z",
+          "reason": "正常输入：下载属其他 feature 的生产接口、本功能只规约消费侧（agent-abb351cf91fc66a27.jsonl L52-L53）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/view/episode/EpisodeFragmentViewModel.kt",
+          "at": "2026-12-06T07:13:06.052Z",
+          "reason": "正常输入：ViewModel 的下载与移除都经 downloadQueue，下载态来自 episode 记录（同转录 L140-L141）。"
+        },
+        {
+          "key": "aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b:abb351cf91fc66a27",
+          "at": "2026-12-06T07:16:39.569Z",
+          "reason": "偏差输出：L604 Write EpisodeDetailModel.ets，在 setup 中调 repository.initialize() 挂上自建的引擎状态回写，下载态只在本页动作后用 downloadStateFor 重算，不订阅队列的状态事件；这是同一自建下载通路在 ViewModel 侧的接线。fix10 改为 attachDownloadContext、订阅 DOWNLOAD_STATUS_CHANGED 并在 applyEpisodeFields 按记录刷新。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/features/f011/DownloadDao.ets",
+      "reason": "fix10 同提交把 setReadyForDownload 改为仅在 download_task_id 为空时领取，对齐安卓 EpisodeDao.kt:613-633 的所有权守卫（AND (:forceNewDownload OR download_task_id IS NULL)）。检查点版本由 F011 切片 agent-ab25e0af8e38dd5ce.jsonl L544（07:17:11Z）写成无守卫的 UPDATE，是另一 agent、另一机制；返修材料没有复现修前的重复领取或重复下载，也没有记录其用户可见后果，无法按功能分级 1/0.5 核实，未并入本卡。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在单集详情确认移除下载后，列表和按钮显示已删除，音频副本仍留在磁盘不释放空间；详情发起的下载不进持久队列，冷启后路径丢失。范围限于单集详情的下载与移除入口。",
+    "quote": "确认移除后列表与按钮显示已删除，副本文件却留在磁盘",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本迁移按协议未注入经验（无 memory 组、无注入台账、无影子会话）；在 agent-abb351cf91fc66a27.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L568/L604 写入前没有注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单集详情的删除下载这一项做不成，界面显示的下载状态与磁盘实际不一致，属单功能不可用。"
+  },
+  "job": "issue-b39b272450adc2f7a6ed",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "c336e6e967380e6692f15b0438ea16659a2bab667d593e568fdc1fcbc3c4d232"
+}

@@ -1,0 +1,160 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-2914c47e585d1108a260",
+  "created_at": "2026-12-06T19:25:18.875823+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "绕开已移植的 insertAt 自写待播插入，漏掉先按 UUID 移除，Play next/Play last 让已排队单集重复入列",
+  "when": "功能切片实现阶段，为待播队列写 Play next / Play last 等插入操作，并决定复用还是绕开已有 DAO 方法时",
+  "description": "源端的队列插入一路委托到 DAO（insertAtBlocking 先 deleteByUuid 再按位置插入）；目标端 Base 层已有移植的 insertAt，实现者改为在内存数组上 splice/push 后整表重写。",
+  "summary": "写前实际收到：Base 层已移植的 UpNextDao.ets，L106-L109 的 insertAt 注释写明 Port of UpNextDao.insertAtBlocking（0=top、1=next、-1=last），\n事务里先 deleteByUuid(episode.episodeUuid) 再按位置插入（agent-aa6e2402b013691bf.jsonl L180-L181 读回）；\n以及 F001 规格 AC25（规格 L225），只写“对当前集 no-op、空队列插入后暂停加载”，锚到 PlaybackManager.kt:904，没写去重（L57、L60 读回）。\n安卓预期（钉住源码 C:\\m\\pocketcasts\\android，15a5a7b0）：PlaybackManager.kt L904-L911、L927-L934 只对当前集 no-op；\nUpNextQueueImpl.kt L137、L139 把 PlayNext/PlayLast 交给 insertUpNextEpisodeBlocking（L426-L428，position 1 / -1）；\nmodules/services/model/.../models/db/dao/UpNextDao.kt L28-L37 的 insertAtBlocking 先 deleteByUuidBlocking 移除同 UUID 再重排插入，\n所以已排队的单集会被移到第 2 位或末尾，队列里始终只有一项。\n本次输出偏离：切片 agent 在 L215 认定 ModelContracts 导入失效、DAO 不能用，L434 改为自写 PlaybackRepository；\nL461 Write UpNextStore.ets 时，playNext/playLast 取 this.model.queue.slice() 后直接 splice(1, 0, entry) / push(entry)，\n只排除当前集，没有把 insertAt 的“先按 UUID 移除”带过来。同一次写入里 addEpisodes 用 contains 跳过已有项、\nsetAsCurrent 先摘出原项再放队首，只有这两个方法漏掉。之后同一 agent 的 L467、L469、L768、L770 只改 setAsCurrent/sortUpNext 的展开写法和标题比较，\n没动这两段；生成终点 execute-end（9487a4bc）的 UpNextStore.ets L77-L117 原样保留，fix08 对本文件的改动只在 setAsCurrent。\n首迁实际：persist 把含重复项的数组写进模型，PlaybackRepository.replaceUpNext（L202-L217）逐条 INSERT OR REPLACE，\n而 Schema.ets L193-L202 的 up_next_episodes 以自增 _id 为主键、episodeUuid 只有普通索引（L474），同一 UUID 会写成两行。\n结果是队列和数据库会多出同一单集的第二项，原位置不动，用户只能手动移除重复项。\n首测 P11（evidence/repair/first-pass-results.json；evidence/repair/checklist.md L108）设备上 Up Next 为空、无法验证，\n靠代码判读记下“UpNextStore.ets:78/100 只排除当前项，直接插入待播项”。\n生成终点的单集详情菜单对已排队单集只给移除（EpisodePage.ets L211-L218），实际能走到这两个方法的入口是\nSettings → History 恢复待播快照：UpNextHistoryModel.ets L129-L135 对快照首集 playNow、其余逐集 playLast，\n当前队列与快照有重叠时就重复入列；安卓同功能 UpNextHistoryDetailsViewModel.kt L68-L72 → PlaybackManager.kt L1003-L1022 → UpNextQueueImpl.kt L305-L325 的 playAllLast 先排除再追加，不会重复。\n这条入口是代码路径核对，未在设备上复现；新单集通知和 Files 底部面板里的 Play next/Play last 在生成终点没有接到界面。\n修复：refs/fixes/11（216bf1b，父 e016c18）把两处 slice() 改成 this.model.queue.filter(item => item.uuid !== episodeUuid)\n（返修转录 rollout-2026-12-06T03-34-11-01a24a7d-…jsonl L1381 补丁、L3129 提交；C:\\m\\pocketcasts\\repair\\11-dedup.patch）。\n复测：evidence/repair/initial-repair-report.md L30、checklist.md L237 与 L268、repair-results.json 的 P11 为完备、可用：\n当前为 Alpha 时短集 Play next 排第 1、长集 Play last 排第 2，数据库无重复 UUID\n（C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P11-exact-order-db.json、P11-short-add-choices.json、P11-long-last-choice.json、P11-existing-episode-menu.json；\n安卓对照 C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\89-short-play-next.xml、90-queue-play-last-menu.xml、91-queue-two.xml）。\n复测没有从界面对已排队单集再加一次，去重本身由 diff 和数据库顺序证据支撑。\n",
+  "recommendations": [
+    "实现队列插入类操作前，沿源端调用链读到 DAO 层，确认插入是否先按 UUID 删除同一项；目标端已有移植的 insertAt 就直接调用，确需绕开时把“先移除同 UUID”一并写进新实现。",
+    "同一 store 里写队列的方法（playNext、playLast、addEpisodes、setAsCurrent、恢复快照）对“已在队列中”要用同一条去重规则；写完用“当前 A、队列 [B, X]，对 X 调 Play next 和 Play last”核对 X 只剩一项且位置改变。",
+    "整表重写队列时核对表结构：主键是自增 _id、episodeUuid 无唯一约束时，INSERT OR REPLACE 不会合并重复 UUID，去重必须在写入前完成。",
+    "规格提取写 Play next/Play last 验收条目时，把 DAO 层“已在队列中的单集先移除再插入”写进 AC，不只写当前集 no-op。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/UpNextStore.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "输入（不完整）：切片 agent 读回的 F001 规格 L225 AC25 只写 playNext/playLast 对当前集 no-op、空队列插入后暂停加载，锚到 PlaybackManager.kt:904，没有写已排队单集先移除再插入（agent-aa6e2402b013691bf.jsonl L57、L60）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/database/dao/UpNextDao.ets",
+          "at": "2026-12-06T06:54:32.613Z",
+          "reason": "正常输入：Base 层 UpNextDao.ets L106-L109 insertAt 注释为 Port of UpNextDao.insertAtBlocking（1=next、-1=last），事务内先 deleteByUuid(episode.episodeUuid) 再插入，与安卓 UpNextDao.kt L28-L37 一致，足以说明 Play next/Play last 要先移除同 UUID（agent-aa6e2402b013691bf.jsonl L180-L181）。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:57:10.269Z",
+          "reason": "切片 1（F001）L215 判定 DAO 依赖的 ModelContracts 失效，L434 改用自写 PlaybackRepository；L461 Write UpNextStore.ets 时 playNext/playLast 用 this.model.queue.slice() 后 splice(1, 0, entry)/push(entry)，只排除当前集，没有带上 insertAt 的 deleteByUuid；同次写入的 addEpisodes、setAsCurrent 却做了去重。这两段保留到 execute-end，refs/fixes/11 才改成按 UUID filter。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "未追溯 F001 规格作者写 AC25 前是否读到安卓 UpNextDao.insertAtBlocking；本卡归因到实现者，因为它写前已收到 Base 层移植的 insertAt，规格缺口只作补充说明。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，从 History 恢复与当前队列有重叠的待播快照，或对已排队单集再 Play next/Play last，队列和数据库会多出同一单集的第二项、原位置不动，只能手动移除（summary 的入口为代码路径核对）。",
+    "quote": "队列和数据库会多出同一单集的第二项，原位置不动",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组；宿主检索生成根转录与全部子代理转录无经验注入，出错的 agent-aa6e2402b013691bf.jsonl 在 L461 写入前对「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 也是 0 命中。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单项功能存下重复的队列数据，可手动移除改回，属 C「存错的数据能改回来」。"
+  },
+  "job": "issue-2914c47e585d1108a260",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "bacd11d1b09ced6156b2022b3e697a326cf59c845cfd3375fa8264e1d4d3ace9"
+}

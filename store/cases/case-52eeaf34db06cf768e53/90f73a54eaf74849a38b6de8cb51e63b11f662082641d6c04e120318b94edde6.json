@@ -1,0 +1,235 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-52eeaf34db06cf768e53",
+  "created_at": "2026-12-06T19:11:33.451289+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "用 about:blank 占位再延时 loadData 注入含 # 的说明 HTML，单集说明区空白",
+  "when": "界面实现阶段，把源端 WebView 加载本地 HTML 字符串的逻辑迁到 ArkWeb Web 组件、决定内容注入方式与时机时",
+  "description": "源端用 WebView.loadDataWithBaseURL（带 baseUrl）渲染格式化后的说明 HTML，内联 CSS 颜色和时间戳锚点含 #；目标 Web 只在异步取到的 HTML 非空时条件创建。",
+  "summary": "安卓预期（钉住源码 C:\\m\\pocketcasts\\android）：EpisodeFragment.kt:447-452 在 ShowNotesState.Loaded 时格式化说明并调用 loadShowNotes，\n637-639 用 webView.loadDataWithBaseURL(\"file://android_asset/\", notes, \"text/html\", \"UTF-8\", null) 带 baseUrl 原样加载；\n646-651 的 300ms 是 onStart 后延迟创建 WebView（给对话框让路），创建后再加载已格式化的说明；216-222 正文色取 primary_text_01。\n播放器 NotesFragment.kt:182 同样带 baseUrl。安卓基线 C:\\m\\pocketcasts\\repair\\baseline\\evidence\\android\\14-revolutions-detail.xml\n里短集详情可见说明 “Available at revolutionspodcast.com, iTunes, or anywhere else fine podcasts can be found.”。\n\n首迁实际（标签 execute-end，9487a4bc）：EpisodePage.ets:709-715 只在 showNotesHtml 非空时创建 Web({ src: 'about:blank' })，\n80-83 在 loadShowNotes 完成后调用 reloadShowNotesWeb，367-381 再 setTimeout(F004Constants.WEBVIEW_CREATE_DELAY_MS=300)\n调 webController.loadData(html, 'text/html', 'UTF-8')，不带 baseUrl/historyUrl；NotesPage.ets:52-59、128 是同一写法（延时 50ms）。\nNotesModel.ets:129-135 拼出的 HTML 在 body 之前的第一条样式就是 background-color:#…（单集页传 '#00000000'，播放器页 '#182431'）。\nArkWeb WebviewController.loadData 文档写明 baseUrl 与 historyUrl 同为空时，data 须 base64 或把 # 编成 %23，否则 # 被当作内容结尾\n（返修 rollout L3406 也检索到这一条）。修前上机：厂商 notes 接口实际返回 HTTP 200，两集原始简介都在\n（C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P02-notes-vendor-headers.txt）；在 Web 相关代码与生成终点相同的构建上，\n短集详情截图 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P15-short-detail-marked.jpeg（返修 rollout L3149 采集）中\n单集详情页说明区整块空白，厂商返回的说明看不到；控件树里 Web 节点只有 about:blank、没有正文（L3199、L3249）。\n清单 X06（evidence/repair/checklist.md L249，生成，0.5）记同一空白（该处截图取于返修前两版补丁之后）。\n\n生成会话首次写错：播放器 Notes 页先由 Slice 1\n（materials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-aa6e2402b013691bf.jsonl L595，06:58:59）\n写成 about:blank 占位 + setTimeout(50) + 无 baseUrl 的 loadData；它读到的 F001 规格（同转录 L57/L60）只写“HTML 字符串 → Web loadData”，\n派工所列 page_0013 规格（含 loadDataWithBaseURL(\"file:///android_asset/\", …)）没有打开。\nSlice 9（同目录 agent-abb351cf91fc66a27.jsonl）在 L162-163 读到上述 EpisodeFragment.kt 的带 baseUrl 加载与 300ms 创建延迟，\nL378 决定读 NotesPage 照抄 show notes 的 Web 集成写法，L733 写明“about:blank 后 loadData，像 NotesPage 一样 setTimeout 50”，\nL738 Edit 加入 reloadShowNotesWeb（无 baseUrl 的 loadData），L1053 把 AC30 的“WebView 创建延迟 300ms”当成 loadData 前的等待，\nL1064 改为 F004Constants.WEBVIEW_CREATE_DELAY_MS（该常量由同一 agent 在 L562 写入 F004Constants.ets）。\n偏差在“源端 loadDataWithBaseURL → ArkWeb 内容注入方式”这一实现环节：输入已给出带 baseUrl 的源调用和“先创建再加载”的时序，\n输出丢掉 baseUrl、未编码 #，并用定时器代替确定的加载时机；该片段原样保留到 execute-end。\n\n修复（refs/fixes/24 = 2a534cb，父提交 3eb918f = refs/fixes/23）：EpisodePage、NotesPage 的 Web src 改为\n'data:text/html;charset=utf-8,' + encodeURIComponent(html)，删除 reloadShowNotesWeb、两处 setTimeout+loadData 与 WEBVIEW_CREATE_DELAY_MS；\n同一提交另改 NotesModel 透明背景时的正文色、找不到 UUID 时返回 null（见未决目标）。\n复测（返修 rollout materials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl）：\n先在 onControllerAttached 内 loadData（L3253，装机后 L3390 仍是 about:blank），再加空格 baseUrl/historyUrl（L3410，L3751 截图仍空白），\n改成 data: src（L3767）后 L3877 控件树 Web 为 data:text/html URL、短集说明可见（C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P02-v27-short-notes.jpeg）；\nevidence/repair/initial-repair-report.md L43、evidence/repair/checklist.md L279 记 X06 由 24 修复厂商说明的 Web 渲染、两集真实说明可读（P02-final-long28）。\n影响范围：单集详情页的说明区；播放器 Notes 页是同一写法、同一提交修正，修前未单独上机。\n",
+  "recommendations": [
+    "实现阶段把 loadDataWithBaseURL 迁到 ArkWeb 时，先看要注入的 HTML 是否含 #（CSS 颜色、锚点链接）：不带 baseUrl/historyUrl 的 loadData(html, 'text/html', 'UTF-8') 会把 # 之后当作片段截掉，不能把源端带 baseUrl 的调用退化成这种写法。",
+    "HTML 在 Web 创建前已经就绪、Web 又按 HTML 非空条件创建时，优先在创建时给内容：src 用 'data:text/html;charset=utf-8,' + encodeURIComponent(html)，不要用 about:blank 占位再靠 setTimeout 延时调 controller.loadData；源端的 300ms 是延迟创建 WebView，不是创建后等待再注入。",
+    "参照同工程其他页面的 Web 写法前，先确认那一页已在设备上显示过正文；实现后上机核对说明区确有正文（控件树里 Web 不停在 about:blank、截图有文字），不以 Web 节点存在为完成。",
+    "规格提取阶段把 WebView 本地 HTML 映射到 ArkWeb 时，写清源端用的是带 baseUrl 的 loadDataWithBaseURL 以及 HTML 含 # 时的编码要求，不只写“HTML 字符串 → Web loadData”。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/EpisodePage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/view/episode/EpisodeFragment.kt",
+          "at": "2026-12-06T07:13:08.345Z",
+          "reason": "正常输入：Slice 9 的 Read 回执（agent-abb351cf91fc66a27.jsonl L162-163）返回全文，含 637-639 loadDataWithBaseURL(\"file://android_asset/\", notes, \"text/html\", \"UTF-8\", null)（带 baseUrl 原样加载），\n646-651 onStart 后 postDelayed 300ms 创建 WebView、创建后再加载，以及 216-222 正文色 primary_text_01；足以说明内容要带 baseUrl 注入、300ms 是创建延迟而不是加载等待。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:58:59.798Z",
+          "reason": "写法起点（Slice 1）：L595 Edit 把播放器 NotesPage 的 loadNotes 写成取到 html 后 setTimeout(50) 调 webController.loadData(result.html, 'text/html', 'UTF-8')，\nWeb 沿用骨架的 about:blank 占位，HTML 以 background-color:#182431 开头的样式含 #。它收到的 F001 规格（L57/L60）只写“HTML 字符串 → Web loadData”，派工所列 page_0013 规格未打开。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/NotesPage.ets",
+          "at": "2026-12-06T07:14:20.917Z",
+          "reason": "交付桥梁：Slice 9 的 Read 回执（agent-abb351cf91fc66a27.jsonl L379-380）返回上述 setTimeout(50) + 无 baseUrl 的 loadData 与 Web({ src: 'about:blank' })；Slice 9 在 L378 说明要照抄这一写法。"
+        },
+        {
+          "key": "agent-abb351cf91fc66a27.jsonl",
+          "at": "2026-12-06T07:20:34.104Z",
+          "reason": "已读到安卓带 baseUrl 的 loadDataWithBaseURL 与创建延迟，却照 NotesPage 写：L728 Write 保留 Web({ src: 'about:blank' })，L733 思考“about:blank 后 loadData，像 NotesPage 一样 setTimeout 50”，\nL738 Edit 加 reloadShowNotesWeb 调 loadData(html, 'text/html', 'UTF-8')（无 baseUrl），L1053 把 AC30 的 300ms WebView 创建延迟当成 loadData 前的等待，L1064 改为 F004Constants.WEBVIEW_CREATE_DELAY_MS。\n该片段原样保留到 execute-end（EpisodePage.ets:80-83、367-381、709-715），refs/fixes/24 改为 data: src 后删除。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/NotesPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/features/F001-playback.md",
+          "at": "2026-12-06T06:54:05.829Z",
+          "reason": "输入缺口：Slice 1 的 Read 回执（agent-aa6e2402b013691bf.jsonl L57、L60）中映射表 L163 只写“WebView show notes → ArkWeb Web 组件，HTML 字符串 → Web loadData”，\n没写安卓用的是带 baseUrl 的 loadDataWithBaseURL，也没提 # 的编码约束；同一派工的 slice-01 任务（L35）列出的 page_0013_NotesFragment.md 写明 loadDataWithBaseURL(\"file:///android_asset/\", …)，Slice 1 没有打开。"
+        },
+        {
+          "key": "agent-aa6e2402b013691bf.jsonl",
+          "at": "2026-12-06T06:58:59.798Z",
+          "reason": "L595 Edit 写成 about:blank 占位 + setTimeout(50) + loadData(result.html, 'text/html', 'UTF-8')，不带 baseUrl；HTML 由同一 agent L513 写的 NotesModel.formatHtml 生成，样式里的 #182431 等含 #。\n该片段保留到 execute-end（NotesPage.ets:52-59、128），refs/fixes/24 改为 data: src。播放器 Notes 页修前未单独上机，与单集页同一写法、同一提交修正。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f004/F004Constants.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/podcasts/src/main/java/au/com/shiftyjelly/pocketcasts/podcasts/view/episode/EpisodeFragment.kt",
+          "at": "2026-12-06T07:13:08.345Z",
+          "reason": "正常输入：同一 Read 回执（agent-abb351cf91fc66a27.jsonl L162-163）中 646-651 写明 onStart 后 postDelayed 300ms 是给对话框让路而延迟创建 WebView，createShowNotesWebView 创建后再 loadDataWithBaseURL。"
+        },
+        {
+          "key": "agent-abb351cf91fc66a27.jsonl",
+          "at": "2026-12-06T07:20:34.104Z",
+          "reason": "L562 Write F004Constants.ets 写入 WEBVIEW_CREATE_DELAY_MS = 300（注释 EpisodeFragment.kt:650 WebView creation delay），随后 L1053、L1064 把它用作 EpisodePage 里 loadData 前的定时等待，而不是 Web 的创建时机；\nrefs/fixes/24 改为 data: src 后这一常量失去用途并被删除。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "返修中在 onControllerAttached 里调 loadData 的两版（先不带、后带空格 baseUrl/historyUrl）上机仍空白（L3390、L3751），是否与初始 src about:blank 的加载先后有关未核清；本卡只确认最终 data: src 写法可见，不声称带 baseUrl 的 loadData 单独足以修好。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f001/NotesModel.ets",
+      "reason": "同一提交里的两处次因，未单独归因。其一，白字配透明背景：Slice 1（agent-aa6e2402b013691bf.jsonl L513）的 formatHtml 硬编码 color:#FFFFFF，Slice 9 的 EpisodeRepository.loadShowNotes 传 '#00000000'，\n浅色主题单集页背景 primary_ui_01 为 #ffffffff，正文会白字白底；安卓 EpisodeFragment.kt:216-222 用 primary_text_01。代码层面成立，但修前设备上 Web 正文从未载入，返修第一版补丁（L3253）已改色仍空白，\n拿不到它单独造成空白的修前证据。其二，findEpisode 找不到 UUID 时回落 episodes[0]（安卓 ShowNotesProcessor.kt:139 返回 null）；测试两集 UUID 都在厂商响应里，未触发，没有修前用户可见证据。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前打开单集详情，说明区整块空白，厂商已返回的节目说明看不到（P15-short-detail-marked.jpeg、清单 X06）；页面上播放、下载等其他操作照常。",
+    "quote": "单集详情页说明区整块空白，厂商返回的说明看不到",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本批迁移按协议未注入经验（无 memory 组、无影子会话）；已在 Slice 1、Slice 9 转录和生成根转录检索“首次明确写入前的经验提示”、lesson-、recall_hook、shadow_recall、a2h-bench，均 0 命中，偏离写入前没有收到注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单集详情页的说明这一项功能完全做不成，页面主操作照常，属单功能不可用。"
+  },
+  "job": "issue-52eeaf34db06cf768e53",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "90f73a54eaf74849a38b6de8cb51e63b11f662082641d6c04e120318b94edde6"
+}

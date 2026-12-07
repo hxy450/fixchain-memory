@@ -1,0 +1,177 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-8d4b6f0572ad6578e790",
+  "created_at": "2026-12-06T19:21:55.184805+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "下载失败文案按「detail 非空才传参」取资源，带 %1$s 的通用失败模板原样显示",
+  "when": "功能实现阶段，把源端带格式参数的下载错误文案翻译成目标端按资源名取值的本地化函数时",
+  "description": "源端用 getString(resId, message.orEmpty()) 或 getString(resId, \"\") 再 trim 生成错误文案，资源模板含 %1$s 占位；目标端用 getStringByNameSync 按资源名动态取值，且部分失败入口（系统下载代理失败、超时等）不携带 detail 参数。",
+  "summary": "安卓预期：C:\\m\\pocketcasts\\android\\modules\\services\\repositories\\src\\main\\java\\au\\com\\shiftyjelly\\pocketcasts\\repositories\\download\\DownloadEpisodeWorker.kt\nL286-L294 的 processFailure，StorageException 走 getString(error_download_generic_failure, throwable.message)，其余异常走\ngetString(error_download_generic_failure, throwable.message.orEmpty()) 再 .trim()；DownloadManager.kt L426 的默认失败文案是\ngetString(error_download_generic_failure, \"\").trim()。模板（localization\\src\\main\\res\\values\\strings.xml L2100）是\n「Failed to download the episode. %1$s」，安卓无论有没有 detail 都格式化，空参数得到「Failed to download the episode.」，界面不会出现占位符。\n\n写前实际收到：Slice 13 F011 worker（materials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-ab25e0af8e38dd5ce.jsonl）\nL339-L340 Read DownloadEpisodeWorker.kt，回执含上面 L283-L293；L345-L346 Read DownloadManager.kt，回执含 L426 的 getString(..., \"\").trim()；\nL490-L491 用 Bash 读本工程 string.json，回执列出 error_download_generic_failure => 'Failed to download the episode. %1$s'。\nspec（L33 F011-downloads.md AC12「每类映射独立错误文案」、L61 state-machine「Failure(errorMessage ?: generic)」）没有写格式化细节，\n但源码和资源模板两项输入已正确、足够说明通用失败文案必须带参格式化。\nL495 的思考写「Placeholders use %1$s. I'll call getStringByNameSync(name) for no-arg, and with detail for http/content/generic」，\n随后 L496（07:16:21Z）Write DownloadErrorClassifier.ets：localizedMessage 的 hasArg 要求 failure.detail.length > 0，\ndetail 为空时对 GENERIC、STORAGE_ISSUE 也调用不带参数的 getStringByNameSync(messageKey)，于是返回未替换的模板。\n同一 agent L556（07:17:34Z）写 DownloadWorker.ets：系统下载代理 create 失败或任务 failed 时都用 failureFor(DownloadErrorKind.GENERIC)，不带 detail，\n正好落进不传参分支。偏差在源码格式化语义到目标取值函数这一环；L656 的后续 Edit 只改 classifyCause 的类型写法，没动 localizedMessage。\n\n首迁实际（生成检查点 execute-end，9487a4bc）：DownloadErrorClassifier.ets L164-L175 仍是上述 hasArg 分支；DownloadWorker.ets L187、L203\n把引擎 DownloadFailed（DownloadService.ets L123-L128 create 抛错、L241-L244 任务 failed）映射成无 detail 的 GENERIC；\nDownloadQueueController.ets L225 把 localizedMessage 的结果写进 downloaded_error_details，EpisodeDetailModel.ets L443 在单集详情显示它。\n首测鸿蒙没走到下载（evidence/repair/checklist.md C08 首测）。修前证据来自返修期、fix23 之前的构建：execute-end 到 refs/fixes/22 之间\nfeatures/f011 只改过 DownloadDao.ets，分类器、Worker、队列控制器都与检查点相同（fix15 只给引擎加 HTTP 兜底，失败仍回 DownloadFailed）。\nmaterials/repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L2585（09:30:59Z）单集详情控件列表为\n「Download Failed」「Failed to download the episode. %1$s」；L2833（09:38:08Z）库里 downloaded_error_details 同为该串；\n截图 C:\\m\\pocketcasts\\repair\\evidence\\harmony\\P08-short-offline-wait.jpeg（及同名 .json）隔离网络后点下载，详情显示 Retry 和这行文字。\n也就是每次系统下载代理失败，单集详情的失败说明里多出未替换的 %1$s，原因提示缺失；下载失败状态本身正确，Retry 和恢复网络后的重新下载\n不受影响，存下的错误串在下次下载成功时被清空。\n\n修复：refs/fixes/23（3eb918f，父 befbda5 即 refs/fixes/22）在 localizedMessage 开头加一条：detail 为空且 messageKey 为\nerror_download_generic_failure 时改取 error_download_io_failure（「Please check your internet connection and storage.」）；\n返修转录同上 L3077 编辑、L4243 提交。这比安卓的空参 trim 多给了一句网络/存储提示，本卡只归因占位符未格式化这一处。\n复测：evidence/repair/initial-repair-report.md L42（§23）隔离网络后界面明确显示网络或存储相关的错误、联网后重下成功；\n返修转录 L4226（10:06:38Z）控件列表为「Failed to download the episode. Please check your internet connection and storage.」，L4231 截取\nC:\\m\\pocketcasts\\repair\\evidence\\harmony\\P08-readable-connection-error.jpeg；evidence/repair/checklist.md L265 C08 引用 10、15、22、23，\n鸿蒙失败与重试证据为 P08-readable-connection-error.json、P08-v28-network-retry-db.json，安卓为 baseline/evidence/android/83-downloads-after-retry.xml。\n\n功能分级按 0.5 判：不是 1，失败状态与库里状态一致，没有看到或存下与实际不符的业务数据，也不挡下载、重试；不是 0，这不是字形、间距、\n颜色一类外观，而是下载失败后给用户的失败说明这一子结果的文字内容坏掉、原因提示缺失，且在每次系统下载代理失败时都可复现。\n",
+  "recommendations": [
+    "实现本地化错误文案时，先按资源名列出每个模板是否含 %1$s 等占位；含占位的模板不论参数是否为空都带参取值（空参传 ''），再 trim，对齐安卓 getString(res, message.orEmpty()).trim()，不要写成「detail 非空才传参」。",
+    "写失败分支时核对每个入口实际传入的 detail：本例系统下载代理失败、超时都用 failureFor(GENERIC) 不带 detail；为这些无 detail 入口各加一条单测，断言取到的文案不含 '%'。",
+    "收尾自检时对所有 getStringByNameSync/getStringSync 不带参数的调用点，查对应资源值是否含 %d、%s、%1$s；有就改成带参调用或换用无占位的资源。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/features/f011/DownloadErrorClassifier.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/download/DownloadEpisodeWorker.kt",
+          "at": "2026-12-06T07:14:08.125Z",
+          "reason": "正常输入：Read 回执含 processFailure，StorageException 用 getString(error_download_generic_failure, throwable.message)，其余异常用 getString(error_download_generic_failure, throwable.message.orEmpty()) 再 trim；说明通用失败文案总要带参格式化（agent-ab25e0af8e38dd5ce.jsonl L339-L340）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/download/DownloadManager.kt",
+          "at": "2026-12-06T07:14:09.234Z",
+          "reason": "正常输入：Read 回执含 L426 defaultErrorMessage = getString(error_download_generic_failure, \"\").trim()，无 detail 时也传空串格式化并去尾空格（同转录 L345-L346）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/resources/base/element/string.json",
+          "at": "2026-12-06T07:16:12.010Z",
+          "reason": "正常输入：Bash 用 python 读取本工程 string.json，回执列出 error_download_generic_failure => 'Failed to download the episode. %1$s'，worker 写前已知该模板含占位（同转录 L490-L491；L495 思考复述 Placeholders use %1$s）。"
+        },
+        {
+          "key": "aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b:ab25e0af8e38dd5ce",
+          "at": "2026-12-06T07:16:21.328Z",
+          "reason": "Slice 13 F011 worker 收到上述输入后，L496 Write DownloadErrorClassifier.ets：localizedMessage 的 hasArg 要求 detail.length > 0，detail 为空时对 GENERIC/STORAGE_ISSUE 调不带参数的 getStringByNameSync，返回未替换的 %1$s 模板；同 agent L556 的 DownloadWorker 对引擎失败只给无 detail 的 GENERIC。该段到生成检查点 L164-L175 未变，fix23 在函数开头为空 detail 的通用失败改取 error_download_io_failure。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "Bash 在 /c/m/pocketcasts/harmony 下运行 python，json.load 打开 entry/src/main/resources/base/element/string.json 并打印 13 个 error_download_* 值；回执给出 error_download_generic_failure => 'Failed to download the episode. %1$s'，这是 worker 在 L496 写分类器前对该资源文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-ab25e0af8e38dd5ce.jsonl",
+              "line": 490
+            },
+            {
+              "source": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-ab25e0af8e38dd5ce.jsonl",
+              "line": 491
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前每次系统下载代理失败（如隔离网络后点下载），单集详情显示「Download Failed」和「Failed to download the episode. %1$s」，失败原因提示缺失；失败状态、Retry 和重新下载照常（返修转录 L2585、P08-short-offline-wait.jpeg）。",
+    "quote": "单集详情的失败说明里多出未替换的 %1$s，原因提示缺失",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组；出错的 Slice 13 转录 agent-ab25e0af8e38dd5ce.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L496 写入前未收到经验注入，也无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "下载这一主操作的失败状态和重试都正常，只是失败说明这一子结果文字坏掉、原因缺失，按主操作能完成但子功能变差判 D。"
+  },
+  "job": "issue-8d4b6f0572ad6578e790",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "83bbb273e1ccf920c522b9896ed5b672c09acdc76ca390bb12e2bbd281ecba26"
+}

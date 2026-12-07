@@ -46,6 +46,10 @@
 - [模型字段按源端类型与构造路径建模：装箱数值不改成字符串域，null 与空串分开承载，规格缺省值在构造时赋值](lesson-9f2d3b8b099a927b53f4.lesson.md)
   - 时机：规格提取阶段为实体写字段表与序列化契约时；模型实现阶段为字段确定类型、可空性与缺省值时，尤其实体继承自外部库基类
   - 情境：源实体字段为 Double/Long 等装箱类型，另有接受 String 的 setter 或以 String.valueOf 写出 Parcel；某些构造路径显式传 null，另一些调用点传 ""；规格字段表给出构造缺省值（如 id 缺省为当前毫秒）；目标为 ArkTS 显式字段、手写 toJson/fromJson 与 relationalStore 绑定。
+- [源端 Room TypeConverter 以显式 dbValue 表存枚举时，目标编解码照抄该映射，不用枚举序号或 as 恒等转换](lesson-d895ad54c5358e55ca1d.lesson.md)
+  - 时机：数据层实现阶段，为枚举字段写数据库读写转换（TypeConverter 的等价函数）与 DAO 写入，或接入另一任务产出的模型枚举时
+  - 情境：源端枚举在库里存的是转换器里单独定义的旧编码（dbValue），与枚举声明顺序不同；目标模型枚举由另一个并行任务产出，其数值是否等于库值在写数据层时未经核实。
+  - 例外：源端转换器直接存 ordinal 或 name 时按其实际存法；枚举的线上序列化形态另按 SDK 序列化器处理。
 - [编辑会话的脏检查与保存差集按源对象语义迁移：isChanged/equals 比全部持久字段，共享集合保持同一引用并就地修改](lesson-bb79b83df499d3f93f38.lesson.md)
   - 时机：数据层或 ViewModel 实现阶段，翻译编辑页的脏检查（isChanged/equals 决定是否写库、是否刷新修改时间）与保存前的差集基线时
   - 情境：源编辑页持有原始、编辑中、暂存多份实体副本，保存前以 isChanged/equals 判定是否写库，并以 setXxxOld(other.getXxxList()) 一类 setter 让两个对象共享同一集合，保存任务随后对它就地 remove 求差集；判定方法可能定义在主仓之外的基类里。

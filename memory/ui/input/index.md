@@ -27,6 +27,9 @@
   - 时机：规格提取与界面实现阶段，为源端 EditText.setError（含 AppCompatEditText）写转换决策并落实校验失败提示时
   - 情境：源端校验失败时对输入框调用 setError(文案)，没有自定义错误视图；目标为 ArkUI TextInput，候选是 TextInput.errorMessage、输入框下方的行内红字或自绘气泡；规格可能写成“实时校验”或“HarmonyOS 自带错误提示”。
   - 例外：源端用 Material TextInputLayout.setError（框下常显错误文字）而不是 EditText.setError：按该控件的呈现实现；源端调两参的 setError(文案, 图标) 时，错误图标用源端给的 drawable，不换成平台 indicator_input_error；出错期间错误图标暂占该框末端的复合图位置，框原有的末端图标（drawableEnd/Right）在错误清除后恢复，目标叠错误图标时不删掉原末端图标；源端在文本变化回调（TextWatcher）里调用 setError 时，源端本来就是边输入边校验，照源端在输入时重设错误，不按「输入即清」处理
+- [SeekBar 进度条迁 ArkUI Slider：非拖动时跟随父组件传入的位置，点按轨道（Click）与拖动松手（End）都提交定位](lesson-e02cbf82d63d79ccedd1.lesson.md)
+  - 时机：界面实现阶段，把源端由播放状态驱动的 SeekBar 或进度控件转换为 ArkUI Slider，确定滑块数值来源与提交定位的事件时
+  - 情境：源端每次更新都把最新播放位置推给进度控件（只在拖动中忽略外部位置），onStopTrackingTouch 在点按轨道和拖动松手时都会提交定位；目标子组件用 @Param 接收位置，另设 @Local 保存拖动中的值。
 - [Spinner 转 ArkUI Select 时同时绑定 selected(索引) 与 value(该项文字)：只设 selected 时按钮不显示当前选项](lesson-2cefa7995528999d02d3.lesson.md)
   - 时机：界面实现阶段，把 Android Spinner 下拉选择器转换为 ArkUI Select 并绑定当前选中状态时
   - 情境：源页面用 Spinner 加 ArrayAdapter（如 simple_spinner_item），以 setSelection 或偏好恢复确定当前项，折叠态直接显示选中项文字；目标 Select 的选中项由页面状态里的索引驱动。

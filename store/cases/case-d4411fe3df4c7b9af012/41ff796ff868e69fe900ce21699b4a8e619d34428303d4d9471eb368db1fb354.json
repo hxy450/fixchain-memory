@@ -1,0 +1,249 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d4411fe3df4c7b9af012",
+  "created_at": "2026-12-06T19:02:06.953302+00:00",
+  "migration_key": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+  "title": "主壳页测得状态栏高度却只用于左右和底部，被豁免安全区的 Discover 与搜索浮层顶部被状态栏盖住",
+  "when": "界面转换阶段，在沉浸式全屏下为主壳页及其承载的 tab 子页、浮层分配顶部状态栏避让职责时",
+  "description": "窗口已 setWindowLayoutFullScreen(true)、根 Navigation 四向 expandSafeArea；主壳页 needs_immersive=true，其承载的 tab 页或搜索浮层按 page_type=sub_component 豁免安全区；安卓源布局在页面或搜索栏顶部用 StatusBarSpacer、windowInsetsTopHeight(WindowInsets.systemBars) 避让状态栏。",
+  "summary": "安卓预期：Discover 根布局先放 StatusBarSpacer 再放列表\n（C:/m/pocketcasts/android/modules/features/discover/src/main/res/layout/fragment_discover.xml L10-13；\nStatusBarSpacer.kt L8-11 以 setSystemWindowInsetToHeight(top = true) 取状态栏高度），\n搜索框是列表首行（DiscoverAdapter.kt L562-578）；搜索页 SearchToolbar 先放\nSpacer(Modifier.windowInsetsTopHeight(WindowInsets.systemBars)) 再放 56dp 搜索行\n（modules/features/search/src/main/java/au/com/shiftyjelly/pocketcasts/search/component/SearchToolbar.kt L92-97）。\n两处搜索入口都在状态栏之下。\n写前实际收到：b1-w1 页面转换 agent（materials/generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-ab8a95af44d61b569.jsonl）\n读到 MainActivity 页规格「needs_immersive_safearea = true，converter 按四层架构实施」（L70-71）；\n读到 arkts-immersive-safearea 技能的责任分层：全屏页负责 Layer 3 前景 inset，\n子组件/overlay「什么都不做——安全区由宿主全屏页统一负责……除非宿主通过 @Param 注入偏移」（L166-167）；\n又读到 Discover 页规格「StatusBarSpacer | 安全区占位 | 状态栏避让」（L227-228）及源 fragment_discover.xml（L233-234）。\n这些输入已足以确定：顶部避让要么由主壳页落到 tab 内容和浮层，要么由主壳页注入给子页。\n本次输出却把顶部避让两头都丢了：同一 agent 在 L197 写 MainPage.ets，测得 safeTop\n却只给内容区 padding({ left: safeLeft, right: safeRight })、底栏 safeBottom，\nDiscoverPage({ pathStack }) 不传顶部偏移；转换报告自述「沉浸式：实现 Layer 3（……前景左右/底部避让）」（L1058）。\n随后 L251 思考写明「StatusBarSpacer……needs_immersive=false, so skip……embedded in MainPage which handles safe area……use top padding 0」，\nL274 写 DiscoverPage.ets 时把 searchBar() 放在 List 首个 ListItem、无任何顶部 inset，\n报告记「StatusBarSpacer 省略（宿主 MainPage 统一处理安全区）」（L1060）。\nL905 又在 MainPage 挂 SearchPage({ isFloating: true, onBack }) 浮层，同样不注入偏移。\n偏差位于主壳页的安全区职责落地：宿主测了状态栏高度却没有用于顶部，被豁免的子页又以「宿主统一处理」为由不避让。\n后续 Slice 写者 agent-ae8429caf2732e7fc（06:57 重写 DiscoverPage）与 agent-a8b252690501f0097（06:58 重写 MainPage）保留了这两处；\nSlice 10 的 agent-a47a309b3c65dcc3e 读到主壳浮层挂载不带偏移（L254-255）、规格的 sub_component 豁免（L211-212）\n和 SearchToolbar 顶部 Spacer（L179-180），07:16 重写 SearchPage.ets（L366-367）仍无顶部偏移参数或 padding。\n首迁实际：生成检查点 execute-end（9487a4bc）MainPage.ets L431 内容区只有左右 padding、L323 不传偏移、L452-455 浮层不传偏移；\nDiscoverPage.ets L394 searchBar() 为列表首项；SearchPage.ets 根容器无顶部 padding。\n首测截图 C:/m/pocketcasts/repair/baseline/evidence/harmony/02-retry-home.jpeg 中 Discover 首屏看不到搜索框，分类 pill 紧贴状态栏；\n07-search-entry.json、09-search-wait.json 中搜索浮层 f006_search_input 的可见 bounds 为 [254,137][1251,144]，只露 7 像素\n（evidence/repair/checklist.md L27「可见搜索框高度仅 7 像素」；L282 X09「Discover 首屏被状态栏盖住搜索框，重选标签时可从另一个入口搜索」）。\n修复前 Discover 首屏搜索框被状态栏盖住，无法看到和点按；重选 Discover 标签打开的搜索浮层输入框也被盖住，只露 7 像素，用户看不到输入的内容。\n影响范围是主壳页里的这两个搜索入口；不涉及数据保存。\n修复：refs/fixes/01（b20ebde）给 SearchPage 加 @Param safeTop 与根容器 padding({ top: safeTop })，MainPage/DiscoverPage 传入 safeTop\n（repair/rollout-2026-12-06T03-34-11-01a24a7d-3da6-7282-bb16-067a9cd53f36.jsonl L232 编辑、L551-554 提交）；\nrefs/fixes/26（d1a4ded）把 Discover 搜索框移出 List、放在 padding({ top: safeTop }) 的顶部容器里，加载和错误态也能搜索（同一转录 L5062 编辑、L5203 提交）。\n复测：fix01 后搜索框 bounds 为 [254,159][1197,280]（C:/m/pocketcasts/repair/evidence/harmony/01-search-return.json）；\nfix26 后 Discover 首屏可见「Search podcasts or add RSS URL」[118,204][1320,256]，实点后提交固定分享链接并进入同一节目\n（final-discover-top.png 为修前，final-discover-search-visible.json、final-share-input.json、final-search-results.json 为修后；\nevidence/repair/initial-repair-report.md L45，checklist.md L282 与最终核对表 C02 行）。\n同一 job 的 PodcastPage/EpisodePage（fix02）不在本卡归因内，见未决目标。\n",
+  "recommendations": [
+    "主壳页（needs_immersive=true）实现 Layer 3 时，测得的 safeTop 必须落到前景：给 tab 内容区加顶部 padding，或作为 @Param 注入每个被豁免的 tab 子页和浮层；上、下、左、右四个方向逐一核对，不能只用左右和底部。",
+    "子页按 sub_component 豁免安全区、而源布局含 StatusBarSpacer 或 windowInsetsTopHeight(systemBars) 时，先在宿主 build 里确认顶部偏移确实落地或已传入；没有就保留一个由宿主注入的顶部偏移参数，不要只在报告里写「宿主统一处理」。",
+    "输出前核首屏可交互控件：沉浸式全屏下，搜索框、工具栏、返回键的顶边应不小于状态栏高度（getWindowAvoidArea(TYPE_SYSTEM).topRect）；可在 UI dump 中核 bounds 顶边。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/DiscoverPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0001_MainActivity.md",
+          "at": "2026-12-06T06:15:49.738Z",
+          "reason": "正常输入：Read 回执给出 MainActivity 页 needs_immersive_safearea = true（page_type = full_screen_page），converter 按 arkts-immersive-safearea 四层架构实施；主壳页因此承担其承载内容的前景避让（agent-ab8a95af44d61b569.jsonl L70-71）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/.claude/skills/arkts-immersive-safearea/SKILL.md",
+          "at": "2026-12-06T06:16:20.272Z",
+          "reason": "正常输入：技能写明 expandSafeArea 只让背景穿透，前景必须手动补 padding；全屏页负责 Layer 3，子组件/overlay「安全区由宿主全屏页统一负责……除非宿主通过 @Param 注入偏移」；症状表「标题/关闭按钮被状态栏盖住 → Layer 3」。足以要求宿主把顶部偏移落到 tab 内容（同转录 L166-167）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0002_DiscoverFragment.md",
+          "at": "2026-12-06T06:17:20.506Z",
+          "reason": "正常输入：Discover 规格页面结构写「StatusBarSpacer（背景 secondary_ui_01，避让状态栏）」，转换决策表「StatusBarSpacer | 安全区占位 | 状态栏避让」；沉浸式节写 sub_component 跳过四层契约。随后 Bash 读到源 fragment_discover.xml 的 StatusBarSpacer（同转录 L227-228、L233-234）。"
+        },
+        {
+          "key": "agent-ab8a95af44d61b569.jsonl",
+          "at": "2026-12-06T06:17:51.609Z",
+          "reason": "偏差起点：L197 写 MainPage.ets 测得 safeTop，却只给内容区左右 padding、DiscoverPage({ pathStack }) 不传顶部偏移；L251 思考以「embedded in MainPage which handles safe area」为由决定 Discover「use top padding 0」；L274 写 DiscoverPage.ets 把 searchBar() 放在 List 首项、无顶部 inset，报告记「StatusBarSpacer 省略（宿主 MainPage 统一处理安全区）」（L1060）。宿主与子页都没有避让顶部，Discover 首屏搜索框被状态栏盖住，无法看到和点按（首测 02-retry-home.jpeg）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/SearchPage.ets",
+        "since": "2026-12-06T07:53:58.132Z",
+        "at": "2026-12-06T10:31:24.408Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0001_MainActivity.md",
+          "at": "2026-12-06T06:15:49.738Z",
+          "reason": "正常输入：主壳页 needs_immersive_safearea = true，按四层架构实施（agent-ab8a95af44d61b569.jsonl L70-71）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/.claude/skills/arkts-immersive-safearea/SKILL.md",
+          "at": "2026-12-06T06:16:20.272Z",
+          "reason": "正常输入：overlay 的安全区由宿主全屏页负责，或由宿主通过 @Param 注入偏移（同转录 L166-167）。"
+        },
+        {
+          "key": "agent-ab8a95af44d61b569.jsonl",
+          "at": "2026-12-06T06:22:37.417Z",
+          "reason": "偏差起点：同一主壳页转换者在 L905 给 MainPage.ets 挂搜索浮层 SearchPage({ isFloating: true, onBack })，不传顶部偏移；此前 L197 已把 safeTop 只用于左右和底部。浮层作为豁免安全区的子组件，从宿主处得不到任何顶部避让。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/MainPage.ets",
+          "at": "2026-12-06T07:13:29.805Z",
+          "reason": "交付桥梁：Slice 10 写者 Read 回执中的 MainPage 浮层挂载仍只有 isFloating 与 onBack（L451-455），内容区仍只有左右 padding；06:58 的 Slice 7 重写保留了这一挂载方式（agent-a47a309b3c65dcc3e.jsonl L254-255）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/android/modules/features/search/src/main/java/au/com/shiftyjelly/pocketcasts/search/component/SearchToolbar.kt",
+          "at": "2026-12-06T07:13:00.983Z",
+          "reason": "正常输入：Read 回执 L92-97 显示搜索栏 Column 首个子项为 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.systemBars))，搜索行位于状态栏之下（agent-a47a309b3c65dcc3e.jsonl L179-180）。"
+        },
+        {
+          "key": "C:/m/pocketcasts/harmony/spec/baseline/ui/page_0020_SearchFragment.md",
+          "at": "2026-12-06T07:13:04.970Z",
+          "reason": "输入：规格写 needs_immersive_safearea = false（page_type = sub_component 自动判定），converter 跳过本契约；结构只列 SearchToolbar 的搜索框、清除、返回（同转录 L211-212）。"
+        },
+        {
+          "key": "agent-a47a309b3c65dcc3e.jsonl",
+          "at": "2026-12-06T07:16:18.845Z",
+          "reason": "传递：读到宿主浮层不注入偏移与规格的豁免后，Write 重写 SearchPage.ets，根容器仍无顶部 padding，也没有供宿主注入的偏移参数（L366-367）；检查点中搜索浮层输入框只露 7 像素（首测 07-search-entry.json [254,137][1251,144]）。本链确认传递，不另推定其独立失职；最早的无偏移版本由 agent-a8d0b469e7921234a.jsonl L465 按 sub_component 豁免写出。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 7
+        },
+        {
+          "from": 5,
+          "to": 7
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/PodcastPage.ets",
+      "reason": "X02「节目工具栏被状态栏遮挡」是在 fix01（b20ebde）给 PodcastPage 的 NavDestination 加 hideTitleBar(true) 之后才观察到（checklist.md 返修检查点 01，C:/m/pocketcasts/repair/evidence/harmony/01-show-after-search.jpeg）。生成检查点 Index.ets L296-297 的 PodcastPage 路由保留系统标题栏；同类 NavDestination 的首测 dump（C:/m/pocketcasts/repair/baseline/evidence/harmony/37-history-wrong-route.json：TitleBar [0,137][1320,166]）显示系统标题栏占住顶部，页面自绘工具栏排在其下，且首测未进入固定节目页（checklist.md C04）。工具栏被遮由 fix01 隐藏标题栏后显现，按返修引入处理，不归生成；生成期页面同样不避让顶部只能由代码推断，缺修前实测，未制链。"
+    },
+    {
+      "key": "C:/m/pocketcasts/harmony/entry/src/main/ets/pages/EpisodePage.ets",
+      "reason": "单集「无可见返回」：检查点 EpisodePage 无自绘返回，依赖 Index.ets L218-219 NavDestination 默认标题栏的返回键；按同类首测 dump，该返回键被推到状态栏下（37-history-wrong-route.json BackButton [48,137][167,143]，只露 6 像素），可能生成期已存在。但首测未进入单集详情（checklist.md C04），X02 单集截图（evidence/harmony/01-short-detail.jpeg）拍于 fix01 隐藏标题栏之后，缺生成检查点状态的修前证据；fix02（2525516）补的自绘返回与 statusInset 暂不制链。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前 Discover 首屏的搜索框被状态栏盖住，看不到也点不到；重选标签打开的搜索浮层输入框只露 7 像素，看不到输入内容（首测 02-retry-home.jpeg、07-search-entry.json）。",
+    "quote": "Discover 首屏搜索框被状态栏盖住，无法看到和点按",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组、无注入台账与影子会话；在出错的 agent-ab8a95af44d61b569.jsonl 及传递者 agent-a47a309b3c65dcc3e.jsonl、agent-a8d0b469e7921234a.jsonl 中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，偏离写入前未收到经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "主壳页两个搜索入口的控件被状态栏挡住点不到，另有重选标签的入口可绕行，属单功能不可用（控件被挡住点不到），不涉及数据或整个模块。"
+  },
+  "job": "issue-d4411fe3df4c7b9af012",
+  "metadata": {
+    "migration": {
+      "id": "pocket-casts-aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b",
+      "project": "Pocket Casts"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-190c7c2cec11dc8daa86",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:19:47.463Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L34",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:23:28.791Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L310",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L309",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.1",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\m\\pocketcasts\\harmony",
+        "at": "2026-12-06T05:26:28.811Z",
+        "ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L497",
+        "request_ref": "generation/aecfe3e5-cb5d-413d-97ce-e3fe6f642b8b/subagents/agent-af50d6c543d8a616b.jsonl:L496",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "8c3f74d8-8e94-4904-a0d8-76f04df3216e"
+      ]
+    }
+  },
+  "revision": "41ff796ff868e69fe900ce21699b4a8e619d34428303d4d9471eb368db1fb354"
+}
