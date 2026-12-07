@@ -1,6 +1,6 @@
 # 行组件内挂了 onClick 时外层 ListItem 的 onClick 收不到点击：点击只设一个归属，动作经 @Event 传入或组件内不挂点击
 
-ID：`lesson-f122d4c4d386c60fd8d5` · 版本：2
+ID：`lesson-f122d4c4d386c60fd8d5` · 版本：3
 
 [本主题](index.md)
 
@@ -25,9 +25,11 @@ ArkUI 的点击手势按子组件优先竞争：父子都命中时，子组件�
 1. 点击只给一个归属：行组件声明 @Event 并在内层 onClick 中调用时，每个调用点都传入本行动作，外层 ListItem 不再挂 onClick；动作由外层 ListItem 或容器处理时，行组件内部不挂 onClick、不声明对应 @Event。
 2. 带空默认实现的 @Event 若被组件内 onClick 调用，逐个调用点核对是否传入；子组件内有 .onClick(() => this.onXxx()) 而调用处缺 onXxx、却在外层挂了 .onClick，即为被拦截的写法。
 
-来源支持：1 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：2 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-f3caeee8abc76c0aea4f](../../../store/cases/case-f3caeee8abc76c0aea4f/0231fbdec674cdc10887c953e3b502fc56246483d403c15c800d7350904d8eb0.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`0231fbdec674cdc10887c953e3b502fc56246483d403c15c800d7350904d8eb0`
 - [case-f6ac0fc6805f2fc8ff14](../../../store/cases/case-f6ac0fc6805f2fc8ff14/4b95c05293feda42f4a0aed26b530db16223bcddf4205a3f982e322050bfa3d5.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`4b95c05293feda42f4a0aed26b530db16223bcddf4205a3f982e322050bfa3d5`

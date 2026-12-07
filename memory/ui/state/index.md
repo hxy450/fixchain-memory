@@ -24,6 +24,9 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [判定模型字段不需要可观察之前，先读修改它的方法和显示它的界面](lesson-4d1c980bbbd20275f5c3.lesson.md)
   - 时机：数据模型阶段，决定模型字段是否需要 @Trace 或其他可观察包装，或在模型注释里写“静态、不会修改”时
   - 情境：源端模型是不可变数据类，字段值通过 copy 替换变化；只读模型定义看不出哪些字段会变，目标端要决定哪些字段可观察。
+- [单例列表 ViewModel 带“已初始化”快捷分支时，每次进入仍先重读驱动源端分页重建的输入（当前账户、排序设置）再查首屏](lesson-1a0739f805d7908db6d5.lesson.md)
+  - 时机：功能实现阶段，为跨页面复用的单例列表 ViewModel 编写页面每次出现时调用的初始化，并决定账户、排序等输入在哪一步读取时
+  - 情境：源端分页用例把筛选状态流与当前账户流组合，任一变化都重建分页，并在创建分页源时读取排序等设置；目标用单例 ViewModel 加已初始化标志承载列表，页面每次出现都调用初始化再查首屏，账户和设置只在首次初始化时读入字段。
 - [在回调中设置的状态连同时机移植，并补齐源控件自带的前置过滤](lesson-af89611fa71ea0eb6f45.lesson.md)
   - 时机：界面实现阶段，把 Android 回调中的命令式状态（尾部按钮、进度、空态）和控件监听映射为 ArkUI 声明式条件与事件时
   - 情境：源在搜索执行等回调里才设置尾部按钮与进度条；SearchView 只在去空白后非空时回调 onQueryTextSubmit，映射参考只给出监听名到事件名的对应。
@@ -49,6 +52,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：规格提取与服务实现阶段，为页面编排服务确定作用域（单例还是页面实例），并迁移源 Activity 的实例字段（待写数据、密钥映射、挂起状态）时
   - 情境：源 Activity 把本次会话的数据放在实例字段里，Activity 重建或另开一个实例就是全新状态；目标规格把页面编排服务写成单例，实现者用 getInstance() 持有这些字段，并以 attach 时复位来近似实例重建。 也包括源端 Activity 作用域的 ViewModel（by viewModels()）随 Activity 新建并在 init 查询，目标为跨页共享放进 AppStorageV2 等应用级单例，再用 initialized 标志只初始化一次。
   - 例外：源端该状态本就是静态全局的（如公共类的静态字段），此时可以映射为单例
+- [源端 LaunchedEffect(布尔状态) 承载关闭副作用（清查询、收键盘）时，收成一个关闭函数，每个把该状态置 false 的入口都调用它](lesson-0c550df0347fa9ba36b6.lesson.md)
+  - 时机：界面转换与切片接线阶段，把 Compose 中以布尔状态为键的 LaunchedEffect（关闭时清查询、收键盘）迁成 ArkUI 事件处理，为关闭按钮、顶栏返回、切换模式、系统返回等入口写处理函数时
+  - 情境：源端 LaunchedEffect(flag) { if (!flag) { … } } 统一承载关闭副作用，关闭按钮、顶栏返回（置 false 后立即离页）、切到批量操作、BackHandler(flag) 等多个入口都只把 flag 置 false；被清的状态（如全局筛选里的搜索词）存于单例或跨页面的 ViewModel，页面重进或组件常驻时仍保留；目标把 flag 写成组件 @Local，各入口各写一个点击处理。
+  - 例外：被清的状态只存于本组件或页面、随其销毁一起消失时，离页入口可不清；不离页的入口（切换模式、系统返回关闭搜索）仍要调用关闭函数
 - [源端 data class copy/replaceAll 更新译为生成新实例替换并赋回 @Trace 状态；普通 DTO 不在下标元素或回调里原地改字段](lesson-3117bc9457610b1c2671.lesson.md)
   - 时机：功能实现阶段，把源端不可变更新函数（findAndUpdateXxx、copy、replaceAll）与 ViewModel 的局部替换写成 ArkTS 时
   - 情境：源端 Kotlin 用 toMutableList、replaceAll 与 data class copy 生成新元素再替换列表，Compose 任一字段变化即重组；目标 DTO 是未加 @ObservedV2/@Trace 的普通 class，列表经 V2 ForEach/@Param 渲染。
@@ -64,6 +71,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [源端只在断连等事件分支写入的占位文本不作状态初值：初值按源端尚未收到事件时的显示（常为空、不绘制）](lesson-ea759569c71526092f2b.lesson.md)
   - 时机：服务层或 ViewModel 实现阶段，为事件驱动的状态显示（外设读数、连接状态行、OSD 文本）确定初值时
   - 情境：源端显示内容只由事件回调写入，例如外设断连时写入“--”一类占位、收到读数时写入数值，字段初始为 null、绘制时跳过；目标把状态声明为带初值的 @Trace/@Local 字段，常量表里已有该占位串。
+- [源端多个 ViewModel 共用的 @Singleton 状态持有者只映射为一份共享存储：读写方都经它，读方 ViewModel 不另存私有副本](lesson-1441088f6bad0dd31192.lesson.md)
+  - 时机：规格与切片计划阶段，映射源端 @Singleton 状态持有者并分配归属切片时；功能实现阶段，为读取全局筛选或上下文的 ViewModel 决定状态存放处与写入口时
+  - 情境：源端一个 @Singleton 类持有 StateFlow 一类状态（如列表筛选的分组、订阅与过滤条件），被一个页面的 ViewModel 写入、被另一页面的分页或查询用例读取；目标按 feature 拆成并行切片，写方与读方由不同 worker 实现，各 feature 规格对它的映射名称不一（一处写成共享存储，另一处写成某服务或 ViewModel 的字段）。
+  - 例外：源端各处注入的不是同一实例（未标 @Singleton 也没加作用域时每次注入都新建一份；标 @ViewModelScoped 时每个 ViewModel 各一份；标 @ActivityScoped 时每个 Activity 实例一份、配置变更重建 Activity 后换新的一份，ViewModel 注入不到它）时，按各自作用域迁移，不合成一份共享存储；标 @ActivityRetainedScoped 的在同一 Activity 的各 ViewModel 间共享一份（配置变更不重建），也映射为一份共享存储，按该 Activity 的生命周期创建和清除
 - [源端用带兜底的访问器取显示值时，目标调用已移植的等价访问器，不改读原始字段再自拟兜底](lesson-1fa08bf929cfced0ff34.lesson.md)
   - 时机：功能接线阶段，把源端刷新函数里的显示赋值（如 text = Manager.getX()）翻译成目标组件状态，或把登录判定与用户名显示映射成身份文案表达式时
   - 情境：源端在某一分支调用带空值兜底的访问器（如已登录但昵称为空时返回“用户{id}”或默认昵称），另一分支才显示“未登录”等占位文案；登录判定来自 token/session。目标侧会话或仓库层保留原始字段（昵称可为空），可能已移植同名兜底方法，组件状态是普通字段，工程里有现成的未登录占位字符串资源。也包括源端经工具类把数值码映射为显示文案（天气码、空气质量、风向）的情形。
@@ -88,8 +99,8 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 情境：源容器 visibility=gone，但内部 Fragment 在 onCreate 即挂载，并由它调用宿主的可见性方法；目标用 if 或 Visibility 控制容器。
   - 例外：常建之后仍要保住源端 gone 的两点：不占位、不可点。opacity 设为 0 只是透明，组件在布局中照样占位，要同时把高度压到 0 或移出布局流；命中要另外关，整棵子树都不响应用 hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)（API 20 起），HitTestMode.None 只让自身不响应、不挡子节点。
 - [迁移 Compose remember 状态时按源端的求值与重建时机落实：无键 remember 只在首次组合求值，remember(key) 只在 key 变化时重算，条件挂载的子组件每次显示都是新状态，无 key 惰性项随位置重建](lesson-3b4a96141329db62a6af.lesson.md)
-  - 时机：界面实现或公共组件抽取阶段，把 Compose 中 remember、derivedStateOf、LaunchedEffect 持有或算出的局部状态迁到 ArkUI（写成 @Computed、getter 或缓存字段，提升为页级 @Local，放进常驻的 ListItem 或子组件，或改成选择 handler 里的直接赋值），并决定何时求值、何时复位时
-  - 情境：源端状态写在无键 remember { … } 或 remember { derivedStateOf { … } } 包住的一次性判定（如按目标值是否含小数点决定是否显示小数）、remember(k1, k2){…} 派生值、条件挂载（if (show) Dialog/卡片）子组件内的 remember 与 LaunchedEffect，或 LazyColumn 中不设 key 的 item{}/items 项里；源码没有显式重算或清空，时机依赖组合身份。目标准备写成每次渲染都重算的 @Computed、getter，或把状态放到页级 @Local、常驻组件，或在每次点击时重写派生值。
+  - 时机：界面实现或公共组件抽取阶段，把 Compose 中 remember、derivedStateOf、LaunchedEffect 持有或算出的局部状态迁到 ArkUI（写成 @Computed、getter 或缓存字段，提升为页级 @Local，放进常驻的 ListItem 或子组件，或改成选择 handler 里的直接赋值），并决定何时求值、何时复位时；接线阶段让常驻页面随共享状态原地切换显示目标（如上一篇/下一篇）时
+  - 情境：源端状态写在无键 remember { … } 或 remember { derivedStateOf { … } } 包住的一次性判定（如按目标值是否含小数点决定是否显示小数）、remember(k1, k2){…} 派生值、条件挂载（if (show) Dialog/卡片）子组件内的 remember 与 LaunchedEffect，或 LazyColumn 中不设 key 的 item{}/items 项里；源码没有显式重算或清空，时机依赖组合身份。目标准备写成每次渲染都重算的 @Computed、getter，或把状态放到页级 @Local、常驻组件，或在每次点击时重写派生值。也包括 AnimatedContent(targetState)、key(…) 按目标切换的内容块里新建的滚动与列表状态（rememberScrollState()、rememberSaveable(inputs = …) { LazyListState() }），目标只保留一个 Scroll/List 和 Scroller、切换目标时原地替换内容。
   - 例外：目标保持与源端相同的挂载结构（条件渲染的子组件自己持有状态、每次显示新建实例），重建语义已自然保留；derivedStateOf 读的是会变的 State（如动画进度）时，它随这些 State 更新；目标写成依赖对应状态变量的 @Computed 或 getter 是对的，不按「首次组合求值一次」改成缓存——只把其中捕获的普通参数、一次性判定按首次求值处理
 - [迁移按状态切换的显示时同时迁移 setVisibility 分支：该状态下隐藏的控件不渲染，显示的区块要实现](lesson-43a9050245b1afa165bf.lesson.md)
   - 时机：界面实现与巡检修复阶段，迁移登录态等状态下控件的显示内容与显隐时；把 ViewHolder.bind 中的 setVisibility 逻辑移植到共享行组件时

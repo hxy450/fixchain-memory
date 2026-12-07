@@ -1,0 +1,211 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-324372adb5097a6c88b3",
+  "created_at": "2026-12-06T19:24:24.619546+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "远程同步错误日志改写成内存缓存，故障排查页读文件却看不到",
+  "when": "功能实现阶段，迁移由多个功能共用的同步错误日志写入端（SyncLogger.log）时",
+  "description": "源端一个日志类既写文件又被诊断页按目录读回；目标端读取端已按同一目录（cacheDir/logs/sync）实现，当前切片只负责远程协议的写入调用。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\domain\\data\\SyncLogger.kt:27-53 把异常栈写成\ncacheDir/logs/sync/时间戳.log，并在超过 10 个时删最旧；GoogleReaderAPI.kt:168-187 在 retryablePostRequest 失败时\n以 GoogleReaderAPIException(message, query, params, form) 调 syncLogger.log，GoogleReaderRssService.kt:514-516 在\nsync 异常时同样写日志；TroubleshootingPage.kt:84、184-197 读回这些文件显示 Sync errors，可复制、可清除。\n写前实际收到：Slice 17（F009 远程协议）worker 读到 F009 规格“SyncLogger 记录失败请求”及 AC15/AC29、\nGoogleReaderAPI.kt 的 syncLogger.log 调用，并读了已存在的 SyncLogService.ets，其头注释写明\nSyncLogger.logDir = cacheDir/logs/sync、list() 按目录读 *.log、“logs written by the sync feature are found unchanged”。\n它在 L216 的推理里也写到“SyncLogService only reads/clears… F009 needs syncLogger.log(exception) writes”。\n输入正确且足够；本次输出却把 SyncLogger 写成内存数组 entries 加 hilog 的 RemoteSyncLogger，\n注释自称“In-memory SyncLogger sink… the file-backed log reader is SyncLogService from F015”，没有任何写文件路径。\n生成会话首次写错：materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a8d26f49980941a12.jsonl\nL542 的 Write（2026-11-29T17:40:22Z）创建 RemoteSupport.ets，含 SyncLogEntry/RemoteSyncLogger 内存实现；\n同一 agent 在 L1482 自查时已写出“Remote sync errors won't appear in F015 list, a gap… Leave”，\nL1488 的回执 decision_gaps ② 报“远端 sync 失败日志为内存+hilog，未落 F015 文件日志”，\n根会话 f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl L3043 收到该回执后直接派 group closer，未派补接，偏差保留到生成终点。\n首迁实际：execute-end（913b6801）的 RemoteSupport.ets:95-150 只 push 到内存数组；GoogleReaderClient.ets:478-486 与\nRemoteRssService.ets:411、484 都调用它；故障排查页经 TroubleshootingViewModel 调 SyncLogService.list() 读文件。\n本地 RSS 的失败由 LocalRssService.logFailure 写同一目录，不受影响。修前证据：首轮清单\nC:\\m\\readyou\\repair\\checklist.md X39 行记录同一 Google Reader quickadd 两次请求收到 503，\n安卓 Troubleshooting 显示错误和请求字段，鸿蒙 RemoteSupport.ets:116–145 只存内存；\nC:\\m\\readyou\\repair\\evidence\\X39-dual-log-comparison.png 中间一栏为修前鸿蒙故障排查页，没有 Sync errors 区。\n修复：refs/fixes/38（deded94..5b292a1）给 SyncLogService 增加 record()，写 cacheDir/logs/sync/时间戳.log 并只保留 10 个；\nRemoteSyncLogger 改为 init(SyncLogService) 后把 message、Query、Parameters、Form 与栈写入该文件；\nLocalRssService 改为调用同一 record()，SyncService.init 统一注入两者。\n复测：evidence/repair/supplemental-repair-report.md:56 与首轮清单 X39 行记录，对同一 quickadd 返回 503 后\n鸿蒙冷启动仍可见错误和参数（C:\\m\\readyou\\repair\\evidence\\h-X39-h-cold-persisted.json 显示 Sync errors 与 Query/Parameters/Form），\n复制后实际粘贴（h-X39-h-copy-pasted.json），清除后条目消失（h-X39-h-cleared.json）；返修转录\nmaterials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L12784、L12788 为该提交。\n影响范围：修复前 Google Reader/FreshRSS 类远程账户同步或请求失败后，故障排查页的 Sync errors 不出现任何记录，\n无法查看、复制或清除这些错误详情；页面的导入导出等主操作照常，订阅与同步数据本身不受影响。\n",
+  "recommendations": [
+    "实现日志、缓存等“一端写、另一功能读”的服务时，先找到目标工程里已存在的读取端（本例 SyncLogService.list() 读 cacheDir/logs/sync/*.log），写入端必须落到同一存储和命名，不用内存数组代替。",
+    "规格只写“SyncLogger 收到四字段”时，仍按源端 SyncLogger.log 的实际效果（写文件、保留上限）实现；输出前做一次端到端核对：触发一次失败后 list() 能读到新条目。",
+    "写入端需要 Context 而当前切片不能跨文件接线时，在本文件提供 init 注入点，并把“需在启动处调用 init”登记为待接线项；编排者收到回执 decision_gaps 中“未落文件/未接线”之类的条目时，派给收尾者补接或登记，不直接放过。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\remote\\RemoteSupport.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T17:36:13.944Z",
+          "reason": "正常输入：Read 回执给出“SyncLogger 记录失败请求”、F009-AC15（retryablePostRequest 包装为 GoogleReaderAPIException 并写 SyncLogger，含 query/params/form）与 F009-AC29（sync 异常→syncLogger.log→RETRY）（agent-a8d26f49980941a12.jsonl L67-L68）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/rss/provider/greader/GoogleReaderAPI.kt",
+          "at": "2026-11-29T17:36:54.106Z",
+          "reason": "正常输入：Read 回执含 retryablePostRequest 失败时 syncLogger.log(GoogleReaderAPIException(message, query, params, form))，即源端 SyncLogger 的写入调用（同转录 L263-L264；源码 C:\\m\\readyou\\android 同文件 :168-187）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/entry/src/main/ets/services/SyncLogService.ets",
+          "at": "2026-11-29T17:36:33.610Z",
+          "reason": "正常输入：Read 回执头注释写明 SyncLogger.logDir = cacheDir/logs/sync，list() 按目录读 *.log，并说明保持目录不变以便读到同步功能写入的日志；足以确定远程日志必须写入这个目录（同转录 L209-L210）。agent 随后在 L216 推理“F009 needs syncLogger.log(exception) writes”。"
+        },
+        {
+          "key": "agent-a8d26f49980941a12.jsonl",
+          "at": "2026-11-29T17:40:22.049Z",
+          "reason": "Slice 17 worker 已收到上述输入，L542 的 Write 创建 RemoteSupport.ets 时却把 SyncLogger 写成内存数组 entries+hilog 的 RemoteSyncLogger，注释自称 file-backed reader 是 SyncLogService，但无任何写文件路径；L1482 自查确认“Remote sync errors won't appear in F015 list”仍决定保留，L1488 仅在 decision_gaps ② 报告。该片段原样保留到 execute-end 的 RemoteSupport.ets:95-150，由 refs/fixes/38 改为 SyncLogService.record()。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\SyncLogService.ets",
+      "reason": "refs/fixes/38 在此新增 record()（写 cacheDir/logs/sync 并保留 10 个），是把写入收拢到读取端的修复接线；生成终点该文件的 list()/clear() 按源端目录读写正确，不是本问题的偏差片段，未单独归因。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\LocalRssService.ets",
+      "reason": "生成终点 LocalRssService.logFailure 已把本地 RSS 失败写入同一目录，修复只把它改为调用 SyncLogService.record()（并获得 10 个上限）；本地日志可见性不是本问题的偏差，未单独归因。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\SyncService.ets",
+      "reason": "修复在 SyncService.init 中创建 SyncLogService 并注入 LocalRssService 与 RemoteSyncLogger；缺这处注入是 RemoteSupport.ets 采用内存实现、未提供 init 的连带结果，偏差源头已在 RemoteSupport 图中归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前 Google Reader/FreshRSS 类账户同步或请求失败后，故障排查页 Sync errors 没有任何记录，无法查看、复制或清除错误详情；页面其他主操作和同步数据不受影响（X39-dual-log-comparison.png、h-X39-h-cold-persisted.json）。",
+    "quote": "故障排查页的 Sync errors 不出现任何记录",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组、无注入台账；出错 agent 转录 agent-a8d26f49980941a12.jsonl 全文检索“首次明确写入前的经验提示”、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，L542 写入前无经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单个诊断功能（远程账户同步错误的查看、复制、清除）完全做不成，但故障排查页主操作照常，属同一页面次要功能用不了，判 C。"
+  },
+  "job": "issue-324372adb5097a6c88b3",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "cbbcf0d65953076e1db45b4bcbabcfa787daf56aa3eb37da54b065b6aea1c7c6"
+}

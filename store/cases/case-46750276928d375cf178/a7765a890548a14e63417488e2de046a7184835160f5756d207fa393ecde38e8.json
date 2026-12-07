@@ -1,0 +1,229 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-46750276928d375cf178",
+  "created_at": "2026-12-06T19:10:53.537222+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "外层分组 ForEach 的 key 漏了显示的名称与图标，订阅改名后首页节点被复用仍显示旧标题",
+  "when": "界面实现阶段，为嵌套列表（分组卡片内含订阅行）的外层 ForEach 编写 keyGenerator 时",
+  "description": "安卓端 Compose 列表直接收集 Room/StateFlow 整表，每次发射都按新数据重组分组名、订阅名和图标；目标端用 @Builder 渲染外层 ForEach 项（内层再嵌 ForEach），页面在写库后重新查询并整体替换数组。",
+  "summary": "安卓预期（钉住 091c9207）：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\home\\feeds\\FeedsPage.kt L121 收集 groupWithFeedsListFlow，\nL283-L318 以 itemsIndexed 对每次发射重组 GroupItem 与 FeedItem；FeedItem.kt L69-L74 显示 feed.name 与 feed.icon，GroupItem.kt L68 显示 group.name；\n数据源 domain\\data\\GroupWithFeedsListUseCase.kt L44-L47 订阅 AbstractRssRepository.kt L211-L214 的 pullFeeds()，即 GroupDao.kt L27-L34 的 Room Flow，\n所以改名写库后首页立即显示新名。\n写前实际收到：页面转换 agent（agent-a8efec661aca271bf）读了上述安卓源码，并读到 ui-migration-pitfalls.md 的 P-05\n「ForEach key 不完整导致 UI 不刷新……key 必须含所有影响显示的可变字段」（同转录 L196-L197），输入正确且足够。\n本次输出却把外层分组 ForEach 的 key 只写成 group.id + 展开态 + feeds.length（L521 首次 Write，L522 回执 16:44:04Z），\n分组名、订阅名、图标都不在 key 里；思考中认定「Keys: use group.id (stable)」（L285）、「if groups array is replaced, ListItem is recreated by ForEach keys ✓」（L702），\n把「整体替换数组」误当成会重建。内层订阅行 key 虽含 feed.name，但外层项按旧 key 被复用、不再执行 groupCard，内层拿不到新数组。\n随后 Slice 12 实现者（agent-a4dd83830708003dc）在 L752（17:29:20Z）把 key 改写为 groupItemKey，并在 L758 替换调用处；\n它在 L709-L710 拿到 P-05 标题，L751 自己推理出「key 不变时 ArkUI 会复用旧项」，却只补了 important 合计用于角标，名称和图标仍缺。\n首迁实际（execute-end 913b6801）：FeedsPage.ets L499-L506 groupItemKey 仍是 id_展开_条数_未读合计；L2563-L2571 外层 ForEach 用它；\ngroupCard L1380-L1433 读 item.group.name（L1384）并嵌内层 ForEach（L1431-L1433）。抽屉改名 → onFeedChanged → reloadFromStore（L2603、L378-L381）\n→ applySnapshot 整体替换 this.groups（L294-L306），key 不变，节点不刷新。OpenHarmony ForEach 文档也写明：非首次渲染时键值已存在就不创建新组件，\n数组项变了但键值未变会出现「数据变化不渲染」。\n修前证据：C:\\m\\readyou\\repair\\evidence\\X22-X23-visible-names.png 中，鸿蒙已弹出「Renamed to \"RY-Remote-Verified\"」，首页仍显示旧名 RY Parity Supplemental，\n切换筛选后才显示新名；C:\\m\\readyou\\repair\\checklist.md X23 行（L90）记为「鸿蒙首页仍保留旧标题并显示成功提示，切换筛选才看到新名」。\n服务端和本地库都已是新名，这是界面显示和实际保存不一致，数据本身没坏。复测在远程 Google Reader 账户上做；本地账户改名、分组改名、换图标\n走同一 reloadFromStore → ForEach 复用路径（按代码核，未单独复测）。影响范围是首页分组/订阅树。\n修复：refs/fixes/22（d49c867..74e3ff9）把 groupItemKey 改为 JSON.stringify 的 group.id、group.name、展开态，以及每个订阅的 id、name、icon、important。\n复测：evidence/repair/supplemental-repair-report.md L40；checklist X23 行；修后 C:\\m\\readyou\\repair\\evidence\\X23-immediate-comparison.png，\n两端从 RY-Remote-Verified 改为 RY-Remote-Visible，不动筛选就立即显示新名。提交见 materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L7990、L7993。\n返修方判 0.5 分；按本轮口径「改动后界面不刷新」属 1 分，两者都在制卡范围。\n",
+  "recommendations": [
+    "实现阶段写外层 ForEach keyGenerator 前，列出该项 builder 及其内层 ForEach 实际显示的每个可变字段（如分组名、子项名称、图标、计数、展开态），全部纳入外层 key；内层 key 含某字段，不代表外层项被复用时能生效。",
+    "不要假设「重新查询后整体替换数组」就会重建列表项：ArkUI ForEach 只按 key 判定，key 不变就复用旧组件。若不想让 key 变长，按 P-05 的另一做法改用 @ObservedV2/@Trace 对象原地更新字段。",
+    "自检：对每个改名、改图标、改计数入口，确认写库后重新投影出的新对象会改变外层 key（或触发被观察的属性），并在不切换筛选、不重进页面的情况下验证首页立即显示新值。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\FeedsPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/.claude/skills/android-ui-graph-query/references/ui-migration-pitfalls.md",
+          "at": "2026-11-29T16:34:44.846Z",
+          "reason": "正常输入：转换 agent Read 回执给出 P-05「ForEach key 不完整导致 UI 不刷新」，修复写明 key 必须含所有影响显示的可变字段，或改用 @ObservedV2/@Trace 原地改字段；足以要求外层分组 key 覆盖组名、订阅名和图标（agent-a8efec661aca271bf.jsonl L196-L197）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/feeds/FeedItem.kt",
+          "at": "2026-11-29T16:33:38.006Z",
+          "reason": "正常输入：Read 回执 L69-L74 显示每个订阅行由 feed.name 与 feed.icon 渲染，说明名称和图标是会随数据变的显示字段（agent-a8efec661aca271bf.jsonl L56-L57）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/feeds/FeedsPage.kt",
+          "at": "2026-11-29T16:33:37.834Z",
+          "reason": "正常输入：Read 回执给出 L121 收集 groupWithFeedsListFlow、L283-L318 以 itemsIndexed 对每次发射重组 GroupItem 与 FeedItem；安卓改名后首页随 Room Flow 立即刷新（agent-a8efec661aca271bf.jsonl L54-L55）。"
+        },
+        {
+          "key": "agent-a8efec661aca271bf.jsonl",
+          "at": "2026-11-29T16:44:04.294Z",
+          "reason": "页面转换 agent 已收到 P-05 与安卓源码，首次 Write FeedsPage.ets 时把外层 ForEach(this.groups) 的 key 写成 item.group.id + 展开态 + item.feeds.length，组名、订阅名、图标都没进 key；思考里认定 key 用 group.id 即可（L285）、整体替换 groups 时 ListItem 会被重建（L702）。偏差从这里开始（同转录 L521-L522）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/.claude/skills/android-ui-graph-query/references/ui-migration-pitfalls.md",
+          "at": "2026-11-29T17:28:40.825Z",
+          "reason": "正常输入：Slice 12 实现者 grep 该文件，回执列出「P-05: ForEach / LazyForEach key 不完整导致 UI 不刷新」（agent-a4dd83830708003dc.jsonl L709-L710）。"
+        },
+        {
+          "key": "agent-a4dd83830708003dc.jsonl",
+          "at": "2026-11-29T17:29:21.603Z",
+          "reason": "Slice 12 实现者在 L751 推理出外层 key 不变时 ArkUI 会复用旧项、角标会停在旧值，于是 L752 新建 groupItemKey、L758 替换调用处，却只加了 important 合计，组名、订阅名、图标仍不在 key 里。这段代码原样留到 execute-end（L499-L506），也就是 refs/fixes/22 改写的函数。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "Slice 12 实现者在写 groupItemKey 前用 Bash find 定位并 grep 该文件（相对路径 .claude/skills/...，索引未解析成读取），回执列出 P-05 标题「ForEach / LazyForEach key 不完整导致 UI 不刷新」；这次读取早于 L752 的写入。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a4dd83830708003dc.jsonl",
+              "line": 709
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a4dd83830708003dc.jsonl",
+              "line": 710
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前订阅改名已写入服务端和本地库，鸿蒙首页弹出成功提示，分组节点却仍显示旧标题，要切换筛选才看到新名（X22-X23-visible-names.png、checklist X23 行）。",
+    "quote": "鸿蒙首页仍保留旧标题并显示成功提示，切换筛选才看到新名",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错的 agent-a8efec661aca271bf（L1-L522）和 agent-a4dd83830708003dc（L1-L759）在偏离写入前都没有经验注入记录，检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中；本次迁移没有 memory 组。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "首页显示的数据与实际保存的不一致、改完列表不刷新，属于单功能的显示错误，判 C。"
+  },
+  "job": "issue-46750276928d375cf178",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "a7765a890548a14e63417488e2de046a7184835160f5756d207fa393ecde38e8"
+}

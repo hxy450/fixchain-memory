@@ -49,6 +49,10 @@
 - [源端声明 INTERNET（及 ACCESS_NETWORK_STATE）且目标有网络请求时，在 module.json5 声明 ohos.permission.INTERNET（及 GET_NETWORK_INFO），并让这项声明有确定的写者](lesson-faec7be031b7f64752c4.lesson.md)
   - 时机：迁移计划拆分、网络层实现与接线收尾阶段，确定由哪个任务、何时在 module.json5 声明网络权限时
   - 情境：源 AndroidManifest 声明 android.permission.INTERNET，可能还有 ACCESS_NETWORK_STATE；目标新建请求封装与页面调用，module.json5 尚无 requestPermissions，或只有其他功能的权限；计划模板按能力段给任务分配输入，网络层任务的写域可能不含 module.json5。
+- [源端多个入口共用「先读缓存、未命中再请求」的方法时，目标拆出的每个入口都走同一缓存优先函数，不在手动或重试分支直连网络](lesson-e0ebd8017606782a65c7.lesson.md)
+  - 时机：数据层与 ViewModel 实现阶段，把源端经同一个缓存优先方法取数据的多个入口（首次打开、手动切换、重试）拆成多个目标方法或分支，决定每个入口的读取路径时
+  - 情境：源端首次打开、用户手动触发与重试等入口最终都调用同一个封装：先读本地缓存，命中即返回，未命中才发网络请求并写缓存；目标把这些入口拆成独立方法或分支，只在其中一个分支内联读缓存，其他分支直接调用只负责请求和写缓存的抓取函数。
+  - 例外：源端某个入口本来就绕过缓存、直接调用请求或强制刷新方法时，该入口照源端只走网络
 - [源端拦截器统一注入的请求头逐条迁到 HttpClient 默认头，头名与格式以源码为准，不照模板写 Bearer 前缀](lesson-217e93ef9097efc519f1.lesson.md)
   - 时机：网络基础层实现阶段，写 HttpClient 默认请求头与 Authorization 取值格式时
   - 情境：源端用 OkHttp 拦截器（如 TokenInterceptor）给每个请求加鉴权、语言、平台、地区等头，接口声明上看不到这些头；目标端用 @ohos.net.http 自建 HttpClient，skill 参考模板示范 `Authorization: Bearer ${token}`；API 清单可能只给出拦截器路径和 header_write 一类标签。
@@ -57,6 +61,10 @@
   - 时机：网络基础设施实现与装配阶段，实现网络运行配置来源、响应解密，并在装配根构造 HTTP 客户端时
   - 情境：源端通过 BuildConfig/gradle 注入 API 地址、请求签名材料与 release 响应的 AES 等解密密钥，并在解析前解密响应；目标决策要求密钥不进源码、构建期从本地私有配置注入，网络层对空配置拒绝发包；另有决策只记录了“未提供测试环境或测试账号”。也包括目标用 process.getEnvironmentVar 读取可选运行配置（成功码、渠道、客户端身份）并以 `|| 默认值` 兜底的情形。
   - 例外：缺键即让构建或启动失败，只针对源端必须有值才能发请求的服务地址、签名与解密材料；源端本来就带缺省值的可选运行配置（如业务成功码缺省 200、渠道、客户端身份），保留缺省回退和空值兜底，不改成缺键即失败。
+- [源端用 KeyChain 别名提供客户端证书时，目标把证书文件复制进沙箱并存口令，每个远程客户端的请求都设 clientCert](lesson-b2521ecf9ec5f3e625aa.lesson.md)
+  - 时机：功能实现阶段，迁移远程协议客户端的双向 TLS（客户端证书）支持，决定证书的选择结果怎样存储并进入 HTTP 请求时
+  - 情境：源端用 KeyChain.choosePrivateKeyAlias 让用户选证书、只保存别名，HTTP 客户端在别名非空时经 X509KeyManager 用 KeyChain.getCertificateChain、getPrivateKey 提供证书；目标用 @ohos.net.http 的 HttpRequestOptions.clientCert（API 11 起）或 rcp 的客户端证书配置发请求，规格把“证书交给 HTTP 栈”列为验收项。
+  - 例外：规格或已批准的决策明确不支持客户端证书认证，并登记了这项差异时
 - [源端靠 catch 处理 HTTP 失败、目标客户端永不 reject 时，在消费 res.data 前写 status 失败分支还原 catch 语义](lesson-1575e3acad2a2b4689df.lesson.md)
   - 时机：服务层实现阶段，把源端请求的 try/catch 失败处理翻译到“永不 reject、以信封 status 表示失败”的 HTTP 客户端时
   - 情境：源端 HTTP 调用在非 2xx 时抛错（如 Angular HttpClient 的 HttpErrorResponse），由 catch 设置错误文案并返回失败；目标网络层契约把非 2xx、传输异常和解析失败都归一为失败信封、不 reject，调用方按 status 判成功；方法还维护 hasMore、游标或已加载标记等分页状态。

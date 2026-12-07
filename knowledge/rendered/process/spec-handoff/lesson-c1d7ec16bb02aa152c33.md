@@ -28,7 +28,7 @@
 
 - 解除旋转锁并转 90°，窗口宽高互换、横屏分支出现；点输入框弹出键盘时顶部内容不被推出屏幕、内容区收缩。
 
-来源支持：9 张卡 · 已知 6 次迁移（部分未记录） · 已知 6 个应用（部分未记录）
+来源支持：10 张卡 · 已知 7 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-28（提交 3ff2f720）；安卓 android-36.1 的平台资源与源码（另看 android-37.0 的 attrs_manifest.xml）；AOSP frameworks/base 的 android-16.0.0_r4（ImeVisibilityStateComputer、BackupEligibilityRules）、13.0.0_r84 与 9.0.0_r61（InputMethodManagerService）、12.0.0_r1（BackupEligibilityRules）、11.0.0_r1 至 14.0.0_r75 各版 InsetsState；recyclerview 1.0.0、1.3.1、1.4.0，core 1.16.0、1.19.0（字节码）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔何时使用〕android:resizeableActivity（application 或 activity 上）不写时，targetSdkVersion < 24 默认 false，≥ 24 默认 true。设为 false 只是告诉系统这个 activity 没为多窗口测试或优化过，系统仍可能以兼容模式把它放进多窗口，也不保证屏上没有别的应用。任务根 activity 的取值作用于这个任务里的全部 activity。Android 16 起的系统上，targetSdk ≥ 36 的应用在最小宽度 ≥ 600dp 的设备上，系统忽略这个属性。设备厂商可配置忽略它、强制可调整大小；Android 16 起受信任的虚拟设备所有者也可对它管理的设备这样配置。Android 11（API 30）及以下，多窗口模式里可调整大小的 activity 的 screenOrientation 被忽略

@@ -1,6 +1,6 @@
 # 源端跳转前写入的共享状态（如播放队列）是跳转契约的一部分，按原顺序迁移
 
-ID：`lesson-dfcdbb19cd93d29159b2` · 版本：2
+ID：`lesson-dfcdbb19cd93d29159b2` · 版本：3
 
 [本主题](index.md)
 
@@ -18,13 +18,15 @@ ID：`lesson-dfcdbb19cd93d29159b2` · 版本：2
 
 ## 做法
 
-1. 把源端 startActivity 之前的每个副作用逐条列出，在目标端 push 之前按同一顺序落地。
+1. 把源端 startActivity 之前的每个副作用逐条列出，在目标端 push 之前按同一顺序落地；某步写入在目标变成异步（如先按 id 异步查询实体再写入共享状态）时，await 写入完成后再 push，等待期间防重复点击，不发起写入后立即跳转。
 2. 想把某一步归给其他模块、或假定目标页按参数自行加载时，先打开目标页与共享引擎确认数据来源。
 3. 路由核验比对一致性时，除目标页与参数外，还要比对跳转前的状态写入。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-4bee394dacd5496ecb42](../../../../store/cases/case-4bee394dacd5496ecb42/292fe4faf2e38b8a3787f366ac704c92ed5ee425e4556b06d259db90a6a3e5f6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`292fe4faf2e38b8a3787f366ac704c92ed5ee425e4556b06d259db90a6a3e5f6`
+- [case-4ef8f4cb307d6fce9a42](../../../../store/cases/case-4ef8f4cb307d6fce9a42/5aa7b5616cf71f94c2ada82d26530134474c54759a900e2cc9ebc6e18f5facb7.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`5aa7b5616cf71f94c2ada82d26530134474c54759a900e2cc9ebc6e18f5facb7`

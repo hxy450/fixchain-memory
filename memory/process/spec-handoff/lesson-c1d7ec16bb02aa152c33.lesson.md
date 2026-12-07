@@ -1,6 +1,6 @@
 # 规格提取把 AndroidManifest 声明（含未声明的平台缺省）解析成实际行为与鸿蒙目标值并指派实现：未声明 screenOrientation 时 EntryAbility 写 orientation: auto_rotation_restricted；未声明 windowSoftInputMode 时按是否含可滚动视图取 RESIZE/OFFSET，并写出首屏焦点与是否弹键盘；“默认”不能作目标值
 
-ID：`lesson-c1d7ec16bb02aa152c33` · 版本：8
+ID：`lesson-c1d7ec16bb02aa152c33` · 版本：9
 
 [本主题](index.md)
 
@@ -32,7 +32,7 @@ ID：`lesson-c1d7ec16bb02aa152c33` · 版本：8
 
 - 解除旋转锁并转 90°，窗口宽高互换、横屏分支出现；点输入框弹出键盘时顶部内容不被推出屏幕、内容区收缩。
 
-来源支持：9 张卡 · 已知 6 次迁移（部分未记录） · 已知 6 个应用（部分未记录）
+来源支持：10 张卡 · 已知 7 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -40,6 +40,8 @@ ID：`lesson-c1d7ec16bb02aa152c33` · 版本：8
   卡片版本：`1c1dc43fc5c53a3e23a19d186b130b5f1f50b3d56461c1b5b2a4995d6efa447a`
 - [case-1b03af761b99c891e236](../../../store/cases/case-1b03af761b99c891e236/bc354639319819af665fb150b57f25a4096f57ce449e2daba5f7b6df9a49cc4f.json) · 结论：diagnosis, recommendation:1, recommendation:3
   卡片版本：`bc354639319819af665fb150b57f25a4096f57ce449e2daba5f7b6df9a49cc4f`
+- [case-57607644c8f2be49439a](../../../store/cases/case-57607644c8f2be49439a/256715896159f9384cefeff32a025aa5f22c9d0556165ebd7523c659aa670e10.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`256715896159f9384cefeff32a025aa5f22c9d0556165ebd7523c659aa670e10`
 - [case-5e35bb283520acf3bd35](../../../store/cases/case-5e35bb283520acf3bd35/597d98972bc65fb13bf096064ca6f7a140796a62e574a20937b021c11bf3704d.json) · 结论：recommendation:1
   卡片版本：`597d98972bc65fb13bf096064ca6f7a140796a62e574a20937b021c11bf3704d`
 - [case-69a2766b2050118ebd5a](../../../store/cases/case-69a2766b2050118ebd5a/d4924148d4bb974c319ec036d3b0feb12e74ce0807e14eb3366144dcfb5dca1b.json) · 结论：diagnosis, recommendation:1

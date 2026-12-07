@@ -1,0 +1,232 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-13ee5eccd78a0abe318e",
+  "created_at": "2026-12-06T19:44:05.701865+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "阅读页取消收藏只写数据库，未通知手写分页的星标列表",
+  "when": "功能实现阶段，阅读页实现收藏、已读等写库操作并与目标端文章列表接线时",
+  "description": "Android 文章列表由 Paging3 Pager 包装的 Room PagingSource 观察数据库，阅读页只写库即可让当前筛选列表自动增删；ArkTS 端列表改成手写 LIMIT/OFFSET 快照加本地覆写状态，不会感知其他页面的写库。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\adaptive\\ArticleListReaderViewModel.kt:380–387\n的 updateStarredStatus 调 rssService.markAsStarred，经 domain\\service\\AbstractRssRepository.kt:147–150 写\ndomain\\repository\\ArticleDao.kt:386–398（UPDATE article SET isStarred）。文章列表来自 domain\\data\\ArticlePagingListUseCase.kt:80–112\n的 Pager，星标范围走 AbstractRssRepository.kt:272 → ArticleDao.kt:491–504 queryArticleWithFeedWhenIsStarred，返回 Room PagingSource；\narticle 表写入后它失效重查，所以从星标列表打开文章、在正文底栏取消收藏后返回，该行立即移除。\n\n写前实际收到：Slice 11（F004 阅读页）worker 在 agent-a5ef588a21c23b313.jsonl L127–L128 读到 ArticleListReaderViewModel.kt 全文，\n其中列表状态来自 articleListUseCase.pagerFlow、收藏只写库；L364–L365 的 grep 返回 FlowPage.ets 用自己的 starredOverrides、\nunreadOverrides 投影星标和已读，目标端列表并不观察数据库。这些输入已足以判断：只写库不会改变已经显示的星标列表。\n本次输出却把收藏写成只改正文状态和数据库：L379 的推理把 markAsStarred 直接映射为 ArticleRepository.markAsStarredByArticleId\n（\"Real DB write\"），L482（17:26:55）Write 出 ArticleReaderViewModel.ets 的 updateStarredStatus，只改 readingState、\nitem.article.isStarred 后写库，不碰列表状态。L922–L923 它又读到 FlowViewModel 的 @Trace starredOverrides、starredVersion\n（注释写明每次已读或收藏变化都要递增），L958–L961 引入 FlowViewModel，却只用它的 pagedArticles 作快照，收藏写入仍只走数据库。\n偏差在阅读页写库到列表状态这一环。\n\n首迁实际：execute-end（913b6801）的 ArticleReaderViewModel.ets:385–399 与该 Write 一致；FlowViewModel.ets 的 starredOverrides、\nstarredVersion 只由列表自己的 setStarred（:341–346）更新；FlowPage.ets 的 rebuildRows（:438–452）只在加载、筛选、搜索等显式调用时重建行，\nmatchesFilter（:529–531）按覆写值过滤。execute-end 的紧凑布局打开正文时卸载列表（ArticleListReaderPage.ets:466 起的 singlePaneLayout），\n返回时 FlowPage.aboutToAppear → FlowViewModel.init → loadFirstPage 重查，恰好遮住了本偏差；fix 05（4753b79，修返回丢滚动位置）\n让列表常驻后，手机上才显现。双栏（≥840vp）下列表本来常驻，execute-end 就会留下旧行（按代码推断，未在设备上复现）。\nfix 20 只把写库换成 MarkReadService.updateStarredStatus，没有改这一机制。\n\n修前证据：两端对回导账户 /feed.xml 的同一 RY-224 先加星并强停重开，从当前星标列表打开，点正文底栏取消后返回。Android 立即移除该行；\n鸿蒙 59 已写入 0，3 秒后该行仍显示，切到全部再切回星标才消失\n（C:\\m\\fc30\\readyou\\repair\\evidence\\X62-stars-before-dual.jpg；evidence/repair/supplemental-repair-report.md:L204）。\n\n修复：refs/fixes/60（e1267714..6e718cb7）让 ArticleReaderViewModel.updateStarredStatus 写库后调用\nFlowViewModel.refreshAfterStarredChange(accountId, articleId, isStarred)；该新方法在同一账户时写 starredOverrides，星标范围重查首页，\n再递增 starredVersion；FlowPage 新增 @Monitor('viewModel.starredVersion')，星标筛选下 rebuildRows。第一次候选只重查分页，页面仍显示原快照\n（C:\\m\\fc30\\readyou\\repair\\evidence\\h-X62-H-60-F183-starred-settled.json；返修转录 rollout-2026-11-30T06-45-46-01a22c46… L7232、L7316）。\n\n复测：evidence/repair/supplemental-repair-report.md:L206；补验 checklist.md 的 F183 行与 X62 行、results.json 中 F183 为 fixed。\n双端读回 a-X62-A-60-F183-unstarred-db.txt、h-X62-H-60-r2-F183-unstarred-db.txt 收藏值均为 0，鸿蒙列表\nh-X62-H-60-r2-F183-starred-settled.jpeg 立即与 3 秒后都无该行；构建 build-60-r2.log，安装 h-fix60-r2-install.txt\n（均在 C:\\m\\fc30\\readyou\\repair\\ 下）。\n",
+  "recommendations": [
+    "阅读、详情页实现写库操作时，先查目标端列表如何得知变化（一次性快照、覆写 Map、版本号）；源端靠 Room/Flow 自动重查的，写库后同步调用列表 VM 已有入口（如 setStarred）或补一个刷新入口，不只写数据库。",
+    "把 Paging3/Room PagingSource 改成手写分页快照时，列出会改同一字段的其他页面（阅读页收藏和已读、同步、通知），为它们提供覆写值加版本号或重查当前范围的入口，并在交接说明里写给这些页面的实现者。",
+    "自检：在星标筛选下打开文章、正文取消收藏后返回，该行应立即移除；同时在列表常驻（双栏，或返回不重建列表）时复查，不依赖列表重建碰巧重查。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\ArticleReaderViewModel.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T17:21:38.153Z",
+          "reason": "正常输入：Read 回执给出 L73 列表状态来自 articleListUseCase.pagerFlow，L380–387 updateStarredStatus 只调 rssService.markAsStarred 写库；源端靠 Pager/Room 观察数据库让列表更新（agent-a5ef588a21c23b313.jsonl L127–L128）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/entry/src/main/ets/pages/FlowPage.ets",
+          "at": "2026-11-29T17:24:13.729Z",
+          "reason": "正常输入：Bash grep 返回 FlowPage.ets 用 starredOverrides、unreadOverrides 投影星标与已读，说明目标端列表不观察数据库，只写库不会更新已显示的行（同转录 L364–L365）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:26:55.810Z",
+          "reason": "Slice 11 worker 收到上述输入后，L379 推理把 markAsStarred 直接映射为 ArticleRepository.markAsStarredByArticleId，L482 Write 的 updateStarredStatus 只改 readingState、item.article.isStarred 后写库，未通知列表状态（同转录 L482–L483）。写前无经验注入记录。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/entry/src/main/ets/viewmodels/FlowViewModel.ets",
+          "at": "2026-11-29T17:32:33.691Z",
+          "reason": "正常输入：sed 回执给出 FlowViewModel 的 @Trace starredOverrides、starredVersion 及注释“每次已读或收藏变化递增”，列表已有可供外部写入方使用的状态入口（同转录 L922–L923）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:32:56.698Z",
+          "reason": "读到 FlowViewModel 后，L958–L961 两次 Edit 引入 FlowViewModel 并只改用其 pagedArticles 作快照，updateStarredStatus 仍只写库；偏差保留到 execute-end（ArticleReaderViewModel.ets:385–399），直到 refs/fixes/60 加 refreshAfterStarredChange 调用。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "Bash 在工程根执行 sed -n '55,110p' entry/src/main/ets/viewmodels/FlowViewModel.ets，回执返回 starredOverrides、starredVersion 字段及注释；这是该 worker 随后两次 Edit 前对 FlowViewModel.ets 的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl",
+              "line": 922
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl",
+              "line": 923
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "没有 execute-end 构建上的设备复现；紧凑布局被列表重建遮住、双栏会留旧行，均按 execute-end 代码判断。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\FlowViewModel.ets",
+      "reason": "refs/fixes/60 在此新增 refreshAfterStarredChange（同账户写覆写值、星标范围重查首页、递增 starredVersion），属同一修复机制的接收侧。生成终点该文件由 Slice 10 worker 写出（agent-a425f8b95e50e94d6.jsonl L392，17:24:11），已有 setStarred、starredOverrides、starredVersion，列表内收藏切换可即时增删；阅读页没有调用它是本卡已归因的偏差，未另证此写者有独立偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\FlowPage.ets",
+      "reason": "refs/fixes/60 在此新增 @Monitor('viewModel.starredVersion')，星标筛选下 rebuildRows（修后 FlowPage.ets:380–386），属同一修复的显示侧。生成终点的 rebuildRows 只由加载、筛选、搜索等显式调用触发，过滤读覆写值；写者为 Slice 10 worker，未另证独立偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在星标列表里打开文章、正文取消收藏后返回，数据库已是 0，该行 3 秒后仍留在星标列表，要切到全部再切回才消失（X62-stars-before-dual.jpg）；只影响阅读页收藏后的这一列表显示。",
+    "quote": "3 秒后该行仍显示，切到全部再切回星标才消失",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a5ef588a21c23b313.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均为 0 命中，L482 写前无经验注入；本次迁移无 memory 组、无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "列表显示与已保存的收藏状态不一致，属改完列表不刷新的单功能问题，判 C。"
+  },
+  "job": "issue-13ee5eccd78a0abe318e",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "324294bc6ef5946e055773f3023f626acd00950719eff0da67d224a276b59b21"
+}

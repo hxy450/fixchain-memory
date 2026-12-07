@@ -41,3 +41,6 @@
   - 时机：规格提取阶段为 System.nanoTime、SystemClock.elapsedRealtime 等源端系统计时 API 选目标 API 或写平台差异时；实现或编译修复阶段，时钟映射在当前 SDK 中不存在、需要换时钟源时
   - 情境：源端帧动画或计时用 System.nanoTime（CLOCK_MONOTONIC）求帧间隔与进度；目标 ArkTS 把时钟封装在单点函数里，规格映射写了 Web API（performance.now），构建报找不到符号或 Kit 无导出。也包括后台计时用 elapsedRealtime（计入深睡眠）记录起点与偏移，规格准备映射为墙钟，并写“平台未开放跨休眠单调时钟”。
   - 例外：只管源端取单调时钟的调用；源端用 System.currentTimeMillis 取墙钟时间（显示日期时间、存盘时间戳、跨重启比较）的地方，目标端继续用 Date.now 或 systemDateTime.getTime，不改成 getUptime——开机时长重启后从零算起，不能当日期用。；帧间隔已经取自 displaySync 帧回调 IntervalInfo 的 timestamp/targetTimestamp 时，它本身是系统启动以来单调递增的纳秒时间，不需要再换成 getUptime。
+- [用 HUKS 会话做 AES-GCM 加解密时，没有附加数据就不传 ASSOCIATED_DATA，分段调用的结果先判空再读](lesson-4242b41e0e4a21699781.lesson.md)
+  - 时机：数据层实现阶段，用 HUKS（@kit.UniversalKeystoreKit）的 initSession、updateSession、finishSession 实现 AES-GCM 加解密（如替换源端写死密钥的凭据加密），组会话参数并读取输出时
+  - 情境：目标在 HUKS 别名下生成 AES 密钥做 GCM 加解密，业务上没有附加认证数据；写者只凭 d.ts 签名与记忆组参数，生成期不上机。d.ts 中 updateSession、finishSession 声明返回 Promise&lt;HuksReturnResult&gt;（非空），结果里的 outData、properties 是可选字段。

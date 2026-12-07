@@ -2,4 +2,4 @@
 
 [打开分层 memory](memory/index.md)
 
-发布版本：`8ba83dc87b70e41feac545d9bd6023542d4d12da44a48a253521069432e908a4`
+发布版本：`f8381f0da3e5b5c640e5c6979427d07fa09f617701abfdbc0b55a89744bd634f`

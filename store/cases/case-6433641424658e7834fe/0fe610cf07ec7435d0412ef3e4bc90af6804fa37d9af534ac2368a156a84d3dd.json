@@ -1,0 +1,198 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-6433641424658e7834fe",
+  "created_at": "2026-12-06T19:41:21.938662+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "原生正文块列表只按位置做 ForEach 键，切换全文或错误后仍显示旧摘要段",
+  "when": "界面实现阶段，把会整体替换的正文内容拆成块并用 ArkUI ForEach 渲染、确定键值生成函数时",
+  "description": "源端在同一阅读界面内把正文整体替换为另一份内容（摘要、网页全文、错误信息），由 Compose 按新参数重组；目标端把 HTML 拆成块数组，在同一个常驻的 @ComponentV2 渲染器里用 ForEach 逐块渲染，内容通过 @Param 更新。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\home\\reading\\ReadingPage.kt:298-301 的底栏全文按钮调用 renderFullContent／renderDescriptionContent；ui\\page\\adaptive\\ArticleListReaderViewModel.kt:339-367 把 readerState.content 整体换成 Description、FullContent 或 Error(message)；ui\\page\\home\\reading\\Content.kt:128-135 以新 content 重新调用 Reader，正文直接切换为目标内容（安卓源码钉在 091c9207）。\n写前输入：Slice 11（F004 文章阅读页与渲染）实现者 agent-a5ef588a21c23b313 在 L35 读到 F004-reading.md 的四态转移表（规格 188-193 行：Loading → FullContent、Loading → Error、FullContent → Description、Description → Loading → FullContent）、89 行「全文失败：ReaderState.Error(message) → 显示错误内容」和 F004-AC21「切换后正文在全文与摘要间切换」，并在 L128、L130 读到上述安卓 ViewModel 与 ReadingPage 源码。正文须整体替换这一要求已正确、足够。\n偏差输出：同一 agent 在 materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl 物理行 L585（2026-11-29T17:29:05Z，回执 L586）Write 新建 NativeArticleRenderer.ets，把 html 拆成 blocks() 后用 ForEach 渲染，键值生成函数只返回 index.toString()。ArkUI ForEach 在键不变时复用旧子组件、不再执行该项的生成函数；而它同批写出的 ReadingPage.ets 在 nativeReaderSlot 中把 readerState.contentText 传给同一个常驻渲染器实例。于是正文从摘要换成全文或错误信息后，相同位置上的块仍是旧摘要，只有超出旧块数的新块被追加。写前它加载的 arkts-component-builder 检查清单只要求「ForEach / LazyForEach / Repeat 提供了 keyGenerator」，它提供了键函数，却没有核对键是否随块内容变化。\n首迁实际：生成检查点 execute-end（913b6801）的 NativeArticleRenderer.ets:490-494 即为该写法，ReadingPage.ets:1051-1063 把 contentText 传入同一渲染器；之后 refs/fixes/56、59 改过此文件但未动该键，refs/fixes/61 的父提交仍相同。补验修前在鸿蒙 60 上复现：两端从 /full-manual.xml 打开未缓存的 S-F2，手动解析收到 200 后，安卓显示网页标题与 PageBodyNeedle，鸿蒙把旧摘要 FeedSummaryNeedle 和网页新段拼在一起，网页标题位置被旧摘要占住（C:\\m\\fc30\\readyou\\repair\\evidence\\X65-mixed-full-before-dual.jpg）；对返回 503 的 S-F3，安卓显示 Service Unavailable，鸿蒙仍只显示旧摘要、看不到错误（C:\\m\\fc30\\readyou\\repair\\evidence\\h-F193-H-content-failure-visible.json 只有 FeedSummaryNeedle S-F3，无 503 文本）。\n影响范围：原生渲染模式（NativeComponent）下同一篇文章内的手动全文解析和全文错误显示；补验只复测了这两条路径，未单独复测其他内容切换路径。\n修复：refs/fixes/61（6e718cb7..3bb4dd48）把 NativeArticleRenderer.ets:507 的键改为 index.toString() + ':' + block，让节点身份同时包含内容和位置；同次只另改 spec/decision-ledger.md 与 spec/parity-fix-report.md 记录。\n复测：evidence/repair/supplemental-repair-report.md:L208-L213（检查点 61）记录双端从同一 RSS 刷入未缓存的两个新 ID，S-F4 手动全文后只显示网页标题和 PageBodyNeedle、原始摘要移除，再点按钮回到仅摘要；S-F5 固定 503 时两端都在阅读区显示错误，切回摘要、恢复服务后再取得到 S-F5 网页全文（C:\\m\\fc30\\readyou\\repair\\evidence\\X65-fresh-full-503-dual.jpg、a-F194-A-61-full-visible.xml、h-F194-H-61-full-visible.json，构建 C:\\m\\fc30\\readyou\\repair\\build-61.log，安装 evidence\\h-fix61-install.txt）。补验清单 C:\\m\\fc30\\readyou\\repair\\checklist.md 与 results.json 中 F191、F193 记为 1 分 fixed（refs/fixes/61），X65 行标「生成终点 913b680 已存在」。\n",
+  "recommendations": [
+    "实现阶段用 ForEach / LazyForEach / Repeat 渲染内容会被整体替换的块列表时，键值要包含决定该项显示的数据（块内容或稳定内容 ID，需要区分重复块时再拼位置），不要只返回 index；常驻组件的 @Param 更新不会让键未变的项重建。",
+    "源端在同一界面切换正文状态（摘要、全文、错误）时，写完渲染器后按规格的状态转移表逐条走一遍，分别检查新内容块数相同、更少、更多三种情况，确认旧块被替换而不是保留或与新块拼接。",
+    "自检组件时不只核“提供了 keyGenerator”，还要核数据项内容变化时键也随之变化。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\components\\reader\\NativeArticleRenderer.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：Read 回执给出 ReaderState.content 四态转移表（规格 188-193 行）、全文失败显示错误内容（89 行）和 F004-AC21「切换后正文在全文与摘要间切换」，足以说明同一阅读区的正文须整体换成新内容（agent-a5ef588a21c23b313.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T17:21:38.153Z",
+          "reason": "正常输入：Read 回执含 renderDescriptionContent／renderFullContent（源码 339-367 行），成功时 content 换成 FullContent、失败换成 Error(message)，即正文状态整体替换（agent-a5ef588a21c23b313.jsonl:L127-L128）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/reading/ReadingPage.kt",
+          "at": "2026-11-29T17:21:38.328Z",
+          "reason": "正常输入：Read 回执含底栏 onFullContent 在 renderFullContent 与 renderDescriptionContent 之间切换（源码 298-301 行）（agent-a5ef588a21c23b313.jsonl:L129-L130）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:29:05.744Z",
+          "reason": "已收到上述输入，Write 新建 NativeArticleRenderer.ets 时把块列表写成 ForEach(this.blocks(), …, (block, index) => index.toString())，键只含位置；渲染器作为常驻实例接收新 html 时，同位置旧块被复用，全文与旧摘要拼接、错误信息被旧摘要挡住。输入要求在此未落实到键值设计，本分支在此停止上溯（同转录 L585，回执 L586）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "原生渲染下手动解析全文后，鸿蒙把旧摘要和网页正文拼在一起、网页标题被旧摘要占位；全文请求返回 503 时仍只显示旧摘要、看不到错误（X65-mixed-full-before-dual.jpg、h-F193-H-content-failure-visible.json）。",
+    "quote": "鸿蒙仍只显示旧摘要、看不到错误",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent agent-a5ef588a21c23b313 转录 L1–L585 写前无「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall 等注入记录；本次迁移无 memory 组、无注入台账、无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "阅读主操作仍可用，但手动全文这一项功能显示错误数据（旧摘要混入正文、错误被隐藏），属单功能不可用和显示数据不一致，判 C。"
+  },
+  "job": "issue-6433641424658e7834fe",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "0fe610cf07ec7435d0412ef3e4bc90af6804fa37d9af534ac2368a156a84d3dd"
+}

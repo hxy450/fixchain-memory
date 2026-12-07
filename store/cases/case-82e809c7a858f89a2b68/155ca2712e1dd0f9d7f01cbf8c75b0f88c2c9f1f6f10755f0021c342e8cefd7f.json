@@ -1,0 +1,226 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-82e809c7a858f89a2b68",
+  "created_at": "2026-12-06T19:30:57.503839+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "把 ArkTS 的 Error.stack 当成完整堆栈文本，崩溃报告丢了异常类型和消息",
+  "when": "崩溃上报实现阶段，把捕获到的 ArkTS Error 写成报告文本时；规格提取阶段映射 Throwable.stackTraceToString() 时同样适用",
+  "description": "安卓用 Throwable.stackTraceToString() 生成崩溃或错误报告文本（首行是「异常类: 消息」，后面是栈帧）；鸿蒙端通过 errorManager 的 onException 或 try/catch 拿到 Error 对象，要拼出等价文本。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\infrastructure\\android\\CrashHandler.kt:31、:38\n把 p1.stackTraceToString() 放进报告；CrashReportActivity.kt:67、:81–:85 把它原样接在 \"Stack trace:\" 后显示和复制，\n同文件 :109–:120 的预览样例首行就是 \"java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout\"，其后才是 at 栈帧。\n即报告应含异常类型、消息和栈帧。\n\n规格作者 agent-a08fed9c8dc2cedd0 写 F019 前读了这两个源码文件（L202–L205），\n却在 F019-crash-reporting.md 的映射表里把 Throwable.stackTraceToString() 对到 \"error.stack / JSON.stringify({message, stack})\"，\n并标成「行为等价（文本形态不同）」（L494）。没有写明 ArkTS 的 Error.stack 只有栈帧、不含 \"Name: message\" 首行。\n不过同一份规格也写了「只能序列化 message/stack 字符串」。\nslice 8 worker agent-a4be0024f8824db1e 读到了这份规格（L45–L46）和两个安卓源码（L77–L80，含上面的预览样例）。\n它在 L298 的推理里定下 stackOf 写法，并在 L318 首次 Write CrashCaptureService.ets。\nbuildReport 里只要 error.stack 非空就原样作为 stackTrace，只有 stack 为空才退回 `${error.name}: ${error.message}`。\nL502 的自查仍认为 \"handle(error) uses error.stack (full)\"，把 error.stack 当成和 stackTraceToString 等价的完整文本。\n这是目标文件里第一次写错的地方（materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a4be0024f8824db1e.jsonl:L318）。\n该 agent 之后对这个文件的编辑（L384–L503）都没有碰 buildReport。\n\n首迁实际：execute-end（913b6801）的 CrashCaptureService.ets:159–164 与 L318 写出的 buildReport 相同；\nexecute-end 到 refs/fixes/45 父提交之间这个文件没有提交改动。\n修前证据：首轮清单 X47 行（C:\\m\\readyou\\repair\\checklist.md）记录，日志收到 Error 类和 RY-C28 消息，换回正常包后报告只剩 EntryAbility.ets 栈帧；\n对照图 C:\\m\\readyou\\repair\\evidence\\X47-crash-report-comparison.png 中间一栏的 Stack trace 只有 \"at anonymous entry (entry/src/main/ets/entryability/EntryAbility.ets:23:15)\"。\n也就是修复前崩溃报告页及复制出的报告只剩栈帧，没有异常类型和消息；报告页本身仍能打开、复制和退出。\n\n修复：refs/fixes/45（121d435d..52eac558）只改 CrashCaptureService.ets 的 buildReport。\n先拼 heading = `${error.name}: ${error.message}`（消息为空时只用 name），stack 为空时只用 heading；\nstack 不以 heading 开头时输出 `${heading}\\n${stack}`，并加注释说明 ArkTS 即使有消息也可能只给栈帧。\n\n复测：evidence/repair/supplemental-repair-report.md:L63（C28/X47/0.5/生成）；首轮清单 C28、X47 两行。\n对照图第三栏和 C:\\m\\readyou\\repair\\evidence\\h-X47-h-r2-pasted.json 实际粘贴出的文本\n都是 \"Error: RY-C28 controlled crash-report probe\" 后接栈帧；h-X47-h-r2-no-repeat.json 显示退出后重开回到首页。\n补验 F490（C:\\m\\fc30\\readyou\\repair\\checklist.md）双端都通过，鸿蒙粘贴读回 C:\\m\\fc30\\readyou\\repair\\evidence\\h-F490-H-75-paste-readback.json\n含 \"Error: The article requested by an external entry is no longer available.\" 和栈帧，安卓对照是 a-F490-A-74-paste-readback.xml。\n",
+  "recommendations": [
+    "规格提取时映射 Throwable.stackTraceToString() / printStackTrace：写明安卓文本首行是「异常类: 消息」，后面才是栈帧。目标端契约写成 name、message、stack 三项拼装，不把 Error.stack 单独标成行为等价。",
+    "实现崩溃报告或错误日志时，不要假设 ArkTS 的 Error.stack 带 'Name: message' 首行（实测只有 at 栈帧）。先拼 `${name}: ${message}`，stack 不以它开头时再在后面接栈帧。",
+    "用一个带明确消息的可控异常走一遍捕获、持久化到展示的完整路径，对照安卓报告样例逐项核对首行异常类、消息和栈帧，三项都在才算完成。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\CrashCaptureService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/android/CrashHandler.kt",
+          "at": "2026-11-29T16:14:58.642Z",
+          "reason": "正常输入：规格作者 Read 回执给出 uncaughtException 两个分支都 putExtra(ERROR_REPORT_KEY, p1.stackTraceToString())（安卓源码 :31、:38），说明报告内容是完整的 Throwable 文本（agent-a08fed9c8dc2cedd0.jsonl:L202–L203）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/android/CrashReportActivity.kt",
+          "at": "2026-11-29T16:14:58.787Z",
+          "reason": "正常输入：同一规格作者 Read 回执给出报告页把 errorMessage 原样接在 \"Stack trace:\" 后（:81–:85），预览样例首行是 \"java.lang.IllegalArgumentException: ...\" 后接 at 栈帧（:109–:120）（agent-a08fed9c8dc2cedd0.jsonl:L204–L205）。"
+        },
+        {
+          "key": "agent-a08fed9c8dc2cedd0.jsonl",
+          "at": "2026-11-29T16:19:36.625Z",
+          "reason": "读到上述源码后 Write F019-crash-reporting.md，映射表把 Throwable.stackTraceToString() 对到 \"error.stack / JSON.stringify({message, stack})\" 并标成「行为等价（文本形态不同）」，没写 ArkTS 的 Error.stack 只含栈帧。同一文件另写了「只能序列化 message/stack 字符串」。规格这一层的平台映射在此留下了缺口（同转录 L494–L495）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F019-crash-reporting.md",
+          "at": "2026-11-29T17:18:56.135Z",
+          "reason": "交付桥梁：slice 8 worker 的 Read 回执里仍有上述映射行（第 77 行 error.stack / JSON.stringify({message, stack})、行为等价）和第 75 行「只能序列化 message/stack 字符串」（agent-a4be0024f8824db1e.jsonl:L45–L46）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/android/CrashHandler.kt",
+          "at": "2026-11-29T17:19:01.926Z",
+          "reason": "正常输入：worker 自己 Read 到 p1.stackTraceToString() 两处调用（agent-a4be0024f8824db1e.jsonl:L77–L78）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/android/CrashReportActivity.kt",
+          "at": "2026-11-29T17:19:02.062Z",
+          "reason": "正常输入：worker Read 到报告页拼接方式和预览样例，样例首行是异常类加消息，后面是栈帧，足以说明报告要含这两项（agent-a4be0024f8824db1e.jsonl:L79–L80）。"
+        },
+        {
+          "key": "agent-a4be0024f8824db1e.jsonl",
+          "at": "2026-11-29T17:22:59.284Z",
+          "reason": "已收到规格中的 message/stack 要求和安卓样例，却在 L298 推理中定下 stack 非空就原样使用、只有为空才拼 name: message。随后 L318 Write CrashCaptureService.ets，buildReport 照此实现，这是目标文件第一次写错（结果回执 L319）。L502 自查仍把 error.stack 当成完整的 stackTraceToString。这一片段原样保留到 execute-end 的 :159–164，直到 refs/fixes/45 才改。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 7
+        },
+        {
+          "from": 5,
+          "to": 7
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，鸿蒙崩溃报告页和复制出的报告只剩栈帧，没有异常类型和消息；报告页仍能打开、复制和退出，但用户提交的报告缺了错误原因（对照图 X47-crash-report-comparison.png 中间一栏）。只影响崩溃报告文本这一处。",
+    "quote": "崩溃报告页及复制出的报告只剩栈帧，没有异常类型和消息",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "两个出错 agent 的转录（agent-a08fed9c8dc2cedd0.jsonl 到 L494、agent-a4be0024f8824db1e.jsonl 到 L318）写前都没有「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall 之类的注入记录；本次迁移没有 memory 组，也没有影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "报告页能打开、复制、退出，主操作照常完成，只是报告少了异常类型和消息这一子内容，属于能用但变差。"
+  },
+  "job": "issue-82e809c7a858f89a2b68",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "155ca2712e1dd0f9d7f01cbf8c75b0f88c2c9f1f6f10755f0021c342e8cefd7f"
+}

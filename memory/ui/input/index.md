@@ -69,6 +69,10 @@
   - 时机：界面实现阶段，把源端输入框的软键盘动作回调（Compose SearchBar 的 onSearch、TextField 的 KeyboardActions 等）转换为 ArkUI TextInput 的 enterKeyType 与 onSubmit 时
   - 情境：源端动作回调为空或只做本地处理（如 onSearch = {}），按搜索、完成等动作键后输入框仍有光标、软键盘不收起；规格或决策要求保留这一空提交行为；目标 TextInput 设了 enterKeyType。
   - 例外：源端在回调里主动清焦点或收键盘（如 focusManager.clearFocus()、keyboardController?.hide()）时，保留 onSubmit 默认的失焦与收键盘，不调 keepEditableState()
+- [源输入框按文本状态显示尾部粘贴或清除按钮时，用 TextInput 叠尾部按钮逐分支实现，粘贴用 PasteButton](lesson-8567484c04cbea8b8025.lesson.md)
+  - 时机：界面实现阶段，把 Compose TextField（含项目自封装的输入组件）的 trailingIcon/leadingIcon 映射为 ArkUI TextInput，并决定尾部按钮怎样承载时
+  - 情境：源端输入框（常经项目自封装的输入组件转一层）在 trailingIcon 里按文本是否为空切换按钮：空时显示粘贴（读剪贴板首项文本，非空才写入），非空时显示清除；调用点只看到封装组件名和占位文案。目标 TextInput 没有尾部图标槽，写者可能以“读剪贴板要系统能力”“弹窗里保真次要”为由只留输入框。
+  - 例外：源端输入框没有尾部按钮时不补出：TextInput 的默认清除按钮等装饰按源端关闭（见按 EditText 对齐 TextInput 一条）
 - [自定义 View 上的 android:* 属性只有被该类读取才生效：控件初值取运行时生效值](lesson-a6edef3bb44e01a82b72.lesson.md)
   - 时机：界面实现阶段，把源布局中自定义控件的 XML 属性转换为目标组件初始状态时；联调修复判断是否为复刻缺陷时
   - 情境：源布局在继承 View 的自定义控件（非 CheckBox/CompoundButton）上声明 android:checked 等框架属性，该类构造只读取自己的 styleable 属性；目标用状态变量表示勾选或开关的首显状态。

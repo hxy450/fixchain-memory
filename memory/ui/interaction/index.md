@@ -29,6 +29,10 @@
 - [修可侧滑行的按钮点击被内容层拦截时，把调整限定在按钮热区，不把承载滑动手势的整张内容层设为 HitTestMode.None](lesson-6677d286e690407d4af4.lesson.md)
   - 时机：界面缺陷修复阶段，为可侧滑列表行解决展开后操作按钮点击被上层内容拦截的命中冲突时
   - 情境：列表行用 Stack 叠放底层操作按钮与上层内容卡片，卡片以 translate 平移露出按钮，并在同一节点上绑定点击（未展开进详情、已展开则收起）与横向 PanGesture（展开或收起）。
+- [同一区域既要单击关闭又要双指缩放、拖动时用 GestureGroup(Exclusive) 互斥，不把 Pinch 与 onClick 并行挂](lesson-eb4a196e0b44d7c3b794.lesson.md)
+  - 时机：界面实现阶段，为全屏图片查看器等同一区域组合单击、长按、双指缩放与放大后单指拖动手势时；把源端 zoomable 一类修饰符的回调拆成 ArkUI 手势时
+  - 情境：源端用 zoomable 一类修饰符（如 telephoto 的 Modifier.zoomable(state, onClick, onLongClick, clipToBounds)、ZoomSpec 的 maxZoomFactor）在同一节点上仲裁单击、长按、双指缩放和放大后的单指平移；目标要在同一组件上自行组合 onClick/TapGesture、LongPressGesture、PinchGesture、PanGesture，现有写法可能是保留 onClick、再用 parallelGesture 挂 PinchGesture。
+  - 例外：单击动作只挂在与缩放区域不重叠的独立按钮上时，不需要把单击放进互斥组；源端手势带自写的阈值、速度或取消逻辑（onTouch 状态机、GestureDetector）时按逐事件移植处理（见 lesson-1da902462560b389f0c6）
 - [弹窗防穿透的 Block 只放在无子控件的遮罩层，内容面板与根容器保持 Default；改真弹窗 API 后删掉自绘防穿透](lesson-cf018b76af68b4c00895.lesson.md)
   - 时机：弹窗或浮层实现与改造阶段，为遮罩、内容面板、根容器设置 hitTestBehavior，或把页面内浮层迁到 showCustomDialog/showBindSheet、openCustomDialog 等真弹窗时
   - 情境：弹窗或底部面板采用“根 Stack + 遮罩 + 内容面板”结构，在根或内容面板上写 hitTestBehavior(HitTestMode.Block)（含 visible ? Block : None）防止点击穿透；面板内有按钮、checkbox、列表项等要响应点击的子控件。也包括源端用全屏空 clickable 拦截层防穿透、遮罩点击关闭、居中卡片阻止冒泡，目标在包住遮罩、卡片、滑杆与滚动区的弹层根 Stack 上写 Block。
@@ -48,6 +52,10 @@
   - 时机：输入控制的规格提取与实现阶段，把 Android onTouch 的 MotionEvent 动作分支和坐标读取映射为 ArkUI onTouch 的 TouchType 分支与触点来源时
   - 情境：源端 OnTouchListener 用未掩码的 event.getAction() 只匹配 ACTION_DOWN/MOVE/UP，以无索引的 getX()/getY()（指针索引 0）读坐标，附加手指的 POINTER_DOWN/UP 不进入任何分支；目标 ArkUI .onTouch 对每根手指都派发 TouchType.Down/Up，TouchEvent 同时提供 touches（含本次抬起手指在内的全部触点）与 changedTouches（本次变化的触点）。也包括源端多个兄弟控件（方向键、旋转键等）各自 setOnTouchListener，未设 splitMotionEvents=false（ViewGroup 构造时默认开启分指），窗口默认分指，每个控件只收落在自己身上的指针流；目标每个按钮各挂 .onTouch，而 TouchEvent.touches 列出屏幕上全部手指。也包括源端 onTouch 只 return gestureDetector.onTouchEvent(event)，方向写在 SimpleOnGestureListener.onFling/onScroll 中。
   - 例外：源端用 getActionMasked() 处理 POINTER_DOWN/UP，或按 pointerId 跟踪多指时，按源端的多指语义逐指映射；源端 onTouch 只把事件交给 GestureDetector（new GestureDetector、extends SimpleOnGestureListener、return gestureDetector.onTouchEvent(event)）时不套用本条的计数过滤，按做法第 3 步移植检测器
+- [源端“滚到边界再拉才切换”（嵌套滚动只取正文消费后的剩余位移）迁移时，按正文滚动器是否已在边界判定，不用屏幕固定触摸带](lesson-7ff9e3edfbf229ed10db.lesson.md)
+  - 时机：界面实现阶段，在阅读页、详情页实现上拉下一篇、下拉上一篇或拉到边界加载一类手势，并决定它与正文滚动如何分工时
+  - 情境：源端在可滚动正文上挂 nestedScroll 一类修饰（如自定义的 pullToLoad），其 NestedScrollConnection 只在 onPostScroll、onPostFling 收到正文滚动消费后剩下的量（onPostScroll 给剩余位移，onPostFling 给剩余速度）时累计拉动，正文已滚到顶或底、继续拉才触发；目标正文是 Scroll、List 或 Web，准备用 PanGesture、触摸带或覆盖层实现。
+  - 例外：源端手势本就绑定在固定区域（屏幕边缘条带、独立把手、按钮），不经正文的嵌套滚动时，按源端区域实现
 - [源端可点击容器自带的按压反馈（Compose clickable、Card(onClick)，View 体系主题 listSelector 的列表行）在 ArkUI onClick 上不会自动出现：用通用属性 stateStyles 补状态层并成对写 normal 写回静止值（stateEffect 只属于 Button），不可点击时不显示；View 体系列表选择器按压色作底色画在内容下，不用 opacity 代替；选择器是 &lt;ripple&gt; 时不按原色整块平铺](lesson-fde79829831c2269e925.lesson.md)
   - 时机：界面实现阶段，为任何可点击元素（列表行、对话框文字按钮、ImageButton/图标按钮、标题栏动作钮）用 stateStyles 写按压态时；把带 Modifier.clickable/toggleable/selectable，或 Card、Surface(onClick) 的 Compose 容器转成挂 onClick 的 ArkUI 容器时；把 ListView、PreferenceActivity 中由主题 listSelector 提供按压态的可点击行转成 ArkUI 列表行时；把 GridView 条目转成 Grid/GridItem 时
   - 情境：源端容器经 clickable/toggleable（可带 role = Button、Switch）或 Card/Surface(onClick) 响应点击，没有把 indication 设为 null，按压时由主题提供涟漪或状态层；目标用 Column/Row/Stack 加 .onClick 实现，ArkUI 通用容器默认没有按压反馈（Button 自带的按压效果除外）。 也包括 View 体系的 ListView、PreferenceActivity 行没有把 background 或 listSelector 设为 null，按压态由主题选择器（如 Holo 暗色 list_selector_holo_dark）提供；写者在 d.ts 里找不到通用容器的 stateEffect，就放弃了按压态。 也包括 GridView 条目：GridView 未改写 listSelector 与 drawSelectorOnTop，Activity 主题分散在 res/values 与 values-v11/v14 等多个 styles.xml，低 minSdk 的旧工程在新设备上走 values-v11+ 的 Holo 父主题。 也包括 Material 主题（values-v21 的 android:Theme.Material*）下，列表选择器、标题栏按钮背景（?attr/actionBarItemBackground）与无边框按钮背景解析到 &lt;ripple&gt; drawable，规格或兄弟页只给出一个“按压色”。

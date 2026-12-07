@@ -27,3 +27,6 @@ Java 标准库与语言语义到 ArkTS 的等价实现：读行、split/trim、B
 - [手写 getString/String.format 的位置参数插入时，不把用户数据作为 String.replace 的替换串：用 split/join 或替换回调字面插入](lesson-ecbaa1723e2beb9b1aec.lesson.md)
   - 时机：实现阶段，把 Android getString(resId, args) 或 String.format 的 %1$s、%s 位置参数改写为 ArkTS 字符串拼装（自写 formatRes 一类 helper）时
   - 情境：源端 getString(R.string.x, name) 把用户输入的名称、标题插入格式串（如克隆名后缀）；目标取到格式串后准备用 s.replace('%1$s', arg) 替换占位，或复用兄弟页面已有的同类 helper。
+- [映射 stackTraceToString() 时用 name: message 首行加 stack 拼装，不单用 ArkTS Error.stack](lesson-71770011d3c29e0c0dc7.lesson.md)
+  - 时机：规格提取阶段映射 Throwable.stackTraceToString() 或 printStackTrace 时；崩溃上报与错误日志实现阶段，把捕获到的 ArkTS Error 写成报告文本时
+  - 情境：安卓用 Throwable.stackTraceToString() 生成崩溃或错误报告（首行是 Throwable.toString()：异常类全名，消息不为 null 时再接「: 消息」；其后每帧一行 at 栈帧；有被抑制的异常时接 Suppressed: 段，有 cause 时再接 Caused by: 段），报告页显示或复制这段文本；目标经 errorManager 的 onException 或 try/catch 拿到 Error 对象，规格或实现准备把 error.stack 当作同等的完整文本，只在 stack 为空时才用 name 与 message。

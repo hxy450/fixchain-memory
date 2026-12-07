@@ -34,9 +34,13 @@
   - 时机：服务或引擎实现阶段，把以 boolean 返回业务结果、以异常表示 I/O 失败或目标丢失的源 API（如 MIFARE 扇区认证）映射到只以 Promise reject 报错的 SDK，并实现带重试或返回码的上层方法时
   - 情境：源方法返回 false 表示被拒并据此按偏好重试，只有 IOException、TagLostException 等才立即失败；目标方法返回 Promise&lt;void&gt;，被拒与 I/O、状态异常都以 BusinessError reject，d.ts 只列错误码、不说明各码对应哪种情形；同一文件里可能已有区分两者的单次函数，却只被部分路径调用。
 - [源端“目标不存在即返回空或静默”的查询与取消，对应鸿蒙 API 以错误码 reject：只捕获该码转回源语义](lesson-78d3c017b11f29563d19.lesson.md)
-  - 时机：系统能力实现阶段，把源端“取不到就创建”的查询（如 KeyStore.getKey 返回 null 后生成密钥）或“对象可能已不存在也照样调用”的取消（如 NotificationManager.cancel）映射到鸿蒙 API 时；把收起软键盘这类“无事可做也不报错”的辅助调用封装成共享服务、并 await 在主操作之前时
-  - 情境：源端依赖“目标不存在时返回 null/false 或静默无操作”，调用结果直接决定首启初始化、删除或归档等主流程能否继续；目标 API 在 d.ts 的 @throws 里为“目标不存在”单列错误码（如 huks.isKeyItemExist、notificationManager.cancel），文档注释位于声明行之上。 也包括源端 InputMethodManager.hideSoftInputFromWindow（没有可收的键盘时不抛错，只返回布尔值，返回值不表示键盘是否真被收起：targetSdk 低于 36 时多为 false，Android 15 起打开了 refactorInsetsController 或异步 useZeroJankProxy 特性开关的系统构建也可能为 true；Android 16 上 targetSdk 36 及以上的应用为 true，android-16.0.0_r1、r2 还要 refactorInsetsController 开关打开），目标改用 inputMethod.getController().hideTextInput()，它在没有绑定的编辑框或输入法客户端已解绑时以错误码 reject，而收键盘被 await 在生成、跳转等主操作之前。
+  - 时机：系统能力实现阶段，把源端“取不到就创建”的查询（如 KeyStore.getKey 返回 null 后生成密钥）或“对象可能已不存在也照样调用”的取消（如 NotificationManager.cancel）映射到鸿蒙 API 时；把收起软键盘这类“无事可做也不报错”的辅助调用封装成共享服务、并 await 在主操作之前时；或源端没有对应查询（凭据用写死的密钥做对称加密），目标改由 HUKS 生成并保管密钥、首次使用前自行写密钥存在性检查时
+  - 情境：源端依赖“目标不存在时返回 null/false 或静默无操作”，调用结果直接决定首启初始化、删除或归档等主流程能否继续；目标 API 在 d.ts 的 @throws 里为“目标不存在”单列错误码（如 huks.isKeyItemExist、notificationManager.cancel），文档注释位于声明行之上。 也包括源端 InputMethodManager.hideSoftInputFromWindow（没有可收的键盘时不抛错，只返回布尔值，返回值不表示键盘是否真被收起：targetSdk 低于 36 时多为 false，Android 15 上打开了 refactorInsetsController 或异步 useZeroJankProxy 特性开关的系统构建也可能为 true（Android 16 只在 android-16.0.0_r1、r2 关闭 refactorInsetsController 而 useZeroJankProxy 异步时可能为 true）；Android 16 上 targetSdk 36 及以上的应用为 true，android-16.0.0_r1、r2 还要 refactorInsetsController 开关打开），目标改用 inputMethod.getController().hideTextInput()，它在没有绑定的编辑框或输入法客户端已解绑时以错误码 reject，而收键盘被 await 在生成、跳转等主操作之前。 也包括源端没有“取不到”这一步（如用写死的密钥做 DES 加解密），目标改为在 HUKS 别名下生成 AES 密钥，首次使用前由目标自己判断密钥是否存在再生成；首次安装时别名下必然还没有密钥。
   - 例外：源端本来就把“不存在”当错误并中止流程时，按源端保留错误
+- [源端先插入再校验、由宽 catch 统一删除新记录时，目标回滚包住整个校验调用：返回 false 与抛异常都回滚](lesson-5c0db6b119225e1aaad7.lesson.md)
+  - 时机：功能实现阶段，实现或补全“先插入记录、再做远端校验、失败删除”的回滚（含接手前序任务留下的回滚桩）时
+  - 情境：源端先插入新记录（如新增的远程账户）再调用凭据校验；校验返回 false 时自行抛错，与协议客户端抛出的鉴权异常（服务端 401、鉴权结果不合格）及网络、解析异常一起落进同一个 catch (e: Exception)，在其中删除刚插入的记录并回报失败。目标的协议客户端同样以抛错报告被拒，调用点 await 校验时外面没有 try，回滚只写在校验函数的 false 分支里。
+  - 例外：源端只在返回 false 时删除、异常照常外抛不删的，按源端保留；流程已被用户取消时，按源端取消后的实际执行决定是否删除（源端 catch 里的删除经 withContext 执行的挂起调用（如 Room 2.6.1 及以前、不在 Room 事务内调用的挂起 DAO 方法）完成时，取消后一调用就抛 CancellationException、删除不执行；Room 2.7.0 起不在事务内调用的挂起 DAO 方法在 Room 自己的协程作用域里执行、不随调用方取消，取消后删除照常写库，返回时才抛 CancellationException；删除包在 withContext(NonCancellable) 里或是不挂起的普通调用时，取消后照常执行）
 - [源端同步的“提交挂起对象后清空字段”改成含 await 的实现时，先摘下对象并清空字段，再 await 提交](lesson-39506b537e290273ecb1.lesson.md)
   - 时机：实现阶段，把源端在单个同步方法里“取出挂起的批次或请求 → 入队或保存 → 字段置空”的逻辑改写为 ArkTS 异步方法时
   - 情境：源端在主线程同步执行入队或保存后把 pending 字段置 null，期间不会有新对象写入；目标的入队或保存可能 await（队列满时等待槽位、异步写入），等待期间其他回调可能新建对象并写入同一字段。
@@ -46,6 +50,10 @@
 - [源端在构造期同步完成 initialize 的客户端，目标设显式就绪门禁：未就绪按源端返回未初始化错误，逐次守卫里不顺手自行初始化](lesson-9b880b43ef451669814e.lesson.md)
   - 时机：服务层实现阶段，把构造函数里 runBlocking { initialize() } 的客户端改成 ArkTS 异步 initialize，并为各业务方法与后台入口编写就绪判断时
   - 情境：源端客户端构造即完成初始化，业务方法经 safeBlock 一类守卫在未就绪时返回固定错误码（如 1001），不发请求；目标改为异步 initialize，界面、后台作业等多个入口都会调用客户端。
+- [源端多步流程由协程 Job 承载、弹窗取消调用 job.cancel() 时，目标给每次提交发取消令牌，每个 await 后、副作用前检查](lesson-42c550a87c6b63e87344.lesson.md)
+  - 时机：功能实现阶段，把源端由协程 Job 承载、弹窗可取消的多步异步流程（如入库→远端认证→首轮同步→成功跳转）改写成 async/Promise，并接线弹窗的取消、点遮罩与系统返回时
+  - 情境：源端 ViewModel 把流程放进 job = scope.launch { … }，弹窗的 Cancel 按钮与 onDismissRequest（点遮罩、系统返回）先调用取消方法（job?.cancel() 并复位加载态）再隐藏弹窗；目标用 Promise 链实现同一流程，关闭弹窗只清焦点、复位加载态并隐藏弹窗，已发出的请求和其后的 await 链照常执行。
+  - 例外：源端流程不持有 Job、关闭弹窗不取消时，不新增取消，按源端照常完成
 - [源端连续的同步平台调用（先取消再振动、先停止再启动）映射到返回 Promise 的 API 时，在网关内串行发出或改用同步变体，不各自 fire-and-forget](lesson-ba0cb144aa48f9584060.lesson.md)
   - 时机：功能实现阶段封装平台能力网关，把源端依赖先后生效的连续同步系统调用映射为返回 Promise 的目标 API 时；规格提取阶段为这类映射写契约时
   - 情境：源端在同一方法里依次同步调用两个平台方法且后者依赖前者已生效（如 Vibrator.cancel() 后立刻 vibrate(pattern)）；目标 API（如 vibrator.stopVibration/startVibration）返回 Promise，网关接口按规格声明为 void，调用方仍按源顺序逐个调用。

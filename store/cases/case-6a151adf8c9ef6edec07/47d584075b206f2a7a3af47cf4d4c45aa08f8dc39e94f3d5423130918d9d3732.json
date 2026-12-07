@@ -1,0 +1,225 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-6a151adf8c9ef6edec07",
+  "created_at": "2026-12-06T19:09:57.919068+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "远程账户已读状态只入队、没有迁移防抖同步触发，修改从未回写服务端",
+  "when": "数据层实现阶段，迁移带待同步队列的状态管理类、并把远端调用拆成跨切片 forward-ref 时",
+  "description": "源端类在 init/账户切换里按账户类型启动收集器（如 pendingSyncDiffs 快照流 debounce(2000) 后调用 syncDiffsWithRemote），目标端没有 Flow，需要显式定时器或调用点；远端协议服务尚未迁移，只能先登记占位。",
+  "summary": "安卓预期（钉住源码 091c9207）：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\domain\\data\\DiffMapHolder.kt\nL83–90 在非 Local 账户 init 时调用 syncOnChange()，L111–119 让 pendingSyncDiffs 快照流 debounce(2_000) 后执行\nsyncDiffsWithRemote，L186–190 的 updateDiff 把每次已读/未读修改放进 pendingSyncDiffs，L225–255 分组调用 syncReadStatus。\n生成期 Slice 10 worker（agent-a425f8b95e50e94d6.jsonl）在 L184–185 完整读到了这个文件，含 syncOnChange 与 debounce 段；\n派工（同转录 L1）也把 domain/data/DiffMapHolder 列为 Android 源。F003 规格只写了「非 Local 账号 → syncDiffsWithRemote 同步远端」\n和 AC36 的方法语义，没写触发时机（AC37 的 debounce 2000 只针对缓存落盘），但该 worker 已直接读到源码，输入足以确定触发机制。\n首次写错：同转录 L380（2026-11-29T17:23:53Z）Write 出 DiffMapService.ets，updateDiff 在非 Local 账户时把修改写进 pendingSyncDiffs，\nsyncDiffsWithRemote 只留 FWD-REF P-S10-016 方法体占位，全文件没有任何定时器或调用点去消费队列；它自写的 source notes\n（L355）概括 DiffMapHolder 时列了 commitOnChange 的 debounce，却漏掉 syncOnChange；L636 在 spec/placeholder-registry.md\n只登记「DiffMapService.ets#syncDiffsWithRemote」方法体的 forward-ref，触发没有交接给任何切片。\nSlice 16 worker（agent-abb33dca8db22ef2d.jsonl）按派工「解除 P-S10-016」grep 到该登记行（L71–72），只读了 DiffMapHolder.kt\nL215 以后（L266），L764 把方法体补成按 read/unread 分组调用 SyncService.syncReadStatus，就当作已解除；没有核调用方。\n首迁实际：execute-end（913b6801）的 DiffMapService.ets L92–96 入队、L145–179 有 syncDiffsWithRemote，但全工程\ngit grep 不到任何调用方，ArticleReaderViewModel 打开文章时 updateDiff([item], false) 只进队列。\n修前证据：首轮清单 C:\\m\\readyou\\repair\\checklist.md X20 行记录「原版开 Fever RY Remote article 001 向服务写入 read，\n鸿蒙打开后直到手动同步也没有状态请求」；C:\\m\\readyou\\repair\\evidence\\X20-X21-remote-status-before.txt 中安卓 /remote-a/\n有 mark=item&as=read&id=1，鸿蒙 /remote-h/ 只有拉取请求。即远程账户（Fever、FreshRSS、Google Reader）上文章打开自动已读、\n列表与正文的已读/未读切换、滚动标读，这些已读和未读修改从未发到服务端，服务端与其他客户端看到的读状态和本机不一致。\n修复 refs/fixes/19（99c00363..5f712420，补验仓 diff）：updateDiff 有修改时调用新的 scheduleRemoteSync，按原版 2 秒合并后\n执行 syncDiffsWithRemote，发送中再有修改则顺延；批次只清除与发送版本相同的 pending 项，保留发送期间的新修改；账户切换清定时器；\n并把批次所属 accountId 传给 SyncService.syncReadStatus 和各协议的 syncReadStatus，写到对应账户。core-final 仍保留该机制。\n复测：返修报告 evidence/repair/supplemental-repair-report.md L37 与清单 X20 行，同一 Fever 文章打开后服务收到 read，点未读收到\nunread，鸿蒙首页恢复 1 未读；C:\\m\\readyou\\repair\\requests.jsonl L1015–1016（21:58:31、21:58:57 UTC 的 mark=item&as=read / as=unread），\n鸿蒙界面 C:\\m\\readyou\\repair\\evidence\\h-X20-h-reader-after.json、h-X20-h-unread-home.json；提交见\nmaterials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L7212–7215。\n",
+  "recommendations": [
+    "数据层实现时，把源端「谁在何时消费队列」当作独立行为点迁移：init/账户回调里按条件启动的收集器（如 syncOnChange 的 debounce(2000)）要在目标端落成定时器或明确调用点，与入队代码同批写出。",
+    "写完带队列的服务后，grep 消费方法（如 syncDiffsWithRemote）确认至少有一个生产调用方；没有调用方的 public 方法视为未接线。",
+    "远端依赖未就绪而登记 forward-ref 时，登记对象覆盖整条机制（方法体加触发点），在登记行写明需由谁、在何时调用，不只登记方法体。",
+    "解除 forward-ref 的切片补完方法体后，检查该方法是否已被调用；仍无调用方时补上触发或另登记，不把只补方法体记为已解除。",
+    "规格提取时，源端在 init 中按账户类型启动的收集器单列 AC，写清触发条件与 debounce 时长，不只描述被调用方法的语义。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\repositories\\DiffMapService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/domain/data/DiffMapHolder.kt",
+          "at": "2026-11-29T17:19:31.020Z",
+          "reason": "正常输入：Slice 10 worker 的 Read 回执给出完整 DiffMapHolder.kt，含 L83–90 非 Local 账户 init 调 syncOnChange、L111–119 pendingSyncDiffs 快照 debounce(2_000) 后 syncDiffsWithRemote、L186–190 updateDiff 入队；足以确定远端读状态同步的触发机制（agent-a425f8b95e50e94d6.jsonl L184–185）。"
+        },
+        {
+          "key": "agent-a425f8b95e50e94d6.jsonl",
+          "at": "2026-11-29T17:26:09.008Z",
+          "reason": "读到上述源码后，L380 Write 的 DiffMapService.ets 让 updateDiff 把修改放进 pendingSyncDiffs，syncDiffsWithRemote 只留 FWD-REF P-S10-016，全文件没有定时器或调用点消费队列；L355 自写 source notes 漏掉 syncOnChange；L636 只把方法体登记为 forward-ref，触发未交接。偏差起点（execute-end DiffMapService.ets L92–96、L145 起，git grep 无调用方）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/placeholder-registry.md",
+          "at": "2026-11-29T17:36:12.406Z",
+          "reason": "交付桥梁：Slice 16 worker grep 登记表，回执仍只有「P-S10-016 | DiffMapService.ets#syncDiffsWithRemote | Slice 16 Step 3c | forward-ref」，没有触发或调用点的登记（agent-abb33dca8db22ef2d.jsonl L71–72）。"
+        },
+        {
+          "key": "agent-abb33dca8db22ef2d.jsonl",
+          "at": "2026-11-29T17:41:59.504Z",
+          "reason": "按派工解除 P-S10-016：只读 DiffMapHolder.kt L215 以后（L266），L764 把方法体补成分组调用 SyncService.syncReadStatus 并报告已解除，未核调用方；入队无触发的状态原样保留到 execute-end。本链确认传递，不另推定其独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "Slice 16 worker 在 Bash 中 grep spec/placeholder-registry.md 的 P-S10-016 等行，回执返回「P-S10-016 | DiffMapService.ets#syncDiffsWithRemote | Slice 16 Step 3c | registered | forward-ref」；这是它写前收到的唯一交接，只指向方法体。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-abb33dca8db22ef2d.jsonl",
+              "line": 71
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-abb33dca8db22ef2d.jsonl",
+              "line": 72
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\SyncService.ets",
+      "reason": "refs/fixes/19 在此只给 syncReadStatus 加 accountId 参数、空集合直接返回，是为新加的 2 秒延时批次写到对应账户的配套签名改动；execute-end 按当前账户解析与安卓 RssService.get() 一致，单独看不构成生成偏差，未另建图。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\remote\\RemoteRssService.ets",
+      "reason": "refs/fixes/19 在此只把接口与 GoogleReader/Fever 实现的 syncReadStatus 改为接收 accountId、去掉内部 getCurrentAccountId，同属上面的账户绑定配套改动；execute-end 原写法与安卓按当前账户取服务一致，未单独归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，远程账户（Fever、FreshRSS、Google Reader）上打开文章、切换已读未读等修改只留在本机，服务端从未收到 read/unread 请求，服务端读状态与本机不一致（修前请求日志 X20-X21-remote-status-before.txt）。",
+    "quote": "这些已读和未读修改从未发到服务端",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组、无注入台账和影子会话；出错的 agent-a425f8b95e50e94d6.jsonl 与传递的 agent-abb33dca8db22ef2d.jsonl 全文检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，写前没有经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "远程账户读状态回写这一项功能完全做不成，服务端与本机读状态不一致，属单功能不可用；本地账户和其他功能不受影响。"
+  },
+  "job": "issue-6a151adf8c9ef6edec07",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "47d584075b206f2a7a3af47cf4d4c45aa08f8dc39e94f3d5423130918d9d3732"
+}

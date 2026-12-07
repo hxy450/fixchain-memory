@@ -1,6 +1,6 @@
 # fileIo.mkdirSync 对已存在目录会抛 13900015：翻译“确保目录存在”时先判断或只放过该错误码，覆盖写先处理已存在目标
 
-ID：`lesson-3f6b5d0b0ea6806a1b0c` · 版本：2
+ID：`lesson-3f6b5d0b0ea6806a1b0c` · 版本：3
 
 [本主题](index.md)
 
@@ -22,9 +22,11 @@ mkdirSync(dir, true) 的“递归”不等于“已存在即成功”，目录�
 2. 源端是覆盖写入时，移动或复制前显式处理已存在目标（unlinkSync 或确认 mode 语义）；把建目录、删旧、移动分开处理和记录，避免一个 catch 把可恢复的“已存在”判为整链失败。
 3. 在固定目录里重复执行的下载、设置链，写完按“第二次执行、目录与同名文件都已存在”走查一遍。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-154a39dddb52f92f238e](../../../store/cases/case-154a39dddb52f92f238e/e983d0ea914ac7bebfafc99a241151cc280764700022da957c3d0c44901e8989.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`e983d0ea914ac7bebfafc99a241151cc280764700022da957c3d0c44901e8989`
 - [case-1a45c3a64c664128775e](../../../store/cases/case-1a45c3a64c664128775e/8abb7fb4dab7cc4ebfdd439d6a2812452731388795c4431d1e6ea9ff9d53dfa6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`8abb7fb4dab7cc4ebfdd439d6a2812452731388795c4431d1e6ea9ff9d53dfa6`

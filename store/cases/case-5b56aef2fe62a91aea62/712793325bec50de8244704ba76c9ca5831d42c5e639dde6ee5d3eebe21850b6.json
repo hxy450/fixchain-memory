@@ -1,0 +1,353 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5b56aef2fe62a91aea62",
+  "created_at": "2026-12-06T19:29:22.279070+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "把客户端证书装配误归入只涉及自签名信任的待真机项，远程请求始终不带证书",
+  "when": "功能切片实现与组收尾阶段，处理基础网络层留给本切片的 TLS／客户端证书前向引用，并决定证书选择结果如何进入 HTTP 请求时",
+  "description": "安卓远程协议客户端用 KeyChain 别名加 OkHttp X509KeyManager 提供客户端证书（双向 TLS）；鸿蒙 http.HttpRequestOptions 需要 clientCert（证书文件路径、类型、私钥口令）。规格把「证书别名透传给 HTTP 栈」列为验收项，同时存在一个只涉及自签名信任／HTTP Basic 的待真机不确定项。",
+  "summary": "① 安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\infrastructure\\rss\\provider\\ProviderAPI.kt:10-18 把 clientCertificateAlias 交给 cachingHttpClient；\ninfrastructure\\di\\OkHttpClientModule.kt:69-91 在别名非空时 setupSsl，:96-155 的 X509KeyManager 用 KeyChain.getCertificateChain／getPrivateKey 提供证书并 sslContext.init；\ndomain\\service\\GoogleReaderRssService.kt:99-110、FeverRssService.kt:74-84 用账户保存的别名建客户端；\nui\\page\\settings\\accounts\\addition\\CertificateTextField.kt:36-51 与 connection\\GoogleReaderConnection.kt:60-75 用 KeyChain.choosePrivateKeyAlias 选证书并保存。\n② 首迁实际（execute-end 913b680）：HttpClient.ets 的 ClientTlsOptions 注释写 not yet wired into the request (U-003)，request() 组 requestOptions（L122-135）从不设 clientCert；\nGoogleReaderClient.ets:85、FeverClient.ets:59 都用无证书的 HttpClient.getInstance()；AddAccountsPage.ets:356-389 只把文件选择器 URI 存成 clientCertificateAlias；\nAccountDetailsPage.ets:439-452 让用户手输别名文本，二者都没有任何请求消费。\n修前证据：首轮 checklist X42 记录鸿蒙导入同一服务端 CA、已选客户端证书后，服务器仍报 PEER_DID_NOT_RETURN_A_CERTIFICATE（evidence/h-X42-mtls-before-request.jsonl，2026-11-30T00:39:06Z）。\n用户可见后果：服务器要求客户端证书的远程账户，选中证书后登录校验、同步、订阅、收藏请求都在 TLS 握手被拒，账户加不上也同步不了；不要求证书的远程账户与本地账户不受影响。\n③ 生成期首次写错：Slice 17（F009 远端协议）worker agent-a8d26f49980941a12.jsonl。写前读到 F009 规格（L67-L68：AC14「把客户端证书别名透传给 HTTP 栈」；L197 映射行 clientCert 为 HARD、仅别名缺失时不加证书；L289 U-003 只问 Fever 自签名 trustAllCerts），\nbase-contracts（L84-L85：ClientTlsOptions 默认关，P-B3-001 → Slice 17），HttpClient 现状（L149-L150：FWD-REF P-B3-001 resolve_by=Slice 17 Step 3c），以及安卓 ProviderAPI.kt（L301-L302）。\n它在 L586 Write GoogleReaderClient.ets、L598 Write FeverClient.ets，构造器均为 this.http = HttpClient.getInstance()；L732／L734 给 AccountDetailsPage 加手输别名对话框；\nL850-L855 grep SDK 已看到 HttpRequestOptions.clientCert（certPath／certType／keyPath／keyPassword），仍以「只有别名、U-003 needs_capture」为由不接线，L1489 回执写 retained P-B3-001。\n组 5 收尾 agent-aae9a42979c668232.jsonl 在 L184-L185、L200-L201 读到同一 F009 L197／L289，L211 推定把 resolve_by 改成非 Slice 字符串即按合法外部延迟通过，\nL262 把 HttpClient.ets 标记改为 resolve_by=集成期 U-003 真机确认后（FV-1 复核），L472 同步改登记表，这笔切片内债务就作为外部延迟留到了生成终点。\n上游背景：主线程 Base-3 派工（根转录 L2251）写「证书/Basic 选项占位（默认关闭，对应 U-003）」，base-contracts（根转录 L2440）也写 U-003 needs_capture，把客户端证书混进只关于自签名信任的 U-003；\n但 F009 的 AC14 与 L289 已足以区分，归因止于 Slice 17 与组收尾。\n④ 修复 refs/fixes/41（0bd2c9e..2a14cc7）：新增 services/ClientCertificate.ets（选 .p12/.pfx/.pem → 复制到 filesDir/client-certificates → 以 name/path/password 存进凭据 → providerHttpClient 组 http.ClientCert）\n与共享的 components/common/ClientCertificateDialog.ets（选择加口令）；HttpClient.ets 删 ClientTlsOptions，HttpClientOptions 改为 clientCertificate，https 请求设置 requestOptions.clientCert；\nGoogleReaderClient／FeverClient 构造改为 providerHttpClient(config.clientCertificateAlias)；AddAccountsPage、AccountDetailsPage 改用共享对话框；\nAccountService.delete 删账户时清理私有证书文件，AddAccountsViewModel 校验失败回滚时保留文件；三份 string.json 加对话框文案。\n修复提交见 materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L13619、L13622。\n⑤ 复测：evidence/repair/supplemental-repair-report.md:L59 与首轮 checklist X42：两端本地 Reader 端口 18766 的双向 TLS 服务收到同一客户端 CN（ReadYou Parity Client），认证、订阅、收藏均 200，鸿蒙冷启动后重新认证；\n安卓 C:\\m\\readyou\\repair\\evidence\\a-C30-mtls-requests.jsonl、鸿蒙修前 h-X42-mtls-before-request.jsonl、修后 h-X42-mtls-fixed-requests.jsonl；最终清包后 release-mtls-requests.jsonl 再验同一客户端身份。\n",
+  "recommendations": [
+    "功能切片实现阶段：规格验收项要求把凭据交给 HTTP 栈、目标 SDK 也有对应字段（本次 http.HttpRequestOptions.clientCert）时，在本切片打通「选择 → 存储 → 客户端构造 → requestOptions」整条链，不以前向引用留置。",
+    "源端只存别名而目标接口需要证书文件路径和私钥口令时，改造选择与存储：把选中的 p12/pem 复制进应用沙箱并保存口令，让存下的值能直接组出 clientCert；新增账户和账户详情两处入口使用同一选择与存储格式，不用手输别名代替。",
+    "把能力延迟归到某个不确定项前，先读该项原文范围：本次 U-003 只问自签名证书的 trustAllCerts 与 HTTP Basic，不涵盖客户端证书认证，不能作为不接线的理由。",
+    "组收尾阶段：只有确属外部条件（真机、凭据、后端）的能力才能把 resolve_by 改成外部触发；规格标 HARD 且 SDK 可实现的能力应回派或升级，不改标签让结构检查通过。",
+    "最小检查：从证书选择回调一路 grep 到每个远程客户端的 HttpClient 构造与 request() 的 clientCert 赋值，确认没有远程客户端仍用无证书共享单例；有条件时用要求客户端证书的服务验证握手。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\remote\\GoogleReaderClient.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T17:36:13.944Z",
+          "reason": "正常输入：Slice 17 Read 回执含 AC14「ProviderAPI……把客户端证书别名透传给 HTTP 栈」、L197 映射行（cachingHttpClient＋客户端证书别名 → clientCert，HARD，别名缺失→不加证书）、L289 U-003 只问 Fever 自签名 trustAllCerts；足以要求本切片把证书接进请求（agent-a8d26f49980941a12.jsonl L67-L68）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/execution/base-contracts.md",
+          "at": "2026-11-29T17:36:16.661Z",
+          "reason": "派工契约：Read 回执写 HttpClientOptions 含 ClientTlsOptions（trustAll/clientCert/basic，默认关，P-B3-001 → Slice 17），把接线责任交给本切片；同文另写 U-003 needs_capture，是主线程把客户端证书混进 U-003 的来源之一（L84-L85）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/entry/src/main/ets/network/HttpClient.ets",
+          "at": "2026-11-29T17:36:26.385Z",
+          "reason": "现状输入：Read 回执显示 ClientTlsOptions 带 clientCertificateAlias、FWD-REF P-B3-001 resolve_by=Slice 17 Step 3c，request() 尚未设 clientCert（L149-L150）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/rss/provider/ProviderAPI.kt",
+          "at": "2026-11-29T17:37:00.169Z",
+          "reason": "正常输入：安卓 ProviderAPI 以 cachingHttpClient(context, clientCertificateAlias) 构造每个协议客户端（L301-L302），说明证书随账户进入每次请求。"
+        },
+        {
+          "key": "agent-a8d26f49980941a12.jsonl",
+          "at": "2026-11-29T17:52:12.439Z",
+          "reason": "已收到上述输入，L586 Write GoogleReaderClient.ets、L598 Write FeverClient.ets，构造器均为 this.http = HttpClient.getInstance()，证书别名只存在 ProviderConfig 里不进请求；L850-L855 grep SDK 已见 HttpRequestOptions.clientCert，仍以「只有别名、U-003 needs_capture」决定不接线，L1209 自评 AC14 Partial，L1489 回执 retained P-B3-001。偏差起点。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\remote\\FeverClient.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T17:36:13.944Z",
+          "reason": "同上：AC14 与 L197 映射行要求 Fever 等协议客户端把证书别名透传给 HTTP 栈（agent-a8d26f49980941a12.jsonl L67-L68）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/rss/provider/ProviderAPI.kt",
+          "at": "2026-11-29T17:37:00.169Z",
+          "reason": "正常输入：FeverAPI 继承 ProviderAPI(context, clientCertificateAlias)，客户端证书进入 OkHttp（L301-L302）。"
+        },
+        {
+          "key": "agent-a8d26f49980941a12.jsonl",
+          "at": "2026-11-29T17:52:12.439Z",
+          "reason": "L598 Write FeverClient.ets，构造器 this.http = HttpClient.getInstance()，不使用 config.clientCertificateAlias；与 GoogleReaderClient 同一决定（L855 不接线、L1489 retained P-B3-001）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\AccountDetailsPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T17:36:13.944Z",
+          "reason": "正常输入：AC14 要求证书别名到达 HTTP 栈，凭据四字段由账户详情编辑后写回（agent-a8d26f49980941a12.jsonl L67-L68）。"
+        },
+        {
+          "key": "agent-a8d26f49980941a12.jsonl",
+          "at": "2026-11-29T17:52:12.439Z",
+          "reason": "L428 推理承认安卓详情页用系统证书选择，却选「手输别名」作为功能等价；L732／L734 Edit 加 clientCertificateDialog 文本框，确认后把文本存成 certAlias。该值在鸿蒙没有任何证书来源，也没有请求消费，与新增账户页存 URI 的格式也不一致。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\network\\HttpClient.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T18:02:40.965Z",
+          "reason": "正常输入：组 5 收尾 grep 回执返回 F009 L197（clientCert，HARD）与 L289（U-003 只问 Fever 自签名 trustAllCerts）（agent-aae9a42979c668232.jsonl L184-L185，L200-L201 再次返回）。"
+        },
+        {
+          "key": "agent-aae9a42979c668232.jsonl",
+          "at": "2026-11-29T18:06:16.930Z",
+          "reason": "L122 确认 ClientTlsOptions 没有任何远程客户端使用；L211 推定 resolve_by 改成非 Slice 字符串即按合法外部延迟通过；L262 Edit 把 HttpClient.ets 的 FWD-REF P-B3-001 改为 resolve_by=集成期 U-003 真机确认后（FV-1 复核），L472 同步登记表。客户端证书这笔 Slice 17 内债务因此作为外部延迟通过收口，request() 未设 clientCert 的状态保留到生成终点。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "组 5 收尾用 Bash 在工程根 grep spec/baseline/features/F009-remote-protocols.md 的 U-003，回执返回 L197 clientCert 映射行（HARD）与 L289 U-003 只问 Fever 自签名 trustAllCerts；这是它改标记前实际读到的规格内容。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-aae9a42979c668232.jsonl",
+              "line": 184
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-aae9a42979c668232.jsonl",
+              "line": 185
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\components\\common\\ClientCertificateDialog.ets",
+      "reason": "修复新建的共享选择加口令对话框，生成检查点不存在该文件；对应的生成偏差（新增账户只存 URI、详情页手输别名）见 AccountDetailsPage 图与 AddAccountsPage 说明。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\ClientCertificate.ets",
+      "reason": "修复新建的证书导入与 http.ClientCert 组装模块，生成期不存在；它补上的「证书 → 请求」装配缺口已由 GoogleReaderClient、FeverClient、HttpClient 三张图归因。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\AddAccountsPage.ets",
+      "reason": "Slice 15 agent-ada9aa7520421564e.jsonl L652 按 F007 规格 L159「返回证书 alias/uri string，存入 clientCertificateAlias；TLS 客户端证书装配归 F009」只保存文件选择器 URI，符合当时规格；该 URI 未复制进沙箱、不带私钥口令，修复改用共享对话框。未追到规格层是否应要求口令，本卡不把这次写入单列为偏差起点。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\AccountService.ets",
+      "reason": "配套修改：随私有证书文件增加删除账户时的清理，生成期无对应偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\AddAccountsViewModel.ets",
+      "reason": "配套修改：校验失败回滚改为 delete(created.id, false)，保留用户仍在表单里的证书文件；生成期无对应偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\resources\\base\\element\\string.json",
+      "reason": "配套修改：新增证书对话框文案，生成期无对应偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\resources\\zh_CN\\element\\string.json",
+      "reason": "配套修改：新增证书对话框中文文案，生成期无对应偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\resources\\zh_TW\\element\\string.json",
+      "reason": "配套修改：新增证书对话框繁体文案，生成期无对应偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，服务器要求客户端证书（双向 TLS）的 Fever、FreshRSS、Google Reader 账户即使选中证书，登录校验和同步请求也在握手被拒（PEER_DID_NOT_RETURN_A_CERTIFICATE），账户加不上也同步不了；不要求证书的远程账户不受影响（evidence/h-X42-mtls-before-request.jsonl）。",
+    "quote": "选中证书后登录校验、同步、订阅、收藏请求都在 TLS 握手被拒",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a8d26f49980941a12.jsonl L1–L1489 与 agent-aae9a42979c668232.jsonl L1–L496 在偏离写入前均无「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall 记录；本次迁移无 memory 组、无注入台账与影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "要求客户端证书的服务器这一类输入下，远程账户添加与同步完全做不成，属单项功能不可用，判 C。"
+  },
+  "job": "issue-5b56aef2fe62a91aea62",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "712793325bec50de8244704ba76c9ca5831d42c5e639dde6ee5d3eebe21850b6"
+}

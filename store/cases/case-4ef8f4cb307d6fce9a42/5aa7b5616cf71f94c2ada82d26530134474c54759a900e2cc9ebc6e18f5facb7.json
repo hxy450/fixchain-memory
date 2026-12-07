@@ -1,0 +1,267 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-4ef8f4cb307d6fce9a42",
+  "created_at": "2026-12-06T18:55:54.750732+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "订阅页与文章流各持一份筛选状态，从指定订阅进入却列出全账户文章",
+  "when": "功能切片实现与组收尾阶段，实现文章流 ViewModel 的筛选上下文、并把订阅页点击接到文章流时",
+  "description": "安卓用一个 @Singleton 状态持有者（FilterStateUseCase）同时被订阅首页 ViewModel 写入、被文章分页用例读取；鸿蒙按 feature 拆成并行切片，订阅页与文章流由不同 worker 实现，且订阅页写范围前要按 id 异步查询分组或订阅。",
+  "summary": "安卓预期：FilterStateUseCase 是 @Singleton，只有一个 MutableStateFlow<FilterState>\n（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\domain\\data\\FilterStateUseCase.kt:18-55）。\n订阅首页 FeedsViewModel 注入同一实例，changeFilter 直接 updateFilterState（ui\\page\\home\\feeds\\FeedsViewModel.kt:58、68、81-83）；\nFeedsPage 点横幅、分组、订阅时先 changeFilter(filterState.copy(group/feed)) 再 navigationToFlow()（ui\\page\\home\\feeds\\FeedsPage.kt:243-245、298-301、311-315），\n写入是同步的、实体对象已在手；文章分页 ArticlePagingListUseCase 收集同一 filterStateFlow 建 Pager（domain\\data\\ArticlePagingListUseCase.kt:42、46-49、69-73）。\n因而从订阅首页点某个订阅，文章列表只含该订阅的文章。\n\n生成实际（execute-end 913b6801）：FlowViewModel.ets:39-57 另定义了 export class FilterState，:67 持有私有 @Trace filterState，\n:117-121 首次 init 时写成 group=null、feed=null、filter=initialFilter，:198 起 fetchPage 只读这份私有状态；\n而订阅页经 FeedsViewModel.ets:131-151 把分组/订阅写进 FilterStateStore（F002 规格定义的共享单例），文章流从不读它。\nFeedsPage.ets:594-600 的 onGroupClick/onFeedClick 还先 fire-and-forget 调用按 id 异步查询的 applyGroupFilter/applyFeedFilter，再立即 onOpenReading 推入 Reading。\n首测修前证据：两端同一份本地订阅，从只含两篇的补充订阅进入，安卓标题为 RY Parity Supplemental、只列 RY-002、RY-001\n（C:\\m\\readyou\\repair\\evidence\\a-X04-scope.png）；鸿蒙修前列表标题为 Unread，列出的是全账户文章而非该订阅文章（主订阅 RY Parity 224 的 RY-223、RY-222 等，\nC:\\m\\readyou\\repair\\evidence\\h-X04-scope.jpeg；checklist X04 记 FeedsViewModel.ets:143–152 写 FilterStateStore、FlowViewModel.ets:103–120 读自己的默认筛选）。\n影响范围：订阅首页进入单个订阅或单个分组的两条入口都错；首页横幅进入全局列表本来就是全账户，不受影响。\n\n偏差形成：同一规格 agent（agent-ad2292425a7ae27b5.jsonl L369、L400）在 F002 把 FilterStateUseCase 映射为 FilterStateStore 单例并规定\nonGroupClick/onFeedClick → FilterStateStore.update → push('Reading')，在 F003 只写\"数据流源自 FilterStateUseCase.filterStateFlow、Context.Group/Feed 由 Feeds 进入\"，\n服务层却把 filterState 放进 ArticleListService.flowState，未点名 F002 的 FilterStateStore；切片计划把 filterState 划给 Slice 10 的 FlowViewModel、\n把 FilterStateStore 划给 Slice 12，两切片无依赖且并行执行。这是规格/计划层的输入缺口。\n第一处写错：Slice 10 worker 写前读到 F003 规格（agent-a425f8b95e50e94d6.jsonl L42-L43）和安卓 FilterStateUseCase.kt 全文（同转录 L275-L276），\n并在思考里确认这是全局单例、F002（Slice 12）会在跳转时写它（L250、L274）；\n却在 L392（17:24:11）Write FlowViewModel.ets 时把筛选状态做成 VM 私有字段，对外只给 initFilterState（强制 Unread）和 changeFilter（只改 filter），\n没有安卓 Feeds 那条\"保留当前 filter、替换 group/feed\"的写入口，也没有去对齐另一写入方的共享存储。\nSlice 12 worker 按 F002 规格（agent-a4dd83830708003dc.jsonl L59-L60）在 L417 新建 FilterStateStore，并在 L502（17:26:26）把\nonGroupClick/onFeedClick 写成不 await 的 applyXxxFilter 后接 openReading，偏离了规格\"update → push\"的先后；\n它随后在 L597、L603 发现 FlowViewModel 自带 FilterState、\"Feeds 选的订阅不会传到 Flow\"，只在信封 Risks 里交给 group-closer（根转录 L2818）。\n主线程据此在根转录 L3053 给 Group 4 closer 的派工里明确写了\"FilterStateStore 与 FlowViewModel.FilterState 归并为单一口径（Feeds→Flow 选择流传导）\"；\n该 closer（agent-a1efa7035b890ac4b.jsonl）在 L441-L633 多次编辑 FeedsPage.ets、MainPage.ets，却没有做这项归并，brief（L875）和收尾信封（L930）也都没提，\n偏差一直保留到 execute-end。Group 3 closer 在 agent-aff15d35a614378d2.jsonl L212 填 onOpenReading 时注释\"filter 已写入 FilterStateStore\"、直接 push，未核文章流是否读它。\n\n修复 refs/fixes/02（a5685e8e..f58c9123，返修转录 repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L981、L984 提交）：\n删除 FlowViewModel 的私有 FilterState，filterState 改为 FilterStateStore.snapshot() 的 getter，init/changeFilter/inputSearchContent/initFilterState/切下一订阅都写共享存储；\nFilterStateStore 增加 initializeFilter，FeedsViewModel 与 FlowViewModel 只在存储未初始化时按 initialFilter 播种；\nFeedsPage.onOpenReading 改为先 await 范围写入（带防重入）再 push Reading；MainPage 的通知/深链入口 await initFilterState 后再推入阅读页。\n复测：返修报告（evidence/repair/supplemental-repair-report.md:L20）与首轮 checklist X04 记 refs/fixes/02 双端通过，\n鸿蒙补充订阅与其分组都只含 RY-002、RY-001，首页总览恢复全账户（C:\\m\\readyou\\repair\\evidence\\h-X04-fixed-scope.json、h-X04-fixed-group-result.json）；\n补验 checklist（C:\\m\\fc30\\readyou\\repair\\checklist.md F009、F010、F099）两端点分组只见该组、点订阅只见该订阅、文章流改筛选后返回订阅页筛选保持，均 pass。\n",
+  "recommendations": [
+    "规格与切片计划阶段：安卓里被多个页面 ViewModel 注入的 @Singleton 状态持有者（如 FilterStateUseCase），只映射为一个 ArkTS 共享存储并指定唯一归属切片；其他 feature 规格写明读/写该存储的名字，消费切片在计划里声明依赖，不让并行切片各建一份。",
+    "实现消费全局筛选/上下文的 ViewModel 前，按安卓类名 grep 全部 feature 规格和切片计划，找到共享存储的名称与归属；不在页面 VM 里另存私有副本，写入口覆盖安卓所有写入方的语义（如订阅页保留当前 filter、只替换 group/feed）。",
+    "组收尾阶段：派工里列出的跨切片归并项要逐项落地或在信封里明确报未完成；用一次端到端核对确认写入方与读取方是同一实例，例如点某订阅后文章查询拿到的 feedId 就是该订阅。",
+    "把安卓同步写状态再导航的交互迁到鸿蒙时，若写入变成按 id 的异步查询，先 await 写入完成（并防重复点击）再 push 目标页，不要 fire-and-forget 后立即跳转。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\FlowViewModel.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F003-article-flow.md",
+          "at": "2026-11-29T17:19:01.387Z",
+          "reason": "Slice 10 worker 写前 Read 的 F003 规格（agent-a425f8b95e50e94d6.jsonl L42-L43）：数据流写明源头是 FilterStateUseCase.filterStateFlow，状态机写明 Context.Group/Feed 由 Feeds 进入，足以说明筛选状态要与订阅页共用；但服务层把 filterState 放进 ArticleListService.flowState，未点名 F002 已定义的 FilterStateStore，属规格层输入缺口（同一规格 agent 在 agent-ad2292425a7ae27b5.jsonl L369 写 F002 的 FilterStateStore、L400 写本文件）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/domain/data/FilterStateUseCase.kt",
+          "at": "2026-11-29T17:20:25.209Z",
+          "reason": "正常输入：Bash cat 回执返回 FilterStateUseCase 全文（同转录 L275-L276），@Singleton、唯一 _filterUiState、updateFilterState(feed, group, filter, searchContent) 保留未传字段；安卓预期见 FilterStateUseCase.kt:18-55，FeedsViewModel.kt:81-83 与 ArticlePagingListUseCase.kt:69-73 用的是同一实例。"
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:a425f8b95e50e94d6",
+          "at": "2026-11-29T17:24:11.265Z",
+          "reason": "Slice 10 worker 已在思考里认定这是全局单例且 F002（Slice 12）会写它（L250、L274），L392 Write FlowViewModel.ets 时却新建 export class FilterState 与私有 @Trace filterState（execute-end FlowViewModel.ets:39-57、67），init 播种 group=null/feed=null（:117-121），fetchPage 只读这份私有状态；对外只有强制 Unread 的 initFilterState 与只改 filter 的 changeFilter。订阅页写入的分组/订阅因此到不了文章流，这是首次写错的位置。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Slice 10 worker 在 L275 用 Bash 进入安卓源码根并 cat 该文件，L276 回执返回 FilterStateUseCase 全文（@Singleton、updateFilterState、init）；回执首行虽为 Exit code 1（同命令里 find 的附带状态），文件内容已完整返回，支持写 FlowViewModel 前已收到该输入。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a425f8b95e50e94d6.jsonl",
+              "line": 275
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a425f8b95e50e94d6.jsonl",
+              "line": 276
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\FeedsPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F002-feeds-home.md",
+          "at": "2026-11-29T17:21:21.858Z",
+          "reason": "Slice 12 worker 写前 Read 的 F002 规格（agent-a4dd83830708003dc.jsonl L59-L60）：FilterStateStore 对应 FilterStateUseCase 单例；对接点写 onGroupClick(g) → FilterStateStore.update({group:g, feed:null}) → navPathStack.push('Reading')，即先写范围再跳转。"
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:a4dd83830708003dc",
+          "at": "2026-11-29T17:26:26.689Z",
+          "reason": "L502 Edit FeedsPage.ets：onBannerClick/onGroupClick/onFeedClick 写成先调用 applyClearScope/applyGroupFilter/applyFeedFilter（内部按 id 异步查询后才 updateScope，且调用处不 await），紧接 openReading，偏离规格 update → push 的先后，也不同于安卓同步 changeFilter 后 navigationToFlow（FeedsPage.kt:298-301、311-315）。execute-end FeedsPage.ets:346-366、589-600 仍是此写法，修复改为 await 后再 push。",
+          "problem": true
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:main",
+          "at": "2026-11-29T17:53:08.865Z",
+          "reason": "派工节点：Slice 12 信封 Risks 已报告 FlowViewModel 自带 FilterState、Feeds→Flow 选择不对流（根转录 L2818）；主线程在 L3053 派 Group 4 closer 时明确列出'FilterStateStore 与 FlowViewModel.FilterState 归并为单一口径（Feeds→Flow 选择流传导）'，给下游的要求正确、清晰。"
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:a1efa7035b890ac4b",
+          "at": "2026-11-29T17:57:59.448Z",
+          "reason": "Group 4 closer 收到上述派工（agent-a1efa7035b890ac4b.jsonl L1），在 L441-L633 多次编辑 FeedsPage.ets 接线其他跨切片 handler，却没有归并两份筛选状态，也未改 onGroupClick/onFeedClick 的跳转时序；brief（L875）与收尾信封（L930）都未提这项，分裂的状态保留到 execute-end。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "修复同时把通知/深链入口 MainPage 的 initFilterState 改为 await；本编号复测只覆盖订阅页入口，未单独确认该入口在 execute-end 是否有用户可见差异。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\MainPage.ets",
+      "reason": "修复把通知/深链入口的 initFilterState 改为 await 后再推入阅读页，属同一'跳转前提交范围'机制；生成期该调用由 agent-ab9ee2186848e2af0 在 17:24:59 接到 FlowViewModel.initFilterState（当时 FilterStateStore 尚未创建），本编号复测未覆盖该入口，未单独归因写入偏差。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\FilterStateStore.ets",
+      "reason": "生成内容（Slice 12 worker L417）按 F002 规格实现共享单例，本身不偏；修复只增加 initializeFilter/initialized，供两个 VM 归并后只播种一次初始筛选，属归并配套改动，偏差归因见 FlowViewModel 与 FeedsPage 两图。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\FeedsViewModel.ets",
+      "reason": "生成内容（Slice 12 worker 17:25:51 Write）按 F002 规格写 FilterStateStore；修复只把实例级 seeded 播种改为调用 FilterStateStore.initializeFilter，属归并配套改动，未单独归因生成偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前从订阅首页点某个订阅或分组，鸿蒙文章列表标题显示 Unread，列出全账户文章（主订阅 RY-223 等），而安卓只列该订阅的 RY-002、RY-001；按订阅/分组浏览做不成，首页总览不受影响（h-X04-scope.jpeg、a-X04-scope.png）。",
+    "quote": "列出的是全账户文章而非该订阅文章",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组、无注入台账与影子会话；出错的 Slice 10 worker、Slice 12 worker、Group 4 closer 转录（agent-a425f8b95e50e94d6、agent-a4dd83830708003dc、agent-a1efa7035b890ac4b）及根转录检索 lesson-/recall_hook/shadow_recall/a2h-bench 均 0 命中，写前无经验注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "进入单个订阅或分组的文章列表显示的数据与实际范围不符，属单功能做不成/看到错误数据，首页总览等主操作照常，判 C。"
+  },
+  "job": "issue-4ef8f4cb307d6fce9a42",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "5aa7b5616cf71f94c2ada82d26530134474c54759a900e2cc9ebc6e18f5facb7"
+}

@@ -80,6 +80,10 @@
   - 时机：列表或首页网格的界面实现阶段，为不同尺寸规格（如 2x2、4x2）的卡片确定外框高度或 aspectRatio 时
   - 情境：源网格按规格分配 span（窄卡占 n 列、宽卡占 2n 列），卡片两侧有固定内边距或网格留边；参考截图里同一行的窄卡与宽卡外框等高；目标用百分比列宽加 aspectRatio 决定卡片高度，手头有组件自身的原生尺寸表（如 334.75×158）。
   - 例外：源端或参考截图里不同规格的卡片本就按各自原生比例显示、不等高
+- [网络图片的固定比例占位只管加载中或失败：成功后按 onComplete 源宽高与 ContentScale 定盒，Inside 只缩不放](lesson-d1737d723b661d7282dd.lesson.md)
+  - 时机：界面实现阶段，把 Compose 远程图片（rememberAsyncImagePainter、AsyncImage，按加载状态叠占位）转成 ArkUI Image、确定加载前后的组件宽高时
+  - 情境：源端按 painter 状态只在 Loading/Error 时显示带 aspectRatio 的占位块（如 16/9），成功后由 Image 的 contentScale 决定尺寸：Inside 时小图按固有尺寸居中、不放大，FillWidth 时铺满栏宽、高随图片比例，两者常由布尔参数或偏好切换；源图宽高要到加载完成才知道，目标图片位于滚动正文的 Column 中。
+  - 例外：源端成功后组件尺寸仍由固定 size 或 aspectRatio 修饰决定（占位与成功态共用同一个框）时，盒子就是那个框，只按 contentScale 设盒内缩放：Inside 对应 ImageFit.ScaleDown（只缩不放），不是 Contain
 - [随选中进度收放的图标与文本位置：源端为 0 的间距按同一选中条件归零](lesson-c39245065cc26d8c9f64.lesson.md)
   - 时机：界面实现阶段，把源端自定义 Layout 中随动画进度收放的图标、文本位置公式翻成 ArkUI 属性时
   - 情境：源端导航项等按 animationProgress 计算文本宽度（含其两侧间距），未选中时为 0、图标在槽内居中；目标用 Row 居中加 constraintSize、opacity、scale 折叠文本来模拟。

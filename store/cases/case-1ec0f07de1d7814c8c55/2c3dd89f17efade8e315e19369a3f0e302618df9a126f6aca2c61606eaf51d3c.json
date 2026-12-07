@@ -1,0 +1,210 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-1ec0f07de1d7814c8c55",
+  "created_at": "2026-12-06T19:43:11.450049+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "手动切到全文时只发网络请求、不先读本地全文缓存，离线看不到已缓存正文",
+  "when": "功能实现阶段，把源端「读缓存/未命中再抓取」的全文读取入口拆成多个目标方法（自动打开与手动切换）时",
+  "description": "源端多个入口共用同一个「先读缓存、未命中再请求并写缓存」的方法（如 readOrFetch* 封装），目标实现把入口拆成首次打开分支和用户手动触发分支，手动分支直接调用网络抓取。",
+  "summary": "安卓预期：手动点全文走 ReadingPage.kt:299-301 的 onFullContent → ArticleListReaderViewModel.renderFullContent\n（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\adaptive\\ArticleListReaderViewModel.kt:347-369），\n其 L351 调 ReaderCacheHelper.readOrFetchFullContent；该方法（ReaderCacheHelper.kt:75-84）先 readFullContent 读\ncache/readability/<accountId>/<sha256(id)>.html，命中即返回，未命中才 parseFullContent 并写缓存。自动全文的首次打开\n（renderContent，L324-336）同样先读缓存。\n写前实际收到：Slice 11 生成者（agent-a5ef588a21c23b313）在 L127-L128 读到 ArticleListReaderViewModel.kt 全文，含\nrenderFullContent → readOrFetchFullContent；L225-L226 用 Bash cat 读到 ReaderCacheHelper.kt 全文，含 readOrFetchFullContent\n先读缓存的实现；L34-L35 读到 F004-reading.md「全文抓取：ReaderCacheHelper.readFullContent → 未命中 → parseFullContent」。\n输入正确且足够。生成者在 L518 的思考里还明确提到 Android 的 readOrFetchFullContent(article)。\n本次输出却把手动全文写成只抓网络：materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl\nL482（2026-11-29T17:26:55Z）首次 Write ArticleReaderViewModel.ets，只有首次打开的 renderContent 调 readCached；\nrenderFullContent → fetchFullContent(true) 直接 FullContentService.fetch(link, title)，从不读缓存；FullContentService.fetch\n也只在成功后写缓存、不读缓存。同一 agent 后续在 L531、L1180、L1192 只补了 articleId 参数和 requestSeq 守卫，生成期无其他写者。\n首迁实际：execute-end（913b6801）的 ArticleReaderViewModel.ets:288-338 与 L482 写法一致，手动全文不读缓存；这一片段一直保留到\nrefs/fixes/62。修前证据：补验在 62 上按数据库 ID 读回 S-F4 的缓存文件（evidence/h-X67-62-product-cache-identity.json），\n断开网页路由后桌面冷启，原版手动解析显示缓存的 PageBodyNeedle S-F4，鸿蒙 62 依然请求服务器并显示断连错误\n「The server returned nothing (no header or data)」（C:\\m\\fc30\\readyou\\repair\\evidence\\X66-manual-cached-offline.jpg 中图）。\n用户可见后果：已成功打开并缓存过全文的文章，离线或网页不可达时手动点全文看不到缓存正文、只看到错误；在线时每次手动切换都重新请求。\n只影响手动全文这一入口，自动全文的首次打开会读缓存，RSS 摘要阅读不受影响，缓存文件本身未损坏。\n修复：refs/fixes/63（fb344eb8..73c62e80）把读缓存移入手动、自动入口共用的 fetchFullContent，读取前后校验 renderSeq 与\nrequestSeq，命中即显示 FullContent，未命中再请求；首次打开未命中时才立即显示 Loading。\n复测：evidence/repair/supplemental-repair-report.md:L220-L225；补验 checklist.md F195 与 results.json F195 记为 fixed、\nseverity 1、fix_ref refs/fixes/63；双端证据 C:\\m\\fc30\\readyou\\repair\\evidence\\a-F195-final-reader-cache-index.json、\nh-F195-final-reader-cache-index.json：双端冷启离线时手动 S-F4、自动 S-F1 都显示缓存正文，服务器未收到正文请求；未缓存的 S-F6\n双端各请求一次 HTTP 200 并可切回摘要。构建 C:\\m\\fc30\\readyou\\repair\\build-63.log，安装 h-fix63-install.txt。\n相关的 refs/fixes/62（缓存目录已存在时写缓存失败）是写入侧的另一根因，不在本卡。\n",
+  "recommendations": [
+    "实现阶段拆分源端入口时，先列出源端每个入口最终调用的数据方法；凡源端走「读缓存、未命中再取」封装（如 readOrFetchFullContent），目标的每个对应入口（首次打开、手动切换、重试）都调用同一个缓存优先方法，不在手动分支直接调网络抓取。",
+    "只在某一个分支里内联读缓存时，检查其他调用抓取函数的分支是否也经过这一步；把读缓存放进各入口共用的函数里，并在读缓存前后校验文章身份和渲染令牌。",
+    "自测时覆盖「已缓存 + 断网 + 手动触发」：先在线成功打开一次，再断开网页源，冷启后手动触发，应显示缓存内容且不发请求。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\ArticleReaderViewModel.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T17:21:38.153Z",
+          "reason": "正常输入：生成者 Read 回执（agent-a5ef588a21c23b313.jsonl L127-L128）返回全文，L347-L369 的 renderFullContent 在 L351 调 readerCacheHelper.readOrFetchFullContent；L324-L336 的 renderContent 先 readFullContent。足以说明手动全文入口要先读缓存。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/rss/ReaderCacheHelper.kt",
+          "at": "2026-11-29T17:22:03.058Z",
+          "reason": "正常输入：生成者 Bash cat 回执（同转录 L225-L226）返回 ReaderCacheHelper 全文，L75-L84 的 readOrFetchFullContent 先 readFullContent，成功即返回，失败才 fetchFullContentInternal 并写缓存。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：生成者 Read 回执（同转录 L34-L35）中 F004 规格「全文抓取：ReaderCacheHelper.readFullContent(...) └─ 未命中 → rssHelper.parseFullContent」，AC26 的源锚点指向 ArticleListReaderViewModel.kt:347。规格没有把手动入口写成直接抓取。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:26:55.810Z",
+          "reason": "偏差输出：Slice 11 生成者已收到上述源码与规格，L482 首次 Write ArticleReaderViewModel.ets 时只在 renderContent 中 readCached，renderFullContent → fetchFullContent(true) 直接 FullContentService.fetch，不读缓存；L1180/L1192 只加 requestSeq 守卫，片段原样保留到 execute-end（ArticleReaderViewModel.ets:288-338），由 refs/fixes/63 改为共用缓存优先。写前转录 L1-L482 无经验注入记录。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "生成者在写目标前用 Bash cat 读取 ReaderCacheHelper.kt 全文，回执返回 L75-L84 的 readOrFetchFullContent 先读缓存再抓取；这是写前对该源文件的真实读取，索引未把 Bash cat 解析为文件读。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl",
+              "line": 225
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl",
+              "line": 226
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "已缓存全文的文章在网页不可达时手动点全文，鸿蒙只显示断连错误、看不到缓存正文（X66-manual-cached-offline.jpg）；只影响手动全文入口，摘要阅读和自动全文首次打开正常。",
+    "quote": "离线或网页不可达时手动点全文看不到缓存正文、只看到错误",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a5ef588a21c23b313.jsonl L1-L482 写前无经验注入记录（无 lesson-/recall_hook/shadow_recall/首次明确写入前的经验提示），本次迁移无 memory 组、无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "手动全文读取缓存这一项功能在离线时完全做不成，页面主操作（阅读摘要）照常，属单功能不可用。"
+  },
+  "job": "issue-1ec0f07de1d7814c8c55",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "2c3dd89f17efade8e315e19369a3f0e302618df9a126f6aca2c61606eaf51d3c"
+}

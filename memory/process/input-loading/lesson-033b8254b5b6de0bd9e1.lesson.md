@@ -1,6 +1,6 @@
 # 页面、控件、算法或实体基类由二进制三方库承载时，按依赖坐标取库制品核对真值，不按调用面推断或以原生组件近似
 
-ID：`lesson-033b8254b5b6de0bd9e1` · 版本：6
+ID：`lesson-033b8254b5b6de0bd9e1` · 版本：7
 
 [本主题](index.md)
 
@@ -29,7 +29,7 @@ ID：`lesson-033b8254b5b6de0bd9e1` · 版本：6
 4. 把真值写进规格映射行或组件头注释，注明库内文件、资源名或类方法与版本；映射行的依据只是仓库内调用行、README、单元测试或分析产物里的“建议”时，不标 Auto、不进跨栈硬映射基线，实现也不凭样式常量类自定时长、角度或间距。
 5. 确实取不到时，在规格逐项列出缺失的库真值（队列时序、几何、手势、序列化格式、文案）及其影响，登记为阻塞或交用户改判；不写「默认样式即可对齐」，也不把这类占位的兑现交给视觉对齐步骤。派工给出 Android 源码路径时，一并给出库制品缓存路径与可解包提示。
 
-来源支持：23 张卡 · 已知 2 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
+来源支持：24 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -39,6 +39,8 @@ ID：`lesson-033b8254b5b6de0bd9e1` · 版本：6
   卡片版本：`ddd5705bc220e5672cdc7f02892e70e49262f1b04f81185fa8c10ba5d5a86569`
 - [case-1bee3e42eae9e1092ceb](../../../store/cases/case-1bee3e42eae9e1092ceb/6e3eb273c798a7740d4b3b92e2116dc697ce3551c3d0c1ee9b975b9e1c2246f0.json) · 结论：recommendation:2
   卡片版本：`6e3eb273c798a7740d4b3b92e2116dc697ce3551c3d0c1ee9b975b9e1c2246f0`
+- [case-25eda5cb37177902877b](../../../store/cases/case-25eda5cb37177902877b/9710bf1e58a428e53cb16411843c300d498300abc09359d15676509951bf994c.json) · 结论：recommendation:2
+  卡片版本：`9710bf1e58a428e53cb16411843c300d498300abc09359d15676509951bf994c`
 - [case-44a53125e4f44a862c80](../../../store/cases/case-44a53125e4f44a862c80/1af9468687a65999386cf522d5de90bc6abf37b501c5513d8476d6c38fa3dd81.json) · 结论：recommendation:1
   卡片版本：`1af9468687a65999386cf522d5de90bc6abf37b501c5513d8476d6c38fa3dd81`
 - [case-49a2270970314f62c95f](../../../store/cases/case-49a2270970314f62c95f/ee55dabf73ac6b1cdf1932d32187b9ebff5331910d036bd42217ce206cd32f4a.json) · 结论：diagnosis, recommendation:1, recommendation:2

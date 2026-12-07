@@ -1,0 +1,325 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-be7b7d8c0f800cf4758f",
+  "created_at": "2026-12-06T19:33:06.300943+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "「总是询问」外链模式被映射成隐式 want，阅读页与流页链接又绕过外链偏好",
+  "when": "规格提取阶段确定外链打开偏好（含「总是询问」）的鸿蒙替代方案时；功能实现阶段为阅读页、订阅地址、浏览器型订阅等链接入口接线时",
+  "description": "安卓按 OpenLinkPreference 分发外链：AlwaysAsk 用 queryIntentActivities + Intent.createChooser 每次弹选择器，其余模式走 CustomTabs、默认浏览器或指定包名；阅读页标题/正文、WebView 正文、订阅地址、浏览器型订阅文章等多个入口都经 openURL(url, openLink, specificBrowser) 或 LocalUriHandler 读取该偏好。鸿蒙侧需用 want/openLink 加自建选择面板替代。",
+  "summary": "安卓预期：ContextExt.openURL（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\ext\\ContextExt.kt:86-116）与 AppUriHandler（infrastructure\\compose\\UriHandler.kt:40-73）在 AlwaysAsk 时先 queryIntentActivities 再 Intent.createChooser，每次都弹选择器；阅读页标题与正文链接经 LocalUriHandler（ui\\page\\home\\reading\\Content.kt:58、69、134），WebView 正文链接经 openURL(url, openLink, openLinkSpecificBrowser)（ui\\component\\webview\\RYWebView.kt:46-47、83），订阅地址（ui\\page\\home\\feeds\\drawer\\feed\\FeedOptionDrawer.kt:129）与浏览器型订阅文章（ui\\page\\home\\flow\\FlowPage.kt:675-685）同样读取该偏好。\n\n生成偏差有两个起点，修复改的是同一机制（所有外链入口经同一启动服务读取偏好，AlwaysAsk 显示应用内选择面板）。\n(1) 「总是询问」被当成隐式启动：规格作者 agent-ada41384d4203d98e 写前已读到 ContextExt.kt 的 AlwaysAsk→createChooser（L65），却在 F013 规格的 PD-C4-F013-01 把 AlwaysAsk 与 DefaultBrowser 并入同一个隐式 viewData want 分支（L246 Write，规格第 54 行），并用该决策 supersede 了“AlwaysAsk 列出浏览器供选择”的 AC14，替代的 AC15 只要求六种模式分别落到应用内 Web 或系统浏览器；随后又在 mapping 节补写“改用 listBrowsers() 在应用内选择”（L290，规格第 139 行），规格前后矛盾。主线程把同一决策行抄入 decision-ledger。Slice 9 实现者 agent-a4ee7e8746ca629de 读到含第 54、125（AlwaysAsk 触发选择器）、139 行的整份规格（L42）和 ContextExt.kt（L96），按决策行写出 LinkLauncher.open（L381 Write），AlwaysAsk 落入隐式 want，并自行断言“HarmonyOS will show app picker if multiple handlers”（L313），没有核实默认浏览器存在时隐式 want 的行为。\n(2) 阅读页与流页入口绕过偏好：Slice 11 的 agent-a5ef588a21c23b313 读到 F004 规格把 openLink、openLinkAppSpecificBrowser 列为阅读页状态、AC06 要求“调用外部浏览器/openURL”（L35），以及 RYWebView.kt 第 46-47、83 行按 openLink 调 openURL（L140），却写出直接 context.openLink(url, {appLinkingOnly:false}) 的 WebContentService.openExternalLink（L568），并让 ReadingPage.openExternalLink 调它（L664）；L929-L933 看到已有 LinkLauncher 后仍决定保留自写实现。Slice 10 的 agent-a425f8b95e50e94d6 读到 FlowPage.kt 第 681-685 行 openURL(link, openLink, openLinkSpecificBrowser)（L173），grep 回执也显示 Settings.openLink 已存在（L282），却给 openBrowser 写了不读偏好的裸 viewData want（L471）。\n\n首迁实际（execute-end 913b6801）：LinkLauncher.ets 第 10-21、129-132 行 AlwaysAsk→隐式 want；ReadingPage.ets 第 599-607 行 openExternalLink→WebContentService.ets 第 211-223 行 context.openLink，标题（第 1045 行）、WebView 拦截（第 719 行）、原生正文（第 1061 行）都走它；FlowPage.ets 第 1088-1105 行裸 want；FeedsPage.ets 第 802-814 行、FeedOptionDrawer.ets 第 131-145 行已按偏好调 LinkLauncher，但落到上面的隐式 want。这些片段到 refs/fixes/44 父提交仍原样保留。修前证据：首轮 checklist.md X46 行；同设 Always ask，安卓弹系统选择器（本机候选为空），鸿蒙设为「总是询问」后点正文标题链接直接打开浏览器（C:\\m\\readyou\\repair\\evidence\\X46-browser-choice-comparison.png；返修转录 materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L14319、L14337）。订阅地址入口修前未单独截图，返修方按代码判定 LinkLauncher 把询问模式当成隐式启动。\n\n修复 refs/fixes/44（02190f3b..121d435d）：LinkLauncher.open 改为自己读取 PreferencesService 的 openLink 与指定浏览器，ALWAYS_ASK 时用 showActionMenu 列出 listBrowsers() 结果（无候选时给“默认浏览器”一项），取消则不打开；ReadingPage、FlowPage、FeedsPage、FeedOptionDrawer 统一调用 LinkLauncher.open(context, url, uiContext)，删除 WebContentService.openExternalLink。\n复测：evidence/repair/supplemental-repair-report.md 第 62 行与首轮 checklist.md X46 行；鸿蒙标题链接显示“Open in browser”面板，取消后仍停在 RY-223，HTTP 条数 1→1（C:\\m\\readyou\\repair\\evidence\\h-X46-cancel-no-request.txt），选默认浏览器或使用直接默认模式均得到 /article/223 200；双端面板对照 C:\\m\\readyou\\repair\\evidence\\X46-resolver-visible-comparison.png。补验清单 F305 仍为待核，未另测。\n波及范围：阅读页标题、WebView 正文、原生正文链接，订阅地址（订阅页与订阅选项抽屉），流页浏览器型订阅文章；阅读页与流页入口还忽略其他外链模式。链接本身仍能打开，没有数据损坏。\n",
+  "recommendations": [
+    "规格提取阶段：把安卓 Intent.createChooser 或「总是询问」类模式映射到鸿蒙时，不并入隐式 want 的默认打开分支；隐式 want 由系统按默认应用解析，不保证弹选择框。决策行与替代 AC 都写明“每次打开前显示应用内选择面板，可取消且取消不发请求”；被 supersede 的选择器 AC 要有等价替代断言，决策行、mapping 节、状态节对同一模式的说法保持一致。",
+    "功能实现阶段：规格对询问行为说法冲突时，以安卓源码（openURL 的 AlwaysAsk→createChooser）为准实现显式选择面板；不要以“系统可能弹选择器”为由省略，先查平台文档或真机核实默认浏览器存在时隐式 want 的实际行为。",
+    "功能实现阶段：安卓入口调用 openURL(url, openLink, specificBrowser) 或 LocalUriHandler 时，鸿蒙对应入口（阅读页标题与正文、WebView 拦截、浏览器型订阅文章、订阅地址）都经同一个读取外链偏好的启动服务，偏好由服务内部读取；不另写 context.openLink 或裸 viewData want。写完 grep openLink( 与 viewData 的直接调用，确认只剩启动服务一处。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\LinkLauncher.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/ext/ContextExt.kt",
+          "at": "2026-11-29T16:14:28.576Z",
+          "reason": "正常输入：规格作者 Read 回执给出 openURL 第 97-116 行 AlwaysAsk 分支 queryIntentActivities→Intent.createChooser→startActivity(chooser)，足以说明该模式每次都要弹选择器（agent-ada41384d4203d98e.jsonl:L64-L65）。"
+        },
+        {
+          "key": "agent-ada41384d4203d98e.jsonl",
+          "at": "2026-11-29T16:17:37.372Z",
+          "reason": "读到上述源码后，Write F013 规格把 AlwaysAsk 与 DefaultBrowser/AutoPreferDefaultBrowser 并入同一隐式 viewData want 分支（规格第 54 行 PD-C4-F013-01），并以此 supersede AC14 的选择器要求，AC15 只要求落到系统浏览器；源码到规格在此偏离（同转录 L246-L247）。随后 L290 又补写 mapping 节“改用 listBrowsers() 在应用内选择”，形成矛盾。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F013-interaction-settings.md",
+          "at": "2026-11-29T17:18:57.248Z",
+          "reason": "交付桥梁：Slice 9 实现者 Read 整份规格，回执含第 54 行隐式 want 决策，也含第 125 行“AlwaysAsk 触发选择器”与第 139 行“在应用内选择”（agent-a4ee7e8746ca629de.jsonl:L41-L42）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/ext/ContextExt.kt",
+          "at": "2026-11-29T17:19:06.455Z",
+          "reason": "正常输入：实现者自己 Read 回执同样给出 AlwaysAsk→createChooser（agent-a4ee7e8746ca629de.jsonl:L95-L96）。"
+        },
+        {
+          "key": "agent-a4ee7e8746ca629de.jsonl",
+          "at": "2026-11-29T17:24:01.317Z",
+          "reason": "在规格矛盾、源码明确要求选择器的输入下，按决策行 Write LinkLauncher.open：AlwaysAsk 与默认浏览器同走无 bundleName 的 startView（第 129-132 行），注释称系统会给出“open with”选择器；L313 思考中断言“HarmonyOS will show app picker if multiple handlers. This behaves as always ask”，未核实（同转录 L381-L382）。该片段到 refs/fixes/44 父提交未变，修复改为 ALWAYS_ASK→chooseBrowser 应用内面板。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\ReadingPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：Slice 11 Read F004 规格，回执第 156 行把 openLink、openLinkAppSpecificBrowser 列为阅读页使用的全局设置，第 237 行 AC06 要求正文链接“调用外部浏览器/openURL”（agent-a5ef588a21c23b313.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/component/webview/RYWebView.kt",
+          "at": "2026-11-29T17:21:40.293Z",
+          "reason": "正常输入：Read 回执第 46-47 行取 LocalOpenLink/LocalOpenLinkSpecificBrowser，第 83 行 onOpenLink 调 context.openURL(url, openLink, openLinkSpecificBrowser)，足以说明正文链接要按外链偏好打开（agent-a5ef588a21c23b313.jsonl:L139-L140）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:30:30.438Z",
+          "reason": "收到上述输入后，先 Write WebContentService.openExternalLink 直接 context.openLink(url, {appLinkingOnly:false})（L568），再 Edit ReadingPage.openExternalLink 改为调用它，标题、WebView 拦截与原生正文链接都经此打开，完全不读 openLink 偏好（同转录 L664-L665）。L929-L933 看到已有 LinkLauncher 后仍决定保留自写实现。修复改为 LinkLauncher.open(context, link, uiContext)。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\WebContentService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：同上，F004 规格列出 openLink 设置并在 AC06 指向 openURL（agent-a5ef588a21c23b313.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/component/webview/RYWebView.kt",
+          "at": "2026-11-29T17:21:40.293Z",
+          "reason": "正常输入：RYWebView.kt 第 83 行按 openLink 偏好调 openURL（agent-a5ef588a21c23b313.jsonl:L139-L140）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:28:26.424Z",
+          "reason": "Write WebContentService.ets，openExternalLink 直接 context.openLink(url, {appLinkingOnly:false})，不接收也不读取外链模式；L385 思考里把它当作“打开系统浏览器”的等价写法（同转录 L568-L569）。修复删除该方法。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\FlowPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/flow/FlowPage.kt",
+          "at": "2026-11-29T17:19:29.213Z",
+          "reason": "正常输入：Slice 10 Read 回执第 675-685 行浏览器型订阅点击后 context.openURL(link, openLink, openLinkSpecificBrowser)（agent-a425f8b95e50e94d6.jsonl:L172-L173）。"
+        },
+        {
+          "key": "agent-a425f8b95e50e94d6.jsonl",
+          "at": "2026-11-29T17:24:50.371Z",
+          "reason": "L280 思考已注意到安卓 openURL 带 openLink/openLinkSpecificBrowser，L282 grep 回执也显示 Settings.openLink 已存在，Edit 却写出 openBrowser 裸 viewData want，不读外链偏好（同转录 L471-L472）。修复改为 LinkLauncher.open(context, link, uiContext)。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\FeedsPage.ets",
+      "reason": "生成终点 onOpenFeedUrl（第 802-814 行）已按偏好调用 LinkLauncher.open；修复只改成新签名 LinkLauncher.open(context, url, uiContext)。本文件不含本问题偏差，订阅地址不询问的原因见 LinkLauncher 图。"
+    },
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\components\\feeds\\FeedOptionDrawer.ets",
+      "reason": "生成终点 onLinkClick（第 131-145 行）已按偏好调用 LinkLauncher.open；修复只改成新签名。本文件不含本问题偏差，原因见 LinkLauncher 图。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在设置里选「总是询问」后，阅读页标题与正文链接直接用默认浏览器打开、不给选择，订阅地址与流页浏览器型订阅入口同样不按该设置询问（X46-browser-choice-comparison.png）；阅读页与流页入口还忽略其他外链模式。",
+    "quote": "鸿蒙设为「总是询问」后点正文标题链接直接打开浏览器",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "四个出错 agent 转录（ada41384d4203d98e L1-L381、a4ee7e8746ca629de L1-L661、a5ef588a21c23b313 L1-L1472、a425f8b95e50e94d6 L1-L945）写前均无经验注入或召回记录；本次迁移无 memory 组。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "外链打开方式这一项设置在阅读页、订阅地址和流页入口不生效，链接仍能打开、无数据损坏，属「设置不生效」，判 C。"
+  },
+  "job": "issue-be7b7d8c0f800cf4758f",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "446d5d0fdac36ac581aa52a71ac43429b51730c4bbf32bc14b7893d9728e1910"
+}

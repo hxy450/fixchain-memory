@@ -1,0 +1,229 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-0696221bfc4cadc87443",
+  "created_at": "2026-12-06T18:59:50.501654+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "单例列表 ViewModel 只在首次初始化读取账户和排序，再次进入沿用旧快照查询首屏",
+  "when": "功能实现阶段，为跨页面复用的单例列表 ViewModel 设计页面每次出现时的初始化分支、决定账户和排序设置在哪一步读取时",
+  "description": "源端分页列表把筛选状态流和当前账户流组合，任一变化都重建分页，并在创建分页源时读取当前排序设置；目标用单例 ViewModel 加 initialized 标志承载列表，页面每次出现都调用 init 并查询首屏。",
+  "summary": "写前实际收到：派工要求按 ArticlePagingListUseCase、DiffMapHolder、FilterStateUseCase 迁移文章流\n（materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a425f8b95e50e94d6.jsonl:L1）。\nF003 规格写明 AppStorageV2 持有 currentAccountId 与 settings（含 flowSortUnreadArticles），\nAC12 要求 Latest/Earliest 决定 sortAscending，AC38 要求账号切换时清理旧账号 diff 并按新 accountId 恢复（同转录 L42–L43）。\n生成者还读到了安卓原文：ArticlePagingListUseCase.kt 把 filterStateFlow 与 accountService.currentAccountIdFlow 组合，\n任一变化都重建 Pager，PagingSource 创建时读取 settingsProvider.settings.flowSortUnreadArticles\n（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\domain\\data\\ArticlePagingListUseCase.kt:69–108，读取回执 L182–L183）；\nDiffMapHolder.kt 收集 currentAccountFlow，换账户时写出旧账户缓存、清空内存、按新账户目录恢复\n（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\domain\\data\\DiffMapHolder.kt:70–99，回执 L184–L185）。\n这些输入已经正确、足够：账户和排序都是每次建分页时取的当前值。\n\n偏差位于实现环节。同一 agent 自写的源码摘要只记了 filter/search change rebuilds pager，漏掉账户触发（L355）。\n随后 Write FlowViewModel.ets（L392，2026-11-29T17:24:11Z）把 init 写成「Idempotent init: account/settings snapshot」：\nif (this.initialized) { await this.loadFirstPage(); return; }，账户 id 与 sortAscending 只在首次初始化读取；\nFlowViewModel.setAccount 无任何调用方。Write DiffMapService.ets（L380）写了 onAccountChanged，\n但 setAccount 只覆盖 id、不触发它，全工程也没有调用方。FlowPage.ets 的接线（L423）在 init 返回后才\napplySettings→refreshSettings，排序要等首屏查询之后才更新。\n生成检查点 execute-end（913b6801）原样保留这些片段：FlowViewModel.ets:102–124、188–192，\nDiffMapService.ets:68–71、213–219，FlowPage.ets:375–394。\n\n影响范围：文章流列表（含从订阅页进入的各范围）在切换账户或修改未读排序后的再次进入。两次修复改的是同一机制：\n- 09（C02／X11）：主列表预热后切到没有订阅的本地账户 RY-Account-Probe，安卓列表为空\n  （C:\\m\\readyou\\repair\\evidence\\a-C02-ref-empty-list.xml），修前鸿蒙在空账户下仍列出主账户的 RY-220、RY-219、RY-218\n  （C:\\m\\readyou\\repair\\evidence\\h-C02-h-empty-list.json）。refs/fixes/09（bf2d30b..7451e59）让 init 每次进入都读当前账户\n  并调用 DiffMapService.setAccount；setAccount 在账户 id 变化时清写入计时器并执行 onAccountChanged，\n  commitDiffsToDb 不再提交非当前账户的 diff。修后空账户列表为空，切回主订阅仍在\n  （C:\\m\\readyou\\repair\\evidence\\h-X11-h-empty-fixed.json；首轮 checklist.md 的 X11 行；evidence/repair/supplemental-repair-report.md:L27；\n  提交见 materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl:L3702–L3705）。\n- 54（C20／X56／F299）：同一 /sort.xml 的 S-U1、S-U2、S-U3 三篇未读，设置改 Earliest 后换范围首次进入未读，\n  安卓从 S-U1 起排（C:\\m\\fc30\\readyou\\repair\\evidence\\a-F299-F301-sort-order.json），\n  鸿蒙首次进入仍从 S-U3 起，再次进入才变（C:\\m\\fc30\\readyou\\repair\\evidence\\h-F299-list.json、X56-sort-attribution.txt）。\n  refs/fixes/54（59fd56a..f45d466）在 loadFirstPage 首次查询前读取当前排序，同一分页会话沿用同一顺序。\n  复测五次首屏旧顺序 0/5，未读范围 S-P01 至 S-P60 跨页升序无重复（evidence/repair/supplemental-repair-report.md:L150–L155；\n  补验 checklist.md 的 F299、X56 行；results.json 中 F299 为 fixed；a-F299-sort-index.json、h-F299-sort-index.json、build-54.log、\n  h-X56-reinstalled-fix54.txt）。返修方先把 54 归到 09，回查生成终点后更正为生成遗留：09 只把账户读取移出首次分支，\n  排序仍留在首次分支内（materials/repair/rollout-2026-11-30T06-45-46-01a22c46-7b5d-7973-a9c7-5e63e22c4a91.jsonl:L4680、L5015、L5071–L5074）。\n  安卓在刚打开过同一订阅、改设置后重进同一范围时也沿用旧分页（5/5），这条原版路径不计入本卡偏差。\n",
+  "recommendations": [
+    "实现单例列表 ViewModel 时，先把源端触发分页重建的每个上游流列成清单（本例是 filterStateFlow 与 currentAccountIdFlow）；init 若有已初始化快捷分支，分支里仍要先重读这些输入，再查首屏。",
+    "源端在创建分页源时才读取的设置（本例 flowSortUnreadArticles），在目标的首屏查询函数内取值；不要等页面拿到首屏结果后再 refreshSettings。",
+    "规格要求了账户切换处理（如 AC38 的 onAccountChanged）时，写完方法要 grep 出调用方，确认账户 id 变化时确实会触发，而不是留下孤立方法。",
+    "自检两个再次进入场景的首屏：切到空账户后进入文章流应为空；把未读排序改成 Earliest 后换范围进入未读应从最旧一篇开始。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\FlowViewModel.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/domain/data/ArticlePagingListUseCase.kt",
+          "at": "2026-11-29T17:19:30.862Z",
+          "reason": "正常输入：Read 回执给出 filterStateFlow.combine(accountService.currentAccountIdFlow) 后 collect 重建 Pager（L71–L75），PagingSource 内以 settingsProvider.settings.flowSortUnreadArticles.value 作 sortAscending（L92–L94、L104–L106）；足以说明账户切换要重建列表、排序取建分页时的当前值（agent-a425f8b95e50e94d6.jsonl:L182–L183）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F003-article-flow.md",
+          "at": "2026-11-29T17:19:01.387Z",
+          "reason": "正常输入：规格状态管理一节写明全局 currentAccountId、settings（含 flowSortUnreadArticles），AC12 要求排序偏好决定 sortAscending（同转录 L42–L43）。"
+        },
+        {
+          "key": "agent-a425f8b95e50e94d6.jsonl",
+          "at": "2026-11-29T17:24:11.265Z",
+          "reason": "已收到上述输入，Write FlowViewModel.ets 却把 init 写成首次快照：initialized 为真时直接 loadFirstPage 返回，accountId、sortAscending 只在首次读取；setAccount 无调用方。同 agent 在 L423 让 FlowPage 在 init 返回后才 refreshSettings。该片段原样留到 execute-end FlowViewModel.ets:102–124，修复见 refs/fixes/09（bf2d30b..7451e59）与 refs/fixes/54（59fd56a..f45d466）（同转录 L392–L393）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\repositories\\DiffMapService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/domain/data/DiffMapHolder.kt",
+          "at": "2026-11-29T17:19:31.020Z",
+          "reason": "正常输入：Read 回执给出 accountService.currentAccountFlow.collect，前后账户不同即 cleanup(previousAccount)：写出旧缓存、清空 diffMap 与 pendingSyncDiffs，再按新账户目录 init（L70–L99）；足以说明账户变化要主动触发 diff 切换（agent-a425f8b95e50e94d6.jsonl:L184–L185）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F003-article-flow.md",
+          "at": "2026-11-29T17:19:01.387Z",
+          "reason": "正常输入：AC38 要求账号切换清理旧账号 diff 缓存并按新 accountId 分目录恢复，锚点 DiffMapHolder.kt:75（同转录 L42–L43）。"
+        },
+        {
+          "key": "agent-a425f8b95e50e94d6.jsonl",
+          "at": "2026-11-29T17:23:53.369Z",
+          "reason": "Write DiffMapService.ets 写了 onAccountChanged，但 setAccount 只覆盖 accountId/accountTypeId，不比较新旧账户、不触发切换；全工程无 onAccountChanged 调用方，FlowViewModel 也只在首次 init 调用 setAccount 与 restoreFromCache。原样留到 execute-end DiffMapService.ets:68–71、213–219；refs/fixes/09 改为 id 变化时执行 onAccountChanged 并拒绝提交非当前账户的 diff（同转录 L380–L381）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前切到空的本地账户后，文章流仍列出主账户文章；把未读排序改为 Earliest 后换范围首次进入，仍按旧的新到旧顺序显示，再次进入才变（h-C02-h-empty-list.json、h-F299-list.json）。",
+    "quote": "修前鸿蒙在空账户下仍列出主账户的 RY-220、RY-219、RY-218",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent a425f8b95e50e94d6 转录 L1–L423（含 L380、L392、L423 三次写入）检索「首次明确写入前的经验提示」「lesson-」「recall_hook」「shadow_recall」「a2h-bench」均 0 命中，写前无经验注入；本次迁移无 memory 组、无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "文章流显示的数据与当前账户、当前排序设置不一致，属单项功能的数据错误与设置首次不生效，判 C。"
+  },
+  "job": "issue-0696221bfc4cadc87443",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "ab0b3403118875de75cf5a02590abc0591f8f6ce0d6a5d3eea315987577077a4"
+}

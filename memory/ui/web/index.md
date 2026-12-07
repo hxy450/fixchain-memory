@@ -10,10 +10,17 @@ Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原�
   - 时机：实现阶段，把 WebView.shouldOverrideUrlLoading 与 loadDataWithBaseURL 迁移为 Web 组件、onLoadIntercept 与 controller.loadData 时
   - 情境：源 shouldOverrideUrlLoading 只处理用户点开的链接，不为程序装载回调；目标 onLoadIntercept 对初始装载同样回调。
   - 例外：先判 isRequestGesture() 的前提是源端拦截只针对用户点开的链接。安卓 shouldOverrideUrlLoading 除用户点击外，也为网页脚本发起的导航和 HTTP 重定向回调（只是不为应用自己 loadUrl 的装载回调）；源端靠它把这类非点击导航也分发出去时，不能只处理手势请求，其余主框架导航按源端的 URL 规则判断，规则对照打印出的真实 getRequestUrl() 来写。
+- [Web 的首次 loadData 放在 onPageEnd 里发起时，用每个节点一次性的标志判定，不按 url 是否为 about:blank 识别初始文档](lesson-4676443eb4d6e93f97e6.lesson.md)
+  - 时机：界面实现或真机调试阶段，为 ArkWeb Web 组件安排正文 loadData、loadUrl 的首次装载时机，并决定 onPageEnd 等页面回调里做什么时
+  - 情境：源端在 WebView 创建或 AndroidView 的 update 中调用一次 loadDataWithBaseURL，onPageFinished 只注入脚本；目标 Web 以 src 'about:blank' 或空串创建，准备在 onPageEnd 里按 getUrl() 或 event.url 是否为 about:blank、是否为空来决定要不要装载正文。
+  - 例外：首次装载在 onControllerAttached 里或之后由状态变化显式发起（见 lesson-f095b7b87fbc8d8ed03d 做法第 2 步），onPageEnd 只做脚本注入等后续处理时，不涉及本条的判定；本条只管从页面回调里发起装载的写法
 - [Web 组件的 onErrorReceive 也报告子资源错误：只在主框架出错时切换整页失败态](lesson-051f8984f21058916bd9.lesson.md)
   - 时机：WebView 页面实现阶段，为 Web 组件的加载错误回调决定是否切换整页失败/重试状态时
   - 情境：目标页用 Web 组件加载线上第三方 H5，自带加载进度与覆盖 Web 区域的失败重试卡片，在 onErrorReceive 中处理加载错误；参考模板可能把该回调写成无参形式。
   - 例外：主文档返回 HTTP 4xx、5xx 不走 onErrorReceive，而由 onHttpErrorReceive 回调；源端对主页面的 HTTP 错误也显示失败态时，在 onHttpErrorReceive 里同样先判 event.request.isMainFrame() 再切换，不要因为只改了 onErrorReceive 就丢掉这一路。；源端错误处理可见时以源端为准：安卓旧版 onReceivedError(view, errorCode, description, failingUrl) 本来只报告主页面错误，对应目标加 isMainFrame() 判断；新版 onReceivedError(view, request, error) 对任何资源都回调，源端在里面按 request.isForMainFrame() 区分的，照搬同样的区分。
+- [Web 设 layoutMode(FIT_CONTENT) 且正文可能超过 7680px 时，创建时指定 RenderMode.SYNC_RENDER](lesson-89c736125adbf0957c62.lesson.md)
+  - 时机：界面实现或真机修复阶段，为承载整篇文章、详情正文的 ArkWeb Web 选择高度自适应方式（layoutMode FIT_CONTENT）与渲染模式时
+  - 情境：源端在整页滚动容器（ScrollView、Compose verticalScroll 列）里用 WebView 承载整篇正文，高度随内容展开、与标题一起滚动；目标准备给 Web 设 layoutMode(WebLayoutMode.FIT_CONTENT) 放进外层 Scroll，构造参数没写 renderMode（默认 RenderMode.ASYNC_RENDER），长正文的高度可能远超 web.d.ts 中 layoutMode 说明给出的 7680px 上限。
 - [WebView 排版与缩放按源端 WebSettings（未做设置时取 Android WebView 默认值）在 ArkWeb 中显式落实：HTML 声明 viewport，缩放与 JS 逐项对齐](lesson-65ebab594a9dabe77ac2.lesson.md)
   - 时机：规格映射、页面实现与 HTML 产出阶段，把 WebView（含未调用任何 WebSettings 的 WebView）迁移到 ArkWeb、确定 Web 属性时
   - 情境：源 WebView 通过设置按设备宽排版；目标 HTML 由独立服务产出，可能没有 viewport 声明。也包括源 Activity 只 loadUrl 本地 asset HTML、未修改任何 WebSettings，本地 HTML 没有 viewport meta；写者提出“对齐 Android 默认值”，只落实了 JS 一项。

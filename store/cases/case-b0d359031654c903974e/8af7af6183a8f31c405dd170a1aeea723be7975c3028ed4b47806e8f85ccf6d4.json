@@ -1,0 +1,212 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-b0d359031654c903974e",
+  "created_at": "2026-12-06T19:25:15.932986+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "英文朗读沿用中文示例的音色编号，未查询或下载英语语音包",
+  "when": "功能实现阶段，把安卓系统 TTS 的按语言朗读迁到 CoreSpeechKit textToSpeech、确定 createEngine 的 language 与 person 参数时",
+  "description": "安卓 TextToSpeech 按正文检测语言后设置 tts.language，由系统选该语言的语音；鸿蒙目标改用 @kit.CoreSpeechKit textToSpeech.createEngine，必须同时给出 language 与 person（音色编号），而手头参考示例只给了 zh-CN 搭配 person 0。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\infrastructure\\android\\TextToSpeech.kt:81-85\n用正文前 500 字检测语言并设置 tts.language，87-111 再逐段 speak，即英文文章用英文语音朗读；\nReadingPage.kt:304-328 点击耳机进入朗读。\n写前实际收到：Slice 11 的生成 agent（agent-a5ef588a21c23b313）读过上述安卓源码（L167-L168）、\nF004-reading.md（L34-L35，AC39 要求英文文本选 en、中文选 zh，AC50 要求真机点击朗读可播放），\n以及 SDK 的 @hms.ai.textToSpeech.d.ts（L305-L306：person 是独立必填参数，createEngine 会抛\n1002300003 The person is not supported，listVoices 按 language/person/style 列出音色，downloadVoice 可下载音色）。\n它参考的 arkts-webview 技能文档 webview-tts-translate.md（L272-L273）只给了 language 'zh-CN' 搭配 person 0 的示例，\n没有说明英文需要的音色，这是输入缺口；但规格和 d.ts 已足以说明音色要与语言匹配、可以先查询。\n本次输出却在 TtsService.ets 里让 detectLocale 返回 'en-US' 后照样 createEngine({language, person: 0, online: 1})，\n所有语言都用中文示例的 person 0，没有查询或下载英语音色\n（materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a5ef588a21c23b313.jsonl:L537 首次 Write，回执 L538）。\n同一 agent 之后在 L999-L1308 的几次 Edit 都没有改这段；生成检查点 execute-end（913b6801）的\nTtsService.ets:170-175 仍是 person: 0，logError 还把 BusinessError 记成 unknown error。\n首迁实际：返修首轮在修前构建上打开英文夹具 RY-003 点朗读（materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl:L5410），\nhilog 记下 createEngine: unknown error（同转录 L5441）；清单 X40 记为「鸿蒙 RY-223 启动失败」\n（C:\\m\\readyou\\repair\\checklist.md:107）。语音探测显示本机已装中文 person 13，英文 Laura 为 person 8、状态 GA 未安装\n（同转录 L12459）。修前用户在英文文章点朗读，引擎创建失败，只弹初始化失败提示，英文文章无法朗读；\n中文文章用 person 0 不受本项影响（中文朗读请求编号是 fix40 的另一根因）。\n修复：refs/fixes/39（5b292a1..f42b7ba）在 TtsService 按语言选 person（英文 8、中文 13，style interaction-broadcast），\n英文先用 listVoices 查 Laura 的安装状态，未装则 downloadVoice 触发系统下载确认，再 createEngine，并记录错误码；\nReadingPage 让错误态点击可重新朗读、仍失败才提示，以便取消下载后可再次触发（同转录 L13068、L13071）。\n复测：evidence/repair/supplemental-repair-report.md:L57 与清单 X40 记录 RY-223 打开系统「A Laura voice package is required」下载确认，\n取消后可再次触发（同转录 L13032-L13036）；确认下载后本机返回 1002300008（L13043），英文实际发声列为设备例外，中文播放、进度、停止已实测\n（C:\\m\\readyou\\repair\\evidence\\h-X40-h-release-confirm-download.jpeg、C:\\m\\readyou\\repair\\evidence\\h-X40-release-download.log、\nC:\\m\\readyou\\repair\\device-preflight.md:20、supplemental-repair-report.md:L84）。\n",
+  "recommendations": [
+    "实现阶段迁移「按文章语言朗读」时，把 CoreSpeechKit 的 language 和 person 当成一组决定：先用 textToSpeech.listVoices 查当前语言可用的 person/style 及 status，不要把示例里 zh-CN 的 person 0 沿用到 en-US。",
+    "所需音色的 status 不是 INSTALLED 时，先调用 downloadVoice 触发系统下载确认再 createEngine；下载取消或失败后让朗读按钮回到可再次点击的状态，不要把按语言创建引擎失败当成一次性的初始化失败。",
+    "自测时中文、英文正文各点一次朗读，日志里打出 BusinessError.code（不能只用 error instanceof Error 判断），确认两种语言都能走到播放或系统下载确认。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\TtsService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/android/TextToSpeech.kt",
+          "at": "2026-11-29T17:21:44.155Z",
+          "reason": "正常输入：生成 agent 的 Read 回执给出 L81-85 按 detectLocaleFromText 设置 tts.language、L87-111 逐段 speak，说明英文正文要切到英文语音朗读（agent-a5ef588a21c23b313.jsonl:L167-L168）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：F004 规格 AC39 要求英文文本选 en、中文选 zh，AC50 要求真机点击朗读可播放；HARD-DIV 行只写 Locale 到语言 tag 的映射，没写音色，但目标行为已明确（同转录 L34-L35）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/hms/ets/api/@hms.ai.textToSpeech.d.ts",
+          "at": "2026-11-29T17:23:10.278Z",
+          "reason": "正常输入：Read 回执含 CreateEngineParams.person 独立必填、createEngine 的 1002300003 The person is not supported、listVoices 返回 language/person/style 的 VoiceInfo、downloadVoice(language, person, style)；足以说明音色须与语言匹配并可先查询、下载，只是没有列出具体编号（同转录 L305-L306）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/.claude/skills/arkts-webview/references/webview-tts-translate.md",
+          "at": "2026-11-29T17:22:20.537Z",
+          "reason": "输入缺口：技能文档的 CoreSpeechKit 示例只写 language 'zh-CN'、person 0，未说明其他语言所需音色；agent 在 L283 的思考中按该示例确定 createEngine 参数形状（同转录 L272-L273）。示例本身对中文成立，不标为偏差起点。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:27:41.727Z",
+          "reason": "偏差起点：已收到英文要切语言、person 须与语言匹配的输入，首次 Write TtsService.ets 时 detectLocale 可返回 'en-US'，ensureEngine 却对所有语言固定 createEngine({language, person: 0, online: 1})，未调用 listVoices/downloadVoice（L537，回执 L538）。该片段原样留到 execute-end 的 TtsService.ets:170-175，由 refs/fixes/39 改为英文 8、中文 13 并先准备英语音色。写前转录无经验注入记录。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\ReadingPage.ets",
+      "reason": "配套修改，未单独归因为生成偏差：refs/fixes/39 让错误态点击重新调用 readHtml、仍失败才提示，以便英语包下载取消后可再次触发。生成版 ReadingPage.ets:558-564 错误态只吐司，与安卓 ReadingPage.kt:313-315 一致；本问题的生成偏差见 TtsService 图。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在英文文章（夹具 RY-003、RY-223）点朗读，引擎创建失败，只弹「TextToSpeech initialization failed」，英文文章无法朗读；中文文章不受本项影响。",
+    "quote": "修前用户在英文文章点朗读，引擎创建失败，只弹初始化失败提示",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a5ef588a21c23b313.jsonl L1–L537 写前没有「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall 等注入记录；本次迁移无 memory 组、无注入台账和影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "朗读功能在英文文章上完全做不成，属单个功能不可用；中文朗读主路径不受本项影响，未到模块级。"
+  },
+  "job": "issue-b0d359031654c903974e",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "8af7af6183a8f31c405dd170a1aeea723be7975c3028ed4b47806e8f85ccf6d4"
+}

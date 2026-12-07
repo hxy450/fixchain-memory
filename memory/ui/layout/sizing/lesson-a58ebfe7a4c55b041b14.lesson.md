@@ -1,6 +1,6 @@
 # 由内容定尺寸的父级（列表行、wrap_content 头部、FIT_CONTENT 半模态）里不写 width/height('100%')：描边背景画在节点自身，行内撑满用 Stretch；源端描边不改尺寸时注意 .border() 计入测量（定尺寸遮罩中的居中弹卡不在此列，宽度按源窗口规则）
 
-ID：`lesson-a58ebfe7a4c55b041b14` · 版本：11
+ID：`lesson-a58ebfe7a4c55b041b14` · 版本：12
 
 [本主题](index.md)
 
@@ -39,7 +39,7 @@ ArkUI 的百分比尺寸在由内容定尺寸的父级里会向上取到最近�
 - 源端描边不改尺寸而有疑问时，用 dumpLayout 核对带描边容器的 bounds 与内容子项一致。
 - 行或头部出现整屏高、或弹层被撑到上限时，检索该子树中的 '100%' 高度并确认其父级是否定高
 
-来源支持：13 张卡 · 已知 8 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
+来源支持：14 张卡 · 已知 9 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -65,6 +65,8 @@ ArkUI 的百分比尺寸在由内容定尺寸的父级里会向上取到最近�
   卡片版本：`e52f93ae97e01ff42a696fa303c481a2296eeed9c0d7cdd2eff1441fcdd31c05`
 - [case-cdc263993782c99990b7](../../../../store/cases/case-cdc263993782c99990b7/4dc220ad2e681d648e150064db45a9caddd7b04e6ea900f56344b0b83321248f.json) · 结论：recommendation:2
   卡片版本：`4dc220ad2e681d648e150064db45a9caddd7b04e6ea900f56344b0b83321248f`
+- [case-ce4d0b414da4dc3e98b9](../../../../store/cases/case-ce4d0b414da4dc3e98b9/ce58b9fc1a4ea8741e65c8d819f90b2216e4c7358a87b047d732e7a9d19d10c7.json) · 结论：diagnosis, recommendation:2, recommendation:3
+  卡片版本：`ce58b9fc1a4ea8741e65c8d819f90b2216e4c7358a87b047d732e7a9d19d10c7`
 - [case-dadda7b6820516f5f415](../../../../store/cases/case-dadda7b6820516f5f415/a5fe17d03ff58c7041639772c9e0d31f95f13ae7627aadcda5bacee7ddd644ee.json) · 结论：recommendation:6
   卡片版本：`a5fe17d03ff58c7041639772c9e0d31f95f13ae7627aadcda5bacee7ddd644ee`
 - [case-fc6df865cb042aec7af1](../../../../store/cases/case-fc6df865cb042aec7af1/ef4bde6c8a66da418e3136d0f7e4fbc6ce76ae6c7282ec1ce76949d028136dd8.json) · 结论：diagnosis, recommendation:2

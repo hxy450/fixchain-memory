@@ -1,6 +1,6 @@
 # 列表条目以新对象替换或整表重建时，ForEach/Repeat 键要包含会变且需要显示的字段；要稳定键就改为可观察实例原位更新
 
-ID：`lesson-2e636699fa65aefd63f0` · 版本：12
+ID：`lesson-2e636699fa65aefd63f0` · 版本：13
 
 [本主题](index.md)
 
@@ -24,7 +24,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 ## 做法
 
 1. 先定更新方式：替换对象或整表重建就把会变且显示的字段并入键，如 `${item.id}:${item.name}:${item.count}`；改为给 @Trace 字段原地赋值则可保留 id 键。
-2. 写键前列出条目内所有展示字段，并查源端的刷新方式（替换对象、重新请求后 setList），不把“整表重载”当作会重渲染的依据。
+2. 写键前列出条目内所有展示字段，并查源端的刷新方式（替换对象、重新请求后 setList），不把“整表重载”当作会重渲染的依据；嵌套 ForEach 时，外层条目的展示字段包括内层子项显示的可变字段（子项名称、图标、计数）：外层项按旧键复用时不再执行该项构建，内层 ForEach 拿不到新数组，内层键含该字段也不起作用。
 3. 对每个修改动作核一遍：动作 → 数组元素是否换成新对象 → ForEach 键是否变化 → 子组件 @Param 与条目事件闭包（onClick 等）捕获的是哪个对象，确认新值能到达条目界面；闭包里要定位当前行时，按行内唯一字段在当前数组里 findIndex，不用对象身份 indexOf，也不用生成时的 index；键至少包含条目身份（id、资源 id 或命令标识），不只用下标加分类属性；页面交付自检对每个 ForEach 都做这一核对。
 4. 为消除抖动稳定键时，同步把条目或页模型改为 @ObservedV2 类、需要显示的字段标 @Trace 并原位赋值，@Builder 与子组件 @Param 链传可观察实例或完整 RepeatItem；在测试断言或注释中写明该实例禁止整体替换。
 5. 键要随新实例变化时也可追加实例分量（如按 WeakMap 记录的实例序号）：新实例得到新键而重建该行，同实例 @Trace 原地变更时键不变；接线时把数组元素替换写成新实例的同时核对该列表的键。
@@ -34,7 +34,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 
 - 行内状态（如下载完成后的按钮）在设备上不刷新时，检索写入新对象而键不含实例分量的列表
 
-来源支持：12 张卡 · 11 次迁移 · 11 个应用
+来源支持：14 张卡 · 12 次迁移 · 12 个应用
 
 ## 来源（按需复核）
 
@@ -42,8 +42,12 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
   卡片版本：`3ff34e1754f30d26971bd991cc76922f38b19d6c008f7538df8e92c174d0f2d9`
 - [case-3045f4019d7d543e18ca](../../../store/cases/case-3045f4019d7d543e18ca/2d96e8e412fe7051eadf2b0ba2655ebed61ff4e00228f5b46ae371d6f3dbc89c.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`2d96e8e412fe7051eadf2b0ba2655ebed61ff4e00228f5b46ae371d6f3dbc89c`
+- [case-46750276928d375cf178](../../../store/cases/case-46750276928d375cf178/a7765a890548a14e63417488e2de046a7184835160f5756d207fa393ecde38e8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
+  卡片版本：`a7765a890548a14e63417488e2de046a7184835160f5756d207fa393ecde38e8`
 - [case-5184da257133ebcc7073](../../../store/cases/case-5184da257133ebcc7073/20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de.json) · 结论：diagnosis, recommendation:2
   卡片版本：`20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de`
+- [case-6433641424658e7834fe](../../../store/cases/case-6433641424658e7834fe/0fe610cf07ec7435d0412ef3e4bc90af6804fa37d9af534ac2368a156a84d3dd.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`0fe610cf07ec7435d0412ef3e4bc90af6804fa37d9af534ac2368a156a84d3dd`
 - [case-64e08dc7b17774a33dd4](../../../store/cases/case-64e08dc7b17774a33dd4/6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42.json) · 结论：diagnosis, recommendation:1
   卡片版本：`6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42`
 - [case-69d294e4afbc31f4ab87](../../../store/cases/case-69d294e4afbc31f4ab87/b426bf289b3ab29edf8e3b1bbd9bbceff3b4226f8ffc9a32916a25b48a9e31c3.json) · 结论：diagnosis, recommendation:3, recommendation:4

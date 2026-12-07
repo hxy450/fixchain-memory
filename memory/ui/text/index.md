@@ -63,6 +63,10 @@
 - [带参字符串/复数资源按源端实参在 $r 中传参，%s/%1$s 只传字符串：数值先 toString()，$r 收到数值得空串，resourceManager 接口抛错](lesson-cf670f808b1a42227083.lesson.md)
   - 时机：界面实现阶段，把 stringResource(R.string.x, n) 一类带参字符串资源写成 $r(app.string.x, …) 时；把 getString/getQuantityString 带格式参数的调用改写为 resourceManager.getStringSync、getIntPluralStringValueSync 等接口时（含编译修复替换复数接口时）；把安卓 getString(R.string.x, 实参) 生成的对话框、提示正文接到已转换的字符串资源时
   - 情境：Android 字符串资源用 %1$s 接收 Long/Int（如 “%1$s comments”），String.format 的 %s 对数值实参取 toString()，源端不用先转字符串；目标 $r 的格式化参数按占位符类型匹配。安卓框架的 Resources.getQuantityString(id, n) 只用 n 选复数形式、不做格式化；工程另写了同名扩展函数把它展开成 getQuantityString(id, n, n) 时，n 才同时作为数量与格式参数；资源转换保留 %1$s/%1$d 原样，同名资源在各语言目录里的占位类型可能不一致。
+- [段落内有多段行内样式时写成一个满宽 Text 包 Span，不拆成 Flex 里各自收缩的多个 Text](lesson-77c89162cd52ffbb15f5.lesson.md)
+  - 时机：界面实现阶段，把源端一段一个 Text 的富文本（Compose AnnotatedString、HTML 行内标签、Markdown run）重建为 ArkUI 组件结构，决定段落对齐与换行挂在哪一层时；对某种写法能否编译没有把握、考虑换替代结构时
+  - 情境：源端每段是一个占满内容宽度的 Text(annotatedString, style)，段落对齐来自 TextStyle 的 textAlign（常由正文对齐设置决定），粗体、斜体、链接、行内代码是同一段内的 span；目标准备用 Flex({ wrap: FlexWrap.Wrap }) 或 Row 把每个 run 写成独立 Text，并在每个小 Text 上设 textAlign。
+  - 例外：源端本来就是若干独立组件在 FlowRow 一类流式容器里排列（标签、chip），每项自成一块、不跨项连续折行时，照源端用 Flex 换行
 - [源端 textAllCaps（含 Material、AppCompat、MaterialComponents 主题下 Button 与 AlertDialog 按钮样式默认的全大写；Holo 与 Material3 主题的按钮默认不全大写）必须显示为全大写，按资源原样不是可接受的降级：取资源字符串后按当前 locale toLocaleUpperCase（Resource 参数先 getStringSync），封装成共享 allCaps 复用；textCase(UpperCase) 只转拉丁字母，不用它代替](lesson-cce58a1538fedfda3695.lesson.md)
   - 时机：界面实现或返修阶段，把安卓 textAllCaps（含按钮样式默认的全大写）移植为 ArkUI 文本，确定取字符串方式与 locale 标签，或给多个页面的按钮统一做大小写变换时
   - 情境：安卓按钮或文本靠 textAllCaps（AllCapsTransformationMethod 按当前 locale 大写）显示全大写，资源串多为首字母大写（Yes/No、New Game）；应用带含非 ASCII 或非拉丁字母的多语言资源（de 的 ü、tr 的 i/İ、ru 的西里尔字母），也可能以只有语言码的应用偏好语言运行；目标按钮参数常是 Resource/ResourceStr，要自己取字符串做大写，并把 resourceManager 配置的 locale（下划线分隔、子标签可能为空，如 fa_Arab_）转成 BCP 47 标签。也包括工程里已有按 locale 大写的私有实现，其他页面又用 textCase 另写一套。前提是控件、它的 style 与文字外观、主题这条链上都没有把 textAllCaps 设为 false：设了 false 的，以及 Holo、Material3 主题下默认不全大写的按钮，按资源原样显示，不在这条范围内。
@@ -82,6 +86,10 @@
   - 时机：规格提取与实现阶段，把源端初始语言选择翻译成目标端系统语言解析函数及其验收判据时
   - 情境：源端按设备返回的语言代码挑选语言包，并对某个精确值做特判（如 === 'zh' 时改用 zh-TW），或由 navigator.language 等检测结果直接匹配语言包名（如 zh-CN）；目标系统语言 API 返回 zh-Hans-CN、zh-Hant-TW 这类带 script/region 的标签。
   - 例外：“保留严格相等”的前提是源端拿来比较的值本身可能带 region 或 script（如 navigator.language 一类返回 zh-CN 的检测结果），裸 zh 只是其中一种。源端取值的接口只返回语言子标签时（如安卓 Locale.getLanguage() 对简体、繁体都返回 zh），源端的 === 'zh' 实际命中所有中文变体，按它在源端实际命中的范围写映射，不能据本条把目标端改成只认裸 zh。
+- [自研 HTML 转 Text/Span 渲染正文链接：href 按文章地址解析成绝对地址，点击绑到各链接 Span，块外行内链接不转纯文字](lesson-f722f361e16fb647c38c.lesson.md)
+  - 时机：界面实现阶段，自研 HTML→原生富文本渲染器（替代 Jsoup 加 AnnotatedString、Html.fromHtml 一类源端转换器）处理 &lt;a&gt;、确定链接地址与点击绑定时；自建块切分决定块标签之外的行内内容怎样交给行内渲染时
+  - 情境：源端以文章地址作 baseUri 解析 HTML（Jsoup.parse(html, baseUri)），&lt;a&gt; 分支取 attr("abs:href") 后给每个链接 span 各自绑定点击，段落外的文本节点和裸 &lt;a&gt; 也经行内路径保留链接；目标自写块切分与 run 渲染，图片 src 已按基址解析，链接却准备把原始 href 原样交给外链打开，或在整段容器上处理点击。
+  - 例外：源端取的是 attr("href") 原值、没有按 baseUri 解析时，目标按源端原样交出 href，不额外补基址解析
 - [自研 Markdown 或富文本把文本按多条规则切成 run 时，命中与间隔文本按原位置顺序输出、未闭合的分隔符按字面保留；契约同时覆盖解析库的核心语法](lesson-25f9eea8c9ed9b361d4f.lesson.md)
   - 时机：源端用 CommonMark 类渲染库（如 Markwon、react-markdown）、目标改为自研解析器时，Markdown 渲染的规格提取与解析实现阶段，确定语法覆盖、文本切分后 run 的拼装顺序与自动链接规则时；为共用首字符的长短分隔符（** 与 *）编写未闭合回退路径时
   - 情境：源端用 Markwon 一类库（CommonMark 核心解析，加 Linkify、提及简写等文本插件，按触点命中 span）渲染 Markdown；目标自研解析器，把文本切成有序 run 序列交给 StyledString/Span 渲染。 也包括以单趟扫描替代 react-markdown/remark-gfm 等 CommonMark 渲染器，依次判断 `code`、\[text\](url)、**bold**、*italic*，并承诺不成对标记按字面文本输出。

@@ -1,0 +1,225 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-0e25254169827f91bc01",
+  "created_at": "2026-12-06T19:18:50.290289+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "全屏图片查看器把双指缩放与单击关闭并行挂载，且漏掉放大后的平移",
+  "when": "规格提取阶段把第三方 zoomable 组件映射成 ArkUI 手势时；界面实现阶段为全屏图片查看器组合单击、长按、双指缩放和拖动手势时",
+  "description": "源端用 telephoto 等 zoomable 修饰符一体提供双指缩放（含 maxZoomFactor）、放大后平移、clipToBounds、onClick 关闭和 onLongClick 菜单；目标需用 ArkUI 的 PinchGesture、PanGesture、TapGesture/onClick、LongPressGesture 自行组合，同一区域同时要求单击关闭和双指缩放。",
+  "summary": "【安卓预期】C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\home\\reading\\ReaderImagePage.kt:75 设 ZoomSpec(maxZoomFactor = 4f)，\n87–91 按图片固有尺寸 setContentLocation(scaledInsideAndCenterAligned)，97–102 用 Modifier.zoomable(state, clipToBounds = true,\nonClick = 关闭, onLongClick = 打开菜单)；telephoto zoomable（gradle/libs.versions.toml:50，0.15.1）在同一修饰符里仲裁单击、长按、双指缩放和放大后单指平移。\n首轮返修在安卓上对 RY-197 双指放大后单指拖动，棋盘网格整体平移（MSI C:\\m\\readyou\\repair\\evidence\\a-C13-a-zoom-before-pan.png、a-C13-a-panned.png，checklist C13 行）。\n\n【生成首次写错】规格作者 agent-ad2292425a7ae27b5 在 L249–L250 读到上述 zoomable 调用，L317 的思考里已列出 telephoto 迁到 ArkUI 的\n“behavior diff (double-tap, pan)”，但 L413 写出的 spec/baseline/features/F004-reading.md 把 “telephoto zoomable 全屏图片” 映射成\n“Gesture/PinchGesture 缩放”，F004-AC32 只写“可双指缩放至 4x、单击关闭”，平移既没进 AC 也没作为 PD-C6-F004-04 的已批准差异。\nSlice 11 实现者 agent-a5ef588a21c23b313 写前在 L35 读到该 spec（AC32 要求双指缩放与单击关闭并存），L188 读到 ReaderImagePage.kt；\nL737 读回的 ReadingPage 查看器已有页面转换者留下的 Column.onClick(dismissImageViewer) 与 .gesture(LongPressGesture)。\n它在 L741 决定“用 .parallelGesture(PinchGesture...) to allow both”，保留 onClick 和 LongPress，L742 Edit（回执 L743，17:30:52.578Z）\n只给整个 Column 加 .scale(imageScale) 与并行 PinchGesture，没有互斥仲裁，也没有 PanGesture/translate 与边界约束。\n偏差在两处：缩放与单击关闭的手势组合是实现者把已给出的“双指缩放＋单击关闭”写成并行竞争；平移缺失先出现在规格把 zoomable 压成“PinchGesture 缩放”，实现者照此只做了缩放。\n\n【首迁实际】execute-end（913b6801）ReadingPage.ets:1345–1376 的 imageViewer 仍是：外层 Column .scale({x: imageScale, y: imageScale})、\n.parallelGesture(PinchGesture())、.onClick(() => this.dismissImageViewer())、.gesture(LongPressGesture())，无平移；\nexecute-end 到 refs/fixes/30 父提交 45fe3a7 之间该段手势代码未变（期间只改了 Web 渲染、按钮行高度和 zIndex）。\n修前复现：首轮返修转录 materials/repair/rollout-2026-11-29T13-50-28-01a228a4-edb8-7b53-9f42-9160ba7afe43.jsonl L10174–L10198，\n对同一 RY-197 用系统 uinput 发两指展开后，鸿蒙截图 h-X31-h-zoomed.jpeg 已回到正文（棋盘只剩正文内 642 像素高的小图），\nX31-release-comparison.png 的 “Harmony before” 帧同样是正文页；checklist X31 记“鸿蒙系统 uinput 发送两指时原查看器退出……也没有平移”。\n用户可见后果：在阅读页正文图片的全屏查看器里，双指缩放时查看器直接退出回到正文，图片放大不了；放大后也不能拖动查看其他区域。点开全屏查看整图本身照常。\n\n【修复】refs/fixes/30（45fe3a7..9b395db）：ReadingPage 把单点、长按、双指和单指平移放进 GestureGroup(GestureMode.Exclusive,\nPinchGesture({fingers: 2}), PanGesture({fingers: 1, isFingerCountLimited: true}), LongPressGesture, TapGesture)；scale 与 translate 移到 clip 的 Stack 内的图片上，\nmoveViewerImage 按 onComplete 返回的图片内容尺寸和组件尺寸限定偏移，打开/关闭时 resetViewerTransform。RYAsyncImage 新增 dragEnabled（.draggable）和 onImageLoaded，\n查看器传 dragEnabled: false，关闭 Image 默认拖放以保留长按菜单。\n\n【复测】evidence/repair/supplemental-repair-report.md:L48：双端 RY-197 可缩放和平移，鸿蒙长按和 More 均打开 Save 并能关闭回正文。\n首轮 checklist X31 行；MSI C:\\m\\readyou\\repair\\evidence\\X31-release-comparison.png、X31-release-pixels.txt（修后鸿蒙放大帧棋盘高 1960，平移帧网格边界从 124/658 移到 22/564）、\nh-X31-h-drag-long.json（长按出现 Save）。补验 C:\\m\\fc30\\readyou\\repair\\results.json 的 F207（图片双指放大并拖动）双端 pass，\n证据 C:\\m\\fc30\\readyou\\repair\\evidence\\a-F207-reader-image-index.json、h-F207-reader-image-index.json。\n",
+  "recommendations": [
+    "规格提取时，把第三方缩放组件拆成用户可观察的全部手势：双指缩放上限、放大后单指平移且受图片边界约束、单击关闭、长按菜单，逐条写进 AC；思考中已识别的行为差异（如平移）要么入 AC，要么写成 PD 的已批准差异，不能只写“PinchGesture 缩放”。",
+    "实现时，同一区域既要单击关闭又要双指缩放，就用 GestureGroup(GestureMode.Exclusive) 按 Pinch(fingers: 2) → Pan(fingers: 1) → LongPress → Tap 的顺序互斥，不用 parallelGesture 让 Pinch 与 onClick 并行；缩放后用 translate 平移，按图片实际内容尺寸和视口计算偏移上限，容器 clip。",
+    "实现自检时，在设备上用两指注入（如 uinput -T -m 两指展开）确认查看器不退出且确实放大，再单指拖动确认画面移动；父容器要接长按时，检查子 Image 默认 draggable 是否抢走长按。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\pages\\ReadingPage.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "/c/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/reading/ReaderImagePage.kt",
+          "at": "2026-11-29T16:14:49.303Z",
+          "reason": "正常输入：规格作者 Bash sed 读回 ReaderImagePage.kt 1–120 行，含 ZoomSpec(maxZoomFactor = 4f) 与 Modifier.zoomable(clipToBounds = true, onClick, onLongClick)（agent-ad2292425a7ae27b5.jsonl L249–L250）；对应安卓预期 ReaderImagePage.kt:75、97–102。"
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:ad2292425a7ae27b5",
+          "at": "2026-11-29T16:21:16.004Z",
+          "reason": "规格作者在 L317 思考中写明 telephoto zoomable 迁移有“behavior diff (double-tap, pan)”，但 L413 Write F004-reading.md 时把 zoomable 映射成“Gesture/PinchGesture 缩放”，AC32 只要求“可双指缩放至 4x、单击关闭”，平移未入 AC 也未入 PD-C6-F004-04；平移缺失在此进入规格（回执 L414）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "交付桥梁：Slice 11 实现者 Read 该 spec，回执含第 149 行 zoomable→PinchGesture 映射和 F004-AC32“查看器全屏、可双指缩放至 4x、单击关闭”（agent-a5ef588a21c23b313.jsonl L34–L35）。其中“双指缩放与单击关闭并存”已足以要求两种手势不冲突；平移缺失。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/reading/ReaderImagePage.kt",
+          "at": "2026-11-29T17:21:47.782Z",
+          "reason": "正常输入：实现者 Read 全文，回执含 Modifier.zoomable(state, clipToBounds = true, onClick = { onDismissRequest() }, onLongClick = { expanded = true })（agent-a5ef588a21c23b313.jsonl L187–L188）。"
+        },
+        {
+          "key": "f9014399-ec47-41a8-8ae2-4fe4ca06f62c:a5ef588a21c23b313",
+          "at": "2026-11-29T17:30:52.578Z",
+          "reason": "实现者 L737 读回查看器 Column 已挂 onClick 关闭与 LongPress，L741 决定用 .parallelGesture(PinchGesture) “to allow both”，L742 Edit 只加 .scale 与并行 PinchGesture，保留 onClick 关闭，未做互斥，也未加 PanGesture/translate（回执 L743）。该片段原样保留到 execute-end ReadingPage.ets:1361–1376，修前双指即退出查看器。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "规格作者 Bash 进入 /c/m/readyou/android/app/src/main/java/me/ash/reader 后 sed -n '1,120p' ui/page/home/reading/ReaderImagePage.kt，回执返回 ZoomSpec(maxZoomFactor = 4f) 与 Modifier.zoomable(clipToBounds = true, onClick, onLongClick)；这支持规格作者写 F004 前已读到 zoomable 全部用法。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad2292425a7ae27b5.jsonl",
+              "line": 249
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad2292425a7ae27b5.jsonl",
+              "line": 250
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\components\\common\\RYAsyncImage.ets",
+      "reason": "refs/fixes/30 在这个共享图片组件里新增 dragEnabled（.draggable）和 onImageLoaded（回传图片内容尺寸与组件尺寸），供查看器关闭默认拖放、约束平移；组件本身的通用生成不是本项偏差，偏差的手势组合在 ReadingPage。execute-end 时长按是否已被 Image 默认拖放抢走，只有修复迭代中的观察（checklist X31），没有修前证据，未单独归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在阅读页正文图片的全屏查看器里，双指缩放时查看器直接退出回到正文，图片放大不了，放大后也不能拖动看其他区域；点开全屏查看整图本身照常（返修 X31，X31-release-comparison.png）。",
+    "quote": "双指缩放时查看器直接退出回到正文，图片放大不了",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移无 memory 组；规格作者 agent-ad2292425a7ae27b5 L1–L413、实现者 agent-a5ef588a21c23b313 L1–L742 写前均无“首次明确写入前的经验提示”、lesson-、recall_hook 等注入记录，也无影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "全屏查看器这一页上缩放和平移两项次要功能完全做不成，查看整图的主操作照常，属同一页面几项次要功能不可用。"
+  },
+  "job": "issue-0e25254169827f91bc01",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "ddd379d13c4accf085fc9b2c37ad78e533223ac2c3007ffc6916dc4a03c78cb1"
+}

@@ -87,6 +87,14 @@
 - [源列表行的滑动动作由自定义滑动布局或动作工厂提供时，规格与转换逐方向列出并落到 ListItem.swipeAction](lesson-b205831343c6663e5962.lesson.md)
   - 时机：UI 规格提取阶段整理列表行交互，以及界面转换阶段把源列表行转成 ListItem 时
   - 情境：源列表行布局的根是自定义滑动容器（如 SwipeRowLayout），Adapter/ViewHolder 经滑动动作工厂为行绑定各方向的动作（如左滑移除），页面把 onSwipeAction 交给 ViewModel 执行；页面布局与 Fragment 里看不到这些动作。
+- [源端列表到底后“继续上拉超阈值并松手”才触发的动作，不挂在 onReachEnd：onReachEnd 只做分页，动作按上拉距离与松手判定](lesson-eb4cbbdf74126477f30d.lesson.md)
+  - 时机：功能实现阶段，把源端列表末尾的上拉动作（如上拉切换到下一个订阅或分组）接到 ArkUI List 事件时；页面转换阶段为这类动作与触底分页登记接线占位时
+  - 情境：源端经 NestedScrollConnection 一类的自定义 pull 状态与修饰符，在 onPostScroll 里只累计用户拖动产生、列表已无法消费的上拉位移，onPreFling（松手）时超过阈值（如窗口高度×比例）才调用动作，未达阈值回弹不触发；目标 List 同时要用 onReachEnd 做分页增量加载，列表可能不足一屏。
+  - 例外：源端动作本来就在列表到底时自动执行（按末项可见等状态条件触发，没有拖动阈值与松手判定）：按源端的到底条件实现，不加拖动判定
+- [源端按“首个可见条目”划界的规则接到 ListItemGroup 分组 List 时，不用 onScrollIndex 的分组索引，按组内位置计算](lesson-7962ae4d0cd522d4e234.lesson.md)
+  - 时机：功能实现阶段，把源端以首个可见条目为界的逻辑（如滚动停止后把它之前的未读条目标为已读）接到用 ListItemGroup 分组（含日期吸顶）的 ArkUI List 时
+  - 情境：源端 LazyColumn 按扁平条目取首个可见内容项（visibleItemsInfo 里第一个内容类型条目，stickyHeader 也只是一个条目），处理它之前的全部条目，包括同组、位于其上方的条目；目标在分组模式下用 ListItemGroup 承载每组，写者准备用 onScrollIndex 的 start 当首个可见位置，或在笔记里写下“分组时用分组索引”。
+  - 例外：目标列表不分组、每个条目都是 List 的直接子 ListItem 时，onScrollIndex 的 start 就是条目位置，可直接用
 - [源端按末项可见状态触发追加加载时，用 onScrollIndex 上升沿复刻，不用 onReachEnd](lesson-4cae87de686327ba6283.lesson.md)
   - 时机：规格提取与列表实现阶段，为分页列表确定触底自动追加加载的触发机制、且源端按末项可见这类状态条件（而不是滚动事件回调）触发时
   - 情境：源列表用状态派生条件触发追加加载（如 derivedStateOf{最后可见项下标 == 总项数−1} 且不在重试态时 LaunchedEffect 执行一次），条件在首屏未铺满、数据变化或重试态变化后也会重新成立；目标平台另有 List.onReachEnd 这类滚动到底事件。

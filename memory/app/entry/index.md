@@ -19,6 +19,10 @@
 - [onCreate 里 setContent 挂的 Compose 组合副作用晚于 onCreate 其后的全部语句执行：读写先后按运行顺序定，不按源码行号](lesson-97966205ebe707e2e535.lesson.md)
   - 时机：规格提取阶段确定源端 onCreate 语句与 setContent 内组合副作用对同一状态的读写先后、首启边界样例时；实现阶段排列首启或配置变化重放里的读写次序，或在契约注释里规定先后时
   - 情境：源 Activity 在 onCreate 中 setContent 挂载 Compose 内容，组合内用 LifecycleEventEffect(ON_CREATE)、LaunchedEffect、DisposableEffect 读取持久计数或状态，而 onCreate 在 setContent 之后还有写同一状态的语句（如启动计数自增）；目标要显式排列首启或重放里的读写次序，上游规格或契约注释可能只凭行号写“先判后增”。
+- [onNewWant 收到的新 Want 交给已显示的页面时，用回调或可观察状态立即消费：应用已在前台时 onPageShow 不会触发](lesson-804f78850da3336f6216.lesson.md)
+  - 时机：入口接线阶段，决定 UIAbility.onNewWant 收到的新 Want（通知点击、深链、分享）由页面在什么时机消费并驱动导航时
+  - 情境：源 Activity 以 singleTop/singleTask/singleInstance 复用实例，在 onNewIntent 或 addOnNewIntentListener 里新 Intent 一到就解析并导航（如点通知直接打开对应条目）；目标入口 UIAbility 为 singleton，onNewWant 把解析结果写进 AppStorage 或共享队列，准备由根页面在 onPageShow 里读取。
+  - 例外：onNewWant 也会在不带新请求的场景触发（如实例已存在时从桌面图标再次进入、系统把已有实例调回前台）：Want 里没有源端载荷键时不触发导航，照原有页面栈停留
 - [入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参数）识别通知点击，不用 want.uri 是否 undefined 区分普通启动](lesson-093cd8135633a73be55c.lesson.md)
   - 时机：入口实现阶段，在 UIAbility 的 onCreate/onNewWant 解析器里区分提醒（通知）点击入口与普通桌面启动，并决定何时弹失效提示时
   - 情境：源端只在启动 Intent 带专用 extra（如通知任务 ID）时进入通知分支；目标让提醒 WantAgent 带自定义 URI（如 &lt;scheme&gt;://reminder/&lt;id&gt;）与参数打开同一个 EntryAbility，每次 onCreate/onNewWant 都调用解析器，判为无效的入口会弹提示或面板。
@@ -37,7 +41,7 @@
   - 情境：源 Activity 在 AndroidManifest 中未声明 android:configChanges，实现了 onSaveInstanceState/savedInstanceState 恢复分支，或在 View 构造、onSizeChanged、绘制时读取资源文案与 firstRun 等一次性状态；目标 HarmonyOS UIAbility 在语言、深浅色、字号、显示大小变化时不重建，只回调 onConfigurationUpdate 或发出 display 'change'。 也包括页面用 AlertDialog.Builder.show()/Dialog.show() 直接弹出非托管对话框（不经 DialogFragment、showDialog 或 DialogPreference），目标用页内状态驱动的浮层承载，页面没有动态文案。 也包括 configChanges 已声明但不含 orientation（如只写 screenSize），Activity 持有 SurfaceView 与自建渲染线程，监听器里用 setBackgroundResource/setImageResource 等代码设置界面状态。 也包括源界面是 Compose（setContent），组合内以 LaunchedEffect(key)、remember 或 BoxWithConstraints 读取窗口约束做一次性计算（如按宽度算格数、列数），ViewModel 跨重建存活；目标在启动或重放中调用设置应用语言的接口（setLanguage、setAppPreferredLanguage）；页面用 getStringSync 等把资源文案取成字符串存进状态。不论源端是 View 还是 Compose，跨重建保留的东西不在复位和重放范围：ViewModel 里的数据、onRetainNonConfigurationInstance 或保留实例的 Fragment 持有的对象、onSaveInstanceState 与 rememberSaveable 存下的值，重建后仍是原值，目标对应的状态保持不动；要复位的只是 Activity 字段、代码设置且未存档的视图属性和非 Saveable 的 remember。
 - [源 Activity 的 SEND 分享接收入口（standard 启动、无 onNewIntent）映射为独立 multiton Ability：skills 用 sendData 加 utd 声明，结束只 terminateSelf 本实例](lesson-51651155ed8226212e55.lesson.md)
   - 时机：规格提取与入口配置阶段，把源端 ACTION_SEND/SEND_MULTIPLE 接收入口映射为目标 Ability 的实例形态、module.json5 skills 声明与结束范围时；接线阶段给入口 Ability 加分享解析或结束逻辑时
-  - 情境：源 AndroidManifest 在某 Activity（常是 LAUNCHER）上另有 SEND + DEFAULT + mimeType（如 text/plain）的 intent-filter，未声明 singleTop/singleTask/singleInstance，源码没有 onNewIntent，只在 onCreate 读 EXTRA_TEXT 等处理，结束时 finish()。目标工程只有入口 EntryAbility（launchType 默认 singleton），外部数据经系统分享面板送达，接收方用 systemShare.getSharedData 读取。
+  - 情境：源 AndroidManifest 在某 Activity（常是 LAUNCHER）上另有 SEND + DEFAULT + mimeType（如 text/plain）的 intent-filter，未声明 singleTop/singleTask/singleInstance/singleInstancePerTask（API 31 起），源码没有 onNewIntent，只在 onCreate 读 EXTRA_TEXT 等处理，结束时 finish()。目标工程只有入口 EntryAbility（launchType 默认 singleton），外部数据经系统分享面板送达，接收方用 systemShare.getSharedData 读取。
   - 例外：源 Activity 声明 singleTop/singleTask/singleInstance 或实现 onNewIntent 承接分享：按源端复用实例的语义映射到已有 Ability 的 onNewWant；把分享承接从 EntryAbility 移到独立 Ability 时，只删 EntryAbility 里为分享加的解析、热启动分支和中转事件槽；它的桌面入口 skill（ohos.want.action.home 加 entity.system.home）和 onNewWant 里其他来源的处理保留；新 Ability 的分享 skill 不挂 entity.system.home
 - [源端“getLast(Custom)NonConfigurationInstance 为空才按启动参数建立状态”只在配置变化重建时取回实例：目标按“本次是否由配置变化重建”区分，正常进入一律按入口参数分支，不用单例是否存在代替](lesson-ed571550c44efdeb321e.lesson.md)
   - 时机：规格提取与页面实现阶段，翻译源 Activity.onCreate 中“取回保留实例为空才读启动参数”的建局或建状态逻辑时

@@ -1,6 +1,6 @@
 # 派工的必读清单、阅读顺序与对接清单要覆盖任务依赖的语义来源（含已识别的框架约束与移交的验收条款），附加提速要求时也保留
 
-ID：`lesson-8598e0af342dd5c8ba28` · 版本：5
+ID：`lesson-8598e0af342dd5c8ba28` · 版本：6
 
 [本主题](index.md)
 
@@ -31,7 +31,7 @@ ID：`lesson-8598e0af342dd5c8ba28` · 版本：5
 
 - 收敛后有疑问时，检索原生属性（如 .shadow(）确认只剩共享函数调用。
 
-来源支持：13 张卡 · 已知 5 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
+来源支持：14 张卡 · 已知 6 次迁移（部分未记录） · 已知 5 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -49,6 +49,8 @@ ID：`lesson-8598e0af342dd5c8ba28` · 版本：5
   卡片版本：`8c87baac2b6558513aae019b191512148c28675f4712bac9df05bdc1bfbeb44b`
 - [case-75329cae60986f74dc43](../../../store/cases/case-75329cae60986f74dc43/1b488870ae76d230c51524715a401b5f2b69501dcaa6b4a2881a455d2baafede.json) · 结论：recommendation:3
   卡片版本：`1b488870ae76d230c51524715a401b5f2b69501dcaa6b4a2881a455d2baafede`
+- [case-a3a664046b01f4c68e58](../../../store/cases/case-a3a664046b01f4c68e58/5a0e171063dbfee37d8411363124ab51ba350ac3e642e51a8825e96f3adabd51.json) · 结论：recommendation:3
+  卡片版本：`5a0e171063dbfee37d8411363124ab51ba350ac3e642e51a8825e96f3adabd51`
 - [case-be590c45de6e4195a7aa](../../../store/cases/case-be590c45de6e4195a7aa/3552309a04389cb625600e442683db91884dc7f184c800fe4a72e5987f231f5a.json) · 结论：recommendation:4
   卡片版本：`3552309a04389cb625600e442683db91884dc7f184c800fe4a72e5987f231f5a`
 - [case-c1c7d598a9076a276e6a](../../../store/cases/case-c1c7d598a9076a276e6a/4c06692967d5857f34aed40d4832377ac1b401fc6009b9a306a1bcdcddc13dfd.json) · 结论：recommendation:3

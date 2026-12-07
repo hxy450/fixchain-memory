@@ -28,6 +28,10 @@ JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器�
 - [用原生解析器替代 ROME 等订阅解析库时，按库转换器复现派生字段与缺失回退：RSS 单集 uri 取 guid，缺失时取 link](lesson-9d50b3c3fb70649d2cbe.lesson.md)
   - 时机：数据层实现阶段，用 XmlPullParser 自写 RSS/Atom 映射替代源端订阅解析库，确定单集标识等派生字段的取值与缺失处理时
   - 情境：源端经 ROME 的 SyndFeedInput 得到 SyndEntry，直接用 uri 等派生属性填模型（如 Episode.uri = entry.uri）；目标没有该库；规格只写到库属性名并要求输出同一语义域；任一单集转换失败会让整份订阅返回错误。
+- [用手写或容错 XML 解析替代源端整体校验的解析库读取导入文件时，写库前补齐库的良构与结构校验，不过就整体失败、不写库](lesson-761d1dccd6fcf983e772.lesson.md)
+  - 时机：数据层实现阶段，目标没有等价解析库、改用手写或容错 XML 解析实现文件导入（如 OPML 订阅导入），决定写库前如何判定文件有效时；规格指定平台严格解析器、实现者准备改用手写解析时
+  - 情境：源端用整体解析的库读取导入文件（如 OPML 解析库），标签未闭合、文件提前结束、根元素或必需属性与子元素不符时抛异常，解析返回后才逐组写库；目标改用按已读部分返回树的手写或容错 XML 读取器，或在任意层查找节点的宽松取法，再把解析出的分组和条目批量写入数据库。
+  - 例外：源端所用解析库本身就按已读部分返回、不对残缺文件抛错时，照源库的接受范围实现，不额外收紧
 - [翻译源端 JSON 解析时按源解析器与取值 API 的语义定规则：安卓自带 org.json 的 getString 对 JSON null 返回 "null"、缺键才抛，JSONObject 构造接受的语法比 JSON.parse 宽](lesson-5034b56be6fd828164c9.lesson.md)
   - 时机：实现阶段把源端 JSON 解析函数翻成 ArkTS 手写解析器、决定各字段必填与空值处理时；把 org.json 读取导入文件的逻辑映射为 JSON.parse 并写失败验收时
   - 情境：源端用 Android org.json 的 getString 等读取打包 JSON 资源；对应 Kotlin 数据类字段声明为非空 String；目标解析器任一字段校验失败就让整页进入加载失败。也包括源端用 new JSONObject(text) 与 getJSONObject、getString 读取导入文件，规格把它写成“JSON.parse 加显式 class、纯语言构造”，失败条目只列非法 JSON、缺键与空集合。也包括源端 toRecipe、fromJson 一类函数用 getString/getInt/getJSONArray 读备份或许可数据，数据中有 "description": null 一类值；目标准备用 as string 直取、把 null 或缺键的数组读成空数组，或写成“非字符串即抛”的取值函数。

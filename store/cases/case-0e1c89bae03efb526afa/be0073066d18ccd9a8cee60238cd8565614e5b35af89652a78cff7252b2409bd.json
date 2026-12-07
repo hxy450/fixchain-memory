@@ -1,0 +1,375 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-0e1c89bae03efb526afa",
+  "created_at": "2026-12-06T19:00:30.472200+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "按账户类型分派的远程写操作被译成只写本地，远程回写交接只登记了一项",
+  "when": "功能切片实现与跨切片接线阶段：翻译安卓经 rssService.get() 按账户类型分派的用户写操作（收藏、订阅改名、建组、退订、分组改名和删除），并决定远程协议实现由谁接到这些入口时",
+  "description": "安卓 ViewModel 通过 RssService.get() 按当前账户类型取 Local / GoogleReader（含 FreshRSS）/ Fever 服务，远程服务覆写 renameFeed、addGroup、deleteFeed、renameGroup、deleteGroup、markAsStarred，先调服务端再写本地；鸿蒙计划把远程协议放在后面独立的切片，前面的功能切片先只接本地仓库。",
+  "summary": "安卓预期（钉住 091c9207）：订阅抽屉 C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\home\\feeds\\drawer\\feed\\FeedOptionViewModel.kt:69-83（addNewGroup 调 rssService.get().addGroup）、:134（deleteFeed）、:168（renameFeed）；分组抽屉 drawer\\group\\GroupOptionViewModel.kt:118（deleteGroup）、:187（renameGroup）；列表与阅读页 ui\\page\\adaptive\\ArticleListReaderViewModel.kt:163-166、:380-385（rssService.get().markAsStarred）。domain\\service\\RssService.kt:31-44 按账户类型分派，GoogleReaderRssService.kt:169-179 addGroup 以用户输入的组名发 subscriptionEdit，:181-186 renameGroup 发 renameTag，:202-207 renameFeed 发 subscriptionEdit(destFeedName)，:209-221 deleteGroup 逐个 unsubscribe 后 disableTag、deleteFeed 发 unsubscribe，:858-866 markAsStarred 发 editTag；FeverRssService.kt:392-399 markAsStarred 发 saved/unsaved。远程账户的这些操作都要先写服务端。\n\n生成会话（materials/generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/ 下）里偏差首次写出的位置：\n- Slice 14（F006，agent-a8e70ebb9e136f40c.jsonl）写前读到的 F006 规格第 47 行写明「F009（远端 move/rename/delete 的协议实现，本功能只调 AbstractRssRepository 抽象层）」、第 126 行写明远端账号的移动/重命名/删除由 F009 覆写落到 GReader/Fever 端点（L54-L55），也读到上述两个 ViewModel 的 rssService.get() 调用（L76-L79）。它在 L280 写 FeedManagementService.ets：renameFeed 只 feedRepository.update，deleteFeed 只删本地文章和订阅，addGroup 用本地 UUID 建组（L654 又改为委托本地 SubscriptionRepository.addGroup）；L286 写 GroupManagementService.ets：deleteGroup、renameGroup 只写本地。它在 L582 的推理里已经写到「for remote accounts, mutations won't reach the server」以及 remote move/rename/delete dispatch not wired，却在 L583 只给 placeholder-registry.md 登记了 P-S14-003（FeedManagementService.ets#moveFeed，resolve_by Slice 17 Step 3d），改名、建组、退订和整个 GroupManagementService 都没有交接。\n- Slice 17（F009，agent-a8d26f49980941a12.jsonl）派工写明「RssService 账号类型分派」。它读到 F009 规格 AC20（addGroup/renameGroup/moveFeed/deleteGroup/deleteFeed 五种操作的服务端请求）和对接点「markAsRead/syncReadStatus/markAsStarred 供 F003/F004 的读/星标操作回写」（L67-L68），在 RemoteRssService.ets 实现了这些 provider 覆写和 RssServiceRegistry（L616）。它读到登记表的 P-S14-003（L219-L220）和 FeedManagementService 的本地 renameFeed/deleteFeed（L481-L482），在 L486 推理「Also similar for renameFeed/deleteFeed/deleteGroup? The registry only lists P-S14-003 for moveFeed ... I won't over-edit F006 beyond moveFeed ... Let me not chase all」，随后只在 L822、L824 给 moveFeed 加了远程分派。provider 的改名、建组、退订、分组改名/删除和收藏实现因此没有任何界面入口调用。\n- 收藏一支：F003 规格作者（agent-ad2292425a7ae27b5.jsonl）在 L157-L158 读到 rssService.get().markAsStarred，L400 写 F003-AC32 时只写成「星标切换走 markAsStarredByArticleId」，漏了远程分支。Slice 10（agent-a425f8b95e50e94d6.jsonl）同时读到该 AC（L42-L43）和安卓源码（L174-L175），L368 写 MarkReadService.updateStarredStatus 只写本地；它给已读状态登记了远程交接 P-S10-016，收藏没有登记。Slice 11（agent-a5ef588a21c23b313.jsonl）读到 F004-AC41「非 Local 账号同步远端」（L34-L35）和安卓源码（L127-L128），L379 推理里写明安卓调 rssService.get().markAsStarred，L482 仍写成 ArticleRepository.markAsStarredByArticleId。\n\n首迁实际（execute-end 913b6801）：FeedManagementService.ets:145-149 renameFeed、:184-194 deleteFeed、:201-203 addGroup 只写本地，只有 :131-142 moveFeed 分派远程；GroupManagementService.ets:108-119 deleteGroup、:122-125 renameGroup 只写本地；MarkReadService.ets:81-83 与 ArticleReaderViewModel.ets:386-398 收藏只写本地。这些片段原样保留到各修复的父提交。修前证据在首轮证据目录 C:/m/readyou/repair/evidence/：X20-X21-remote-status-before.txt 中安卓 /remote-a 有 mark=item&as=saved，鸿蒙 /remote-h 只有同步请求；X22-provider-names-before.json 鸿蒙命名空间的 feed/2 仍是原名；X24-h-provider-category-before.json 服务端分类成了 UUID 5cca951c-1dd6-4991-8810-e3ab226f6015；X25-unsubscribe-comparison.png 中鸿蒙修前刷新后已取消的 RY-Remote-Visible 在 UUID 组下重现；X37-h-provider-rename-before.json 服务端仍是 RY-Remote-Group-Probe；h-X38-h-after-refresh.json 删除的分组刷新后重现。用户可见后果：远程账户（Google Reader、FreshRSS、Fever）上收藏、订阅改名、从订阅选项新建分组、取消订阅、分组改名和删除只改本地，服务端没收到；下次同步后取消的订阅和删除的分组重现，新建分组在服务端和同步后的界面上显示成 UUID，收藏不同步到服务端。只影响远程账户，本地账户和移到已有分组不受影响，数据可通过重新操作改回。\n\n修复（以补验仓 Git diff 为准）都是在入口服务里先判账户类型，非本地账户改调 RssServiceRegistry.getInstance().get(type) 的对应 provider 方法：refs/fixes/20（5f712420..12665426）MarkReadService.updateStarredStatus 分派 markAsStarred，ArticleReaderViewModel 改走 MarkReadService，provider 的 markAsStarred 改为显式传账户 ID；refs/fixes/21（12665426..d49c867a）renameFeed；refs/fixes/23（74e3ff9a..c9684ce6）addGroup；refs/fixes/24（c9684ce6..836c6498）deleteFeed；refs/fixes/36（2518e56f..a6a770f0）renameGroup；refs/fixes/37（a6a770f0..deded947）deleteGroup，并让 provider.deleteGroup 按 group.accountId 发 unsubscribe 和 disableTag。\n\n复测：evidence/repair/supplemental-repair-report.md L38、L39、L41、L42、L54、L55；首轮 checklist.md 的 X21、X22、X24、X25、X37、X38 行；双端证据 h-X21-h-starred.json、h-X21-h-flow-starred.json（Fever 写入 saved/unsaved，Reader 有 edit-tag）、X22-provider-names-after.json 与 X22-X23-visible-names.png（两端服务端都是 RY-Remote-Verified）、X24-h-provider-category-after.json 与 X24-category-comparison.png（服务端只有 RY-Remote-Move-Fixed）、X25-h-provider-after.json 与 X25-unsubscribe-comparison.png（服务端只剩 feed/1，刷新后不再重现）、C30-a-remote-group-service-rename.json 与 X37-h-provider-rename-after.json（两端都是 RY-Remote-Group-Renamed）、C30-a-remote-group-service-delete.json、X38-h-provider-after.json 与 h-X38-h-fixed-after-refresh.json（两端服务端只剩 feed/1，鸿蒙刷新不再重现）。\n",
+  "recommendations": [
+    "功能切片实现阶段：安卓里凡是经 rssService.get() 调用的写方法，鸿蒙服务入口按当前账户类型分派，非本地账户交给对应协议实现，不要只照 AbstractRssRepository 的本地分支实现；协议实现还没就绪时，按方法逐个登记交接（如 renameFeed、addGroup、deleteFeed、renameGroup、deleteGroup、markAsStarred 各一条），不要用一条 moveFeed 代表整个远程缺口。",
+    "远程协议切片接线阶段：实现 provider 覆写后，用规格对接点和安卓 rssService.get() 写方法调用点清单逐个核对鸿蒙调用方是否已经走 registry；推理中已发现未登记的同类入口时，一并接上或登记缺口，不只解除登记表上已有的项。",
+    "规格提取阶段：源码路径经 rssService.get() 分派时，验收标准写出本地写库和远程账户协议回写两支，不要只写 DAO 那一支。",
+    "最小检查：在远程账户下逐项执行收藏、改名、建组、退订、分组改名和删除，查看服务端请求或订阅列表确实变化，再手动同步确认状态不回退。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\FeedManagementService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F006-feed-group-management.md",
+          "at": "2026-11-29T17:21:25.920Z",
+          "reason": "正常输入：Slice 14 的 Read 回执第 47 行写明 F009 负责远端 move/rename/delete、本功能只调 AbstractRssRepository 抽象层，第 63-66 行写 rssService.moveFeed/addGroup/deleteFeed，第 126 行写远端账号的移动/重命名/删除由 F009 覆写落到 GReader/Fever 端点；足以说明这些入口必须能分派到远程实现（agent-a8e70ebb9e136f40c.jsonl:L54-L55）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/feeds/drawer/feed/FeedOptionViewModel.kt",
+          "at": "2026-11-29T17:21:30.834Z",
+          "reason": "正常输入：Read 回执给出 addNewGroup 调 rssService.get().addGroup（:69-83）、delete 调 rssService.get().deleteFeed（:134）、renameFeed 调 rssService.get().renameFeed（:168），都是按账户类型分派的入口（agent-a8e70ebb9e136f40c.jsonl:L76-L77）。"
+        },
+        {
+          "key": "agent-a8e70ebb9e136f40c.jsonl",
+          "at": "2026-11-29T17:29:14.379Z",
+          "reason": "Slice 14 收到上述输入后，L280 Write 的 renameFeed 只 feedRepository.update、deleteFeed 只删本地文章和订阅、addGroup 用本地 UUID 建组，L654 又把 addGroup 改为委托本地 SubscriptionRepository.addGroup；L582 推理已承认远程账户的修改到不了服务端，L583 却只登记 P-S14-003（FeedManagementService.ets#moveFeed）一条交接，改名、建组、退订没有登记。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/placeholder-registry.md",
+          "at": "2026-11-29T17:36:35.638Z",
+          "reason": "交接桥梁：Slice 14 在 L583 写入的唯一远程交接行 P-S14-003 只指向 moveFeed；Slice 17 grep 登记表的回执列出这一行（agent-a8d26f49980941a12.jsonl:L219-L220）。"
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F009-remote-protocols.md",
+          "at": "2026-11-29T17:36:13.944Z",
+          "reason": "正常输入：Slice 17 的 Read 回执含 F009-AC20（addGroup→subscriptionEdit、renameGroup→renameTag、moveFeed、deleteGroup→removeAllFeeds+disableTag、deleteFeed→unsubscribe）和对接点「markAsStarred 供 F003/F004 的读/星标操作回写」，足以要求把这些操作接到界面入口（agent-a8d26f49980941a12.jsonl:L67-L68）。"
+        },
+        {
+          "key": "agent-a8d26f49980941a12.jsonl",
+          "at": "2026-11-29T17:44:06.693Z",
+          "reason": "Slice 17 派工要求 RssService 账号类型分派，L616 已在 RemoteRssService 实现各 provider 覆写；L481-L482 读到 FeedManagementService 本地 renameFeed/deleteFeed，L486 推理问到 renameFeed/deleteFeed/deleteGroup 也该接远程，却因登记表只有 P-S14-003 决定「I won't over-edit F006 beyond moveFeed」，L822、L824 只给 moveFeed 加远程分派，改名、建组、退订仍只写本地。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 6,
+          "force": true,
+          "reason": "Slice 17 用 Bash grep 读登记表 spec/placeholder-registry.md，回执第 375 行返回 P-S14-003 | FeedManagementService.ets#moveFeed | Slice 17 Step 3d | deferred-work，这是它写前收到的唯一 F006 远程交接；同一行在 L481-L482 再次 grep 读到。",
+          "evidence": [
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a8d26f49980941a12.jsonl",
+              "line": 219
+            },
+            {
+              "source": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-a8d26f49980941a12.jsonl",
+              "line": 220
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\GroupManagementService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F006-feed-group-management.md",
+          "at": "2026-11-29T17:21:25.920Z",
+          "reason": "正常输入：同一份 F006 规格回执，第 47、126 行把远端重命名/删除交给 F009 覆写、要求本功能只经抽象层调用（agent-a8e70ebb9e136f40c.jsonl:L54-L55）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/home/feeds/drawer/group/GroupOptionViewModel.kt",
+          "at": "2026-11-29T17:21:31.017Z",
+          "reason": "正常输入：Read 回执给出 delete 调 rssService.get().deleteGroup（:118）、rename 调 rssService.get().renameGroup（:187）（agent-a8e70ebb9e136f40c.jsonl:L78-L79）。"
+        },
+        {
+          "key": "agent-a8e70ebb9e136f40c.jsonl",
+          "at": "2026-11-29T17:24:31.138Z",
+          "reason": "Slice 14 在 L286 Write 的 GroupManagementService 中，deleteGroup 只删本地文章、订阅和分组，renameGroup 只 groupRepository.update；之后登记的唯一远程交接 P-S14-003 只指向 FeedManagementService#moveFeed，本文件没有任何交接，Slice 17 也从未改写它，片段原样保留到 execute-end 的 :108-125。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\repositories\\MarkReadService.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T16:14:31.955Z",
+          "reason": "正常输入：F003 规格作者的 Read 回执含 updateStarredStatus 调 rssService.get().markAsStarred（:163-166、:380-385）（agent-ad2292425a7ae27b5.jsonl:L157-L158）。"
+        },
+        {
+          "key": "agent-ad2292425a7ae27b5.jsonl",
+          "at": "2026-11-29T16:20:02.639Z",
+          "reason": "规格提取偏差：L400 Write F003 时把 AC32 写成「星标切换走 markAsStarredByArticleId」，只保留本地 DAO 分支，漏了远程账户经 provider 回写；同一份规格对已读状态写了非 Local 账号同步远端，收藏没有。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F003-article-flow.md",
+          "at": "2026-11-29T17:19:01.387Z",
+          "reason": "交接桥梁：Slice 10 的 Read 回执第 250 行仍是只写本地的 AC32（agent-a425f8b95e50e94d6.jsonl:L42-L43）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T17:19:29.250Z",
+          "reason": "正常输入：Slice 10 自己读到的源码同样是 rssService.get().markAsStarred（agent-a425f8b95e50e94d6.jsonl:L174-L175），与 AC32 的本地写法并存。"
+        },
+        {
+          "key": "agent-a425f8b95e50e94d6.jsonl",
+          "at": "2026-11-29T17:23:43.215Z",
+          "reason": "Slice 10 在 L368 Write 的 MarkReadService.updateStarredStatus 只调 articleRepository.markAsStarredByArticleId；它给已读状态登记了远程交接 P-S10-016，收藏既没分派也没登记，片段原样保留到 execute-end 的 :81-83。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\viewmodels\\ArticleReaderViewModel.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/harmony/spec/baseline/features/F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：Slice 11 的 Read 回执第 284 行 F004-AC41 写明阅读页切换星标「非 Local 账号同步远端」（agent-a5ef588a21c23b313.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/ui/page/adaptive/ArticleListReaderViewModel.kt",
+          "at": "2026-11-29T17:21:38.153Z",
+          "reason": "正常输入：Read 回执含阅读页 updateStarredStatus 调 rssService.get().markAsStarred（:380-385）（agent-a5ef588a21c23b313.jsonl:L127-L128）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:26:55.810Z",
+          "reason": "Slice 11 在 L379 推理中写明安卓调 rssService.get().markAsStarred，却决定用 ArticleRepository.markAsStarredByArticleId；L482 Write 的 ArticleReaderService.updateStarredStatus 只写本地，也没登记远程交接，片段保留到 execute-end 的 :386-398。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\services\\remote\\RemoteRssService.ets",
+      "reason": "已确认 refs/fixes/20、37 改了该文件：markAsStarred 增加显式 accountId 参数，GoogleReaderRssService.deleteGroup 改用 group.accountId 并就地发 unsubscribe。生成终点这里的 editTag、subscriptionEdit、renameTag、disableTag 请求已按安卓实现，并像安卓一样取当前账户；修复改动是为新接入的调用方绑定选定账户的配套调整。本卡的偏差在于没有入口调用这些实现（见 FeedManagementService 图中的 Slice 17 节点），未核到该文件有独立的生成期功能偏差，不单列归因链。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "远程账户上收藏、订阅改名、新建分组、取消订阅、分组改名和删除只改本地，服务端没收到；同步后取消的订阅和删除的分组重现，新建分组显示成 UUID（X24、X25、X38 修前证据）。本地账户不受影响。",
+    "quote": "下次同步后取消的订阅和删除的分组重现",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错的 agent-a8e70ebb9e136f40c（L1-L858）、agent-a8d26f49980941a12（L1-L1489）、agent-a425f8b95e50e94d6（L1-L945）、agent-a5ef588a21c23b313（L1-L1472）、agent-ad2292425a7ae27b5 转录中检索「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 均 0 命中，写前无经验注入；本次迁移无 memory 组、无注入台账和影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "远程账户下多项管理和收藏操作做不成或使服务端数据与界面不一致，但限于远程账户、数据可重新操作改回，主操作页其余功能照常，属单功能不可用档。"
+  },
+  "job": "issue-0e1c89bae03efb526afa",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "be0073066d18ccd9a8cee60238cd8565614e5b35af89652a78cff7252b2409bd"
+}

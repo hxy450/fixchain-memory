@@ -25,7 +25,7 @@
 4. 把真值写进规格映射行或组件头注释，注明库内文件、资源名或类方法与版本；映射行的依据只是仓库内调用行、README、单元测试或分析产物里的“建议”时，不标 Auto、不进跨栈硬映射基线，实现也不凭样式常量类自定时长、角度或间距。
 5. 确实取不到时，在规格逐项列出缺失的库真值（队列时序、几何、手势、序列化格式、文案）及其影响，登记为阻塞或交用户改判；不写「默认样式即可对齐」，也不把这类占位的兑现交给视觉对齐步骤。派工给出 Android 源码路径时，一并给出库制品缓存路径与可解包提示。
 
-来源支持：23 张卡 · 已知 2 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
+来源支持：24 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的平台资源和源码；androidx.viewpager:viewpager 1.0.0；androidx.appcompat:appcompat 1.7.1；com.google.android.material:material 1.12.0；com.squareup.okhttp3:okhttp 4.10.0（字节码）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 2 步〕aar 包内的代码是 classes.jar（只有编译后的类，包里不带源码），资源在 res/ 下；res 的每个 values 限定目录只有一份合并后的文件：不带限定符的目录是 res/values/values.xml，带限定符的目录是同名文件（如 res/values-large-v4/values-large-v4.xml），dimens、styles、strings、integers 都合在这一份里，没有单独的 dimens.xml、styles.xml

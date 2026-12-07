@@ -36,6 +36,9 @@
 - [后台 Worker 计时与带动作的进度通知迁到 HarmonyOS 时，降级只覆盖做不到的执行载体：保活窗口内保留逐拍刷新与静默按钮，挂起后交代理提醒，回前台按步骤表补算并持久化会话](lesson-30643cd3f209b896ffd1.lesson.md)
   - 时机：规格提取与决策阶段，为源端后台计时任务（WorkManager Worker、前台服务）及其进度通知、通知按钮制定替代路径、差异验收与平台差异决策时；实现阶段按这类决策写计时会话与通知时
   - 情境：源端 Worker 逐拍刷新进度通知，在后台跨步推进：计时步结束续下一步，需输入步停住，末步发完成通知。偏移以 elapsedRealtime 计，任务经 WorkManager 持久化，回前台读取进度。通知按钮经 PendingIntent.getBroadcast 交给后台处理，不拉起应用。目标为第三方应用，退后台后会被挂起；规格准备写成“退后台停摆 + 单条静态常驻通知 + 按钮拉起应用 + 回前台从剩余时长续跑”，会话只放进程内状态。代理提醒发布后由系统到点发出，不看应用是否还在运行：进程内已经处理了某步到期或完成（回前台补算、保活窗口内走到），或用户暂停、取消了会话时，要用 cancelReminder 撤掉对应的提醒，否则同一事件会出现进程内通知和代理提醒两条。
+- [安卓通知的 subText 等可见辅助信息并入 title 或 text，不映射到不在通知中心显示的 additionalText](lesson-f8fca87967547c6781df.lesson.md)
+  - 时机：规格提取与通知实现阶段，把安卓 NotificationCompat 的可见字段（setSubText、组摘要通知的标题与 summaryText）映射到 NotificationRequest 的内容字段并写验收时
+  - 情境：源端每条通知用 setSubText 在通知头部显示来源名等辅助信息，或靠组摘要通知（setGroupSummary）显示分组来源；目标用 notificationManager 发布 NotificationBasicContent（title、text、additionalText）普通文本通知，组摘要通知按平台差异不产出；规格可能写成 subText=来源名 这类字段等值断言。
 - [开关控制的常驻通知由应用级服务订阅与发布，不绑在页面 ViewModel 的激活周期上](lesson-e9f03fcc7f1e781c4b24.lesson.md)
   - 时机：系统能力迁移阶段（规格提取与服务、ViewModel 实现），为由开关控制、由后台事件驱动的常驻通知确定订阅归属与生命周期时
   - 情境：源端在页面初始化时注册一次事件监听且不注销，回调在开关为真时用固定 ID 更新 ongoing 通知；二级页的监听随页面注销且不发通知。目标主壳以条件渲染承载 Tab，或页面在 NavDestination 中出栈，页面 ViewModel 在 aboutToAppear/aboutToDisappear 激活、释放订阅。
@@ -73,6 +76,14 @@
 - [源端拉起系统能力前的可用性预检、权限申请与无接收方回退逐段落成目标显式步骤，不用 pick/startAbility 的 catch 代替](lesson-4b5903a870344121e97e.lesson.md)
   - 时机：规格提取与服务层实现阶段，把源端拉起相机、外部应用或隐式 Intent 前的能力检查、权限申请与失败回退翻译为目标契约和代码时
   - 情境：源方法在 startActivity 或拍照前先用 IntentChecker.isAvailable、PackageManager.hasSystemFeature、resolveActivity 判可用，经权限工具申请运行时权限，无接收方时走回退（如 geo: 打不开改走网页地图）或提示；目标用 cameraPicker、startAbility/openLink 的隐式 Want 等实现，参考样例只给“调用 + catch”。目标改用 cameraPicker 这类由用户在系统界面确认的 picker 时，平台不要求应用申请相机权限；源端的权限申请与拒绝分支这时不是第 1 步的必做段，按第 4 步在规格里写明取舍，预检与回退两段仍要落成显式步骤。 也包括源端对任意未知文本先 startActivity 静默探测（捕获 ActivityNotFoundException、失败时没有任何界面），失败再弹应用自己的回退（如搜索引擎选择）；目标用 viewData 隐式 Want 加 startAbility 做同一探测，被探测文本可能没有 URI scheme。
+- [源端按 Intent 类别列出已装应用供用户指定时，用 canOpenLink 探测已知候选的专有 scheme，不对他包调 getBundleInfo](lesson-1b4b6414e9b0010556b2.lesson.md)
+  - 时机：规格提取与服务层实现阶段，把安卓 queryIntentActivities 按类别枚举已装应用（指定浏览器、打开方式候选）改写成鸿蒙接口时
+  - 情境：源端用 queryIntentActivities(ACTION_MAIN + CATEGORY_APP_BROWSER) 一类查询列出全部已装应用、按名称排序供单选并保存包名，AndroidManifest 有对应 &lt;queries&gt;；目标是普通三方应用，没有按类别枚举他包的公开接口，实现者准备对写死的包名逐个调用 bundleManager.getBundleInfo 并补声明 ohos.permission.GET_BUNDLE_INFO。
+  - 例外：应用是系统应用，或能获得 ohos.permission.GET_BUNDLE_INFO_PRIVILEGED（system_basic，只列在企业类应用可用权限中：API 14 起对分发类型为 enterprise_normal 的企业普通应用开放，企业类应用只在企业定制设备上运行；开放权限、受限开放权限里都没有它，其他三方应用申请不到）时，可以用 getBundleInfo 查询已知包名
+- [源端每次打开前弹应用选择器（Intent.createChooser、“总是询问”）时做应用内选择面板：隐式 Want 只在匹配到多个应用时才弹框](lesson-5f02c507c86d3c307619.lesson.md)
+  - 时机：规格提取与功能实现阶段，把安卓“总是询问”一类打开方式（queryIntentActivities 加 Intent.createChooser）映射为鸿蒙的外链或外部应用打开时
+  - 情境：源端按偏好分发外链：询问模式先用 queryIntentActivities 列出能处理 ACTION_VIEW 的应用，再用 Intent.createChooser（EXTRA_ALTERNATE_INTENTS）每次弹选择器，其余模式走默认浏览器、Custom Tabs 或指定包名；目标准备把询问模式和默认浏览器模式并成同一个隐式 viewData Want 或 openLink 分支，并假定系统会弹选择框。
+  - 例外：用户已批准把询问模式改为交给系统决定，并登记了这项差异
 - [源端通知迁到 NotificationRequest：按钮与每次构建用不同 requestCode，正文不给空串，builder 默认 largeIcon 照填（smallIcon 系统生成）](lesson-716d06e75b7c2102c36c.lesson.md)
   - 时机：实现阶段，把源端通知构造（多个 PendingIntent 动作按钮、可为 null 的 setContentText、helper 里 builder 预设的图标）映射为 wantAgent.getWantAgent 与 NotificationRequest 时
   - 情境：源端每次构建通知都给按钮取不同的 requestCode（如逐次取 elapsedRealtime），按钮 Intent 载荷随运行状态变化；部分通知（完成通知、没有文本的步骤）contentText 为 null。目标用 WantAgentInfo（wants、operationType、requestCode、wantAgentFlags）与 NotificationBasicContent（title、text）发布。 源端通知 helper 的 builder 先设默认 smallIcon/largeIcon，再由调用方按需覆盖。

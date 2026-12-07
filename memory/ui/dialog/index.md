@@ -32,6 +32,10 @@
 - [依附式弹窗（AttachPopup）的宿主按锚点视图所在页面确定：提示挂在锚点页、按锚点实测坐标定位，弹出条件包含锚点可见](lesson-29f62d177a17d08b4e4f.lesson.md)
   - 时机：迁移审计与实现阶段，判定依附式弹窗的宿主归属、改写触发它的子页逻辑时
   - 情境：源端弹窗由子 Fragment 触发 show，但 atView 是父 Fragment 标题栏里的按钮，且只在该按钮可见、一次性标记未写入时显示；目标端已有一个画在子页内部、按固定边距定位的同文案浮层。
+- [把源端多个组件各自的输入弹窗合成页面级共享弹窗时，由触发点显式传命令、确认按命令逐个分发，不按页面共享状态反推入口](lesson-403cf9f40f985c79006e.lesson.md)
+  - 时机：界面实现与接线阶段，把源端几个子组件或抽屉各自持有的输入框、确认框合并成一个页面级弹窗，并为它写打开入口与确认分发时；收尾接线填充前序留在确认分发兜底分支上的占位时
+  - 情境：源端每个组件用自己的输入对话框，确认时调用各自 ViewModel 的方法（如新建并选中、新建并移动当前项、改名）；目标把它们合成一个页面级弹窗，用页面共享状态（当前打开的是哪个抽屉、上次长按的对象）推断加号属于哪个入口，确认处理按命令值分支并留 else 兜底，兜底上只挂一个前向占位。
+  - 例外：源端本就是同一个弹窗组件被多个入口以参数区分打开、在同一个确认回调里按参数分支时，按源端的参数与分支迁移
 - [把系统上下文菜单加二级确认改成自绘浮层时，菜单可见状态与待确认实体 ID 分开存，打开确认前收起菜单，各退出路径复位同一组状态](lesson-06a5c8e74fe121fd6b40.lesson.md)
   - 时机：界面实现阶段，把 Android 系统上下文菜单（registerForContextMenu/openContextMenu）及其二级确认对话框改写为 ArkUI 自绘菜单与确认浮层，并设计浮层状态与退出路径时
   - 情境：源端点选系统菜单项后菜单自动关闭，删除等危险项再弹 AlertDialog 确认，所选实体 ID 另存字段；目标用一个可空状态同时决定菜单浮层可见并携带所选 ID，确认面板以另一状态叠在菜单之上。
@@ -72,8 +76,8 @@
   - 情境：源端帮助方法每次调用都新建一个对话框并在其回调里交付结果；目标准备在服务单例里保存一个 ComponentContent 或弹窗控制器字段，新调用前先关闭旧弹窗再打开。
   - 例外：源端在弹出前自己查重、已有同一个框在显示就不再弹（如先判 Dialog.isShowing，或按 tag 用 findFragmentByTag 找到已有的 DialogFragment 就返回）时，目标保留这一“不重复弹出”的判断；这条经验只管源端每次调用都会新弹一个框的情形
 - [用页内覆层承载 Activity 级 Dialog 时挂在覆盖整窗的宿主根，按钮行先按源取值定高再让分隔线撑满（平台 AlertDialog 的按钮条取平台样式或实测，不默认 48vp）](lesson-0a26e0cfc44a183d3a02.lesson.md)
-  - 时机：界面实现阶段，按项目已采用的页内覆层写法（条件渲染的全幅遮罩 + 卡片）改写 Android Dialog，确定覆层挂载层级与卡片、按钮行的高度约束时
-  - 情境：源弹窗由 Activity 创建（如 Fragment 中 new XxxDialog(getActivity(), ...)），样式继承 Theme.Dialog、windowIsFloating=true，布局是固定宽、wrap_content 高的卡片，按钮行内有 layout_height=match_parent 的竖分隔 View；触发按钮位于 Tabs 子页或嵌套组件内。 也包括按钮由 AlertDialog.Builder 的 setPositive/Negative/NeutralButton 生成、源布局里没有按钮行，按钮条外观来自主题的平台对话框样式。
+  - 时机：界面实现阶段，按项目已采用的页内覆层写法（条件渲染的全幅遮罩 + 卡片，或整屏浮层）改写 Android Dialog，确定覆层挂载层级与卡片、按钮行的高度约束时
+  - 情境：源弹窗由 Activity 创建（如 Fragment 中 new XxxDialog(getActivity(), ...)），样式继承 Theme.Dialog、windowIsFloating=true，布局是固定宽、wrap_content 高的卡片，按钮行内有 layout_height=match_parent 的竖分隔 View；触发按钮位于 Tabs 子页或嵌套组件内。 也包括按钮由 AlertDialog.Builder 的 setPositive/Negative/NeutralButton 生成、源布局里没有按钮行，按钮条外观来自主题的平台对话框样式。 也包括源端 Compose 全屏 Dialog（usePlatformDefaultWidth=false，如图片查看器）改成页面根 Stack 里条件挂载的整屏浮层，同一 Stack 中顶栏等兄弟设了 zIndex（源端 Modifier.zIndex）。
   - 例外：改用 openCustomDialog、bindSheet 等系统弹窗 API 时，遮罩由框架负责（openCustomDialog 默认挂在应用窗口根节点、蒙层盖整窗；levelMode 设为 EMBEDDED 时挂在页面内、蒙层按父节点约束显示；isModal 为 false 或 bindSheet 为跟手样式时默认无蒙层），按真弹窗写法处理
 - [锚定弹出的下拉（PopupWindow showAsDropDown 自定义下拉、框架 ActionBar 的溢出面板）按源样式与源主题锚定方式还原（Material 溢出面板盖住标题栏），遮罩与面板放同一承载层：不换成原生 Select、系统 Menu 或整页筛选视图](lesson-666a746081ba1e447322.lesson.md)
   - 时机：界面实现阶段，为筛选栏、排序栏等下拉选项选择 ArkUI 弹出容器、呈现位置与菜单样式时；为工具栏溢出菜单（showAsAction=never 或未上栏的项）选择承载方式、锚定位置与外观时；把页内浮层（锚定面板与点外关闭层）搬进共享标题栏等组件时

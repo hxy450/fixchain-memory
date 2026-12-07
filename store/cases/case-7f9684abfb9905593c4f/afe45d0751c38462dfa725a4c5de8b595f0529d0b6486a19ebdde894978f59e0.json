@@ -1,0 +1,188 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-7f9684abfb9905593c4f",
+  "created_at": "2026-12-06T19:16:27.812379+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "把平台 HTTP 失败对象用 String() 转成错误消息，断网解析全文只显示 [object Object]",
+  "when": "基础设施实现阶段，编写网络层统一异常类型、把 catch 到的平台请求失败归一为应用 Error 时",
+  "description": "目标端用 @kit.NetworkKit http.request 发请求，失败时 reject 的是带 code/message 的 BusinessError 对象而非 Error 实例；源端 OkHttp 抛出的 IOException 携带可读 message，上层（如阅读页全文失败态）把 Throwable.message 原样展示给用户。",
+  "summary": "安卓预期：全文解析由 RssHelper.parseFullContent 经 OkHttp 发请求（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\infrastructure\\rss\\RssHelper.kt:71-73），\nArticleListReaderViewModel.renderFullContent 失败时写 ReaderState.Error(th.message.toString())\n（C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\page\\adaptive\\ArticleListReaderViewModel.kt:347-361），\nContentState.text 对 Error 返回该 message（同文件 L471-489），ReadingPage.kt:256 把 content.text 渲染为正文。\n安卓断网实测正文显示 \"unexpected end of stream on http://127.0.0.1:18765/...\"（C:\\m\\readyou\\repair\\evidence\\a-C14-a-offline-full-fallback.xml）。\n\n生成期 Base-3 网络层 worker（agent-a1fe1cfcff65f76fa.jsonl，由根会话 L2251 派发，任务要求输出 network/RemoteError.ets 与 HttpClient）\n写前读了安卓 BusinessException.kt、RemoteCallException.kt（均带 message / cause 构造，L100-L101、L106-L107）和 RetryableTask.kt（失败保留原 Throwable，L88-L89）。\n它在 L167 的规划里已经写明 \"http request rejection BusinessError has code/message. Could create RemoteCallError with message\"，\n随后又决定 \"Catch via asError doesn't need BusinessError. Don't import\"。\nL169 的 Write 首次写出 RemoteError.ets 的 asError：非 Error 实例一律 new RemoteCallError(String(cause))；\nL199 写出的 HttpClient.request 在 catch 中 throw asError(cause)。平台 reject 的 BusinessError 不是 Error 实例，\nString() 只得到 \"[object Object]\"，原生错误描述丢失。偏差位于\"已知失败对象带 message → 实际归一实现\"这一环，输入与该 agent 自己的规划都足够。\n\n首迁实际（execute-end 913b6801）：RemoteError.ets:147-151 仍是上述 asError；HttpClient.ets:141-143 catch 后 throw asError(cause)；\n下游 FullContentService.fetch 按约定取 error.message 返回 ERROR 结果，ArticleReaderViewModel.ets:325 setContent(CONTENT_ERROR, result.message)，\n所以消息已在网络封装处变成占位文本。execute-end 到 refs/fixes/31 父提交之间这三个文件未改（ArticleReaderViewModel 仅改了收藏写入，与本项无关）。\n修复前断网打开全文时正文区只显示 [object Object]，看不到网络错误原因；切回 RSS 正文仍可用\n（首测修前 C:\\m\\readyou\\repair\\evidence\\h-C14-h-offline-full-fallback.json，article 节点文本为 [object Object]）。\n\n修复 refs/fixes/31（9b395db..feea014）只改 RemoteError.ets：引入 BusinessError，asError 对非 Error 的对象先取非空 message 构造 RemoteCallError，\n无 message 时用 \"Network request failed (code)\"，再无 code 时用 \"Network request failed\"。\n复测：evidence/repair/supplemental-repair-report.md:L49 与首轮 checklist（C:\\m\\readyou\\repair\\checklist.md X32 行、C14 行）记录只停止夹具后双端 RY-198 全文均显示网络错误，\n鸿蒙修后显示 \"Failed to receive data from the peer\"（C:\\m\\readyou\\repair\\evidence\\h-X32-h-fixed-error.json），再点同一按钮双端均回到原 RSS 正文。\n本卡只核实了阅读页全文失败这一处用户可见后果；asError 也被 FeverClient、GoogleReaderClient 调用，那些路径的界面后果未逐一核实。\n",
+  "recommendations": [
+    "网络层实现者：写 catch→Error 归一函数时，对非 Error 实例先按平台 BusinessError 读取 message 与 code 构造错误，不要用 String(对象) 当消息；两者都缺时给固定可读文案。",
+    "网络层实现者：源端上层把 Throwable.message 直接显示给用户（如全文失败态）时，交付封装前用停服务/断网各触发一次请求失败，确认抛出的 Error.message 是可读描述而不是 [object Object]。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\network\\RemoteError.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/exception/RemoteCallException.kt",
+          "at": "2026-11-29T16:53:59.369Z",
+          "reason": "正常输入：Read 回执给出 RemoteCallException(message) / (message, cause) / (cause) 构造，远程失败以带可读 message 的异常向上传递（agent-a1fe1cfcff65f76fa.jsonl L106-L107）；足以说明归一后的错误应保留底层失败描述。"
+        },
+        {
+          "key": "C:/m/readyou/android/app/src/main/java/me/ash/reader/infrastructure/net/RetryableTask.kt",
+          "at": "2026-11-29T16:53:57.512Z",
+          "reason": "正常输入：Read 回执显示重试包装 catch (th: Throwable) 后保留原 Throwable 作为 finalException / attemptExceptions，不改写其消息（agent-a1fe1cfcff65f76fa.jsonl L88-L89）。"
+        },
+        {
+          "key": "agent-a1fe1cfcff65f76fa.jsonl",
+          "at": "2026-11-29T16:55:38.152Z",
+          "reason": "Base-3 网络层 worker：L167 规划已写明 http 请求 reject 的 BusinessError 带 code/message、可用 message 构造 RemoteCallError，却在同段决定不引入 BusinessError；L169 Write 写出 asError 对非 Error 实例返回 new RemoteCallError(String(cause))，L199 的 HttpClient 在 catch 中 throw asError(cause)。平台失败对象经 String() 只剩 [object Object]，这就是生成检查点 execute-end RemoteError.ets:151 保留到修复前的片段。写前 L1-L169 无经验注入记录。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前断网或服务不可达时打开文章全文，正文区只显示 [object Object]，看不到网络错误原因；切回 RSS 正文仍可用（h-C14-h-offline-full-fallback.json）。",
+    "quote": "断网打开全文时正文区只显示 [object Object]",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a1fe1cfcff65f76fa.jsonl L1–L169 写前无经验注入记录（无「首次明确写入前的经验提示」、lesson-、recall_hook），本次迁移无 memory 组。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "全文失败这一子功能缺少可读错误反馈，主流程（看 RSS 正文、重试）仍可完成，属能用但变差。"
+  },
+  "job": "issue-7f9684abfb9905593c4f",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "afe45d0751c38462dfa725a4c5de8b595f0529d0b6486a19ebdde894978f59e0"
+}

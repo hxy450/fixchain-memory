@@ -1,0 +1,192 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-daf93505f8da3c50686b",
+  "created_at": "2026-12-06T19:38:49.116646+00:00",
+  "migration_key": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+  "title": "原生正文图片固定在占位框里撑满高度，且没有接收图片最大化偏好",
+  "when": "界面实现阶段，把 Compose 正文图片（按布尔参数在 Inside 与 FillWidth 间切换、仅加载中显示 16:9 占位）转换成 ArkUI 图片组件并确定尺寸时",
+  "description": "源端图片组件由一个布尔参数（来自阅读偏好「图片最大化」）决定 ContentScale.Inside 或 FillWidth，加载中/失败才显示 16:9 占位；目标图片放在滚动正文的 Column 里，源图宽高要到加载完成后才知道。",
+  "summary": "安卓预期：C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\component\\reader\\Image.kt L121–137 的 Image\n用 contentScale = if (fillMaxWidth) ContentScale.FillWidth else ContentScale.Inside（L124），关闭最大化时小图保持源尺寸居中、\n不放大；L138–148 只在 painter 处于 Loading/Error 时叠一个 aspectRatio(16/9) 的占位 Spacer。\nfillMaxWidth 由 ui\\component\\reader\\HtmlToComposable.kt L506–511 传入 LocalReadingImageMaximize.current.value。\n\n写前实际收到：Slice 11 写者 agent-a5ef588a21c23b313 在 L179–L180 完整读到 Image.kt（含 L124 的分支和 L138–148 的占位条件）；\nL34–L35 读到 F004-reading.md 的 F004-AC12「正文图片加载中/失败显示 16:9 占位底色，成功后按 fillMaxWidth/Inside 显示」，\n以及 AppStorageV2 settings 清单里的 readingImageMaximize；L199–L200 的 grep 回执显示 Settings.ets 已有 readingImageMaximize，\nL353 的推理也把它列为已存在的设置。这些输入足以说明：占位只决定加载前的尺寸，成功后要按偏好在源尺寸与栏宽之间切换。\n\n输出偏离（生成会话首次写错）：L585 Write（17:29:05Z）首次写出 ArticleImageBlock（后在 L1252 改名 ArticleImage）：\nStack 里始终放一个 width('100%').aspectRatio(16 / 9) 的 Column，Image 只设 width('100%') 加 objectFit(Contain)，\n组件没有最大化参数，imageBlock 只把 readingImageRoundedCorners 传进去。L1036 的推理不确定 Image 只设宽度时高度怎么算，\n决定让图片「fills the placeholder box」，并认为「Contain within 16:9 is Inside. Acceptable」；L1037 Edit（17:33:49Z）随即给 Image 加上 .height('100%')。\n之后没有其他 agent 改这段，生成检查点 execute-end（913b6801）的 NativeArticleRenderer.ets L224–263 与 L445–455 原样保留：\nImage 请求父容器的全部高度，组件拿不到 settings.readingImageMaximize。该文件在 execute-end 与 refs/fixes/56 的父提交之间没有改动（git diff 为空）。\n\n用户可见后果（修前证据）：补验两端都从 /image-test.xml 打开 RY-197，原生渲染、关闭最大化。安卓 360×200 棋盘图居中，首屏紧接 paragraph 01–04；\n鸿蒙把图拉伸到栏宽，图片前出现大块空白，首屏看不到后续段落，最大化开关不生效\n（C:\\m\\fc30\\readyou\\repair\\evidence\\X58-before-both-max-off.jpg；evidence/repair/supplemental-repair-report.md L162–L167）。\n只影响原生渲染模式下含图片的正文，以及阅读样式里「图片最大化」这一项设置；WebView 渲染不走这个组件。\n\n修复：refs/fixes/56（bf2e74ce..34fa83b9，提交见 materials/repair/rollout-2026-11-30T06-45-46-01a22c46-7b5d-7973-a9c7-5e63e22c4a91.jsonl L5976）\n删掉常驻的 16:9 Column，ArticleImage 新增 @Param maximize，由 imageBlock 传入 settings.readingImageMaximize；\nonComplete 读取 event.width/height，记下 px2vp 后的源宽和纵横比，外层改为 width(maximize 或未加载 ? '100%' : 源宽)、\nconstraintSize({ maxWidth: '100%' })、aspectRatio(源比例)，占位底色只在加载前显示，换 url 时 @Monitor 复位。\n\n复测：同一 RY-197 修后 360×200 居中，首屏直接看到 paragraph 01–04（C:\\m\\fc30\\readyou\\repair\\evidence\\X58-56-layout-first-check.jpg）；\n/image-layout.xml 的 S-I1 100×60 窄图关闭最大化保持原始大小，开启后两端分别拉到 1320、1250 像素栏宽，后续段落仍可见\n（C:\\m\\fc30\\readyou\\repair\\evidence\\F404-narrow-dual.jpg）。补验 checklist.md 的 F404、F584、X58 行和 results.json 的 F584 均为 fixed；\n构建 C:\\m\\fc30\\readyou\\repair\\build-56.log，安装 C:\\m\\fc30\\readyou\\repair\\evidence\\h-fix56-install.txt。\n",
+  "recommendations": [
+    "界面实现阶段，源图片组件的 ContentScale 由布尔参数切换（Inside / FillWidth）时，在目标组件上保留同一个参数，并沿调用点追到它的来源（本例是阅读偏好 readingImageMaximize），从渲染器把值传进去；不要用一个固定的 objectFit 代替条件分支。",
+    "把加载占位和成功后的尺寸分开写：16:9 占位只在源宽高未知（加载中/失败）时决定组件高度；成功后用 Image onComplete 返回的源宽高算出源宽（px2vp）和纵横比，用 aspectRatio 定高度。不要让 Image 用 height('100%') 去填占位框或父容器，在滚动正文的 Column 里百分比高度会按父约束取高。",
+    "Inside 的语义是只缩小、不放大：关闭最大化时宽度取源宽并用 constraintSize({ maxWidth: '100%' }) 封顶；开启时宽度取栏宽。自查时准备一张小于栏宽的图（如 100×60）和一张中等图（如 360×200），在开关两态下对照安卓看首屏能否紧接后续段落。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:\\m\\readyou\\harmony\\entry\\src\\main\\ets\\components\\reader\\NativeArticleRenderer.ets",
+        "since": "2026-11-29T18:50:20.753Z",
+        "at": "2026-12-01T03:58:44.105Z"
+      },
+      "nodes": [
+        {
+          "key": "C:\\m\\readyou\\harmony\\spec\\baseline\\features\\F004-reading.md",
+          "at": "2026-11-29T17:21:17.913Z",
+          "reason": "正常输入：Read 回执给出 F004-AC12「正文图片加载中/失败显示 16:9 占位底色，成功后按 fillMaxWidth/Inside 显示」（锚 Image.kt:95），以及 AppStorageV2 settings 清单中的 readingImageMaximize；说明占位只管加载前，成功后要按偏好切换显示方式（agent-a5ef588a21c23b313.jsonl L34–L35）。"
+        },
+        {
+          "key": "C:\\m\\readyou\\android\\app\\src\\main\\java\\me\\ash\\reader\\ui\\component\\reader\\Image.kt",
+          "at": "2026-11-29T17:21:46.183Z",
+          "reason": "正常输入：Read 回执返回完整 Image.kt，L124 contentScale = if (fillMaxWidth) FillWidth else Inside，L138–148 只在 Loading/Error 时显示 aspectRatio(16/9) 的占位 Spacer；足以确定成功后的尺寸由源图与最大化参数决定（agent-a5ef588a21c23b313.jsonl L179–L180）。"
+        },
+        {
+          "key": "agent-a5ef588a21c23b313.jsonl",
+          "at": "2026-11-29T17:33:49.996Z",
+          "reason": "Slice 11 写者读到上述输入后，L585 Write 首次写出 ArticleImageBlock：Stack 里常驻 width('100%').aspectRatio(16 / 9) 的 Column，Image 只设 width('100%') 与 Contain，组件没有最大化参数，imageBlock 只传圆角；L1036 推理认为把图片放进 16:9 框里 Contain 就算 Inside，L1037 Edit 给 Image 加 .height('100%')。这两处一起保留到 execute-end（NativeArticleRenderer.ets L224–263、L445–455），偏差在此停止上溯。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "写者没有读 HtmlToComposable.kt（安卓把 LocalReadingImageMaximize 传给 fillMaxWidth 的调用点 L506–511）。本卡的归因不依赖它：Image.kt 的 fillMaxWidth 参数、AC12 的「fillMaxWidth/Inside」和 settings 清单里的 readingImageMaximize 已在写前返回，且 L1036 的推理明确选择用 16:9 Contain 代替 Inside。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "原生渲染的正文里，图片被拉伸到栏宽并放在一个很高的框里，图片前出现大块空白、首屏看不到后续段落；阅读样式里的「图片最大化」开关对原生正文图片不起作用（X58-before-both-max-off.jpg）。",
+    "quote": "首屏看不到后续段落，最大化开关不生效",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "出错 agent 转录 agent-a5ef588a21c23b313.jsonl L1–L1037 写前没有「首次明确写入前的经验提示」、lesson-、recall_hook、shadow_recall、a2h-bench 记录（0 命中）；本次迁移无 memory 组，也没有影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "单项设置（图片最大化）在原生正文不生效，且图片挤掉正文首屏；阅读主操作仍可滚动完成，按设置不生效判 C。"
+  },
+  "job": "issue-daf93505f8da3c50686b",
+  "metadata": {
+    "migration": {
+      "id": "read-you-f9014399-ec47-41a8-8ae2-4fe4ca06f62c",
+      "project": "Read You"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-4e70fbf2e63cb4c3a5c9",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "34",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:16.651Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L66",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L65",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:09:39.383Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L112",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c.jsonl:L110",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\readyou\\harmony",
+        "at": "2026-11-29T16:11:58.067Z",
+        "ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L586",
+        "request_ref": "generation/f9014399-ec47-41a8-8ae2-4fe4ca06f62c/subagents/agent-ad8e8d24db578cea3.jsonl:L585",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "863c1112-e5f7-4844-96d5-a8ef83d80871"
+      ]
+    }
+  },
+  "revision": "3248fbbb51979aafbd9420bb73b5607c139189e37728cc66204ebf196b636c7f"
+}

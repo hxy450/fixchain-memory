@@ -1,6 +1,6 @@
 # 源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear
 
-ID：`lesson-b3bb0bc33f4caded78a2` · 版本：7
+ID：`lesson-b3bb0bc33f4caded78a2` · 版本：8
 
 [本主题](index.md)
 
@@ -31,7 +31,7 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 
 - 登录后返回该页、保存或删除记录后返回该页，数据无需重进即更新。
 
-来源支持：8 张卡 · 6 次迁移 · 6 个应用
+来源支持：9 张卡 · 7 次迁移 · 7 个应用
 
 ## 来源（按需复核）
 
@@ -39,6 +39,8 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
   卡片版本：`013e153f461dd6f6ca880cff38ee0e70fd8e133d56d712ae146e00bfa5969369`
 - [case-0e229c599f6f35164021](../../../store/cases/case-0e229c599f6f35164021/75ee43d08cd1fd32e5c06378f92030bebe5a8f3ad4f662d9b12c2ee0f0a057f4.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`75ee43d08cd1fd32e5c06378f92030bebe5a8f3ad4f662d9b12c2ee0f0a057f4`
+- [case-13ee5eccd78a0abe318e](../../../store/cases/case-13ee5eccd78a0abe318e/324294bc6ef5946e055773f3023f626acd00950719eff0da67d224a276b59b21.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`324294bc6ef5946e055773f3023f626acd00950719eff0da67d224a276b59b21`
 - [case-3735da03c6e544339df6](../../../store/cases/case-3735da03c6e544339df6/2a9fda829b6b06297fdce6ae9bc5e6f53b97afdb88ea3e68425d92ffd589ee5d.json) · 结论：diagnosis
   卡片版本：`2a9fda829b6b06297fdce6ae9bc5e6f53b97afdb88ea3e68425d92ffd589ee5d`
 - [case-46ac36102451125de693](../../../store/cases/case-46ac36102451125de693/a3c5b176f0e9a38537e62ae32a6f131d6cd2c6a5308645327b44659e5a2a503d.json) · 结论：diagnosis, recommendation:2
