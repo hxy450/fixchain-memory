@@ -1,97 +1,180 @@
 # ui/interaction
 
-点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工
+点击命中与手势
 
 [上一级](../index.md)
 
 ## 本级经验
 
-- [Activity 级 onKeyDown 映射到页面根节点（NavDestination 或 @Entry 根）的 onKeyEvent，并确认页内至少有一个可获焦组件让焦点链经过本页（源端缺省可获焦的 ImageButton/Button 对应件设 focusable(true)）；不把 onKeyEvent 挂在需先抢焦点的子组件上](lesson-80e1d2c095a3698a7156.lesson.md)
-  - 时机：页面实现与输入接线阶段，为源端 Activity 级硬件按键回调（onKeyDown、dispatchKeyEvent）选择 ArkUI onKeyEvent 的挂载节点时；接收“焦点获取归本任务”一类移交时
-  - 情境：安卓源在 Activity 上覆写 onKeyDown 或 dispatchKeyEvent 处理方向键、MENU、Ctrl+Z 等，不依赖某个 View 持有焦点；目标页面是 Navigation 下的 NavDestination 或 @Entry 页，交互由内部 Canvas、自绘子组件或 Image + onClick 承载。也包括页内没有 Button/TextInput 或 focusable(true) 组件，源端按键控件是缺省可获焦的 ImageButton/Button。
-- [Button 内按状态切换图标时写成一个 if/else 或单个 Image 按状态选资源，不写两个互斥的独立 if](lesson-ed5556325b6d8f510e2f.lesson.md)
-  - 时机：界面实现阶段，为播放/暂停一类两态按钮编写 Button 的子内容时
-  - 情境：源端按钮按状态切换图标，目标用 Button() { ... } 包裹图标，准备按两个状态分别写条件分支。
-- [Compose combinedClickable 的长按自带系统触感：目标 LongPressGesture 不会振动，要在长按触发时显式调用一次长按触感](lesson-8a752faf9f5dff52e3ff.lesson.md)
-  - 时机：界面实现阶段，把 Compose combinedClickable(onLongClick = …) 的长按交互转写为 ArkUI LongPressGesture 或长按事件时
-  - 情境：源端条目用 combinedClickable(onLongClick = …) 处理长按，hapticFeedbackEnabled 为 true（未显式关闭）；长按回调里可能另有业务振动（如跳步时的重击感）；目标用 LongPressGesture 只回调业务逻辑。
-  - 例外：源端显式写 hapticFeedbackEnabled = false
-- [Image 承载点击/长按按钮或自绘拖拽柄时设 draggable(false)：ArkUI Image 默认可被系统拖出，按住会进入拖拽并接管输入](lesson-7389433391eddbaea827.lesson.md)
-  - 时机：界面实现阶段，用 Image 承载按钮、可点图标或拖拽柄时：在 Image 或其外层 Stack/Button 上挂 onClick、长按手势，或在其上挂 onTouch、PanGesture 等自绘拖拽或按压逻辑时
-  - 情境：源端在 ACTION_DOWN 或 onTouch 中立即开始自定义拖拽（如清单条目拖拽排序），或图标只是点击、长按按钮（ImageButton/可点 ImageView，如快门、缩略图入口、屏上开关图标），没有任何拖放行为；目标用 Image 组件实现（可外包挂点击的 Stack/Button），未设置 draggable。
-  - 例外：源端本就允许把图片拖出到其他位置或应用时保留系统拖拽；目标用 SymbolGlyph 或 Canvas 绘制承载图标时不涉及：它们不在默认可拖出的组件之列，不需要补 draggable(false)；给 Image 补 draggable(false) 时，原有的 onClick、长按手势和自绘 onTouch 原样保留
-- [Stack 上层全尺寸容器和页面级遮罩会参与命中测试：不处理点击的覆盖层显式 Transparent，贴底内容栏直接锚定而不套全屏壳，条件遮罩与一次性动效层用根 Stack 条件子节点](lesson-4a4f8d845a204ffa244b.lesson.md)
-  - 时机：界面实现与巡检修复阶段，把 FrameLayout 或 Compose Box 叠放层转成 ArkUI Stack、确定各层 hitTestBehavior 与贴底栏的定位方式时；为页面加保存中、引导等全屏遮罩时；实现彩纸等一次性全屏动效的覆盖层时
-  - 情境：源 FrameLayout 中较晚声明、z 序更高的 match_parent 容器本身不可点击却覆盖下方按钮（Android 非 clickable 视图不消费触摸）；目标对应子层是 width/height('100%') 的容器；或页面要在带安全区 padding 的根容器上加全屏遮罩。也包括源 Compose Box 中返回按钮等可点击覆盖层之后，还有以 Modifier.align(Alignment.BottomCenter) 贴底、按内容定高的底栏，目标 Stack 的 alignContent 改为 TopStart 后需要另找贴底方式。也包括源端在触发瞬间向窗口根视图添加全屏、不可点击的动效层并在播完后移除，目标改成常驻挂载、带 zIndex 的全屏自定义组件，只给内部 Canvas 设 HitTestMode.None。也包括按钮之上叠有同尺寸、不可点击的自绘进度环或加载圈（源端触摸落到下层按钮），目标 Stack 保留 z 序而点击只挂在最底层图片上。
-- [SwipeToDismissBox 的滑删方向按物理手势和 offset 符号写明，不凭枚举名加“左滑/右滑”注释；未覆写的触发阈值按源依赖版本的库默认值落实](lesson-7f5eba1b969bddfb34dc.lesson.md)
-  - 时机：规格提取与界面实现阶段，转写 Material3 SwipeToDismissBox 的滑删方向与触发阈值、在列表行内自定义滑删手势时
-  - 情境：源端用 enableDismissFromStartToEnd、EndToStart 等枚举描述方向，背景对齐方向与之配合；rememberSwipeToDismissBoxState 未传 positionalThreshold，触发条件来自库默认、不在源文件里；目标在列表行内用 Stack + PanGesture 一类写法自定义滑删。
-- [修可侧滑行的按钮点击被内容层拦截时，把调整限定在按钮热区，不把承载滑动手势的整张内容层设为 HitTestMode.None](lesson-6677d286e690407d4af4.lesson.md)
-  - 时机：界面缺陷修复阶段，为可侧滑列表行解决展开后操作按钮点击被上层内容拦截的命中冲突时
-  - 情境：列表行用 Stack 叠放底层操作按钮与上层内容卡片，卡片以 translate 平移露出按钮，并在同一节点上绑定点击（未展开进详情、已展开则收起）与横向 PanGesture（展开或收起）。
-- [同一区域既要单击关闭又要双指缩放、拖动时用 GestureGroup(Exclusive) 互斥，不把 Pinch 与 onClick 并行挂](lesson-eb4a196e0b44d7c3b794.lesson.md)
-  - 时机：界面实现阶段，为全屏图片查看器等同一区域组合单击、长按、双指缩放与放大后单指拖动手势时；把源端 zoomable 一类修饰符的回调拆成 ArkUI 手势时
-  - 情境：源端用 zoomable 一类修饰符（如 telephoto 的 Modifier.zoomable(state, onClick, onLongClick, clipToBounds)、ZoomSpec 的 maxZoomFactor）在同一节点上仲裁单击、长按、双指缩放和放大后的单指平移；目标要在同一组件上自行组合 onClick/TapGesture、LongPressGesture、PinchGesture、PanGesture，现有写法可能是保留 onClick、再用 parallelGesture 挂 PinchGesture。
-  - 例外：单击动作只挂在与缩放区域不重叠的独立按钮上时，不需要把单击放进互斥组；源端手势带自写的阈值、速度或取消逻辑（onTouch 状态机、GestureDetector）时按逐事件移植处理（见 lesson-1da902462560b389f0c6）
-- [弹窗防穿透的 Block 只放在无子控件的遮罩层，内容面板与根容器保持 Default；改真弹窗 API 后删掉自绘防穿透](lesson-cf018b76af68b4c00895.lesson.md)
-  - 时机：弹窗或浮层实现与改造阶段，为遮罩、内容面板、根容器设置 hitTestBehavior，或把页面内浮层迁到 showCustomDialog/showBindSheet、openCustomDialog 等真弹窗时
-  - 情境：弹窗或底部面板采用“根 Stack + 遮罩 + 内容面板”结构，在根或内容面板上写 hitTestBehavior(HitTestMode.Block)（含 visible ? Block : None）防止点击穿透；面板内有按钮、checkbox、列表项等要响应点击的子控件。也包括源端用全屏空 clickable 拦截层防穿透、遮罩点击关闭、居中卡片阻止冒泡，目标在包住遮罩、卡片、滑杆与滚动区的弹层根 Stack 上写 Block。
-  - 例外：删掉自绘遮罩改用框架弹窗时，源端遮罩的行为要用弹窗参数对上，不随遮罩一起丢：用带 BaseDialogOptions 的弹窗接口时，isModal 默认 true（有蒙层、蒙层不透传事件），autoCancel 默认 true（点蒙层就关闭），maskColor 默认 0x33000000；源端点遮罩不关闭（如强制更新）时设 autoCancel 为 false，源端遮罩颜色与默认不同时显式写 maskColor。
-- [接入已有专页时逐项兑现它的 @Event 回调契约：要求回传会话或结果的回调给出真实值或交父页分派，不用空值短路专页自带的导航](lesson-c061106fa1d809e518da.lesson.md)
-  - 时机：界面实现阶段，把源端编辑项 Fragment 对应的现有 ArkTS 专页接入容器、实现专页回调时
-  - 情境：源端工厂把同类数据的不同 type 映射到不同 Fragment（如 photo 进照片编辑页，photo_select/photoPicker 进图片选择）；目标已有专页经 @Event（如 requestPhotoEditorSession(key, onReady)）把会话与导航交给父容器，父容器里已有一个可复用的通用入口。
-- [根级键盘快捷键不假定聚焦的输入框会吞掉全部按键事件](lesson-a10cde3d336eee4eebe7.lesson.md)
-  - 时机：实现根级硬件键盘快捷键（媒体控制、导航），并要求输入框聚焦时放行时
-  - 情境：源 onKeyUp 在当前焦点为 EditText 时放行；目标在入口页根组件 onKeyEvent 统一处理按键。
-  - 例外：这里的漏洞出在按抬起事件触发：快捷键是字符键、目标根上只按按下（KeyType.Down）触发时，聚焦的 TextInput 已消费了按下，根收不到，不需要再加按下配对的判据；根上按抬起触发的写法才要补。
-- [源端 clickable 吞触摸或组件实例带通用属性时显式写 hitTestBehavior：空 onClick 不阻断，实例外有缺省命中的包装节点](lesson-6aeb4924b6d6ee3d15f6.lesson.md)
-  - 时机：界面实现阶段，把 Android 的 clickable、不可点击 View 与 FrameLayout 层序翻成 ArkUI 叠放层（撤销条、浮动按钮组、提示条、窗口级图层），决定触摸由谁消费、是否透传时
-  - 情境：源端条体或按钮 clickable=true 吞掉触摸、不下穿到下层列表，或不可点击的提示条覆盖工具栏而不拦截；目标在 Stack 中叠放自定义组件，宿主层可能已设 Transparent，组件实例上写了 margin、padding、position 等通用属性，或用 OverlayManager 挂 ComponentContent；写者准备用空 .onClick 表示“吞触摸”，或依赖组件缺省命中模式。
-  - 例外：源端触摸归属随状态变的叠放层（例如抽屉打开时拦截、关闭时让下层可点），按各状态分别写命中模式并随状态切换；代码里已有按状态切换的 hitTestBehavior 保留，不统一改成某个固定值。
-- [源端 onTouch 自己按未掩码 getAction 只跟随首指时，先看手指由谁接收再过滤 ArkUI 逐指派发：Up 事件的 touches 仍含正在抬起的手指（末指抬起为 touches.length === 1）；单个视图独占全部手指才按 touches 计数，兄弟控件各自监听时按 pointer id 集合；源端交给 GestureDetector/ScaleGestureDetector 时按本机 SDK 源码逐段移植该检测器](lesson-68023ac5f088c72a775a.lesson.md)
-  - 时机：输入控制的规格提取与实现阶段，把 Android onTouch 的 MotionEvent 动作分支和坐标读取映射为 ArkUI onTouch 的 TouchType 分支与触点来源时
-  - 情境：源端 OnTouchListener 用未掩码的 event.getAction() 只匹配 ACTION_DOWN/MOVE/UP，以无索引的 getX()/getY()（指针索引 0）读坐标，附加手指的 POINTER_DOWN/UP 不进入任何分支；目标 ArkUI .onTouch 对每根手指都派发 TouchType.Down/Up，TouchEvent 同时提供 touches（含本次抬起手指在内的全部触点）与 changedTouches（本次变化的触点）。也包括源端多个兄弟控件（方向键、旋转键等）各自 setOnTouchListener，未设 splitMotionEvents=false（ViewGroup 构造时默认开启分指），窗口默认分指，每个控件只收落在自己身上的指针流；目标每个按钮各挂 .onTouch，而 TouchEvent.touches 列出屏幕上全部手指。也包括源端 onTouch 只 return gestureDetector.onTouchEvent(event)，方向写在 SimpleOnGestureListener.onFling/onScroll 中。
-  - 例外：源端用 getActionMasked() 处理 POINTER_DOWN/UP，或按 pointerId 跟踪多指时，按源端的多指语义逐指映射；源端 onTouch 只把事件交给 GestureDetector（new GestureDetector、extends SimpleOnGestureListener、return gestureDetector.onTouchEvent(event)）时不套用本条的计数过滤，按做法第 3 步移植检测器
-- [源端“滚到边界再拉才切换”（嵌套滚动只取正文消费后的剩余位移）迁移时，按正文滚动器是否已在边界判定，不用屏幕固定触摸带](lesson-7ff9e3edfbf229ed10db.lesson.md)
-  - 时机：界面实现阶段，在阅读页、详情页实现上拉下一篇、下拉上一篇或拉到边界加载一类手势，并决定它与正文滚动如何分工时
-  - 情境：源端在可滚动正文上挂 nestedScroll 一类修饰（如自定义的 pullToLoad），其 NestedScrollConnection 只在 onPostScroll、onPostFling 收到正文滚动消费后剩下的量（onPostScroll 给剩余位移，onPostFling 给剩余速度）时累计拉动，正文已滚到顶或底、继续拉才触发；目标正文是 Scroll、List 或 Web，准备用 PanGesture、触摸带或覆盖层实现。
-  - 例外：源端手势本就绑定在固定区域（屏幕边缘条带、独立把手、按钮），不经正文的嵌套滚动时，按源端区域实现
-- [源端可点击容器自带的按压反馈（Compose clickable、Card(onClick)，View 体系主题 listSelector 的列表行）在 ArkUI onClick 上不会自动出现：用通用属性 stateStyles 补状态层并成对写 normal 写回静止值（stateEffect 只属于 Button），不可点击时不显示；View 体系列表选择器按压色作底色画在内容下，不用 opacity 代替；选择器是 &lt;ripple&gt; 时不按原色整块平铺](lesson-fde79829831c2269e925.lesson.md)
-  - 时机：界面实现阶段，为任何可点击元素（列表行、对话框文字按钮、ImageButton/图标按钮、标题栏动作钮）用 stateStyles 写按压态时；把带 Modifier.clickable/toggleable/selectable，或 Card、Surface(onClick) 的 Compose 容器转成挂 onClick 的 ArkUI 容器时；把 ListView、PreferenceActivity 中由主题 listSelector 提供按压态的可点击行转成 ArkUI 列表行时；把 GridView 条目转成 Grid/GridItem 时
-  - 情境：源端容器经 clickable/toggleable（可带 role = Button、Switch）或 Card/Surface(onClick) 响应点击，没有把 indication 设为 null，按压时由主题提供涟漪或状态层；目标用 Column/Row/Stack 加 .onClick 实现，ArkUI 通用容器默认没有按压反馈（Button 自带的按压效果除外）。 也包括 View 体系的 ListView、PreferenceActivity 行没有把 background 或 listSelector 设为 null，按压态由主题选择器（如 Holo 暗色 list_selector_holo_dark）提供；写者在 d.ts 里找不到通用容器的 stateEffect，就放弃了按压态。 也包括 GridView 条目：GridView 未改写 listSelector 与 drawSelectorOnTop，Activity 主题分散在 res/values 与 values-v11/v14 等多个 styles.xml，低 minSdk 的旧工程在新设备上走 values-v11+ 的 Holo 父主题。 也包括 Material 主题（values-v21 的 android:Theme.Material*）下，列表选择器、标题栏按钮背景（?attr/actionBarItemBackground）与无边框按钮背景解析到 &lt;ripple&gt; drawable，规格或兄弟页只给出一个“按压色”。
-  - 例外：源端显式 indication = null 或自定义 indication 时，按源端写法处理；列表或网格在布局、样式或代码里设了 drawSelectorOnTop=true 时，选择器画在条目内容之上，按压层按盖在内容上的叠层处理，不按底色；View 体系的条目根布局自己设了不透明背景（纯色或不带按压项的 drawable）时，画在内容下面的列表选择器被盖住，源端按下没有可见变化，目标也不加按压态；条目背景本身是带 pressed 项的 selector 时按该项取色；目标用自带按压效果的 Button 承载点击时，不再叠加；确需在 Button 上用 stateStyles 写按压态时，先把 stateEffect 设为 false，否则内置按压色会叠在状态样式的底色上
-- [源端在同一手势回调里切换模式又换按钮图标，目标拆成多个回调时，图标回调只投影展示，不调用撤销刚进入模式的复位方法](lesson-2b43830bbe313b3635ff.lesson.md)
-  - 时机：跨文件接线阶段，把手势协调器发出的模式、图标等通知回调接到页面状态与共享服务时
-  - 情境：源端在缩放开始等手势回调里同时把显示模式切到缩放并把按钮图标换成“适应屏幕”；目标把它拆成“进入缩放模式”“更新图标”一类独立回调，在同一手势里先后触发，页面再把各回调接到共享的缩放服务（含复位到适应屏幕的方法）。
-- [源端在触发瞬间读取锚点窗口位置时，目标在点击回调里取本次手势坐标或即时查询，onAreaChange 缓存只作兜底；锚点取源端传入的同一元素](lesson-963bf871aa4e910a8fc8.lesson.md)
-  - 时机：界面实现与修复阶段，为从点击处发出的动效或气泡（完成彩纸、锚点提示）确定起点坐标与锚点元素时
-  - 情境：源端在动效或弹窗被调用时用 getLocationInWindow 读取传入锚点 View 的当下窗口中心；目标列表项存在 translate 平移、LazyForEach/Repeat 节点复用或弹层内滚动，写者准备用 onAreaChange 缓存控件位置。
-  - 例外：触发写在 onClick 上时，回调参数 ClickEvent 自带本次点击相对应用窗口左上角的 windowX、windowY，取它就是本次手势坐标，不必为了拿 fingerList 改成 TapGesture；代码里已经在点击回调中取事件坐标的写法保留。
-- [源端用键盘或遥控逐行逐项导航弹层与面板时，行/项选择与展开态放进可观察模型由按键处理层驱动，不存在组件 @Local](lesson-583f996e5a7bad4f5735.lesson.md)
-  - 时机：规格提取与菜单、弹层、参数面板实现阶段，迁移源端遥控或键盘导航模式（方向键在行间移动、确认键选中、行与项高亮）并确定选择态归属时
-  - 情境：源端以遥控模式一类状态在按键回调里调用 processRemoteUp/Down、commandMenu* 与 init*ForRemote 等方法，逐行、逐项高亮弹层与曝光面板并跳过不可见行；BLE 遥控与键盘共用这套导航。目标弹层把当前行索引、展开态写在组件 @Local 或不可观察的普通类里，按键分发与面板分属不同文件或 feature。
-  - 例外：模型放对了还要有按键入口：按键事件只投给获焦组件，目标页面要有可获焦的组件（默认不可获焦的容器设 focusable，并设 defaultFocus）挂 onKeyEvent 或 onKeyPreIme 交给按键处理层；处理层只把自己处理了的键标为已消费（返回 true），没处理的键返回 false，留给冒泡、输入法和框架默认的方向键走焦，不要一律吞掉。
-- [源端监听回调体被注释时按无响应控件迁移；审计不因“已裁定/集成点”注释放行与源端运行态相背的接线](lesson-f3e614f295aa409485fd.lesson.md)
-  - 时机：1:1 对齐审计与修复阶段，判定目标端交互接线是否与安卓运行态一致，或重写组件时决定是否保留随行的 onClick 时
-  - 情境：安卓控件注册了 setOnClickListener，但回调体被整段注释（如选图调用被注释），XML 也可能写着 clickable；目标端按规格集成点把它接成可用功能，代码注释自述源码为死码并写着“裁定/集成点”；项目要求 1:1 忠实复刻（含源码缺陷）。
-  - 例外：项目决策明确要求启用该功能，且用户已知并接受与源端不同；按无响应迁移不等于整个控件不接收点击：源端注册了监听的 View 已是可点的，会消费这次点击，祖先容器的点击处理收不到；目标端摘掉 onClick 后，点击会交给祖先的 onClick。祖先带点击处理时，在这一层保留一个空的点击处理，让祖先动作不被触发；祖先没有点击处理时直接不挂
-- [源端禁用态只靠代码换背景、文字色固定时，不用 ArkUI .enabled(false)（会对整个组件降透明）：显式切换背景与投影，用 hitTestBehavior(HitTestMode.None) 或回调内判态拦截点击](lesson-99080bd3bfc1bcbb9c5f.lesson.md)
-  - 时机：规格提取阶段为 setEnabled/android:enabled 切换的控件写转换决策时；界面实现阶段落实控件禁用态外观与点击拦截时
-  - 情境：源端在 setEnabled(false) 的同时 setBackgroundResource 换成没有 state_enabled 分支的灰色 drawable，textColor 是固定颜色而非 ColorStateList（AppCompat 按钮禁用时投影另归零）；映射参考把 setEnabled(false)/android:enabled 一律对到 .enabled(false)。
-  - 例外：源端禁用外观本身来自 state_enabled 选择器或半透明（ColorStateList 的 disabled 项、Compose 组件默认禁用色）时，按源端色值显式写出；目标默认禁用透明度恰与源值一致时才直接用 .enabled()
-- [源端自写触摸状态机或用框架手势助手（ItemTouchHelper 等）时按阈值、跟手与取消逐项移植，不换成识别器手势](lesson-1da902462560b389f0c6.lesson.md)
-  - 时机：规格提取与界面实现阶段，为源端 onInterceptTouchEvent/onTouch 状态机、ItemTouchHelper 滑删、ScaleGestureDetector 缩放或三方查看器手势选择 ArkUI 承接方式（onClick、SwipeGesture/PanGesture/PinchGesture 或 onTouch 逐事件）时
-  - 情境：源码里有带阈值、按压时序、跟手位移、速度判定或 CANCEL 的触摸处理（DOWN 记点、MOVE 超过阈值取消点击、UP 时仍按下才算点击），或交给 ItemTouchHelper、ScaleGestureDetector、ViewPager 等框架或三方手势类；规格写「目标点击与滑动天然分离，无需迁移」，映射参考把它们列为「SwipeGesture」「PinchGesture 直接映射」。
-  - 例外：源端只用识别器式回调（setOnClickListener、setOnLongClickListener），没有附加阈值或取消逻辑；逐事件移植时保留源阈值的单位：onTouch 里 TouchObject 的 x、y 单位是 vp，源端按像素写的阈值（如位移 ≥30px）要先换成 vp 再比较；源端 ACTION_CANCEL 分支对应 TouchType.Cancel，同样复位按压状态、不触发点击
-- [点击事件挂在源端真正持有点击的节点上：源端只绑整栏就挂外层，只绑行内子 View 就只挂该子控件；带文字的 CheckBox/RadioButton 拆成勾选控件加 Text 时整体可点、命中区按源宽度](lesson-fd3add7128663eb9998f.lesson.md)
-  - 时机：界面实现与返修阶段，为由多个子控件拼成的搜索栏、入口条或设置行决定 onClick 挂在哪一层，或清理、重写其中的点击绑定时；把带文字的 CheckBox/RadioButton 拆成 ArkUI 勾选控件加 Text 时
-  - 情境：源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。
-  - 例外：删的只是子控件上和外层重复的同一动作：源端子 View 自己另有 setOnClickListener、做的是别的动作（如栏内的清除、语音图标）时，这个子控件的 onClick 保留；源端可点的子 View 先消费点击，目标端父子都挂点击时子组件优先触发，两边一致。
-- [行组件内挂了 onClick 时外层 ListItem 的 onClick 收不到点击：点击只设一个归属，动作经 @Event 传入或组件内不挂点击](lesson-f122d4c4d386c60fd8d5.lesson.md)
-  - 时机：界面实现阶段，为可复用的列表行、设置行子组件定义点击接口，并在父页面为每行挂接动作时
-  - 情境：源端整行可点（PreferenceScreen 的 Preference/ListPreference 行、子屏入口等），目标把行抽成 @ComponentV2 子组件放进 ListItem 或容器；组件内部声明带空默认实现的 @Event（如 onTap: () =&gt; void = () =&gt; {}）并在内层 Row 挂 .onClick 调用它，调用点却不传该事件，而把真实动作挂在外层 ListItem().onClick 上。
-  - 例外：父子确需响应同一次点击（如内层另有独立动作、外层仍要处理）时，按 ArkUI 手势规则在父容器（外层 ListItem 或行容器）上用 parallelGesture 绑定点击手势（mask 用默认的 GestureMask.Normal，不屏蔽子组件手势），子元素保留自己的 onClick，不依赖冒泡
-- [迁移带点击绑定的控件时按源点击处理器的分支逐项迁移副作用，不只做状态取反和换图](lesson-55e33a0621c3008ab8b3.lesson.md)
-  - 时机：界面迁移阶段，为布局中带 onClick 绑定、状态选图或滑动面板的控件编写 ArkUI 事件与状态逻辑时
-  - 情境：源布局控件用 android:onClick/数据绑定声明点击，或按 ViewModel 状态选图；实际行为（按键音、振动、偏好持久化、历史面板展开与回填）写在 Fragment 统一点击处理器、ViewModel 或第三方面板组件中；目标页需复刻这些开关与面板。 也包括源端 ViewModel 的选择与写操作（再次点击同一项即取消、前置为空即失败、同商品同规格累加写入本地购物车）由页面弹层触发。
-  - 例外：迁移“写哪个偏好键”时保留源端的键名和读取默认值：Preferences.getSync 的 defValue 取源端读取该键时给的默认值（值缺失时返回它），putSync 只改内存、要 flush 才写到文件，源端用 apply/commit 持久化的开关目标也要 flush
+- [Activity 全页硬键迁到 NavDestination 时，在页根接键并保住实际获焦路径](lesson-52ce8fe742a90e9be5a2.lesson.md)
+  - 时机：源 Activity.onKeyDown、onKeyUp 或 dispatchKeyEvent 处理全页硬键。目标把回调挂在未获焦子项，或挂到 NavDestination 后把 ImageButton/Button 换成只有 onClick 的 Image，焦点链无法进入本页。源编辑时放行而目标只筛 KeyType.Up 导致输入触发命令时也适用。
+  - 情境：用于普通页面和弹层里 Activity 级硬键入口。ArkUI 入口位于当前可接收的焦点链上，原命令对应的阶段、按键、消费及编辑放行分别保留。
+  - 例外：源规定只在特定子控件获焦时响应该键，用该子控件和已生效的获焦路径。已有同样的焦点范围、事件消费和编辑守卫时沿用。源允许非编辑控件内触发的全局键继续可用。
+- [Image 承载自绘拖拽或点按、长按按钮时，在图片关闭框架拖出](lesson-8d540f74b6fc0878e60f.lesson.md)
+  - 时机：源拖拽柄在 ACTION_DOWN 或应用指定手势启动自绘拖拽，目标用 ArkUI Image 上的 onTouch、PanGesture 或 priorityGesture 实现。长按时框架图像拖拽出现、应用收到 Cancel 或行停留为隐藏。源只点击或自定义长按时，目标图像自己或外包 Stack/Button 挂动作而 Image 沿用默认拖出时命中。
+  - 情境：用于 Image 承载应用自身的触摸动作与自绘阴影，保持平台拖出与应用手势的所有权一致。
+  - 例外：源本来向系统或其它组件拖出图像数据、文本或其它内容时，保留对应平台拖拽，按原事件契约处理。
+- [RecyclerView 迁成 ArkUI 懒列表时，把取数接口和滑动操作挂到各自的宿主](lesson-c381abd07301d9b86d3b.lesson.md)
+  - 时机：Android 用 RecyclerView.Adapter 给行供数，或以 ItemTouchHelper 给行加滑动，目标已选 List、ListItem 与 LazyForEach。数据源写了 `getTotalCount()`，或 `.swipeAction(...)` 落在行内 Row 的 Builder。
+  - 情境：用于实现同一列表的取数、行承载及行滑动。适用于直接写 ListItem 或将行内布局抽为 Builder，滑动分支也适用于普通非懒渲染的 ListItem。
+  - 例外：没有滑动操作的行只接数据源。未使用 LazyForEach 时无需引入 IDataSource。已有相同条目宿主与数据更新契约时沿用。
+- [stateStyles 出现键值对象、坏引用或单独 pressed 时，用合法样式并成对写回静止属性](lesson-7c1fca400e5c11da6003.lesson.md)
+  - 时机：源按压、禁用或选中状态有独立样式，目标 stateStyles 状态项写成 { backgroundColor: value }，或 ArkUI 编译只在部分 this.xxx 成员引用报 10905203。 目标用 stateStyles.pressed 更改背景或其它通用样式但没有在 normal 恢复，按住再松手会滞留按下外观时也适用。
+  - 情境：用于 ArkUI API 8 起的 stateStyles 通用属性，覆盖首次实现和报错点修复。selected 限 Stage API 10 起且组件有受支持的选中属性。
+  - 例外：已登记且能生效的 this.xxx 继续使用。只修复实际报错引用及确实遗漏静止样式的 pressed，已等效恢复的成对写法沿用。；组件私有属性或直接写在 @Builder 里无法触发更新的路径按平台限制处理。私有属性在支持时可用 API 11 起的 attributeModifier，自定义 Builder 把 stateStyles 放到 Builder 创建的自定义组件内部。
+- [亮度拖动从当前值起算时，先读主窗口覆写值，再回读系统亮度](lesson-ccd801cc94005532b0bb.lesson.md)
+  - 时机：Android 手势在按下时读取 WindowManager.LayoutParams.screenBrightness，遇到 BRIGHTNESS_OVERRIDE_NONE 才读系统设置。目标首拖从常量起算、只迁 setWindowBrightness 或在窗口属性仍有效时总取系统值。
+  - 情境：用于 Stage 应用前台获焦的内置屏主窗口亮度手势。窗口覆写和系统亮度使用不同数值域，手势增量以本次起手的有效值为基线。
+  - 例外：电视、外接屏、虚拟屏以及要求仅改变窗口亮度的 2in1 设备路径按实际产品支持范围处理。；已有实现按有效窗口亮度或跟随系统状态取得本次基线时沿用。
+- [侧栏按可见分组选中且点击能定位时，用一列完整分组并隔离程序滚动回写](lesson-a3637bfaa120c0c0ee9e.lesson.md)
+  - 时机：源侧栏点击会定位内容列表里的分组，同时主列表按可见项反推侧栏选中。目标只渲染 selectedIndex 对应的一组，或已渲染全组但点击只改高亮，或动画中高亮跟着中间组跳。
+  - 情境：用于同页索引栏和连续分组内容的双向联动。源可通过 Compose LazyListState 按位置跳转并读可见项，目标按实际分组顺序建立可见项和侧栏的映射。
+  - 例外：源点击只切换独立内容面板时保留单组。源只做单向定位时保留该方向。现有结构和点击、手势、到尾时的选中效果等效时沿用。
+- [全幅空态、关闭抽屉或共享浮层盖住底页时，按实际节点与交互状态分配触摸](lesson-ea71451bcd6e7d28ba08.lesson.md)
+  - 时机：目标面板根写 hitTestBehavior(HitTestMode.Block)，范围或子序改过后遮罩漏挡，或全尺寸地图或透明装饰挡住底页。源覆盖动效在播放期才挂上，目标却常驻全屏 Canvas/包装层，空闲只清画布时也适用。侧滑行露出操作按钮，按钮被内容层拦截，或为放行按钮把整张内容卡设为 HitTestMode.None 后，卡片点击或反向滑动无法收起时也适用。 源按钮上方只有不可点击的进度环、加载圈或装饰，目标同尺寸 Stack 仅底层 Image 有 onClick，纯展示层挡住按钮时也适用。 用 ComponentContent 常驻挂拖拽阴影，或给自定义组件加 margin 后遮工具栏，透明宿主里的撤销条和悬浮按钮导致底层 onTouch 同时触发，也适用。 共享标题栏把面板挪进自己的 Stack 或 .overlay()，宿主仍在后声明全幅点外关闭层，点面板项只会关闭时也适用。 关闭抽屉只剩屏外面板或唤起条、渐隐条只给外包 Row 设 None、或全尺寸动效实例只有内部 Canvas 写透传时，也按实际覆盖节点处理。 空态或加载组件铺满 Stack，只在调用处设 None、内部仍有默认命中的容器时也命中。
+  - 情境：用于同一窗口中 Stack 兄弟、框架模态内容、原生地图上的 ArkUI 控件及仅在播放期存在的覆盖层。以需要存在的时段、真实重叠和交互热区决定分层。也用于同一行内共同存在的内容点击、横向滑动与露出操作热区。 也覆盖 Stage 窗口 OverlayManager 和带通用布局属性的自定义组件实例。
+  - 例外：只需拦内缩内容时保持实际范围。可见范围、隐藏态和触摸等效的已有实现沿用。；HitTestMode.Block 留给无交互后代且确需阻止祖先命中的拦截叶子。地图要拖动、缩放或点选时保留地图命中。；侧滑行已经支持从规定热区横滑收起、展开时点击内容收起、闭合时点击详情，且操作按钮可独立使用时，保留该分配。
+- [多个控件各收 MotionEvent 首下末起时，按接收控件追踪指针并保留 Move 索引](lesson-7484db2c1175fcc34c3b.lesson.md)
+  - 时机：源 onTouch 只处理 ACTION_DOWN/UP，可能另用无索引 getX()/getY() 处理 MOVE。源可能有多个兄弟 View 各自监听。目标用全屏 touches.length 判断每个控件起止，或对任何 Down/Up 都提交或用 changedTouches\[0\] 处理全部 Move。
+  - 情境：用于按住后释放的按钮、同一 View 的拖动及分指父容器下并行手势。将每个源接收者的指针集合和目标逐指事件对应。
+  - 例外：源显式消费 ACTION_POINTER_DOWN/UP、getActionIndex、指针 ID 或多指动作时迁原参与者与重绑定语义。源未启用分指且首命中控件持有整个动作序列时，沿该接收者的全量集合。已等效实现可沿用。
+- [对话框请求 EditText 首焦或预填时，分开初始焦点、软键盘和光标](lesson-794a579f2ffc6b6c874f.lesson.md)
+  - 时机：源 Activity 有 EditText、未设置 windowSoftInputMode 的 state 半段，也未显式指定初始焦点或显示输入法。输入框前只有可能为空的列表等候选项。规格写默认弹出，或目标在数据未决、窗口未激活时就请求 TextInput 焦点。 源对话框首显停在非编辑候选，目标映射后自动给 TextInput 焦点、弹出键盘或提前触发错误气泡时也适用。 源 setView 中有 requestFocus 或只有一个可获焦 EditText，目标规格把首焦写成自动弹键盘，或 openCustomDialog 预填后停在文本尾、默认焦点未兑现时也命中。
+  - 情境：用于首屏 Stage NavDestination 以及 setView 对应的同窗自定义弹层。分别落实首焦字段、打开和点按时的 IME、键盘避让与预填光标。
+  - 例外：源显式指定焦点、已有可恢复焦点或设 IME state 时按其实际分支。源列表在触摸模式不可获焦、显式声明空视图、过滤模式或有其它更先获焦项时，按当前有效焦点顺序得出结果。已有等效焦点与键盘行为时沿用。；源显式移动光标、选区、保留编辑状态或有自己的滚动恢复时，按该路径保留。仅以实际的 setView 普通弹窗现象定无 IME 分支；EditTextPreference 等实际请求输入法的入口按独立请求处理。
+- [底部 Sheet 的可滚动内容只准从顶部起手下拉关闭时，按本次手势决定关闭或回弹](lesson-a197933f5196ac4d926c.lesson.md)
+  - 时机：源自绘底部面板只允许从列表顶部开始的下拉退场。已选 Stage 半模态后，内部 List 或 Scroll 向顶部拖时 Sheet 一直不接管、从列表中部快速回到顶部便误关，或达关闭条件却先回弹再退场。
+  - 情境：用于 API 12 起有可滚动内容并需要定制下拉退出的底部半模态。包括声明式 bindSheet 和使用同一 ComponentContent 打开、关闭的 UIContext 封装。
+  - 例外：源只有无列表固定内容或允许触顶即连带关闭时，依源选系统默认关闭行为。源要求精确的自定义距离或速度且 Sheet 的系统阈值无法等效时，保留可执行该阈值的自绘面板；已有等效手势契约时沿用。
+- [弹窗的确认区包含复合内容或充满交叉轴的分隔线时，保留整盒约束与提交顺序](lesson-4d08e60c13efbde98b8d.lesson.md)
+  - 时机：Activity 或 Fragment 经 Helper、Binding.inflate、inflate(R.layout…) 或 setContentView 打开专用弹窗。源可点确认区有勾选、图标或主次文案，目标只传单行 label，或公共弹窗接线准备替换更完整的局部 Builder。只画静态勾选、点击即提交、确认失败提示被固定键盘挤掉时也适用。源 wrap_content 卡片的按钮行带 layout_height=match_parent 的竖分隔线，而目标未定高 Row 用 Stretch 或百分比高并把卡片撑满时也适用。
+  - 情境：用于编写或实现主弹窗与二次确认契约，包括回填占位 Builder 和共享弹窗的普通、严格等实际变体。布局、反馈、守卫、持久化、关闭及退出由各变体实际装载的布局和监听共同决定。
+  - 例外：现有公共弹窗完整表达源控件结构、时机、提示和关闭规则时沿用。；已批准的平台替代或需求变更按批准分支实施并登记可见差异。
+- [搜索入口首字符触发跨页时，让实际搜索框从第一键开始接收输入](lesson-0a8f6dab8a2900ef6f00.lesson.md)
+  - 时机：列表页的常驻或展开式输入框在首个非空变化时清空自己并进入独立搜索页。目标 TextInput.onChange 只转交首个值，切换期间的连续字符可能还送到旧框。
+  - 情境：用于源入口框只负责交接查询、目标页面有独立可聚焦输入框，且产品允许将进页时点移到聚焦或激活的交互。
+  - 例外：源要求当前输入框继续编辑，或首字符要执行独立校验、触发分流、保留字符后才允许换页时，保留源触发条件，使用能承接完整输入的现有实现。已经由同一会话持续接收完整输入时沿用。
+- [整行只有一个点击动作时，让覆盖原热区的节点独占点击，移除空子回调](lesson-942a39104814b1c6ebb4.lesson.md)
+  - 时机：源复合栏、整行或图文入口只有一个动作。目标外层 ListItem 有实际动作，内层 Row 带 onClick 却调用未传入的默认空 @Event。重复跳转、去重后仅小块可点、带文案的勾选控件只剩图形可点也适用。
+  - 情境：用于将明确的源点击热区迁到由 Row、Column 或类似容器组成的非编辑入口。源事件可来自布局绑定或注册在该容器的监听器。
+  - 例外：源只有子控件可点或不同子项各有动作时，保留各自的范围和动作。内层实际为 TextInput 等独立交互控件时，保留输入与焦点行为。；已等效覆盖原事件范围且每次操作只触发一次时沿用。
+- [无障碍文本有 ResourceStr 或只见分立重载时，按单一类型给实际语义节点传值](lesson-3c275b2ca4185a4289a9.lesson.md)
+  - 时机：Android contentDescription 来自资源或运行时文字，或 ArkTS 提示和测试观察节点的字段声明为 ResourceStr。目标照抄纯 Resource 的修饰链、把联合类型直传 accessibilityText 或 accessibilityDescription，或调用 getUIContext().getResourceManager()。
+  - 情境：用于给实际承担无障碍语义的 Stage 控件设置文本或补充说明，也用于把资源词条拼入完整文字或把自绘提示迁入测试观察节点。
+  - 例外：同一签名明确接收完整联合类型时可直传，例如 Button(label: ResourceStr) 的普通标题。可直接走当前 API 的单一类型或已覆盖两支的写法时沿用。；资源重载从 API 12 起用于直接的组件修饰链。调用方需要一个统一字符串、拼完整句或保持同一个交互节点时，先转换资源分支并在原节点调用字符串重载。
+- [框架对话框迁共享卡片时，按槽位定间隔和限高，按原窗口定遮罩、中心与点外取消](lesson-eb694f960d88d46be63c.lesson.md)
+  - 时机：源 AlertDialog、DialogPreference、MaterialAlertDialog 或对话框主题 Activity 有实际窗级样式，目标共享卡片把 setView 当消息加垫片、让负按钮离开尾侧按钮簇、让长内容撑出窗口，或只设置 Center、maskColor 和无条件点外关闭。源 ListPreference 未显式建 Builder、间隔初始 gone、DialogTitle 初始单行、按钮只有最小高或不同页同款漏投影时也适用。
+  - 情境：用于规格与共享居中弹窗实现，涵盖消息、自定义内容、单选、多选、输入和滚动 setView。按实际框架 Holo、框架 Material、Material3 库和应用覆写分支。规格分别定系统返回、点窗外、负按钮的关闭层和回调。普通 Dialog、MaterialDialog、使用 Dialog 主题的 Activity 分别按它们实际使用的窗口和 Builder 分支交付。
+  - 例外：显式主题、内容、窗口背景、inset、dim、按钮或取消监听优先。旋转、尺寸与设备限定按有效配置，源 BottomSheetDialog 走其原有形态。目标已等效时沿用。；源不同窗口或层间暗化有可见差异时保留实测层级。竖排、局部 RTL、按钮条宽度和颜色有覆写时沿生效资源，已等效外观和操作直接沿用。；设置 statusBarColor 的分支只用于支持该配置的主窗口。目标实际遮罩已盖住应变暗的底色、源状态栏未暗化或既有弹窗已经按同一可用区居中时，沿用相应画法与位置。不透明底色乘法只用于纯黑遮罩。
+- [源 Dialog 独立模态或 Popup 锚定、居中时，按窗口语义选承载与关闭顺序](lesson-2b4fe0476c91f0b15827.lesson.md)
+  - 时机：源按 showAsDropDown 或 atView 定位，目标改用 Select、全屏路由或同一底部 bindSheet。源 DialogFragment、XPopup 或 setView 已给出实际容器，目标丢了专用控件、关闭顺序或窗级遮罩。多层面板的绑定节点重复、未上树，或旧面板挡住新页面。 源 BottomSheetDialogFragment 或 DialogFragment 用宿主 FragmentManager 上的 show/dismiss，规格也标 modal_overlay，目标却因文件在 pages/ 就写标准 NavDestination、推新页后自绘遮罩。 壳内容区里的底部排序做成 Stack，遮罩停在标题栏与底栏之间，或从已打开的半模态点详情却在背后显示时也适用。 源 Activity 的 windowIsTranslucent 和透明 windowBackground 保留下层，卡片内 Fragment 用同一容器 replace。目标用默认 STANDARD 加一块遮罩，或子页占满窗口时也适用。 源 Dialog 是独立窗口或 AlertDialog 明确提供 icon，目标以普通 Stack 露出下层读屏节点，或文字弹框丢掉 icon 时也适用。 Compose AlertDialog 被当作页内 Stack／Column，或 DropdownMenu、CascadeDropdownMenu 和居中 Popup 被加灰遮罩、固定页坐标或平铺子级时也适用。
+  - 情境：用于 Stage 弹层规格和实现。工具栏下拉、底部设置、文本确认、半模态、全屏模态和页内多步操作，按原有锚点、宿主、关闭和覆盖顺序接线。
+  - 例外：源只叠在当前页且无需高层弹窗契约时，或现有载体已完整支持同样的触发、关闭和覆盖顺序时，沿用。；独立子窗或跨路由弹层按各自契约处理。已获批的简化按批准范围接线，记录省略字段、操作和回补位置。；源确实进入独立页或完整面板时，保留该入口的路径。源一步完成时沿用一步。；源有明确的不透明页面或窗级遮挡时，按该契约保留实际遮挡，不套透明 Activity 分支。
+- [源 PullToRefreshBox 指示器覆盖正文时，按原包裹范围只动指示器](lesson-bfd658d2ab397cb67f6c.lesson.md)
+  - 时机：源用 M3 PullToRefreshBox，默认 Indicator 放在可滚正文之上。目标 Refresh 使用系统指示器、拖动时内容下移，或把共享外层拆成每个 Tab 一份。
+  - 情境：用于直接把 Compose 叠放式下拉刷新映射到 ArkUI 真实滚动宿主。源主动改指示器、阈值或挪动正文时沿原定义。
+  - 例外：源或已交付目标本就让正文移动、只有定制指示器槽或每个 Tab 独立刷新时保留各自分支。相同开合、触发与内容定位已有等效实现时沿用。
+- [源 SwipeToDismissBox 使用语义方向或默认阈值时，保留门槛、速度和吸附](lesson-2a0b09693c2899320298.lesson.md)
+  - 时机：源 SwipeToDismissBox 开关用 StartToEnd/EndToStart、背景用逻辑侧，或 rememberSwipeToDismissBoxState 没覆写 positionalThreshold。目标写固定左右、半宽、固定 200ms，或以默认滑出菜单替代提交与回弹。
+  - 情境：用于 ArkUI 单向或双向横滑的放手结算，保留实际启用方向、列表范围、阈值、速度方向、提交确认及回弹曲线。
+  - 例外：源应用明确固定 LTR 或 RTL 时按其实际布局方向，系统语言变化本身无须反转固定布局。；源允许双向时分别保留两种锚点与各自的允许条件。；源显式给出门槛、确认回调或动画规格时沿用该分支。未核版本保留为缺口，已知具备等效原生动作则保留。
+- [源 View 把触摸交给 GestureDetector 或 ScaleGestureDetector 时，接通实际入口并保留识别时序](lesson-d4ca3607b55139d9a32b.lesson.md)
+  - 时机：源按 MotionEvent 分支或先后把整流交给框架 GestureDetector、ScaleGestureDetector，监听只实现部分回调。目标只写触发参数、按首指滚动、漏长按或 quick scale、只在按抬时推进捏合，或用 onClick、PanGesture、SwipeGesture.onAction、PinchGesture 代替完整事件流时适用。源预览 View 的 onTouchEvent 直接交给双检测器，目标宿主只有 surface 生命周期回调，或下游已有单击、双击和捏合处理却没有页面入口，也命中。
+  - 情境：用于同一触摸流的规格和实现，包括应用直接处理裸事件、框架检测器、库实现与识别后的业务回调，按源的触发顺序和上下文保留消费。
+  - 例外：源用 getActionMasked、getActionIndex 或 pointerId 专门处理多指时保留对应分支。已有检测器保留相同起止、取消、标识、距离、抬起速度和触发路径时沿用。
+- [源 combinedClickable 启用长按触感时，把一次轻触感接到实际识别成功回调](lesson-60f21f3ff7a8c87622fa.lesson.md)
+  - 时机：源 combinedClickable 有有效 onLongClick、启用 hapticFeedbackEnabled，目标自绘 LongPressGesture 只调用业务，或在识别之前、重复事件中振动。
+  - 情境：用于在自定义长按上还原源系统触感，区分长按识别反馈、业务函数明确要求的额外反馈与视觉按压。
+  - 例外：源关闭触感、未消费长按、已由实际控件产生相同反馈，或目标设备不支持对应效果时，保持对应分支和业务回调。
+- [源下拉只由子滚动区传入时，把 Refresh 起手限制在真实内容内](lesson-61c14dc5b285bcad8971.lesson.md)
+  - 时机：源 SwipeRefresh、Modifier.pullRefresh 或 PullToRefreshBox 依赖子节点的嵌套滚动，标题、外层 padding 或短内容下的空白不在该节点内；目标 Refresh 或其 List、Scroll 已铺满这些区域，空白越过原边界也会下拉。
+  - 情境：用于从源布局写下拉起手范围，及在 ArkUI 实现这一范围。包括随行收高的列表、短的可滚正文，以及整块滚动区外还有留白的页面。
+  - 例外：源另有手势入口或实际允许从全区起手时，按源的有效触摸范围；已有等效起手区域时沿用。；只有区外本就不需要该 Refresh 子树处理触摸时才用整棵子树的阻断；区外还有独立交互时让它位于拦截子树之外。
+- [源共享编辑器从工具栏打开模态子对话框时，把链接和预览挂到窗口弹层](lesson-5dc3775415746c48fbc3.lesson.md)
+  - 时机：源工具栏用 Compose AlertDialog 或 Dialog 打开链接编辑或预览，目标在共享输入组件的 Column 中条件渲染块，导致表单移位且背景仍能操作。
+  - 情境：用于编辑器等嵌入组件触发的模态交互，弹窗内容由该组件提供，遮罩由实际宿主窗口处理。
+  - 例外：源本身是页内展开的预览或帮助时，保留其正常布局。已有根 Stack 实现同样遮罩、返回和输入拦截时沿用。
+- [源宿主页由专用响应和多重守卫打开弹窗时，按同一接口对象和条件触发](lesson-2fc1b9beb2f5b3f4ed05.lesson.md)
+  - 时机：源宿主页在请求返回后才打开提示，代码同时判登录、返回对象的必要字段和频次。目标找到同名内容的列表接口后取首项即弹，或者只移植了计数与弹窗组件。
+  - 情境：用于实现已确定弹层入口的异步触发，包括宿主页启动时请求到的一次性提示。专用响应所给的对象和每个守卫共同决定何时能展示。
+  - 例外：源明确以列表结果或分页首项作为弹窗输入时保留该选择。项目已有包装能证明它请求同一业务动作、返回同一语义的对象并保留全部守卫时复用。
+- [源富文本按触点选择链接时，为每个链接范围绑定点按与长按](lesson-4e639636a8f46f9adb1e.lesson.md)
+  - 时机：源链接移动方法按坐标找当前 span，目标准备把它判为能力缺口，或整段 LongPressGesture 从首个 URL 取动作。
+  - 情境：用于 Stage ArkUI Text 中同一段有非链接文字、多个链接或链接跨行的路径。按源分别处理点按与长按。
+  - 例外：源明确让整段内容共享一个动作时沿用整段手势。低于 API 12 或所用承载缺少等效范围手势时，保留具体缺失动作待裁决。
+- [源底部 Sheet 按内容展开时，用 FIT_CONTENT 自然测量，并接住溢出内容的拖动](lesson-87834e7f8b3d561b333a.lesson.md)
+  - 时机：源 BottomSheetDialogFragment 未设 peek/高度，或展开方法仅原样回填 LayoutParams 后设 STATE_EXPANDED。目标把展开解释为 LARGE、多档 detents，内容根 height('100%')，或选项漏外壳。 Compose ModalBottomSheet 跳过 PartiallyExpanded、Expanded 仍随内容，而目标选了固定 LARGE detent 时也适用。 长内容在竖屏、横屏或受限高度超过上限，目标 bindSheet 的内容根已去全高但 Scroll 漏配边缘行为、末项或按钮拖不到时也适用。
+  - 情境：用于 Stage bindSheet 对应的窗口级底部弹层，覆盖随内容、固定高度、源实际有档位及不同的窗口样式。
+  - 例外：源是布局内非模态面板时按原宿主边界实现。源实际有关闭图标、控制条、指定初始高度或多档时保留相应路径。内容已避让系统栏时沿用一次等效内距。；源明确关闭越界或已有等效可滚路径时保留其效果；Scroll 默认 None 导致拖不动的观察限于已验证的底部 FIT_CONTENT。
+- [源循环可多次 show 或重开后有多个活跃回调时，用有序请求保留实际弹窗与副作用](lesson-2301b3e20571397e063f.lesson.md)
+  - 时机：源在循环外只判一次守卫，循环内每次命中都做副作用和 Builder.show()；目标用布尔 pending、渲染一个条件层，或规格只写了一次而源码可产生多次。 源 stop 只动最新循环，重开按钮留在下层窗且旧循环可继续 post/show，而目标每种结果只留一个布尔时也适用。
+  - 情境：用于迁移同宿主上叠放的独立弹窗请求。按源每次命中的顺序、点击结果、遮罩和副作用判断等效。
+  - 例外：源每次循环都重查守卫、复用单个 Dialog、break/return 或明确去重时保留实际单次规则。只有带可追溯决策 ID 且明确获批的行为变化才按新契约执行。
+- [源按压反馈来自 selector、RippleDrawable 或 Compose indication 时，按原图层绘制并写回 ArkUI 静止态](lesson-1ea7e8a4bc9436966e6b.lesson.md)
+  - 时机：源 Modifier.clickable、toggleable 或 Material3 点击卡片使用 indication，或框架 ListView/PreferenceActivity 继承可点行 listSelector；目标 Row、Column、Stack 只有 onClick，或因为找不到 stateEffect 省掉按压。外层描述卡仅在可展开时允许切换也命中。 源 GridView / ExpandableListView 或 ListView 用主题 listSelector，目标 stateStyles 把整格 opacity 调低、盖一层前景或跳过生效 values-vNN 样式时也命中。 源列表、图标动作或对话框按钮的选择器、背景解析为 ripple，目标把 colorControlHighlight 当纯色整面铺开，或 stateStyles 只有 pressed、松手留下背景时也命中。
+  - 情境：用于自绘交互外壳与复合行替代。按源实际热区、启用状态、主题和形状实现反馈。
+  - 例外：源 indication 为 null、可点行当前禁用或 selector 明确为 null 时，保留该分支的实际反馈。组件自身已提供等效反馈时沿用。；源有自定义 mask、内容层、热点边界、显式半径或非稳定态要求时，按有效形状和时序。只按住稳态近似时，以参照设备同主题的实际渐变采样为准。
+- [源按键表同时驱动取景和遥控菜单时，在获焦组件接键并共用菜单选择状态](lesson-bc9b56fffda5a9ac1ff8.lesson.md)
+  - 时机：源 onKeyDown 把键盘方向键、小键盘、空格或功能键分配到拍摄和遥控菜单，蓝牙遥控也复用菜单动作。目标因为音量／媒体键待核关掉全部硬键，或方向键等价 toggle、菜单打开时仍把 OK 发给快门。
+  - 情境：用于实际可获焦的 ArkUI 取景宿主、按键动作映射和键盘／遥控共用的弹层与曝光面板。规格、实现使用同一键位、模式和消费表。
+  - 例外：系统拦截的音量、相机或媒体键按实际设备和窗口投递结论逐键处理。待核键保留独立验收。；输入控件或系统弹层当前拥有焦点时沿源规定的输入优先级，宿主仅在本次动作确实被处理时消费。已有等效键路和菜单状态时沿用。
+- [源排序面板点项会原地更新方向或启用后续开关时，把选中与关闭各接到原触发](lesson-7424ae9dadf4b74d92da.lesson.md)
+  - 时机：源排序或过滤项点击只改选中状态、重画列表或通知宿主，目标回调首行清空 visible、立刻 dismiss，导致方向指示与同面板开关来不及出现。
+  - 情境：用于源选择项的点击、共享面板 Builder 与宿主回调共同决定弹层生命周期的接线。
+  - 例外：源处理器或实际列表部件确实关闭时，在同一动作关闭并保留其提交顺序；目标已按原事件分流时沿用。
+- [源操作走共享弹层或应用内分享渠道时，选同形态宿主并逐项接全下游动作](lesson-df344e468bbb696a39b8.lesson.md)
+  - 时机：源点击交给公共 show、控制器或弹层，或分享传入应用定义的渠道项并按选项分派。目标映射表只列系统分享封装、页面只打开系统面板、已有应用内 Sheet 少了渠道，或详情弹层写成页内副本、菜单和附件都落到空回调或统一失败提示时使用。 源是带选择与固定尾项的历史列表，目标 presenter 把 entries 拼成一条提示，或用 void 消掉选中、清空和另选回调，也适用。
+  - 情境：用于给实际触发页选择并接通可复用的详情、分享或操作弹层。以源面板形态、动作集合、每项载荷和触发条件为准，同时覆盖系统分享面板内由应用额外登记的动作。
+  - 例外：源本就使用系统分享且没有应用自定义出口时，接目标等效的系统分享入口并交付同类载荷。系统面板还带应用自定义出口时，逐项保留这些出口。；源确用独立界面，或各宿主动作不同，按实际入口保留独立布局，或给公共组件传入本宿主允许的动作。目标已有等效组件且动作和参数齐全时沿用。；只有确知外部能力缺失时才提示该项的实际缺口和恢复条件。应用内面板确需换成系统面板时，按项目决策流程单列交互差异，确认后按批准范围接入。
+- [源浮层有手势专用退场或首次全屏引导时，分别迁移触发、时序和持久标记](lesson-47e410e0b7363e7280c9.lesson.md)
+  - 时机：源同一浮层有默认 Animator 时序和触摸分支中的另一段 Animator，或按持久标记挂首次全屏引导。目标摘要只剩默认时序，dismiss 总用一个时长，或偏好和资源只覆盖横幅。
+  - 情境：用于按源窗口类和布局落实应用内浮层的单次展示、自动与用户触发的退出，以及引导自己的可见期。
+  - 例外：源各退出分支确实共享时长、曲线与结束行为时沿用公共参数。源不是按持久状态控制的首次引导时，按实际重置和出现条件处理。
+- [源滚动时按可见比例与距视口顶部选播放项，用裁切阈值和实时坐标更新候选](lesson-81e0196a5536c0681f2c.lesson.md)
+  - 时机：源用滚动中条目 boundsInWindow 计算可见比例并选择离视口顶最近的项，目标只依赖 onAreaChange 或屏幕总高度。
+  - 情境：用于列表内跟随滚动的自动播放或同类活跃项选举，判定范围为实际滚动视口。
+  - 例外：源按焦点、已选页或播放按钮决定条目时，保留对应输入。源把窗口遮挡或兄弟叠层计入可见性时需额外纳入遮挡信息。
+- [源端收键盘可空操作或编辑器晚就绪时，分别处理输入法失败、焦点和界面展开](lesson-4d038232ba62d9a9763e.lesson.md)
+  - 时机：源调用 hideSoftInputFromWindow 后仍用焦点回调切菜单，目标用一个开关同时表示展开和焦点，或在条件构建 TextInput 前 requestFocus。普通应用调用 showSoftKeyboard、hideSoftKeyboard 或 stopInputSession 后收键盘失败、菜单闪回或输入框失焦时也适用。 源插入行后用 post 等编辑视图出现才聚焦，目标插入与焦点目标同一次发布，而新 RichEditor 只靠 @Monitor 请求焦点和选区时也适用。 源只在提交、生成或打开结果前尽力收键盘，目标 await hideTextInput()，在键盘已收起或输入框从未获焦时抛错中断主动作，也命中。
+  - 情境：用于有条件挂载的搜索输入、提交后需保持焦点态的编辑框，以及打开选择框时源编辑焦点仍有效的宿主栏。 包括新增行、回车插行或删除后转移到随后创建的目标编辑器。 也用于允许未进入文本编辑就直接执行主操作的前台表单。
+  - 例外：源取消、收起或切换字段本来会失焦时，按真实 onBlur 更新菜单。源弹层含输入框并需要取焦时，给弹层保留取焦能力。已有等效焦点和键盘行为时沿用。
+- [源行卡或连接选项声明点击角色、朗读与组形状时，落实到每个实际动作节点](lesson-1b517ed29e9e52371673.lesson.md)
+  - 时机：源 clickable 或 combinedClickable 明写 role、enabled，整卡合并标题正文并有独立关闭键，或 Icon.contentDescription 为 null／空串。目标有裸点击、主文分开朗读、关闭键没角色，或装饰图标出现写死语言的朗读文本。 源 ToggleButton 使用组内的连接形状、目标只画独立 Text 时也适用。
+  - 情境：用于 Stage 自绘的动作行、点击卡及互斥选择项。合并范围止于真正独立的动作节点，保留可操作条件和源本地化文案。
+  - 例外：源本来逐项独立朗读时不合并。现有原生控件的角色、动作、禁用状态、朗读顺序和语言均等效时沿用。API 18 以下自绘角色能力不足时使用具备该角色的同等原生控件。
+- [源覆盖动效在触发时取子控件窗口位置时，用实时触点或实际锚点中心](lesson-1890dcc4cc1c23811f75.lesson.md)
+  - 时机：源从被点控件或传入的小图标在触发时获取窗口坐标。目标从 onAreaChange 缓存全局中心，列表有复用、展开或面板 translate，或用整行或整颗按钮中心替代内部实际锚点。
+  - 情境：用于完成反馈等覆盖动效起点的获取及转换，覆盖普通列表、懒列表、页内及同窗口半模态宿主。区分输入来源是触点还是指向特定控件的中心。
+  - 例外：源有意用固定位置或现有实现对真实点击与复用状态均给出等效位置时沿用。；锚点或覆盖层带旋转、缩放或跨窗口时需要相应变换，只有同窗口且覆盖层无缩放或旋转才可直接相减。锚点无触点且没有有效节点时按源无锚点处理。
+- [源锚定气泡有比例箭头或整泡着色时，把相应参数落到 bindPopup 外壳](lesson-9978a6ad5e8df29a8cb2.lesson.md)
+  - 时机：源在气泡构造器里按布尔条件或布局方向给箭头比例，或设置整个气泡的背景。目标 bindPopup 中的比例分支翻转、用错参照轴，或只给 builder 内容着色。
+  - 情境：用于 ArkUI bindPopup 还原有锚的气泡外观。区分以气泡边为比例基准和以锚点为基准，并保留整体着色与独立箭头色的区别。
+  - 例外：源只设置内容区域底色、明确要求磨砂或给箭头单独设色时，保留对应层的效果。独立箭头色或锚点对齐无法用同一组外壳参数表达时，保留已证实的自定义外形或登记该差异。；现有实现已对齐对应入口且整泡色、半径与模糊规则等效时沿用。
+- [源面板留在固定底栏上方且显隐与 peek 状态独立时，在布局内实现三态和返回](lesson-3ccfd45f885cf73e49f8.lesson.md)
+  - 时机：源 CoordinatorLayout 内的 BottomSheetBehavior 提供 peek 与展开，外层可 GONE，隐藏后复位 COLLAPSED；固定导航仍可见。目标以 Hidden 作为永久初值，或用窗口 bindSheet(LARGE) 盖住底栏、把关闭当停播。
+  - 情境：用于有常驻宿主的非模态面板，展开、折叠与外层显隐各保留源业务作用。
+  - 例外：源真正以 BottomSheetDialog 打开且遮盖底栏时，走窗口弹层。源 HIDDEN 有另一个可达出口或确有结束动作时，按源分支执行。
+- [确认框或操作菜单显式构造 Button 时，为按钮文案和文字颜色提供有效值](lesson-a87c4f2e7da7bdd33bad.lesson.md)
+  - 时机：源 AlertDialog 或选项菜单依赖生效主题给按钮文字定色，目标迁为 UIContext.getPromptAction() 的 showDialog 或 showActionMenu，创建的 buttons 给 color 填空串、缺省或把颜色资源名当普通字符串。
+  - 情境：用于既有对话框、操作菜单的按钮参数和索引分派。来源文案、取消与确认分支以及各按钮的实际文字颜色分别进入同一配置。
+  - 例外：已有按钮数组的文案、颜色、选择顺序和处理结果等效时沿用。完全由另一种弹窗 API 渲染按钮且它使用自身主题时，按该 API 的参数约定。
+- [绑定点击图标会写偏好、触发按键反馈或打开历史时，把处理器的实际动作接回页面](lesson-1f2632ce7aee09fc95a6.lesson.md)
+  - 时机：源 onClick 来自 Data Binding 或按控件 ID 分派，图标由 ViewModel 状态选图，或面板指示箭头和历史容器同处一层。目标只取反换图、改默认值或放静态箭头。
+  - 情境：用于迁移非导航交互。状态切换、按键消费该状态和历史项回填需要各自接线。
+  - 例外：源明确只有可见状态切换或箭头纯装饰时，按该行为绘制。已有等效回调及副作用时沿用。
+- [自定义弹窗的回调晚接上、编辑对象早清空时，让构建和退场各自读到有效值](lesson-4a0a78024944290193cc.lesson.md)
+  - 时机：Stage PromptAction 用 ComponentContent 打开 V2 弹窗，Builder 直接把普通 args.onX 传给内容，随后才给它赋依赖 content 句柄的关闭或确认函数。普通共享入口只持 UIContext 且在 options.builder 里调用全局 Builder，或传裸成员方法时也适用。 源偏好编辑按当前项预填，目标成员 @Builder 直接读可空 @Local 当前项，保存、取消或 onWillDismiss 同步清空该字段也适用。
+  - 情境：用于 API 12 起 PromptAction 自定义弹窗的 Builder、按键动作和清理，覆盖发起组件拥有构建上下文与只持当前 UIContext 的共享打开函数。 弹窗身份和草稿分处稳定参数与可观察状态。
+  - 例外：回调在构造前已接通，或内容在按钮触发时已读实际值且打开关闭生命周期等效时沿用。；发起组件能在正确上下文里用成员 Builder 打开关闭时，沿用该成员路径。；源允许多个同类弹窗时，每次打开持有自己的参数、草稿与关闭标识。仅当草稿或状态条件存在时才渲染其依赖的可选属性。
+- [菜单项会收起原菜单并打开确认时，分开菜单显隐与待确认对象](lesson-862e2020fe582776325b.lesson.md)
+  - 时机：源系统菜单的普通动作项点选后收起，并用选中的实体打开独立确认。目标用同一个非空 ID 控制菜单与遮罩且供确认取值，或只有取消路径清掉该 ID。
+  - 情境：用于把会自行收起的 Android 普通上下文菜单点选改成同窗自绘菜单及确认框。菜单、遮罩和操作对象分别随其交互状态变化。
+  - 例外：源明确保留菜单、使用不关闭标记或打开的是原生子菜单时，保留其层级与关闭规则。现有等效的关闭和取值状态可沿用。
+- [软键盘提交后应留在原框、跳下一框或结束时，分别迁移键帽、编辑态和焦点](lesson-891fa9dcbf2b4e771bdd.lesson.md)
+  - 时机：源 onSearch、onDone 或 onEditorAction 为空或只处理本地内容，按动作键后光标和键盘都留在原框，目标只写空 onSubmit 或仅改 enterKeyType。源单行 EditText 有下一可编辑项、imeOptions 或 nextFocusForward，目标只改 Next 键帽或在中间字段收起键盘时也适用。
+  - 情境：用于已在编辑的 Stage 输入框。分别落实搜索或提交业务、键帽、当前框焦点、下一框焦点和键盘显隐。
+  - 例外：源多行回车实际插入换行时保留换行。源自定义动作已经消费按键或单行没有可导航的下一框时，按该路径的实际结果处理。；TV 或未提供 SubmitEvent 的旧回调按对应设备和控件契约。当前焦点、键盘、业务动作及键帽已等效的实现沿用。
+- [页内弹窗用透明 TextInput 覆盖格子时，填满热区并在每个新输入阶段申请焦点](lesson-9b7ad659d2667e499f87.lesson.md)
+  - 时机：源 EditText 自身覆盖整块格区，或每段会新建独立输入框；ArkUI 在条件挂载的 Stack 用透明 TextInput 和显示格子叠放，只写 defaultFocus、漏实际宽高，或切阶段仍复用同一受控输入节点。
+  - 情境：用于有明确源热区和首开或分段获焦语义的页内输入卡。分别落实触摸命中、焦点、键盘和阶段的输入状态。
+  - 例外：源要求用户点按才输入时，挂载阶段保留未获焦。已有等效的输入热区、焦点和阶段复位时沿用。；独立路由或新原生弹窗已有符合源效果的默认焦点时按其层级页面语义处理。

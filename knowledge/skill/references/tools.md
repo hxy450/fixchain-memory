@@ -80,18 +80,3 @@ py -3.12 -B -X utf8 scripts/publish_plan.py --store <store> --knowledge <仓库�
 - 查库时平台那一层只用一个 `--api` 的资源；真机低 API 用的是它自己那版框架资源。平台属性本身从哪个 API 起才有（如 `statusBarColor` 是 21）工具不判断。
 - 库只找 Gradle 缓存 `modules-2/files-2.1` 下的 aar（不看 `transforms-*` 解包目录、mavenLocal、工程里的 aar）；几个 `--lib` 一起查时按「最旧配最旧、最新配最新」配对；分段从各库 minSdk 的最大值起。缓存里没有的中间版本要自己去官方仓库取（`rules.md` V6a 第 7 条）。
 
-## 7 为什么接在 apply、lint 之后，而不是 apply 之前
-
-想过在归并写好提案之后、apply 之前配知识，把核出来的改句直接改进提案、只 apply 一次。没这样做，原因：
-
-1. **新经验的 ID 在 apply 时才定。** 没写 id 的按标题和证据算指纹；改句一改标题或证据，ID 就变，知识文件名对不上。
-2. **提案里放不下条目。** 提案里一条经验只认固定的几个字段（id、title、topic、when、description、unless、why、how、check、evidence、requires、status），多一个键就报错；条目只能另放文件。
-3. **没有正文文件可核。** 检查、渲染脚本按导出的 `.lesson.md` 定位改句，`--from-case-files links` 也要「## 来源」的链接；apply 之前只有提案。
-4. **改旧经验有门槛。** 作者对改已有经验要求每处改动有依据、改动最小；知识核出的改句多出自声明和文档，放进归并提案会把两件事搅在一起。
-
-所以知识接在 apply、lint 之后、export 之前：用一份开发版导出拿正文，配完知识；改句要进正文时另写一份提案，单独 apply、lint、export。写这份提案时注意：
-
-- 改句要落在单个字段里：提案里 how、unless 是列表，导出时才拼成「1. …」「- …」，跨字段（比如连着小节标题、跨做法的两步）的原句搬不回提案（`rules.md` U2）。
-- 内容变了的经验版本号加一；`requires` 它、又不在同一提案里的经验会被标 `needs_review`。
-- lint 对本次改动的经验查「无出处的色值与尺寸/时长数值」和「待核/近似」字样；知识改句常补数值和条件，新句里带上「默认」「API N」「版本」这类字样，或在归并的说明里逐条交代。
-- 配知识要几十次工具调用；这期间 store 上若有别的 apply，提案的 base_revision 会过期，照维护流程重读变化再修订。

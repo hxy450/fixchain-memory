@@ -2,6 +2,17 @@
 
 [从 memory/index.md 开始阅读](memory/index.md)
 
+## 这个分支是什么（先读这段）
+
+`memory/rebuild-serial-1208` 是一次**整库重建试验**，不是生产线。生产线仍然是 `main`。
+
+- 库：**524 条经验、20 个主题**，从 940 张卡重建；revision `38ddf884a3ac38309570d90aa722401b9e75eed840688170095d51a2dc1ad08e`。
+- 派生自 `main` 的 `8c0c22f1`，但**经验不是从 main 演进来的**，是拿当前的 knowledge skill 把整个库从卡重写了一遍，所以主题划分、经验 id 和正文都与 `main` 不同，两边不能逐条对照。
+- 下面 README 其余各节讲的是 `main` 的生产线历史，对本分支的目录结构不完全适用：本分支的 `store/` 把卡放在 `cases/<sha>.json` 一层（`main` 是 `cases/case-<id>/<sha>.json`），`knowledge/` 下是扁平的 `lesson-<id>.json` 和 `rendered/lesson-<id>.md`（`main` 是 `lessons/` 和按主题分目录的 `rendered/`）。
+- **影子评测没达到放行线**，照下面「迭代原则」的规定留作记录，不合入 `main`。
+
+怎么建的、评测数、已知问题和未做完的一步，都在 [docs/rebuild-serial-1208.md](docs/rebuild-serial-1208.md)。
+
 ## 仓库分工（迁移记忆系统）
 
 a2h 迁移记忆系统由四个仓库组成，三个代码仓在 fuxi-ailabs，经验库在 hxy450：

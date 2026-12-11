@@ -1,44 +1,248 @@
 # ui/layout
 
-页面几何与层级：按约束定位、尺寸与边距、滚动区域、运行时覆盖层选择分支；通用页面结构（源 XML 节点、gone 容器与工具栏菜单项的逐项落实，AppCompat 下菜单溢出与返回箭头）、视觉修复依据与未声明 supportsRtl 时的容器布局方向留在本级；声明 supportsRtl 时 start/end 边距与自动镜像图标保留逻辑方向；源端按其他控件实际几何计算的终点或尺寸取实测边界
+页面几何与层级
 
 [上一级](../index.md)
 
-## 子主题
-
-- [constraints](constraints/index.md) — ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose Column/Row 的默认对齐），Compose Box 子项在 Stack 中的定位，基线对齐与逐行内距的 Row 组，及ArkUI容器中的子项定位。源端运行时按设置与朝向重排控件时，页面按控制器的逐控件摆位解算渲染。
-- [layers](layers/index.md) — 运行时addView、全屏底层、状态覆盖层与 BottomSheetBehavior 管理的布局内面板：确定视图挂在哪里、如何叠放及几何范围；点击命中与事件时坐标属于ui/interaction。
-- [scrolling](scrolling/index.md) — ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定头部留在外、剩余区空态居中）、LazyRow/横向滚动行的交叉轴尺寸、Lazy 列表 contentPadding 的内容偏移、带高度上限的滚动卡片、连续折叠顶栏与滚动区内跟随等高。，ScrollView 越界回弹的默认值（IF_CONTENT_SCROLLS）；LazyRow 摘要行转可横滑容器，程序滚动到某项的对齐方式（animateScrollToItem → ScrollAlign.START）；GridView/ListView 转 Grid/List 时的越界效果与滚动条初次显示；Compose LazyColumn/verticalScroll 默认无滚动条与自定义滚动条修饰符的复刻
-- [sizing](sizing/index.md) — 宽高、比例、百分比与边距的组合（父尺寸减边距、占剩余空间，由内容定尺寸的父级里的百分比），Compose 修饰符链顺序与 Row 的测量顺序、固有高度，Material 按钮的布局占位与实绘尺寸，px 域整数布局公式与随进度收放的间距，以及随内容定尺寸的图片、背景和描边，以及非 Row/Column/Flex 父级中 layoutWeight 不生效时的显式尺寸；嵌入满高子组件时的剩余高度分配，居中的 wrap_content 子项组不被拉伸。；换容器（Tabs、Grid 槽位改自绘 Row）后子项的主轴尺寸，TableLayout 按内容测量的列宽；ContentScale.FillWidth 的等价实现，权重行中非权重子项与 @Builder 槽的尺寸契约
-
 ## 本级经验
 
-- [values-sw&lt;N&gt;dp(-land) 覆盖按设备屏幕短边 min(宽,高) 判定再叠加方向，不译成 mediaquery min-width](lesson-51bf52bc666b921ef2e9.lesson.md)
-  - 时机：规格提取与界面实现阶段，把源端 sw&lt;N&gt;dp 限定目录（可带 -land/-port）的覆盖值落成运行期分支时
-  - 情境：源 res 有 values-sw720dp-land 一类最小宽度限定目录，覆盖尺寸、边距等取值，注释常写“for sw720dp devices (e.g. 10" tablets)”；目标没有对应资源限定词，要在运行期按屏幕配置取值，可用 mediaquery 或 display 查询；规格里写成“横屏 + 最小宽度≥N”。
-  - 例外：源限定目录是 values-w&lt;N&gt;dp、values-h&lt;N&gt;dp（当前可用宽高）：按当前窗口宽高取值，不按短边
-- [导航图标与菜单分区按实际生效者实现：DrawerToggle 画汉堡、parentActivityName 默认 Up，showAsAction 按名额宽度分流](lesson-a6121cc7eaf207b702f7.lesson.md)
-  - 时机：界面实现阶段，转换工具栏菜单 XML、自绘 ActionBar 或标题栏，决定导航图标（返回箭头或汉堡）、图标位与溢出菜单时；自绘框架主题提供的 ActionBar（应用图标、Up 尖角、溢出按钮、横竖屏高度与标题字号）时；同一菜单复用到自绘多选 CAB（ActionMode）时
-  - 情境：源菜单项带图标与 showAsAction=ifRoom/always，或带 checkable=true。也包括 Activity 基于 AppCompat、菜单 XML 写的是 android:showAsAction（常带 tools:ignore="AppCompatResource"）。也包括判断导航图标的输入：Manifest 是否为 Activity 声明 parentActivityName 或 PARENT_ACTIVITY meta-data、代码是否调用 setDisplayHomeAsUpEnabled、基类 onPostCreate 是否以同一 Toolbar 构造 ActionBarDrawerToggle 并 syncState；目标套用自带返回箭头的标题栏模板、兄弟页标题栏，或保留自定义 Up 标题栏。除第 1 步①的 DrawerToggle 情形外，自建 Toolbar 不经 setSupportActionBar、直接在自身上设了导航图标（布局 app:navigationIcon 或代码 setNavigationIcon）的，导航图标和点击按 Toolbar 自己的设置与 setNavigationOnClickListener 实现，不套第 1 步的 Up 判定。也包括框架 ActionBar（Theme.Holo 等）带 manifest android:icon、setDisplayHomeAsUpEnabled 与 showAsAction="ifRoom|withText"，目标多个页面各自用 hideTitleBar 自绘标题栏。 也包括同一菜单 XML 在多选 CAB（ActionMode）里复用，部分项未声明 showAsAction；目标自绘工具栏与 CAB 栏，规格只登记了菜单 id 清单与显隐规则。
-- [源 manifest 未声明 android:supportsRtl 时布局方向恒为 LTR：有顺序或对齐语义的容器逐个显式 Direction.Ltr（Column 上不生效）](lesson-148a3e67bd557bafd722.lesson.md)
-  - 时机：规格提取与界面实现阶段，为带多语言资源的应用确定布局方向契约，新建按钮条、对话框面板等有顺序或起止对齐语义的容器时（含返修中用自绘面板替换系统弹窗）
-  - 情境：AndroidManifest 的 &lt;application&gt; 未声明 android:supportsRtl（安卓布局方向恒为 LTR）；应用含 fa 等 RTL 语言资源，或可能在 RTL 系统语言下运行；目标用 Row/Column 等容器实现按钮条、对话框或起始对齐的内容，未设 direction。
-  - 例外：源端声明 android:supportsRtl="true"：按源布局的 start/end 语义让容器随语言方向翻转
-- [源布局（含 include 引入的布局）有 layout-land、layout-sw&lt;N&gt;dp 等变体时逐控件对照，在承载组件内按配置条件分支实现](lesson-c8e645a542254d96997e.lesson.md)
-  - 时机：页面数据提取与规格阶段登记页面布局来源时；界面实现阶段，合并 layout 与 layout-land、layout-sw&lt;N&gt;dp 等变体，或实现替代带变体 fragment 的共享组件时；计划与派工阶段指派变体实现时
-  - 情境：源 res/layout-land/、layout-sw600dp/ 等目录下有同名变体（也可能是被 &lt;include&gt; 或 setContentView 引入的子布局），控件的 background、weight、margin、textSize、排列方向或整体结构与 base 不同；Activity 代码在运行时只对部分控件 setBackgroundResource；页面元数据的布局来源清单只列 base 文件，或计划写“变体随迁”却未点名文件与负责方；布局由另一任务的共享组件承载，派工只写竖屏结构，横屏要求只出现在资源任务或移交登记里。
-- [源应用声明 supportsRtl=true 时保留逻辑方向：start/end 边距写 LengthMetrics 的 start/end，AutoMirrored 图标加 matchTextDirection(true)](lesson-786a04847bf10d364d9d.lesson.md)
-  - 时机：规格提取与界面实现阶段，为声明 supportsRtl=true 的源应用转换 start/end 边距与自动镜像图标时
-  - 情境：源 Manifest 声明 android:supportsRtl="true"；Compose 用 padding(start/end)、Icons.AutoMirrored.*（或 autoMirrored=true 的矢量），View 用 marginStart/End、paddingStart/End；应用含 RTL 语言资源或可能在 RTL 系统语言下运行；转换者准备写 left/right，把返回箭头等方向性图标转成普通 Image；页面规格可能没有携带 RTL 契约，资源映射可能把自动镜像图标当普通媒体。 也包括 View 布局用 paddingStart/End、layout_marginEnd、layout_gravity="bottom|end"，目标外层 Stack 用 Alignment.BottomEnd 定位而边距写成 right；或第三方容器（库 View）内部另有自己的排布规则。
-  - 例外：源 Manifest 未声明 supportsRtl：布局恒 LTR，按显式固定 LTR 的做法处理
-- [源端按另一控件的实际位置或尺寸计算的值（动画终点、按按钮宽缩放的缩略图），目标取该控件的实测边界，不用布局常量推导或借用其他用途的尺寸](lesson-7f56d221132ccbf09955.lesson.md)
-  - 时机：界面与覆盖层实现阶段，移植依赖其他控件运行时几何（getLeft/getTop/getWidth 等）的绘制终点或缩放尺寸时
-  - 情境：源端以目标控件实际 left/top/width/height 计算动画终点，或按某按钮宽度等比缩放生成缩略图；目标中同一控件的摆位与尺寸随模式或配置变化，实现者手边有布局规格推导值、统一按钮尺寸常量或服务另一用途的尺寸档（如媒体库缩略图档）。
-  - 例外：被参照的控件在触发时刻会平移或节点被复用：在触发回调里即时取坐标，onAreaChange 缓存只作兜底；被参照控件和消费方（如 Canvas 覆盖层）不在同一父容器时，取 Area.globalPosition（窗口坐标）再减去覆盖层自身的窗口位置换算；Area.position 是相对各自父组件的，不能直接当覆盖层坐标用。
-- [视觉修复以源布局与源码分支为准：截图尺寸差先折算成 vp 对照，容器尺寸与自绘组件的绘制尺寸同源修改，截图里缺少的入口先查渠道与开关分支，截图里的元素先对应到所属组件，文档截图与 @Preview 示例不当应用真值](lesson-8119d8bf0b58e4daac24.lesson.md)
-  - 时机：视觉校验与修复阶段，根据截图差异撰写工单，决定修改固定尺寸、列数、背景，删减截图中没有出现的入口与区块，或按基线截图选定空态等文案与图标时；按差异单调整包裹自绘组件（Canvas 日历等）的容器高度与折叠范围时；按参考截图补齐无数据空态、决定截图中某段文案归属哪个组件时
-  - 情境：依据截图或视觉差异单修改页面尺寸、可见入口、文案或图标；基线可能跨设备密度、渠道或运行状态，也可能来自docs/assets或@Preview。页面含Canvas自绘组件时，外层高度、clip和折叠范围还可能依赖绘制端的行高等尺寸。 也包括按参考截图为无数据状态补边框、图例与“暂无数据”类文案：页面由图表 Canvas 与相邻侧栏列表等并列组件组成，截图里的文案在源图表代码中没有绘制逻辑。
-- [页面转换逐项落实源 XML 的 gone 节点（代码只绑点击、没有设为可见的入口也不渲染）、固定尺寸点击容器与 tools:listitem 行布局](lesson-f1a98587fe72ff68c5a8.lesson.md)
-  - 时机：页面转换阶段，把 Android 页面 XML 翻译为 ArkUI 结构与几何时；迁移标题栏或工具栏图标按钮并决定是否显示时
-  - 情境：源布局含 visibility=gone 的标题等节点、固定尺寸的点击容器（如 40×48dp 的返回 ImageView），列表 RecyclerView 用 tools:listitem 引用独立的 item 布局；迁移用的页面快照是合成的，可能把 gone 节点列为可见文本。 也包括 Activity 对 visibility=gone 的标题栏图标 findViewById 并绑定跳转（如打开搜索页），全文没有 setVisibility(VISIBLE)；目标工程其他页面已有同类入口的现成写法。也包括页面声明并在更新函数中维护某个展示状态（如倍速文本），build 中却没有消费它的组件。也包括 gone 的结果标题行容器：Activity 只改它子控件的文案或可见性，从不让容器本身可见；合成 view.xml 列出了该节点却没有 visibility 属性。
-  - 例外：判定「从不设为可见」时，Kotlin 源码里的写法要一并算上：属性赋值 xxx.visibility = View.VISIBLE，以及 androidx core-ktx 的 isVisible = true、isGone = false、isInvisible = false；只搜 setVisibility( 会漏掉这些，把运行时会显示的节点当成常驻 gone 删掉。
+- [Activity 缺省键盘避让且实际有可见滚动容器时，规格定 resize 并绑定 Stage 页面](lesson-7fbd8aea0ff9581ef9e7.lesson.md)
+  - 时机：源 manifest 的 windowSoftInputMode 未设或 adjustUnspecified，实际显示树有 ListView、ScrollView 等滚动容器；规格只写“默认弹出”或目标留默认 OFFSET，键盘出现时带标题一起上抬。显式 adjust 模式或表单另用 imePadding 时也按同一决策点分支。
+  - 情境：用于 Stage 页面和同一主窗 UIContext 的键盘避让。规格同时交付源窗口效果和目标模式，从页面已生效的显示树判断默认分支。
+  - 例外：源没有软键盘交互或目标效果已等效时沿用。state 显示时机与 adjust 布局策略分别按来源落实。全屏标志、edge-to-edge、窗口监听另消费 inset 或独立弹层时，以该承载层的实际合成行为为准。
+- [Android vector 的固有尺寸与 viewport 分开声明时，分别生成 SVG 外框和原路径坐标系](lesson-6dbe4020f0425bd19d13.lesson.md)
+  - 时机：源 vector 同时定义 width/height 和 viewportWidth/viewportHeight，路径坐标原样转 SVG，目标却两处取同一组显示尺寸。源 Image(painterResource) 未定尺寸而目标 SVG 无上限，或尺寸脚本把逻辑 dp 又除一次密度时也适用。
+  - 情境：用于 VectorDrawable 转 SVG 及其宿主 Image 尺寸还原，覆盖方形、非方形和小数 viewport，以及窄父容器等比缩小和宽父容器保持固有大小。
+  - 例外：源显式尺寸、fillMaxSize 或不同配置的资源决定外盒时，按该约束及实际命中的 vector 取值。位图按其像素和密度标记独立处理。；已有经过等效坐标变换并通过几何验证的 SVG 可沿用。缺有效源 XML 尺寸时保留当前目标尺寸并列出待核项。
+- [Canvas 贴缓存位图或用矩阵贴图时，按源矩形、坐标单位和采样确定绘制范围](lesson-8793f9d803c1ac3ae743.lesson.md)
+  - 时机：源 onDraw 反复贴同一张背景位图，目标绕过缓存逐帧重画。目标直接向上一帧绘制抗锯齿或半透明内容，或每帧读源本来只在重建位图时读取的可变字段。源也可能把缓存位图的不同目标矩形用于缩放或移动，目标只缩放字号、固定圆角或把源整数边界改成浮点时也适用。源 BitmapFactory.decodeResource 后用 createScaledBitmap 预缩放，drawBitmap 只传位置，目标却每帧 drawImage 指定宽高、丢掉密度解码或把 filter=false 写成普通平滑时也适用。源 Canvas.drawBitmap 用 Matrix，目标以 PixelMap 像素尺寸建源矩形却在 vp Canvas 只传 drawImage 的位置时也适用。
+  - 情境：用于一个可重复使用的 Canvas 绘图上下文做整帧重绘，源底色先绘制且背景位图独立构建，任一信号出现就处理对应分支。缓存图层按源目标矩形绘制时，把栅格内容与目的坐标一起视为绘制契约。预缩放位图的缓存以源构建时机、密度和几何为边界。
+  - 例外：增量绘图、笔迹与拖尾本来依赖上帧像素时保留有效历史。源在每帧直接读的状态继续实时读。已有等效清屏和缓存生命周期时沿用。；源移动使用浮点值时保留浮点，需要强转的坐标照源执行。已有等效整图缩放时沿用缓存。；源另给 inSampleSize、显式 inDensity/inTargetDensity、九宫格、自有采样或将 Canvas 密度、变换设得与位图不同，按实际解码和绘制阶段保留这些条件。已等效渲染沿用。
+- [Compose Lazy 列表的 contentPadding 沿滚动轴留白时，给 ArkUI List 内容端点加偏移](lesson-315ef036f359820eeb4d.lesson.md)
+  - 时机：源 LazyRow 或 LazyColumn 通过 contentPadding 给首尾项留白，目标把同一组值写进 List.padding，滚动项在内距边缘提前被裁切。
+  - 情境：用于普通 ArkUI List 中沿滚动主轴的起止留白，保留视口跨度和首尾停靠位置。与源视口自身 padding 或跨轴留白可同时存在。
+  - 例外：源是 Modifier.padding 或必须缩小列表视口的布局时，保留容器级内距。跨轴原有的留白独立保留。；目标低于 API 11 或两端偏移总和超过内容区长度时，内置内容偏移不能表达该效果。简单列表可用同轴首尾空白，保持原项目索引语义和视口边界。
+- [Compose padding 在卡片、按钮绘制框外或来自标题槽时，按实际边界分层并扣满轴留白](lesson-8b6dd6f064e6a31ef9a0.lesson.md)
+  - 时机：源 padding 或 inset 在 background、clip 或形状包装之前，源逐行缩进但分隔线全宽，或源 TopAppBar 的 title 槽只有起始侧净缩进。目标把所有边距提到同个着色节点，或把标题 inset 写成对称 padding。 源元素自身 fillMaxWidth 或由满宽子项撑满且绘制前有水平 padding，目标丢掉这段留白或写成同节点 width('100%') 加同轴 margin 时也适用。
+  - 情境：适用于沉浸式标题、带背景的条形组件、行内距与行外分隔线，以及将 Material3 标题、导航与操作槽拆成 ArkUI Row 的布局。 本规则也用于 modifier 在外层、着色和形状由内部包装组件追加的满宽卡片与按钮。
+  - 例外：源背景已经覆盖内距区域时可在目标同节点保持。系统栏避让已由上层消费时，只用当前剩余量。；分隔线本来缩进、标题居中或使用非默认导航与操作槽时，按源布局给出的实际边界和各侧空白。
+- [Compose 文本靠起始边或由 placeRelative 居中时，先定位文本盒，再对齐框内文字](lesson-d90e3e407e5e51cb91b1.lesson.md)
+  - 时机：源 Column 的 Text 只有水平内距，或源自定义 Layout 用剩余高度的一半定位文字。目标内容宽 Text 落进默认居中的 ArkUI Column，或内容高 Text 放在 TopStart Stack 后仅改 textAlign 或 align。
+  - 情境：用于有界的行列和叠层中的文本，分别保留源文本盒的父位置和文本在盒内的位置。
+  - 例外：源显式指定交叉轴对齐、每子项对齐或文本对齐时按该有效值。源计算含其它测量及偏移项时保留其公式，已有同效盒位置和内对齐时沿用。
+- [Compose 自定义 Layout 对像素取整时，把 ArkUI 约束和放置还原到 px 运算](lesson-f929966f8452b2983c22.lesson.md)
+  - 时机：源 MeasureScope 或自定义 Layout 从 constraints、Placeable 或文本测量结果算宽度和坐标，含整数除法、toInt 或 roundToPx。目标在 onAreaChange 的 vp 浮点数或已转成 vp 的文字宽度上做同样整数运算。
+  - 情境：用于导航槽分配和其他从有界测量值派生的确定性布局。
+  - 例外：源公式明确在 Dp 域运算时照其逻辑单位。纯逻辑尺寸用于目标常规尺寸属性。只有进入源像素公式的值参与该域转换。主轴无界时按源有界检查选分支。
+- [Fragment 根内距拆到分页宿主与共享组件时，让同一来源的 padding 只消费一次](lesson-c306379af452fafa5217.lesson.md)
+  - 时机：源 ViewPager 等宿主没有该组 padding，Fragment 根另设四边内距或背景。目标 TabContent 包裹层和共享组件根同时写了源 Fragment 的同一组内距，或两位写者准备把该根拆开。
+  - 情境：用于把一个 Fragment 布局分到分页宿主与卡片组件的接线。组件根的业务内距、宿主自有间距和窗口避让分别按源归属。
+  - 例外：源宿主和 Fragment 本来各有独立内距时均保留。已有目标路径每段内距只消费一次且图层边界等效时沿用。
+- [Scaffold 将内容内距传给子树时，让标签页和页内浮层共用顶部避让基准](lesson-7e5c84581cd4b288f846.lesson.md)
+  - 时机：源 Scaffold 把 content padding 经 padding(padding).consumeWindowInsets(padding) 传入导航内容。目标契约写成只处理底栏，或全屏 Stack 的列表、居中页和遮罩起点不一致。
+  - 情境：同一源内容区里的 Tab 子页、列表、悬浮栏和页内覆盖层。目标可由共同宿主内缩，也可由各兄弟消费同一份剩余避让。
+  - 例外：源有实际占位的 topBar 或 bottomBar 时，该边取栏高。源覆写 contentWindowInsets 或祖先先消费一部分时，空栏一边取实际传入的余量。；独立窗口、独立路由或有意覆盖系统栏的层按自身边界处理。目标窗口或父内容已经等量避让时，沿用已有起点。
+- [SurfaceView 锁画布后直接绘制、同一 Thread 再 start 时，按运行态迁移失效与恢复结果](lesson-a426cce37b91dee600a9.lesson.md)
+  - 时机：源 SurfaceHolder 自建渲染线程在 lockCanvas 返回后立即绘制，或 surfaceCreated 对已有 Thread 直接 start。目标 Stage 页面用 Canvas 持续绘制，返回、后台、再显示或旋转草稿只写停帧和重开。
+  - 情境：用于按原行为迁移独立 Surface 绘制循环的可见性和窗口销毁契约。对返回、切后台、同一窗口回前台和 Activity 实际重建分别列运行中、已有线程结束和对话框仍在的结果。
+  - 例外：源循环判空、在尝试失败前已退出，或 surfaceCreated 创建新线程时，按该分支的实际停止与恢复规则；保持已验证的等效结果。；仅当兼容规格确认要保留源端退出，且参照机触发该路径实测退出时，执行等效的未捕获失败；尺寸变化未使源 Surface 失效时按源重布局。
+- [WaterFlow 多列中子卡片写 100% 时，把尺寸约束落到 FlowItem 的分配轨道](lesson-7ab52cd23fbc6d31ec7a.lesson.md)
+  - 时机：源瀑布流条目要占满所在列，目标切到多列时只在卡片根写 width('100%')，FlowItem 本身只加间距或没定宽，内容从列内横向溢出或被裁切。横向多行的同类百分比高度也按所属轨道处理。
+  - 情境：用于有界 WaterFlow 的直接 FlowItem 普通项、复用项及实际保留的首尾块。每项按当前列或行（包括所属分组的通栏）确定横截面，并保留源项间距和沿滚动轴自然量尺。
+  - 例外：源有独立定尺或明确按内容收缩的项按源有效尺寸。现有包层已给内层等效的轨道尺寸、留白和裁切边界时沿用。；WaterFlow 自身的 footer 构造器产生的内容按实际尾部节点定尺寸。只有作为 FlowItem 参与排布的尾部块使用 FlowItem 尺寸。
+- [全屏 Navigation 已铺入系统栏时，把实时余量接到 NavDestination 标题栏和各前景](lesson-195512c9f396922c9bc8.lesson.md)
+  - 时机：全屏已安排稍后启用，自绘标题栏与贴底正文的窗口模型尚未接通，源码只有底部 FWD-REF、初始避让值为零或仅有 WindowModel 引用时适用。Stage 冷启动在 onWindowStageCreate 中先取 Window.getUIContext、用它换算避让或设置键盘避让，代码位于 loadContent 前或启动加载后直接同步执行。全屏主窗的页面、工具栏或同窗面板要避让系统栏，却用 getLastWindow 取窗、读取一次安全区快照，或开过子窗后顶部控件被状态栏盖住。全屏自绘栏的 Android 根层用 fitsSystemWindows，或固定高工具栏用自身顶部 padding 避让状态栏。目标给定高栏塞 topInset、另加外层 inset，或同时挪动标题和 Scroll 时适用。沉浸 Tab 的页内占位、实色状态带、同窗 bindSheet 底距、px 直传或固定 TabBar 已含底留白也适用。源顶部由 Fragment AppBarLayout 或根布局 fitsSystemWindows 消费，目标壳承载自绘栏的豁免子页却只加底部，或全屏 NavDestination 留 .title() 而顶部侵入状态栏时也适用。源 DecorView 给状态栏区域铺背景并用 insets 作为顶部 padding，子 View 的 onSizeChanged 以自身宽高布局，而目标用全高计算后统一平移 Y，或把根视图背景写成不透明系统栏时也适用。 仅取手势提示条导致三键栏下前景缺留白，或把 Compose navigationBars 的 top 错接到状态栏上避让时也适用。 源 DrawerLayout 同时含下移的主栏和铺进状态栏的 NavigationView 头部，目标在共享抽屉基座外统一补 top，或宿主页与基座都只有底部接线时也适用。 页面只给标题栏补顶部，根内容或底部操作贴窗底，尤其在横屏按可用宽高取短边定尺寸时也适用。沉浸由入口稍后开启时，当前避让为零的页面也有这条接线义务。 根 Navigation 已铺过系统栏，Tab 宿主与子页各认定由对方避让，或用缺省标记豁免整个铺展路径时也适用。 已启用全屏且根 Navigation 四边 expandSafeArea，源工具栏消费状态栏 inset，目标却认为原生标题栏会自动避让、只给内容 Column 加 top 或给目的地传常量 0 时也适用。
+  - 情境：覆盖沉浸或非全屏的 Stage 主窗初始化，以及依赖实时避让的布局。用于全屏主窗的 Navigation、NavDestination、Tab 宿主、独立自绘标题页和同窗贴底面板，按实际布局原点区分背景铺展、系统栏前景避让和业务留白。同一窗口可能在三键和手势导航下上报相同避让高度。画布子视图取内缩后的自身尺寸。源页内遮罩盖过应用绘制的状态带时，背景与遮罩保持正确叠层。主窗口负责测量，同窗各前景消费承载它们的最新避让。 抽屉主内容、抽屉头部和单独标题页各按真实绘制层消费。
+  - 例外：祖先已经消费某边时只用剩余量，业务间距从源内容区起算时保持该值，已有等效的前景位置和背景时沿用。；视频和有意延伸的遮罩保留自身外框。挖孔、键盘和侧边按各自区域处理，只为依赖窗口宽高的布局发布尺寸。；系统栏属性用于支持该配置的全屏或最大化主窗，子窗及配置无效的窗口模式沿系统样式。；某种导航模式原本已符合交互和间距要求且有可靠依据单独识别时，沿用该模式的原布局。；源工具栏的原内距从安全区内容边缘起算、另有设计用途时，保留该间距并在外层消费剩余避让。只有源的固定顶部留白和状态栏从同一屏边占同一段时才取较大值。；源有效分支本来由系统栏窗口着色时保持该归属，源遮罩只盖内容区时以有效内容框为边界。；页面确实在独立窗口时，以那一窗口的布局原点和该窗口支持的避让为准。同窗已由宿主等效处理时，页面沿用宿主的响应式值。；窗口内容已成功加载并持有当前承载窗口的有效 UIContext 时沿用。独立于 UIContext 的窗口配置按窗口创建、能力和模式条件执行。；抽屉面板在源配置从状态栏下方开始，或 topInsetScrimEnabled=false、无有效 insetForeground 时，按实际头部起点和前景绘制分支。
+- [列表行或折叠头由内容定尺且叠层占满视口时，先量独立内容再限定装饰边界](lesson-6c610d637ff086b94815.lesson.md)
+  - 时机：源背景或蒙层填满滑删行或折叠头部，实际父盒由内容定高。目标 ListItem 或短 Scroll 头部把 Image、Row 或蒙层写成 height('100%')，或布局树显示只剩头部一行。 源横向 wrap_content 列表行以文字或图像定高，其中交叉轴 match_parent 的留白或拖柄在 List 内被写为 height('100%') 时同样适用。 LazyRow 等由内容定尺的滚动盒被纯绘制的渐隐或描边包装后，若 Stack 中的条带写百分比或包装替换要去掉原有显式尺寸，也用本规则。
+  - 情境：用于自适应列表行和滚动页内按内容定高的头部。纯装饰层与需要独立点击的滑出面板分别承载。 纯绘制包装沿原宿主实得宽高，相对边上的装饰各有自己的位置。
+  - 例外：若行高已固定且背景百分比按该行解析，保持等效尺寸。；背景有需独立响应的按钮、动态内容或必须能在预览器验证时，使用满足该需求的布局或原生滑出组件。
+- [同页共享转场中 sharedBounds 内含 sharedElement 时，为实际外壳只配一对几何节点](lesson-8e03ee44e255841cc791.lesson.md)
+  - 时机：源 SharedTransitionLayout 的列表和详情两端都在 sharedBounds 中嵌套 sharedElement，目标同页 Stack 的条件浮层在外壳和内部卡片各绑 geometryTransition，或规格让两端镜像源的两组键。
+  - 情境：用于已经选择同页 geometryTransition 复现整体外壳形变的场景。保持两个表现端、实际转场盒和内容树使用同一个配对契约。
+  - 例外：源内层有独立、可见的运动轨迹或必须同时显示的两端内容时，外壳一对只覆盖整体形变，给该内容保留自己的局部动画与交叉显隐。已有同效外壳配对时沿用。；两个可各自触发的同级转场分别持有自己的配对 ID；跨路由或窗口的转场按其真实承载实现。
+- [外层滚动页内的 WebView 随文档撑高且自身不滚时，分别跟踪文档高度和锁住根滚动](lesson-0fb9d553c50e2cb3ecb2.lesson.md)
+  - 时机：源 ScrollView 的内容中有 wrap_content WebView，纵向滑动由整页消费。目标 Web 写了固定高度、只在一次 onPageEnd 量高，或仅用 nestedScroll 的 PARENT_FIRST 交出手势优先权。
+  - 情境：用于 Web 显示正常文档流、允许访问主文档并且源不要求网页根单独滚动的在线或本地 H5。准备实现和复核时分别认出 Web 高度与手势归属。
+  - 例外：源需要独立滚动的 Web 视口、iframe 或内部滚动面板时，保留该滚动边界，根文档锁滚的做法只覆盖网页根。；无法访问主文档或页面按视口高度排版而没有可独立测量的内容高度时，保留源测量契约并标明尚缺的高度或滚动控制条件。；Web 已完整露出文档，且整页是对应区域的唯一纵向滚动者时沿用。
+- [多列网格中的广告或占位已确定恒空且无需保留位置时，从渲染序列去掉该项](lesson-8ca33f7954bb12eb4826.lesson.md)
+  - 时机：源 RecyclerView 按类型为条目分配列跨度，目标的一类条目已裁决恒空、不保留槽位。目标 Grid 或 WaterFlow 仍为它造零高、Hidden 或 None 的子项，或据数据中的占位位置生成跨列索引。
+  - 情境：适用于决定多列可滚动布局实际渲染哪些项。数据列表可以携带服务端占位记录，网格序列、跨度与点击位置共同使用实际参与排布的条目。
+  - 例外：会异步显示内容、必须占位或源需求明确保留断行时，按该条目的实际占位规则渲染。渲染序列已经剔除恒空项并使用对应索引时沿用。
+- [子项占满有界父轴且同轴有留白时，先扣外边距并保留项内间距的归属](lesson-f6c3216496852c9b4d65.lesson.md)
+  - 时机：源子层用 match_parent、双侧父锚展开 0dp，或规格明确在该档填满可用轴。目标同时给 width/height 100% 和同轴 margin，或 Stack 信息条只有 height 与内部居中。源 RecyclerView 项偏移被写成满宽 Grid 的外边距时也适用。
+  - 情境：用于有界页面卡片、网格、对话框、按键格、行与 Stack 子层。两轴各用有效父内容区，源允许小屏压缩的图表按实际宽度档迁移。
+  - 例外：源固定尺寸、按权重、无界轴或普通 wrap_content 时沿各自约束。源为 wrap_content 且只有 minWidth 时仍按源内容宽及上限测量，确定窄档明确填可用宽才用满宽分支。；目标已保有源尺寸、留白、定位和兄弟占位时沿用。实装基线只给合成树或未拍到弹层本体时保留已知源约束，固定卡片几何待验。
+- [已有全屏地图与状态覆盖层的页面接线时，保留分层骨架并按源状态更新内容](lesson-869648da163954b11099.lesson.md)
+  - 时机：源布局的地图或导航视图填满页面，前景随 ViewModel 状态切换，或者导航页本身无标题栏。目标已有分层骨架，接服务时却把整页换成标题栏、居中面板或固定高度的地图卡，或把规格中的枚举顺序当成可见顺序。
+  - 情境：用于接线或修复路线预览、定位选点和全屏导航等页面。前提是源布局和状态代码分别确认了共用底层、各状态的覆盖层或无栏窗口。
+  - 例外：源码本来是固定高度地图、带栏或卡片布局，或产品批准另一个布局时，沿用对应边界。；目标骨架与源的层级、状态和标题栏行为已等效时，保留骨架；仅补缺的绑定。
+- [底栏叠在满高滚动区且会盖住末项操作时，给视口或滚动内容留出实际占位](lesson-ea1b85724ad940c355c8.lesson.md)
+  - 时机：源滚动到底时末项按钮可点，但底部悬浮条或 FAB 与滚动区并存。目标 Stack 的底层列表占满容器，交互栏在底部只加了系统避让 margin，末项操作仍落在栏下。源码底部锚点与运行截图的位置冲突时也命中。
+  - 情境：用于有界 Stage 页面内的 List 或由单个内容容器承载的纵向 Scroll，按栏是否真正要求浮在内容上决定末端占位。
+  - 例外：源明确让该覆盖层出现时暂时挡住底层操作，按该状态保留。已等效保留末项可达范围和底栏位置时沿用。；栏已排在视口外或父可见区域已经扣除了它的范围时，按实际交叠量留位，已有系统避让只计一次。
+- [弹层在横屏或矮窗出现裁切时，把实得窗口余量交给内容 Scroll 视口](lesson-4dd5218684731ccf48f6.lesson.md)
+  - 时机：源横屏的编辑器或子选择器另有布局且确认取消可达，目标自绘同窗浮层仍堆固定高度、只给外层百分比限高或无 Scroll。 源同一修饰链上先写 heightIn(max=…) 再写 verticalScroll，或先写 widthIn(max=…) 再写 horizontalScroll。目标为装饰外壳包 Scroll，上限只写在外壳或滚动内容上。 源底部弹层的列表在窗口限高后仍可滚动，目标用不限高的 Scroll 作 bindSheet builder 根节点，宿主用 SheetSize.FIT_CONTENT，长菜单在矮窗或横屏丢失末项时也命中。
+  - 情境：滚动内容应在上限内自然排布，超过上限时由 Scroll 形成有界视口。纵向取高度，横向取宽度。 共享弹层内容把窗口约束转成视口上限，允许长内容在该视口内垂直滚动。 适用于旋转、改变窗口尺寸后仍要显示操作区的自绘编辑层和嵌套面板。
+  - 例外：源尺寸修饰实际在 scroll 内侧、约束整个滚动内容时，将约束保留在内容侧。；如果外壳已经传下等效的有限视口约束且短内容、长内容的布局均与源一致，沿用现有结构。
+- [批量改 Repeat 后可变高度 ListItem 占满视口时，用实测行高决定保留懒加载或转 ForEach](lesson-e8c31b7ab0d22885d259.lesson.md)
+  - 时机：准备把 List 中的 LazyForEach 批量换成 Repeat，或换完后首项独占视口。原行高由内容决定，行里的轨道、装饰或其他子项还依赖交叉轴 Stretch、主轴权重或百分比高度。
+  - 情境：用于 List 的普通条目或 ListItemGroup 下同类条目，数据就绪后以实际条目和相邻条目的尺寸验收。
+  - 例外：行高本来就固定、源要求一项占一屏，或目标非空实测已符合源行高时，沿用现有渲染。；仍需要按需创建条目的列表保留已验证的懒渲染做法；没有可用实现时，把对应替换留待测量和性能验证。
+- [播放器运行时挂在条目根底层且标题锚到按钮时，分层铺视频并保留兄弟边距](lesson-76aa3842dc6b010338c8.lesson.md)
+  - 时机：源代码用 addView 或重新挂载把播放器送进条目根，静态 XML 另外画封面或控制区，标题以按钮行作锚。目标却把 Video 放入顶栏和按钮之间的 layoutWeight(1)，或将标题直接贴父容器底。
+  - 情境：用于运行时尺寸确实铺满条目、控制层在其上方的播放项。要还原的是条目根的画面范围、封面的播放态以及标题与按钮行实际边缘的距离。
+  - 例外：播放器按有效 LayoutParams 只占某个子区域，或源约束确实锚到父边时，沿用对应子域或父边。已有等效的层级、覆盖范围和兄弟间距时沿用。
+- [桌面快捷方式图标使用推荐显示区时，分别确定前景显示范围与资源画布](lesson-1071ae20a5e6b23a3824.lesson.md)
+  - 时机：源桌面快捷方式只有小透明位图或使用不同边距的图标，目标将整张位图插值到 1024×1024，仅用文件宽高判定推荐图标规格。
+  - 情境：用于制作 Stage 静态快捷方式 `shortcuts\[\].icon` 的媒体资源，采用推荐分层图时同时处理前景、透明画布和背景。
+  - 例外：单层图标是允许的配置，沿用产品已确认的单层图形和边距。只有约定使用同一显示区的单层资源才套用本条的前景布局。
+- [源 AnimatedVisibility 改布局尺寸或仅淡变时，按受控边界和原曲线做进退场](lesson-423390f624a4ff0a9747.lesson.md)
+  - 时机：源 AnimatedVisibility 用 expandVertically 或 shrinkVertically，或 AnimatedContent、animateContentSize 给尺寸变化加动画。目标 if/else 直切、只设 OPACITY 或只滑动文字，周围内容仍瞬移。 源 Row 或 Column 中还存在 AnimatedVisibility 内容块之外的常驻兄弟，而目标把它们一起放进零到内容宽高的裁切容器或同一个 if 时也适用。 源显隐给 expand/shrink 或 fadeIn/fadeOut，目标把前者写成 scaleY，把后者写成瞬显或两者统一给 200ms 线性转场时也适用。
+  - 情境：用于局部内容外壳和相邻布局。切换按源状态身份保留两份内容，动画期间容器按源规则裁切、缩放或改变尺寸。 显隐块的间距按源内容 lambda 或分支归属，兄弟可继续在同一行列。
+  - 例外：源只要求透明度或位移而尺寸保持不变时沿用相应动画。AnimatedContent 的 sizeTransform 为 null 时遵循源的无尺寸动画分支。；源条件本来覆盖整组兄弟时就让整组随状态切换。已保持各节点归属、展开尺寸和出场时机时沿用。
+- [源 Lazy 列表保留隐藏槽或带条目动画时，把滚动、槽位和数据变更接到真实列表](lesson-80d161db89572dd606eb.lesson.md)
+  - 时机：源 LazyRow 或 LazyColumn 用显式排列、item 内 AnimatedVisibility，或条目用带稳定键的 Modifier.animateItem。目标规格或实现变成不可滑的 Row/Column、外层 if 去掉整槽、手工拼行或插删后瞬跳。
+  - 情境：用于源惰性列表的结构与变更动效。固定少量槽可用一个滚动内容体，动态项用真实列表和稳定标识。
+  - 例外：仅有静态行列、源条件位于 item 声明外、源只启用某一种条目动效时分别按源结构执行。没有源可滚条件或已有等效布局和动效时沿用。
+- [源 LazyColumn 的 stickyHeader 置顶后仍属于列表时，用 List 分组头保留拖动、点击和测量](lesson-b687382c7eed8fbb1b10.lesson.md)
+  - 时机：源 LazyColumn 用 stickyHeader，或按开关在 stickyHeader 与普通 item 间切换。目标规格或实现把头放到 List 外固定、单独偏移覆盖，或把吸顶写成只需视觉一致。
+  - 情境：用于 ArkUI List 里随对应列表滚动、到达边缘才固定的标题或交互内容，及按内容是否超出视口控制折叠的布局。
+  - 例外：源标题本来就固定在滚动容器之外时，让它继续独立布局。源头部的子控件有自己的拖动或点击策略时，保持该策略。；未达到 List.sticky 所需 API 9 时，只有等效的滚动、命中与测量已确认，才可采用替代。
+- [源 PlayerView 的 fit 模式迁成满尺寸 Surface 时，按视频比例内接有效内容区](lesson-31f1f263b0baf3345665.lesson.md)
+  - 时机：源 Media3 PlayerView 外盒 match_parent，实际 resize_mode 为默认 fit 或显式 fit。目标把视频面和控制层都写成 100%×100%，画面在宽高比不同时拉伸。
+  - 情境：用于以 XComponent(SURFACE) 或 AVPlayer 渲染视频，播放器控件覆盖实际可用区域。
+  - 例外：源显式 fill、zoom、fixed_width 或 fixed_height 时按该模式。尚无可用视频宽高时沿用源加载状态，不用上一条媒体的宽高比。
+- [源 TableLayout 由单元格定列且允许伸缩时，在自然宽上均摊差值](lesson-d984f4be38c3fcc28d9f.lesson.md)
+  - 时机：源为 TableLayout 与 TableRow，单元格按内容量宽，旁边可能有固定外部表头和同列测量行。合成布局树省了宽高、padding 或注释，而目标规格或代码换成 fr、layoutWeight 等比例分列。 XML 的 stretchColumns 或 shrinkColumns 有 * 或列号，同时目标直接用等权列时也适用。
+  - 情境：用于等价重建普通单列跨度的 TableLayout 动态表体。表头、表体的宽度分别按源实际容器测量。
+  - 例外：源显式折叠列或含跨列时，保留折叠、跨度和测量约束，跨列子项不作为单列最大值。已按同样尺寸和约束算出列宽时沿用。
+- [源 drawable 或 Compose 具名图标有原路径时，按实际样式和状态交付原媒体](lesson-46a9e74badcd9c732d79.lesson.md)
+  - 时机：源菜单行、标题或操作栏的 src、复合 drawable、背景或运行时换图已可定位。目标只剩文字，改用近名图片、系统符号、字形或统一着色，或只查 base/media 就判缺、编译报缺基础资源。 源依赖 Icons.Rounded 或 AutoMirrored.Rounded 而 SVG 放了 Filled 路径，或者 Text 中的字面 emoji 被映射成 SymbolGlyph 时也适用。 只看到 setDisplayHomeAsUpEnabled 或主题默认复合图，目标给通用 chevron 或符号时，也从实际依赖取图。 Compose Material 组件引用实际依赖中的命名图标、工程没有 drawable，转换器需重建 SVG，或 SVG 缺弧、留有空轮廓及未识别的路径调用时也适用。 资源收尾拿到同名 Material Symbols 或用 sys.symbol 近似 Compose Material Icons 字形时也适用。
+  - 情境：用于确定目标每个可见槽和状态绑定哪份源媒体。覆盖同模块转换、已用图片被替换、层叠装饰和同一按钮随选中、模式或主题切换的分支。 库矢量用路径源码或实际字节码恢复绘制槽。
+  - 例外：产品批准替换资产时按批准范围实施。源运行时本就选择占位、动态图标或有意在透明图下铺独立色层时保留相应分支。；源为矩形 shape 或特殊拉伸背景时沿实际 Drawable 绘制规则，原资源与各配置的显示效果已经等效时沿用。
+- [源 start/end 与局部物理排布并存时，分别迁移外壳边、内部方向和图标镜像](lesson-d238fa5271c35c2cb615.lesson.md)
+  - 时机：Android XML 或代码设置 start/end 的 margin 或 padding，目标对象出现 `{ bottom: 16, end: 16 }` 一类混用，或会镜像的源边被固定成 left/right。 Compose 源使用 Icons.AutoMirrored 或有效 drawable 开启 autoMirrored，产出把它当普通 SVG 或默认 Image 时也适用。 有逻辑 End 对齐却配物理 right，或整体跟 RTL 的浮钮容器内部用实际横坐标放标签时也适用。
+  - 情境：适用于组件外边距与内边距，源端可同时指定垂直边。选型由有效布局方向和边距实际作用的盒决定。 项目支持 RTL 时，方向语义同时写进规格和消费布局，图标是否镜像由源资源自己的方向属性决定。
+  - 例外：源固定物理边或确认布局只走 LTR 时，数值 left/right 可继续使用。目标已保留生效方向和边距时沿用。
+- [源卡片有定高与分层底边或 shape 描边时，分别保留外盒和绘制边界](lesson-d0d084fe7148b9308443.lesson.md)
+  - 时机：源只在实得内容盒内画边线、底色或选中指示器，如 Modifier.border、background 或 tabIndicatorOffset(matchContentSize = true)。目标内容定尺的 Stack 中用了百分比装饰层，或者直接挂 border 后外盒或文字位置随状态变化。 源另有 solid 与 corners 的矩形 XML shape，目标用固定 viewBox 的 SVG 加 ImageSize.Cover 铺非同宽高比的容器。 同盒圆角后又调用缺 radius 的 .border({ width, color })，胶囊或卡片变成直角时也适用。 根高为确定 dimen、背景 layer-list 露出窄底带，目标误用 minHeight 或省略底带时也适用。
+  - 情境：用于内容定尺的单色内描边和纯色背景，包括文本选中态、显示或隐藏边线、按状态改变边宽。保持内容外盒、绘制边界与点击范围。
+  - 例外：目标已有等效的外盒、内边界和命中范围时沿用。；源确实画外描边时，可用 API 11 起的 outline 表达外侧轮廓。；源背景有真实图案、渐变或 NinePatch 拉伸区时，按其有效绘制或伸缩规则。纯色圆角用于可由实际边界描出的形状；纯色层叠底带走第 5 步。
+- [源叠层子项要独立贴边或居中时，在 Stack 子层保留父锚与点击区](lesson-525a798e398f1f4670c3.lesson.md)
+  - 时机：源 BoxScope.align、FrameLayout 子项 layout_gravity、Scaffold 底部槽位或按父盒画出的角标规定叠层子项的位置。目标在 Stack 子项上只写 .align()、因 Alignment.CenterEnd 编译失败而换近似枚举、用 zIndex 假定位，或用全高 Column + Blank 合层后底栏错位、下层失去响应。源折叠顶栏用 pin、重叠图片多出描边、标题两端各有独立锚点，以及 RelativeLayout 整组 gravity 与子项父边或兄弟边同时生效也适用。 源起始、居中、末端各有锚点，目标 10905204 只拒绝自定义子项的 layoutGravity，而原生兄弟可编译时也命中。
+  - 情境：用于有效父内容宽高已知的上层条、底部提示、滚动条、角标及其他独立叠层。父边和兄弟边按各自位置放置，需要同栏横向互斥的标题和操作区按真实占位分槽。
+  - 例外：共享同一父对齐的子项可统一对齐。现有独立壳层或锚点的边界、绘制和命中已等效时沿用。源遮罩有意拦触摸时保留。；RelativeLayout 默认起边的轴按子规则排该轴。父尺寸由子项反算时按源实际量排边界，ignoreGravity 的例外项按第 7 步处理。
+- [源启动器使用 adaptive-icon 时，按中央蒙版视口重排应用与入口的等大分层图](lesson-894f12abde21f6f1011a.lesson.md)
+  - 时机：实际 Android 启动器资源是 adaptive-icon，目标 app.icon 或桌面 UIAbility.icon 用分层描述，但前景直接复制 108dp 全层，或用小块纯色 PNG 作为不同尺寸的背景。 分层前景取自 legacy 已合成启动图，叠上另一层背景时也命中。
+  - 情境：用于手机、折叠屏和平板的 Stage 应用及实际桌面入口按 1024×1024px 双层 PNG 规范制作。各引用使用其实际图标资源，单独入口图沿用自身源图。
+  - 例外：源已给出可见视口成品或等效目标分层资源时，以它为输入，避免重复裁掉边缘。静态快捷方式与简易启动窗使用各自的显示规格。；源自适应图标只在 API 26 及以上的资源变体生效时，只对该图层使用这套裁剪。
+- [源图片调用包在项目组件里时，按有效形状、裁剪和缩放分别实现 ArkUI Image](lesson-d522d54e3374496272bc.lesson.md)
+  - 时机：源调用用 ContentScale.FillWidth 或包装函数在新版用 Modifier.blur(dp)、旧版用位图变换。目标用 ImageFit.Fill 或给 ArkUI blur 直接传 dp 数字。 Compose 图片在项目自定义组件内，调用处只传资源和尺寸。目标写了裸 Image + Contain、漏裁剪，或接回共享组件时传半径 0 来保住旧外观。
+  - 情境：用于实现或复用包装图片，包括非方形位图在受约束框内的取景，以及同一包装组件在多个尺寸下的实例。
+  - 例外：调用点明确覆写形状、对齐或 contentScale 时按有效覆写。源要完整显示才取 Fit 对应的 Contain。共享组件已经覆盖形状、取景和实际裁切时沿用。
+- [源子项各锚父边或比例受双轴约束时，按实际父域定位并保留独立叠放](lesson-5d7a9976b5cdca249d66.lesson.md)
+  - 时机：源 ConstraintLayout 把一个孩子相对父域居中，兄弟单向依附。另有几个孩子各自锚父底或双轴 0dp 比例项依附边的情形。目标准备把它们当居中链或搬进顺序 Column/Row 后沿用原底边距，或比例项只按满宽推高度。 源端到父末端有 marginEnd，目标却用 position 的百分比 x 表达固定末端间距。 源播放器按按钮中心对齐且标签通过 layout_below 另行下挂，目标把标签和按钮一起居中，或源 packed 标题加紧邻操作，但目标把标题当权重项时也适用。 同一 RelativeLayout 中两个子项分别 layout_alignParentStart、layout_alignParentEnd 且都保留边距，目标用 Row + Blank 挤开原可相交的文本时也适用。
+  - 情境：适用于 API 9 起的 RelativeContainer 等有界布局。源居中项有确定尺寸或按内容测量且对边等距、偏置 0.5。RelativeLayout 的 layout_centerInParent 加 layout_below 一类单向依附同样适用。比例分支适用于两轴都由可用区约束且只要求按固定宽高比尽量放大时。 覆盖有界父容器中首尾各自贴边、使用 wrap_content 的独立项，包含逻辑方向镜像。
+  - 例外：源同轴有相互回指的兄弟边时，按真实约束链的样式、权重与偏置处理。轴上采用 0dp 拉伸、不等边距、附加 min/max 或非 0.5 偏置时，保留源的尺寸规则和有效偏置。；源 RelativeLayout 居中轴已有别的生效边、父另设整体 gravity 或父域由子项反算时，按该布局的实际测量。目标已给出同一内容区坐标、边间距和方向行为时沿用。
+- [源容器背景遇到 SurfaceView 打洞或变体 drawable 时，按最终可见图层、边界和缩放迁移](lesson-fa1cd0c20c6369d2e211.lesson.md)
+  - 时机：Android 根没有 android:background，或 SurfaceView 为 @null 且其实际绘制透明，规格却按未引用颜色、语义色或 Holo 暗底填纯色。根直接引用填满 bounds 的位图或 layer-list，目标漏图层或用 Cover 裁边，也从同一有效根背景分支处理。 还包括源布局或 addView 中有覆盖根容器的 SurfaceView 子类，目标却把容器底图铺在 clearRect 后透明的 Canvas 下面。
+  - 情境：用于由窗口、布局根及选定构建变体决定的背景。把实际背景、透明前景、绘制宿主和边界一起写进规格和 ArkUI。
+  - 例外：源根确有不透明有效背景、SurfaceView 实际绘制了不透明帧、或上层另用透明窗口时，按实际叠层决定可见背景。显式其他 gravity、tileMode、NinePatch、scaleType、主题或代码覆盖按其有效规则，相同显示时沿用。；普通 View 或透明前景没有打洞时按真实透底绘制。置顶、非全幅、透明像素格式或变化的 Z 序按有效合成限定范围，抓到的黑底才使用黑值。
+- [源嵌套 FlowRow 的尾项可跟随短前组时，按实际子项宽度逐行排列](lesson-e68739e6290ef813fe38.lesson.md)
+  - 时机：源 Compose FlowRow 先放一个随内容换行的内组，随后放尾项，两端分布。目标外层 wrap Flex 套一个默认伸满或 flexGrow(1) 的内层，短前组后仍强制换行。
+  - 情境：用于有界的多行水平容器，内组是外组的一个子项，尾项是否与内组同行取决于实际可用宽度。
+  - 例外：源内组确实填满整行、尾项本来换行或源布局已等效时沿用。ArkUI 自定义量排的直接子项用普通构建，需要懒加载的列表放在外层。
+- [源弹层只传模板配置或条目在运行时构造时，按实际装载的结构、内容和动作重建](lesson-118fffacfaba45e25500.lesson.md)
+  - 时机：Android 调用 Helper 或 Builder 时只传标题、条目、图标和回调，页面 XML 或合成快照里没有展开弹层，目标规格或实现却按配置项画固定分区、自拟文案或沿用通用双按钮。源普通项的 XML 只有宿主、Holder 在运行时 addView，目标给各类型套同一背景时也适用。
+  - 情境：用于编写 Activity、Fragment 弹层或动态条目结构的规格和 ArkUI 界面，兼及共享组件、日期格、分页和自绘 View。实际构建变体、生效主题、所选模板和运行绑定决定显示结构，配置里的回调给出操作入口。
+  - 例外：源确为纯文字、结构替换已经批准或目标已等效时沿用。预览和运行条目不同时采用实际运行条目。；源确有背景、渐变、遮罩或动态绘制时按实际边界和状态绑定。外部模板或匹配的运行截图仍不足以确定宿主、位置、面板尺寸或文案时，在规格、验收和交付中标清未验证项，继续实现配置已经明确的内容和操作。；共享组件清单缺实际布局或对应实现时登记缺的锚点及未完成项。经批准的预览或占位按批准范围交付。
+- [源按朝向和惯用侧重排取景控件时，让按钮层逐项消费布局结果与对应边间隙](lesson-a048100bad4c79642953.lesson.md)
+  - 时机：源 layoutUI 或 RelativeLayout 规则按横竖、反向、控制侧和导航间隙重新摆放控件。目标已经产出 edge/offset/margin 或顺序表，却用固定百分比定位、只用尺寸、遗漏控件，或布局产物只加隐私间隙。
+  - 情境：用于可测量的取景按钮前景层，包括常驻及条件控件、面板图标顺序与无缩略图时的图库入口。
+  - 例外：源固定锚点保持固定规则。源明确藏掉的控件按其状态条件隐藏，已等效消费同一摆位结果的视图沿用。
+- [源本地 WebView 用缺省设置或重建正文时，按实际视口、缩放和主题生成页面](lesson-890d3d34268c33ac9be6.lesson.md)
+  - 时机：源 WebView 的受控本地正文默认或显式按组件宽度布局，目标 HTML 缺有效 viewport 或照搬 ArkWeb 的脚本与缩放缺省。源换主题会重建正文、目标仍用旧色时也适用。
+  - 情境：用于受应用控制的本地 HTML 正文及空文案兜底，供规格和 HTML 生成入口共同落实。
+  - 例外：源刻意用宽页面、用户缩放或其它已定义缩放时按其契约。远端页面已交自己的 viewport 时不替它硬改。；二合一设备不解析 meta viewport，使用受控 HTML 的响应式 CSS 布局并用实际容器宽度核首帧。
+- [源权重含基尺寸或挤压固定控件时，按实得轴余量分配，并把操作区留在可点范围内](lesson-924534ae5c91fb496cb2.lesson.md)
+  - 时机：源水平 LinearLayout 用 0dp 宽加权重分槽（也可能由代码动态添加），或把 Tabs 内置槽改成自绘 Row、Column 后每项仍写主轴 100%。有界 Column 在固定栏后放整高面板，或有界行列的固定项、外边距及定宽图挤占余量时也适用。源正权重子项还有 wrap_content 或固定基尺寸，或显式 weightSum 与可见子权重和不同，而目标全部交给 layoutWeight 时也适用。带权 wrap_content ImageView 未启用 adjustViewBounds、但只因宽被夹紧就把基准高按比例缩小，或把有负余量的段直接交给 flexGrow/flexShrink 时也适用。源 Compose 加权容器内是固定尺寸按钮、滑条等，源运行盒小于声明尺寸，或目标 layoutWeight 后控件画出父盒且无法点按时也适用。
+  - 情境：用于有界线性容器的主轴测量。按源约束保留固定占位、按次序测量和共享余量。面板按源打开态选择栏下区域或独立覆盖层。若有带固定操作项的加权容器，另比较该容器的主轴份额与内部操作布局尺寸。
+  - 例外：源主轴无界时先建立相同的有界视口或按内容测量。源通过独立 weightSum 留出空余时，把留空也纳入份额或按实际源份额定尺寸。产品要求让原零宽控件可见时按该要求给宽度和交互。；源间距属于外侧留白时保留在对应外边。只在各相邻间距相同且父 justifyContent 不会让 space 失效时使用父 space，已有等效的份额及间距时沿用。；源明确固定图盒尺寸、允许横滚或裁切时，保留该契约。源 wrap_content 按顺序收紧各列且要求逐列尺寸一致时，按测得的约束分列。各支持宽度下已经等效的布局沿用。；adjustViewBounds 的两轴均由源精确测量时保留外盒，用缩放属性还原框内行为。源只有一轴精确、另一轴可长大时按该轴实际源测量上限换算，不能套双轴 wrap_content 的本征宽上限。；原打开态允许遮住宿主标题时用覆盖层。原标题须可见时，保留标题并让面板只取它下方的实际可用区域。；主轴非精确时，若 useLargestChild 或旧 targetSdk 改变首轮量排或重测分支，保留源实得算法。权重超额与裁切由实际测量和父 clip 决定。；正权重操作区在各目标尺寸下仍容得下源所需控件且实际操作范围等效时，保留原分配。其他窗口模式按各自实得份额决定。
+- [源每次调用都构造独立弹窗时，用本次弹窗句柄完成确认、取消和销毁](lesson-308dec2d4a07619d3da7.lesson.md)
+  - 时机：源帮助方法每次调用都 new Dialog 或 new Builder…build().show() 并捕获本次回调，调用间没有互斥。目标服务用唯一 requestDialogContent 字段，或打开前无条件关闭旧实例时适用。
+  - 情境：用于多入口共享弹窗工厂，包括同一入口重入。独立弹窗的宿主、数据、回调和关闭身份随调用实例。
+  - 例外：源确实在新调用前替换旧弹窗、合并请求或只允许一个实例时，沿用其单实例范围和取消回调。已有独立句柄和同等关闭行为时沿用。
+- [源滚动子树由内容和图片定高时，去掉内层填余高，并按实际父容器落尺寸](lesson-9048051300dff8597d54.lesson.md)
+  - 时机：源 Web 滚动子树按块顺排，轮播和图片没有填高约束，目标在轮播、幻灯片和图像上叠 layoutWeight 或 height('100%')，图像内缩且后续按钮被推到底时适用。源嵌入槽和空态是 wrap_content，目标 Scroll → Column 槽内的组件根或状态容器却写了 height('100%')，准备沿用或首屏后段已被挤走。线性容器换成 Scroll、Stack 后仍带原专属属性，或短空态移入有界 Refresh 后权重留在内部，也适用。
+  - 情境：用于保留容器内子项排列及新容器在其父级的布局分配。覆盖 Column、Row、Flex 的线性布局，Scroll 的直接子项对齐与 Stack 的整组对齐。 Refresh 的留高以它实际占据的有界区域为准。宿主内联 Builder 或自定义组件时，核对实际根及各状态分支，区分内容定高和确实需要占有界区域。 源 Ionic 等 Web 内容的自然流也适用，按实际媒体比例、轮播内容盒及后续兄弟位置决定子树高度。
+  - 例外：实际子容器已持有其适用排列，父容器分配和短内容位置与源等效时沿用。子层分别贴边时，为各层使用各自父锚。；内容可超过视口或源明确要求自身高度时保留相应滚动或内容尺寸，固定填高只用于应填满有界区的短内容。；源启用 fillViewport 或明确要求填充剩余区时，按该有界视口契约处理。已有相同内容尺寸与首屏位置时沿用。
+- [源滚动容器有越界或滚动条定制时，按实际溢出、指示来源和能见期映射](lesson-f7b9b0c70af6c5cd2463.lesson.md)
+  - 时机：Android ScrollView 或 HorizontalScrollView 的 overScrollMode 在 XML 和代码未设，或写成 ifContentScrolls、always、never。ArkUI Scroll 没有 edgeEffect 或所有实例都只写 EdgeEffect.Spring。 源 GridView/ListView 在实测高度下可滚，用主题或显式 scrollbars，目标 Grid/List 仍用默认指示、进页不亮或边界无效果时也适用。 源 ScrollView、HorizontalScrollView 或列表网格在可见时唤醒滚动条，目标缺宽色、进页几乎不亮，或 Scroll 的 On→Auto 令静置条又亮一轮时也适用。 Compose verticalScroll／horizontalScroll 或 LazyColumn／LazyRow 使用默认平台边缘效果，目标 Scroll 或 List 漏写 edgeEffect，以及源覆盖工厂但目标总启用 Spring 时也适用。 Compose LazyColumn 或 verticalScroll 没有自绘指标却被加系统条，或源自定义滚动条被省掉、替换 Auto 时也适用。
+  - 情境：用于页面与同样承载 Scroll 的对话框。先判当前实际滚动轴能否溢出与源边界策略。 条目按压选择器按条目热区处理，本条控制滚动宿主。
+  - 例外：源有非弹簧的明确边缘特效或不同业务拦截时，保留效果性质和原门控。目标已有同样的长短内容表现时沿用。；同一 Grid/List 若 On 转 Auto 已满足源的能见期和交互，沿用原路径；实测出现切换重亮才按第 4、5 步选择交互或自绘分支。源常显、无滚动条或非触摸路径各走自身契约。
+- [源程序滚动让目标项贴主轴起边时，按原锚点、偏移和关联栏动作接到真实列表](lesson-631d615e1781362ac190.lesson.md)
+  - 时机：源 LazyListState.animateScrollToItem(index) 或带 scrollOffset 的滚动由启动等业务事件触发，目标用了 ScrollAlign.CENTER，或只改列表没有触发同一源动作中的栏收起。
+  - 情境：用于 ArkUI List 的 Scroller 已绑定真实列表且源滚动目标与顶部或主轴起边有关。索引取运行时实际列表，包括内容存在时的头项和空分支。
+  - 例外：源明确要求居中、尾端或反向布局时保留对应的轴向锚点。靠近尾端空间不足时保持可达到的源边界。
+- [源空态或短滚动内容贴顶、或应在有界余区居中时，分别设置视口与内容对齐](lesson-c84a9d3f1e6f85410f7e.lesson.md)
+  - 时机：源普通短内容从滚动区顶部顺排，目标 Scroll 包 Column 却在短于视口时整体浮到中央时适用。源空态容器是 wrap_content 或按内容定高，目标照搬全高居中的空态 Builder。或源 ScrollView、NestedScrollView、RecyclerView 有固定同级栏、0dp 加 layout_weight 的滚动区，目标把它们一起包进根 Scroll，或让应贴顶的短内容浮在中间。helper 动态添加空态时按实际父链识别。
+  - 情境：用于 ArkUI 纵向滚动视口、固定栏、列表及其空态。区分父级定位、视口大小与内层 gravity。Compose LazyColumn 的实际排列决定短条目位置。
+  - 例外：源为整页滚动时栏随内容滚动，空态属于列表项时随原层级滚动。短内容原本居中、贴底或决定视口高度时保留其方式，普通内容无需全视口最小高。；固定栏、短长内容、空态位置与热区等效时沿用。
+- [源自绘将位图固有尺寸或测宽带进像素公式时，先做密度换算，再统一画布、几何与触点单位](lesson-cbd7c31151e13586fd31.lesson.md)
+  - 时机：源自绘用 View 像素尺寸与 Paint 测宽推导布局和命中，另从 dp 资源取尺寸。目标默认 CanvasRenderingContext2D 却把 ctx.width 当 px、字号拼 px，或仅将触点换成 px。 源 getDrawable 或 XML bitmap 得到 BitmapDrawable，并把 getIntrinsicWidth/Height 放进格宽、可见范围或命中公式，目标从 base/media 的解码宽高直接取值时也适用。
+  - 情境：用于逐式迁移自绘尺寸、字宽、圆角、图像目标框和交互几何，在 onReady 后从实际画布取宽高。也适用于为同一画布生产绘图缓存的离屏上下文。 位图分支覆盖未预缩放的标准栅格资源，以及 source 与 target density 已显式配置的 BitmapDrawable。
+  - 例外：已有从边界换算且尺寸、字体、命中和取整结果都等效的实现沿用。百分比和缩放比本身维持无量纲，资源像素尺寸按其目标用途转换。；nodpi、无密度或源已取得目标密度下的像素时按实值，避免再次换算。矢量、九宫格及覆盖固有尺寸的 Drawable 按自己生效的尺寸契约。
+- [源自绘有一次性续帧、显示帧或固定 tick 时，按驱动与生命周期连接绘制](lesson-0a3e9ae01029685c4f13.lesson.md)
+  - 时机：源动画用 invalidate 或 postInvalidateOnAnimation 续帧，或业务和尺寸触发补画。目标循环定时器伪装单次、同步直画，或 FrameCallback 转发只置待决、首帧后停止。源按显示帧计步但目标用 setInterval(16)，或每轮 new Thread／Runnable 而目标共用一个运行状态，也适用。源 Handler.postDelayed 定时驱动取景覆盖层，但目标仅在 Canvas.onReady 启动、拆开后帧钩子没有调用者时同样适用。
+  - 情境：用于 ArkUI Canvas 的按需全帧绘制、显示帧节奏和固定周期，包括绘制结果的读取、独立循环的拥有期，以及预览覆盖层跟随暂停和恢复。
+  - 例外：源明确每周期独立工作时保留各任务启停，允许同画布合并失效。源每次已停旧实例时可复用物理驱动，等效一次性调度与卸载保护沿用。；源依赖 Surface 锁画布失败或同一 Thread 重启失败时，先保留源的可见失败、结束与恢复结果，再接帧句柄。
+- [源行列交叉轴由兄弟定尺或需贴边和对齐时，先量内容再放置跟随项](lesson-acb65c7b7f33b264dd9f.lesson.md)
+  - 时机：源纵向 LinearLayout 未设 gravity 和子项 layout_gravity，或 Compose 行列依赖交叉轴默认值。目标宽列里的窄项因未设 alignItems 居中。另见源 ConstraintLayout 窄项仅锚 start，或源行内有按兄弟高度填满、alignBy，而目标改成固定高、无界百分比或整行居中。 源网格按跨度分配列宽、参考运行态同排不同宽的卡片等高，目标却拿内部预览的原生比例或跨度比做整个外框的 aspectRatio，出现宽卡比同排窄卡高或矮。 若纵向 wrap_content 的弹层用 match_parent 滑条的偏好宽反推父宽，也从交叉轴测量分支处理。
+  - 情境：用于线性容器的交叉轴，覆盖整组起始边、单项贴边、内容决定行高和基线组。在纵向 Scroll 的行中仍按行内容确定实际高度。 也用于列宽按视口变化且每项还有留边的等高网格卡片。
+  - 例外：显式 gravity、layout_gravity、单项覆盖、其他有效锚或真实约束链按有效源规则处理。目标已有等效对齐或没有额外可供对齐的宽度时沿用。；多行或要求精确基线的场景保留真实对齐线。居中近似限于双端测得位置一致的单行文本与控件。；网格源外框本来按各项独立比例显示，或有单独的行高规则时，按各自源契约。父尺寸上限或大小约束会压过比例时，在实际可用区建立公共高度。
+- [源逐边铺到系统栏或只隐藏状态栏时，按实际内容原点、挖孔和同步后的避让区布局](lesson-cdfb4e5e8fcc63a2fc1f.lesson.md)
+  - 时机：源 Activity 的内容在状态栏与导航栏之间，主题或代码只隐藏标题（FEATURE_NO_TITLE、NoActionBar），规格却从页面类型给 needs_immersive_safearea=true，或主窗开启全屏、透明栏、根扩展与逐页避让。源只设 LAYOUT_FULLSCREEN 与透明 statusBarColor，未让布局跨底边，而目标沉浸模板把 TOP、BOTTOM 都扩展、页面背景画进导航区时也适用。源只设 FLAG_FULLSCREEN 或 windowFullscreen，目标却隐藏全栏、四边扩展或仅用整窗高减底栏。源 Activity 的 Resources.getDisplayMetrics 或 Display.getSize/getMetrics 同时参与位图、网格或留白计算时也适用。Android 15+ 的实际非浮动源窗启用强制 edge-to-edge，根或祖先未消费顶 inset，Toolbar 沿 y=0 起而目标模板统一加 windowTopPadding 时也适用。源主题始终隐藏状态栏且运行时只切换导航栏，目标退出沉浸时同时打开两栏，也命中。
+  - 情境：用于决定 Stage 主窗是否跨系统栏布局，以及按源显隐、栏底、前景和内容原点落实同窗页面规格。覆盖上沿沉浸而底栏仍保留独立底色与内容边界的全尺寸或最大化 Stage 主窗。几何以实际 Activity 窗口和该取值 API 的尺寸为准，兼容挖孔避让、宽高比信箱边及参照原点。
+  - 例外：源显示或隐藏哪条栏，与内容是否延伸到该栏下分别处理。实际 edge-to-edge 页、刻意隐藏系统栏的页和源有自绘栏背景的页走各自分支。已经等效的内容原点、颜色、图标和显隐沿用。；系统栏显隐和属性用受支持的全尺寸或最大化主窗配置，分屏、自由悬浮窗或子窗口沿用系统表现。手势指示条与三键导航栏分别按各自可配置能力处理。；已有实测窗口矩形，或源开启 edge-to-edge、自定义挖孔模式、可调整尺寸或设备宽高比覆盖时，使用实际边界。1.86 仅用于系统确实采用旧应用默认上限的分支。
+- [源顶栏接 nestedScroll 折叠、吸附或变色时，保留滚动分配和栏盒度量](lesson-f9c5b10d15c83ac002bd.lesson.md)
+  - 时机：源顶栏有 exitUntilCollapsedScrollBehavior、collapsedFraction、主动 collapse 或按距离切标题、色板和图标。目标固定栏、只变色、用首行索引计折叠量、硬编码浅色端点，或规格因无同名现成件删掉几何。 Compose TopAppBar 绑定 enterAlwaysScrollBehavior 而规格写成可选、或目标沿用固定栏和统一高度时也适用。
+  - 情境：用于迁移同一滚动表面上的折叠标题栏。区分由总滚距驱动的效果、独立栏偏移、按阈值的样式和当前主题令牌。
+  - 例外：源明确钉住顶栏或某个属性本来按阈值切换时，保留对应固定或分段行为。；源处理嵌套滚动、滑停吸附或栏与内容偏移各自变化时，使用独立的栏偏移状态，保留原事件阶段和边界。；源的两个主题确实共用同一颜色、或现有代码已实时取得等效端点时沿用。
+- [滚动内容允许画进自身内距但上方是独立控件时，分别保留内容与宿主边界](lesson-c2aab3944396cae72939.lesson.md)
+  - 时机：Android 列表或滚动区带 padding 且 clipToPadding=false，源布局约束在工具栏、搜索框或筛选栏下方。目标 List 或 WaterFlow 写了 clip(false)，或共用宿主内容 Stack 没有边界导致滚动项盖住顶栏。
+  - 情境：用于有界滚动区与同级工具栏、搜索栏、筛选栏共存的页面，包括将滚动子页嵌进宿主内容区的结构。
+  - 例外：源明确要求内容跨出整个组件或宿主时，按原可见范围和交互范围铺设。源 clipChildren=false 是单独的子项绘制边界设置，按源实际越界层处理。已在实际边界得到同等裁剪和点击时沿用。
+- [滚动行列的交叉轴由内容定尺寸时，把实得高度或宽度写到 ArkUI Scroll 视口](lesson-3c38156714c7982d6c4d.lesson.md)
+  - 时机：Compose 的滚动标签行或带 horizontalScroll、verticalScroll 的线性内容在交叉轴贴合子项。目标 ArkUI Scroll 对应尺寸准备留空、写 `'auto'`、只约束内部 Row 或 Column，或实得视口已占据整个可用交叉轴。
+  - 情境：用于有界页面内交叉轴应由内容决定的单向 Scroll。横向标签行以实际最高的一项为高，纵向窄列可按源约束内实际最宽的一项确定宽。
+  - 例外：源交叉轴有固定值、要求填满或明确受父容器大小控制时，保留该固定值或父约束。；目标视口已经在源配置下贴合内容，且容纳完整文字和装饰时，沿用其尺寸策略。
+- [自定义 Layout 放置带自身裁切的子项时，分别保留子项形状和父容器裁切](lesson-75c12bdc5767f440bd14.lesson.md)
+  - 时机：源 Layout.measure/place 或父容器明定子项大小和位置，子项封装还声明形状或内容缩放。目标生成裸 Image，仅有尺寸、偏移和父级 clip。
+  - 情境：用于固定尺寸、可溢出父级的共享图片或同样带局部裁切的子项。父级可有独立圆角可见区域。
+  - 例外：源子项没有单独裁切时按原形绘制。源父容器允许溢出时保留该可见范围。目标已分别表达两级裁切时沿用。
+- [自定义导航槽按进度折叠文字时，让文字两侧间距随占位归零](lesson-841f6e10d22348a58014.lesson.md)
+  - 时机：源自定义 Layout 将文本宽度连同文字侧间距乘选中进度，未选中时图标在槽中心。目标居中 Row 中文本已透明、缩放或限宽为零，间距仍无条件保留。
+  - 情境：导航项或等宽选择槽内图标常驻，文字进入或退出会影响图文组宽度。源代码给出了组的居中或子项坐标计算。
+  - 例外：源未选中状态确实为文本或间隔保留宽度时按原公式。目标以坐标公式放置子项且各进度的锚点与源相同，沿用现有实现。
+- [自绘月格按固定参照周数算事件行高时，实际周数只决定格高和可见行数](lesson-fd667238de3d4870e7d0.lesson.md)
+  - 时机：源自动行高公式单独用固定参照周数求尺寸，目标却把按当月周数平分出的格高代入，较少周和参照周数的月份都只显示同样多的事件行。
+  - 情境：用于源视图按最紧的参照月份保证最低可见提醒行数，而较少周的月份要复用这个行高以容纳更多行的弹性布局。
+  - 例外：源行高确实要随当页实际格高伸缩，或源固定每格可见行数时沿源公式。已有等效参照量、每格容量和溢出分支时沿用。
+- [自绘网格的固定行高同时决定裁切和折叠时，让画布、视口及折叠距离共用它](lesson-783a37d9fc85b8c607b9.lesson.md)
+  - 时机：源端网格以固定资源绘制日期行，目标 Canvas 用一个常量画行，外层 clip 容器和折叠距离各写了另一份行高。视觉工单说行高过大，只改外壳后末行被切掉或下方面板像是盖住网格。
+  - 情境：用于固定行高的自绘日期网格及等价固定行网格，外层可按手势从完整高度折叠到只露一部分。
+  - 例外：源要求有意露出部分网格时，按源规定的折叠可见行数和时点裁切；高度、折叠及绘制已同源且表现等效时保留该实现，另按并排图中的实际偏差定位。
+- [解包 drawable 出现 `$父名__N` 时，按父资源迁移并校验实际 Stage 资源名](lesson-3bdf47ebcb11d91fe921.lesson.md)
+  - 时机：APK 解包的 drawable 中出现 `$父名__N.xml`，脚本将它当独立媒体，或库前缀过滤只匹配文件名开头使这类条目漏进 media。
+  - 情境：用于处理 AAPT 展开的内联 XML 与父资源，例如动画、状态选择或其他复合 drawable 的内部片段。先判父资源的用途和是否需要它的子资产。
+  - 例外：普通合法的公开 drawable 名按现有映射保留。已迁好父子关系且资源名有效的产物沿用。
+- [跨设备截图看起来更小而源是固定 dp 时，先按各端逻辑单位比尺寸和可用高度](lesson-186e6840e98f29a68c07.lesson.md)
+  - 时机：双端截图来自不同设备，视觉工单说固定区整体偏小或偏上。源 XML 写固定 dp 或资源固有尺寸，目标已有对应 vp，又与底部栏共享有限高度。
+  - 情境：用于有明确源尺寸的固定高度、间距与按密度资源得到的固有几何。用于首次迁移和截图返修。
+  - 例外：源按可用宽高、限定资源或适配策略动态取值时使用该规则在当前配置下的值。源明确允许内容滚动时按视口的滚动边界验收末项。
+- [预览按宽高比铺 Surface 且覆盖层读取对焦位置时，共用实际显示矩形和坐标变换](lesson-e423ecf73d0366e414d1.lesson.md)
+  - 时机：源 TextureView 用 onMeasure/setTransform 调整预览，或覆盖层在 hasFocusArea 时经相机到预览矩阵读取对焦坐标。目标只记 scale/offset、XComponent 只设宽高或只有生命周期回调，或已对焦仍无条件画中心框。
+  - 情境：用于 XComponent(SURFACE 或 TEXTURE) 的取景显示、预览触点和同视口 Canvas 对焦覆盖层。源使用居中留边时保留该布局。
+  - 例外：源采用铺满裁剪或不同对齐时保留该几何，使用其实际 Surface 矩形。目标映射、尺寸变化和位置读面已经等效时沿用。

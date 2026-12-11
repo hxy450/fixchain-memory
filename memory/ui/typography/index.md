@@ -1,0 +1,100 @@
+# ui/typography
+
+界面迁移 · typography
+
+[上一级](../index.md)
+
+## 本级经验
+
+- [Android Canvas 用默认 Paint 绘制整串文字时，给 ArkUI 画布逐串确定段落方向](lesson-c1c9941328182afdab1e.lesson.md)
+  - 时机：源 drawText 用默认 Paint 或重置后的 Paint，目标 fillText 或 strokeText 留 direction 为 inherit，或固定全局 LTR。RTL 系统语言下连回退的英文标点也换边，或 RTL 译文的位置与源不同。
+  - 情境：覆盖单串绘制和测量后再绘制的 ArkUI Canvas。段落基方向取字串自身的双向类型，控件与弹窗布局方向各自决定。
+  - 例外：源显式指定 BIDI LTR/RTL 或已有等效排版时，保留源实际规则。强制全串忽略双向重排与指定段落基方向是不同模式，本做法只覆盖段落基方向。
+- [Android TextView 或按钮启用 uniform 自动字号时，按有效内容盒和源字体选候选字号](lesson-57428a3722544d72df56.lesson.md)
+  - 时机：源 TextView、Button 或 AppCompatButton 用 autoSizeTextType=uniform、setAutoSizeTextTypeUniformWithConfiguration 或预设字号，而规格只抄最小最大、目标在整个控件盒上使用自身字体自动缩放。
+  - 情境：涵盖源自动字号用有效字体、缩放和文本布局去匹配有限宽高的情况，以及按钮替换背景后仍有继承内距的情况。
+  - 例外：源未启用自动字号时维持其固定或计算字号。源开启水平滚动时按该分支的近似无界宽度处理；兼容实现不在某类控件启用时，按源实际分支。；目标内置自适应只有在候选集、有效区域、行约束及两端度量结果已等效时沿用。字符宽度不稳定或回退、多行、复杂脚本时使用完整源字体排版度量。
+- [Canvas 文字源用 Paint 的 sp、状态读回或墨迹边界时，成对迁移字号、对齐与基线](lesson-df15420558017ea0460e.lesson.md)
+  - 时机：源 Canvas 用 Paint.getTextBounds(..., Rect) 的 height/width 计算排布，或用 Paint.ascent()/descent()/getFontMetrics 算基线。规格和目标若把两类都填成 fontBoundingBox、对 getTextBounds 标注待测 hhea，或删掉原强制取整，需要按源调用分流。源 Paint 用按字体缩放换算的字号、粗体，或绘底衬时读回字号和对齐，目标却固定 Npx、读 ctx.font/ctx.textAlign，或把源 Rect.top 当成正高度时也适用。
+  - 情境：用于迁移 Canvas 自绘文字。逐串墨迹边界覆盖 String 的 start/end 与 char\[\] 的 index/count，字体度量覆盖标题、标签及居中数字的基线偏移。
+  - 例外：源显式换了字体、字重、方向、替换或混合字面时，先落实该测量调用使用的字体与排版。不同字体或单位不承诺数值相同。源保留小数时保留小数，已同口径校准的实现沿用。
+- [Compose 行高裁掉首尾余量时，分开 ArkUI 单行自然高度与多行基线间距](lesson-9c6fb6e8d5656a710d8a.lesson.md)
+  - 时机：源 TextStyle 指定行高并裁掉首尾行高余量。目标主题给所有 Text 加 .lineHeight，将行高加进横列定高，或用行高减单行自然高度来算行间距。
+  - 情境：源 includeFontPadding 为 false 且有效 Trim.Both 的单行、需要留出一行的空串与多行内容。
+  - 例外：源保留 FontPadding、首尾余量、缩小行高或使用混合字体与回退字形时，按实际基线与首尾边界布局。单字体标定仅用于对应的样式和缩放。；API 12–19 的 lineSpacing 只有无配置写法，首尾留量另按源表达。
+- [TextView 的默认行框决定纵向排布时，按单行高度、多行基线及首末留量给 ArkUI Text 定高](lesson-bcb210aaab4f2857813a.lesson.md)
+  - 时机：源 TextView 只给字号或 textAppearance，单行或换行后的 wrap_content 高度会推移列表副行、偏好、标题、正文或按钮，目标 Text 只设字号或用额外 margin 补差时适用。源在定高盒中贴顶而文字偏高、适配器让空文本继续占位、或合成快照缺 bounds 时也适用。
+  - 情境：用于规格和实现 View 文本的高度、首行基线及行间距，区分单行、实际折行、空值与显隐，以生效字体、字重、字号缩放、宽度及回退字体策略为准。
+  - 例外：源实际可能折行、自动缩字、启用回退字体行距或被父容器卡住高度时，取这些条件下的源完整测量结果。固定外高、源 minHeight、compound drawable 与内距按有效约束保留。已复现外高、基线与换行或截断行为时沿用。
+- [倒计时或进度文本有调用点换算、缓存或格式分支时，保留完整显示链](lesson-a30ce0cecdd9a7d2d238.lesson.md)
+  - 时机：源观察 String getter、LiveData&lt;String&gt; 或传经换算的实参给计时文本组件。目标规格只留数字占位、页面内联少乘倍率、按每帧重新选小数分支，或以裸秒数和通用数字串填文案。 源调用时长辅助函数依赖默认补零、在乘倍率后 roundToInt，而目标页内副本把 m:ss 写为 mm:ss 时也适用。
+  - 情境：用于倒计时、已播与总时长、当前和目标进度值的规格及界面。计算可用原始值，显示遵守原调用点、模板与状态寿命。
+  - 例外：源直接插裸数时用其单位和模板。有同等值、取整、精度、locale、后缀和缓存边界的显示链时沿用。
+- [偏好对话框省略按钮文案时，按有效控件样式和代码取按钮资源](lesson-9d29595ba4fcde2c43b8.lesson.md)
+  - 时机：源的 ListPreference、EditTextPreference 或自定义 DialogPreference 未在 XML 填 positiveButtonText 或 negativeButtonText，目标却用同名或近义的应用 OK、Cancel、Confirm。某个按钮不显示时也要保留实际缺省行为。
+  - 情境：用于迁移偏好对话框按钮的文案来源和是否显示，按有效主题、库或框架版本与运行时构造方式分别解析。
+  - 例外：XML、实际 style、构造或 onPrepareDialogBuilder 已覆盖按钮时，以实际覆盖值和显隐为准。普通 AlertDialog.Builder 只有实际设置的按钮才进入此映射。
+- [动态字符串遇到字面百分号或数值占位时，按 ArkUI 资源绑定与 ResourceManager 各自的格式传值](lesson-b0558f7be4ba5d026f4d.lesson.md)
+  - 时机：源拼接出单个百分号，或格式字符串把 %% 显示成 %，目标却把 %% 写入 Text($r(...)) 使用的带参资源。源 stringResource、getString 或 getQuantityString 把数值交给 %s／%1$s，目标按 number 直传或更换复数重载后未同步实参时也适用。
+  - 情境：用于 Stage 用 $r 绑定字符资源或用 ResourceManager 格式化普通字符串和复数消息，覆盖不同语言和复数类别的槽位。
+  - 例外：目标字符串资源没有格式槽时维持原普通资源绑定。已经提供等效字符串或由源专用格式器生成文本时沿用其渲染效果。；源框架的两参 getQuantityString(id, n) 只选复数形式。只有源包装实际转发 n 作为格式参数时才补上对应的格式实参。
+- [动态文本字号走 dp 与文字倍率时，普通显示、测量和特效绘制共用字号结果](lesson-c2d071feeeb483aa8739.lesson.md)
+  - 时机：源动态布局给文字计算 dp 字号和独立文字倍率，位置、边界或内距另按设计画布适配。目标的通用 scaled() 也乘到了字号、字号上下限、行高或行距，或测量和特效又乘一遍比例。
+  - 情境：用于动态文档预览中的 ArkUI Text、自适应文字、测量背景框和原生 Paragraph；分别保留源文字、行距、几何的缩放链和实际属性语义。
+  - 例外：源字号实际包含画布比例或使用跟随系统字体的 sp 时，保留源比例及字体缩放语义。已把文字倍率计算进目标节点值时直接消费该值。；源额外行距为负、带倍数或采用特殊字形度量时，沿用能表达该语义的排版路径。
+- [固定像素画布旁仍有随系统字号的对话框或 sp 控件时，启用应用字号跟随](lesson-d2a67cf45ada7eaa4172.lesson.md)
+  - 时机：源主体在 Canvas 里用 px 写死字号，但有效 AlertDialog 主题、布局 sp 或 TypedValue.COMPLEX_UNIT_SP 还有可缩放文本。规格把大字体写成不适用，或 Stage 应用缺 configuration 且系统调字号后文字不变。
+  - 情境：用于裁定和实现混合界面的字号能力。普通 sp 与平台主题文字随配置更新，实际固定 px 的画布照源保留。
+  - 例外：全部可见文本确实用固定 px、dp 或应用自身倍率，且没有任何随系统字号的控件时，不启用这项迁移。已有等效跟随策略时沿用。；源自行覆盖字体策略时保留其优先级。Android 14 及以后 200% 是系统选项上限，Android 的非线性曲线按字号变化，目标统一倍率上限只约束最大倍率。
+- [应用语言可切换且命令式取资源时，用资源所属上下文的数字 ID](lesson-ef7e0b9bc023e97749e7.lesson.md)
+  - 时机：源自绘、测量或其他命令式 UI 调用 Resources.getString(R.string.*)，目标同屏组件用 $r 已切换语言，但 getStringSync($r(...)) 返回基础文案，或缓存的画布文案在语言切换后不重读。 源 stringResource(nameResId) 被迁入只收 string 的 PopupOptions.message，编译整改替换成英文枚举名，或移植 getString(id, arg) 的助手用 replace(pattern, arg) 误解释用户名称中的 $ 时也适用。 同一界面数组菜单仍混入基础语言，或同一管理器里 getStringArrayValue、复数、颜色用 Resource 对象而文本 helper 已用数字 ID 时也适用。
+  - 情境：用于 Stage 内当前模块 app.string 文案需以 string 传给画布、文本宽度计算等接口时。系统语言跟随和应用偏好语言都以实际应用资源配置为准。 覆盖命令式提示、带占位的本地化标题，以及需用同一次解析给测量或绘制的消息。 也用于同一模块中命令式取字符串数组、复数和资源配色，保持资源所属上下文与界面一致。
+  - 例外：能直接接收 Resource 且语言更新已经等效的声明式属性继续用现有绑定。跨模块或跨包时先取得实际拥有资源的上下文，数字 ID 只在正确 ResourceManager 下解析。
+- [普通 TextView 未设字色或相邻行各有覆盖时，按各自有效字阶落浅深文字资源](lesson-a81ede8dc0655d166dd8.lesson.md)
+  - 时机：源普通 TextView 或 AppCompatTextView 未写 textColor、textAppearance 和自定义 style，而目标 Text 留系统字色或从旁边显式黑字、EditText 抄色时适用。 源 `android:Theme.Holo*` 的 TextView 只给 textAppearance 或靠默认 style，EditText 没有覆盖 hint；目标把主题主次提示色写成白或半透明白、从旧组件注释复制近似值，或把显式白绑到主题主色时适用。 源 Text 传命名排版或语义色，目标按标题或正文名字复用异值资源。Material Text 或 Icon 未传颜色却套系统色、品牌色，BasicTextField 未传 textStyle 却用了 Material 字号，或只用 enabled 表示源显式文字 alpha。Android TextView/EditText 的 XML 省略 textSize 或 textColor，而目标沿用邻控件字号、把目标现有硬编码当源值，或把一组输入框写成统一灰色时也适用。 复用列表行只看 XML 节点本身、忽略其 style 的 maxLines 或将显式 lines 转成仅 maxLines 后，也按当前控件的有效覆盖链补全。 单独指定 ?android:attr/textAppearanceMedium 等而目标只迁字号、沿用主文字色时，按实际 TextAppearance 同时展开色阶。 常见的具体错样是 AppCompat 或框架 Material 的普通 TextView 沿未覆写 Small 字阶，目标却给它绑了跟 EditText 相同的主文字色。
+  - 情境：用于规格解析和 ArkUI 实现。先从当前调用及其宿主确定各状态和深浅配置的有效值，再落实文字与图标属性。
+  - 例外：项目包装、应用内主题、调用实参和 Material3 TextField 等有装饰组件按各自实际覆盖链。显式 `Color.Unspecified` 的 Icon 保留源图而不强制着色。已有效果等价的资源绑定时沿用。；控件 XML 省略属性而代码、style、局部主题或父主题另设时，按该实例的有效覆盖值，已等效绑定者沿用。
+- [正文按实际折行展收或安排后续视图时，用有效宽度排版，展开控件由实得溢出决定](lesson-7dc9864cdafc2cd4cf36.lesson.md)
+  - 时机：源 Compose 阅读正文用 onTextLayout 的 didOverflowHeight 或 hasVisualOverflow 决定展开入口，限 N 行与不限行可切换。目标用字符数猜溢出、用独立测量给 Text.height 定高、把 vp2px 后的列宽作为无单位 constraintWidth，或把默认 Clip 写成 Ellipsis 时适用。源 Android END 或 Compose Ellipsis 要保留末行词前缀，以及 TextView 折行后增高推开后续视图而目标自算坐标时也适用。
+  - 情境：用于 ArkUI 中需要正确折行、展开控制或省略形态的阅读文本。有链接、主题或行内样式时，实际测量和可见文本使用相同的段落约束。也适用于同一字体和段落约束下，按实际折行高度排后续固定位置的视图。
+  - 例外：源只关心不折行文本的横向溢出时按第 8 步的宽度分支。源接受按词省略时可用等效平台默认项。允许所有行按字母断开时，API 11 起可用 BREAK_ALL 配 maxLines 和 Ellipsis。；源没有实际限行、溢出驱动界面、测得高度驱动布局的需求，或已有同样测量与呈现时沿用。
+- [源 Markdown 语法需复刻或批准改成子集时，按原区间渲染并保住未配对分隔符](lesson-0f0aea85e5762eb29178.lesson.md)
+  - 时机：源用 CommonMark 核心和 Linkify 或自定义链接监听，目标只列扩展、逐行 trim 或把链接提前。源用 CommonMark、目标获准手写子集并要求不支持或未闭合构造原样输出时，长分隔符查不到闭合却掉到共享首字符的短分支也命中。
+  - 情境：用于确定源 Markdown 可见语法，以及按源顺序构造块、行内节点和链接区间。完整复刻依锁定核心、扩展和监听。批准子集的扫描器单独落实字面回退。
+  - 例外：源明确禁用的语法或插件按其配置关闭。已有等效的块结构、行内顺序、字面回退及链接范围时沿用现有解析器。；仅在约定整个未闭合标记按字面回退的手写子集用整段消费规则。要求完整 CommonMark 或 GFM 的分支用对应核心解析器及扩展，保留其分隔符配对、逃逸和嵌套语义。
+- [源 fromHtml 或资源只产出图形指示符时按字形几何绘制，有区间样式时按正文迁移](lesson-a24b9dcfaf41ced4dae0.lesson.md)
+  - 时机：源 Spannable.setSpan、Compose AnnotatedString/LinkAnnotation、带样式资源的 setMessage(resId)/android:text，或 HtmlCompat.fromHtml 后交给对话框和文本。目标显示原始字符串、标签原文，区间漏字符，或链接只有颜色、被搬到正文外时使用。源构造可折叠文本的 URL 区间，目标正文只有纯 Text 或整块卡片点击时也使用。 循环新建 TextView 只放一个无链接的符号实体或字面量，作为分页点等同形图形，而目标只复制字符和大字号时也适用。 源 fromHtml(...).toString() 用于预览或解析纯文本，目标只剥标签、保留实体原文或笼统去空白时也适用。
+  - 情境：用于展示描述、说明及可在阅读态点击的混合文本。范围和动作来自源构造器，可以自动识别地址，也可以为指定文字添加 URL 或自定义动作。Android 字符区间用最终合成文本的 UTF-16 索引，按源判断颜色和动作。带样式资源和需要解析的 HTML 都可进入正文。编辑态另由保留样式的编辑器承载。 单符号仅作绘图时以实际图形盒与槽位为契约。
+  - 例外：源只把字符串当纯文本，或只加无点击语义的样式时，按原有范围与能力显示。已有相同范围、样式及动作的实现沿用。
+- [源 textAllCaps 生效且译文需本地化大写时，按实际资源语言转换并随配置刷新](lesson-9e979abb1822fb71d5ad.lesson.md)
+  - 时机：源 TextView、Button 或框架 Material AlertDialog 的有效样式启用了 textAllCaps。目标自绘把 ResourceStr 原样渲染、只套 TextCase.UpperCase，或把含空子标签的资源 locale 直接传给 toLocaleUpperCase。 AppCompat 或 Material 的实际按钮及对话框按钮样式命中全大写，目标只套 textCase(TextCase.UpperCase)，或旁路了已能正确转换当前语言的共享实现时也适用。
+  - 情境：用于普通字符串的本地化大写。源字体样式或控件属性启用同一变换时，按源文本语言渲染标签、按钮或同类文本。
+  - 例外：源没有启用该变换时保留原文。源对不同跨度有独立呈现时，保留并重新绑定跨度的语义。已有等效的本地化变换和非法标签回退时沿用。；固定拉丁标签或数字已有同样结果、且不依赖资源语言时保留等效写法。源若显式禁用全大写，按原文。
+- [源指定省略方向或库控件自行截断时，按原字符边界和末行策略取可见字面](lesson-86a20e67e7f1eabb2f64.lesson.md)
+  - 时机：Android TextView 用单行限制加 ellipsize=middle 或 start，尾部含扩展名或其他识别信息。目标写了不存在的 TextOverflow.MIDDLE，改成尾部 Ellipsis，或带关键字 Span 时省略把尾部裁掉。 单行标题源按字符到行末而目标退回整词，或库 TextView 未配 ellipsize 却须在第 N 行补省略号时也适用。
+  - 情境：用于宽度有界的 Stage 单行标签。文本直接渲染时先用原生省略位置，有片段高亮且需要固定可见范围时按实际排版先计算显示字符串。
+  - 例外：文本能完整显示时保留原文。多行 START/CENTER 不套用单行枚举。混排精确截断按实际样式测量。源明确按词或确实不省略时沿用。
+- [源控件以随包字面显示或度量时，绑定实际字体文件并安排首次消费](lesson-f462f199886f41247348.lesson.md)
+  - 时机：源 FontFamily 或 Typeface.createFromAsset 选随包字体。目标页面仍用系统字体、引用未注册名，或 Canvas 为单一字面加引号或多余字重，注册调用返回即测宽和读布局。 XML 的 pixlui:typeface 已有对应字体，目标只写字族注释或只用 fontWeight 时也适用。
+  - 情境：用于 Stage 的 Text 与 Canvas 绑定静态字体。由应用资产和源字重选定单一字体文件；尺寸或命中依赖该字体时，字体就绪是布局开始条件。
+  - 例外：源字体是系统字体时用对应系统族名。文件尚未就位时保留待接映射，按当前资源清单判断资产状态。已有字面及首次消费均等效时沿用。
+- [源文字有明确轻体、半粗字重或字形阴影时，把有效字重和投影落到文字](lesson-55f078fa9c5bd005049d.lesson.md)
+  - 时机：源 TextView 或文字片段指定 shadowLayer、sans-serif-light 或明确字重，例如 Compose SemiBold。目标给 Text 套容器 shadow，或枚举不存在时替换为 Lighter、Medium 等不同权重。 ArkUI 编译门遇到 FontWeight.SemiBold 或 FontWeight.Light 不存在并批量替成 Medium、Lighter 时也适用。
+  - 情境：用于整段 Text 或 Span 的文字阴影和字重映射。从源字体族、有效主题与调用取实际字型。
+  - 例外：源给卡片或容器自身画投影时，投影仍挂容器。自定义字体、主题覆盖及已等效的目标字形沿用实际值。
+- [源横排有定宽图槽或仅用于测宽的子项时，保留其占位并按余宽排文字](lesson-df8d1aecf696322053b6.lesson.md)
+  - 时机：源 Compose Text 的名称无 maxLines 或单行限制，目标共享条目模板给文本补了 maxLines(1)、Ellipsis，或用定高把第二行裁掉。 源横向 LinearLayout 让 wrap_content 说明文字跟在定宽图或固定控件之后，目标 Row 已写 width('100%')，Text 仍以自然宽伸出或第二行被裁时也适用。 源调用图片槽时用 Modifier.size 定盒，目标只给空图分支定尺或填槽后丢宽高。源零高的文字子项专门统一列宽，目标省略或搬成仍不量宽的零高 Text 时也适用。
+  - 情境：用于可随可用宽度换行的列表或卡片标签，尤其同行还为数值及按钮保留独立槽位时。 源仅用于对齐的度量子项按其实际字体和约束给列留宽。
+  - 例外：源有明确行数、溢出、固定高度或别的裁切约束时保留其实际限制。现有文字已按相同宽度与限制排版时沿用。；源允许横向滚动或有其他主动裁切、指定换行条件时按其规则。多个子项有权重时先恢复有效份额，单独的 flexShrink 在有正权重的 Row 不参与布局。
+- [源用 NumberFormat.getCurrencyInstance 时，给 ArkTS 货币格式显式传币种并保留显示约定](lesson-ee389133456de344707f.lesson.md)
+  - 时机：Android 用 `NumberFormat.getCurrencyInstance()` 或显式 locale 的同族重载格式化价格。目标只给 intl 的 `style: 'currency'`，或用固定 USD、拼 `$` 代替源要求的随地区显示。
+  - 情境：用于同一类价格的公共格式化入口，由业务币种或源 FORMAT locale 确定币种，再按显示 locale 格式化金额。
+  - 例外：固定 `$` 加两位小数仅用于已确认的固定美元字面格式，且输入为该约定下的非负整数分。若源或规格仍要求随地区变化、分组、负数格式或其他精度，使用该契约的本地化格式。
+- [源空态、弹层或徽标的文本已明确而目标缺资源时，逐槽传原值并按真实配置落词条](lesson-ae3a9ae02fde6c37a94d.lesson.md)
+  - 时机：源布局、配置回调、资源或被替换的代码已给出空态、弹层、标签、标题、按钮或固定徽标的实际文本，目标却用了近义通用词、漏标点，或只把新键名交给写资源的人。目标把应资源化的固定措辞继续留在拼接里时也适用。
+  - 情境：用于实现 ArkUI 页面及导航元数据的固定、参数化文案，以及串行交接时补同一消费槽的字符串定义。输入可来自布局字面量、按配置解析的资源、程序式文案或固定语言常量。
+  - 例外：批准改名时按批准的词条和范围处理。已有等效文案、语言、格式和消费槽且符合项目资源约定时沿用。；源为没有固定措辞的数字或运行数据时保持原显示和格式，纯数字固定序号且项目允许时可保留原字面量。；有复数、样式跨度、专用语言、时区或日期分支时保留原选择、求值和渲染，资源模板承载可分离的固定部分。
+- [源编辑态用 VisualTransformation 给 URL 着色时，用可编辑文字范围还原样式](lesson-c70792d0a0e53dc65497.lesson.md)
+  - 时机：源 Compose TextField 或 OutlinedTextField 在编辑时用 VisualTransformation 产生带区间的 AnnotatedString，目标规格写纯文本降级，或 TextArea 没有行内 URL 样式。
+  - 情境：用于变换只给原始输入加样式并保留文字与索引的编辑字段，给文稿内匹配区间实时上色。阅读态点击和外部跳转只有源明示时才接。
+  - 例外：源变换插入或隐藏显示字符并有不同的 OffsetMapping 时，还需要保持源双向索引、选区及光标；单纯改 span 样式只覆盖索引保持的分支。

@@ -1,0 +1,87 @@
+{
+ "id": "lesson-cdfdae4b542bfb807d01",
+ "sdk": {
+  "verified_on": "2026-12-09",
+  "docs_commit": "83bf79944890c81873f27332d3b02916b4d50471",
+  "docs_date": "2026-12-05",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "Android 源码 android-36.1，AOSP SQLite android-16.0.0_r1（3.44.3）及本地双连接 SQLite 3.45.3 探针"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "标题 / 何时使用 / 原因 / 做法第 1 步",
+   "fact": "普通关系库的 RdbStore.querySql 在有只读池的路径取读连接，createTransaction 另取事务连接，store.executeSql 成功无法保证读连接或事务连接的连接级设置等值。",
+   "source": "OpenHarmony distributeddatamgr_relational_store，frameworks/native/rdb/src/rdb_store_impl.cpp 的 RdbStoreImpl::QuerySql、RdbStoreImpl::ExecuteSql、RdbStoreImpl::CreateTransaction",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "SQLite 的 foreign_keys 标志属于 SQLite 连接，在 BEGIN 或 SAVEPOINT 尚未结束时设置无效。Android 配置全库外键时使用 SQLiteDatabase 的池配置，并由 SQLiteConnection 应用各连接的设置。",
+   "source": "https://android.googlesource.com/platform/external/sqlite/+/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c，PragTyp_FLAG、sqlite3Pragma 的 autoCommit 守卫；android.database.sqlite.SQLiteConnection#setForeignKeyModeFromConfiguration；android.database.sqlite.SQLiteDatabase#setForeignKeyConstraintsEnabled",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "何时使用 / 原因 / 做法第 1 步",
+   "fact": "同一 RdbStore 在写连接设 foreign_keys 后用读路径读回，和 createTransaction 后在事务对象上读回，设备上两条路径均出现未启用外键的结果，硬失败使启动或首批关系写入中止。",
+   "source": "卡里上机实测（case-aef75f4e761b1d5cc7c0）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "SQLite 的非 TEMP 触发器存在于数据库 schema，可由使用同一 schema 的连接在对应 DML 时执行。BEFORE INSERT 或 UPDATE 可以用 RAISE(ABORT, ...) 报约束错误并回滚当前语句。",
+   "source": "https://android.googlesource.com/platform/external/sqlite/+/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c，sqlite3BeginTrigger、sqlite3FinishTrigger、sqlite3CodeRowTriggerDirect、sqlite3ExprCodeTarget",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "例外与边界 / 做法第 2、3 步",
+   "fact": "SQLite 外键匹配使用父键的排序规则和亲和性，组合子键任一列为 NULL 时不要求匹配父行。立即外键到语句结尾必须成立，deferred 约束到提交时才检查。ON DELETE CASCADE 删除相关子行，ON UPDATE CASCADE 在父键值变化时把子键传播为新值。",
+   "source": "https://android.googlesource.com/platform/external/sqlite/+/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c，sqlite3FkCheck、fkLookupParent、fkActionTrigger、sqlite3FkActions",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "例外与边界 / 做法第 3 步",
+   "fact": "SQLite 的 INSERT OR REPLACE 在唯一键冲突下可隐式删除旧父行。如果使用 DELETE 触发器承接该级联，隐式删除只在实际连接启用 recursive_triggers 时触发 DELETE 触发器。",
+   "source": "https://android.googlesource.com/platform/external/sqlite/+/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c，sqlite3GenerateConstraintChecks 内 OE_Replace 与 SQLITE_RecTriggers 分支",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 3、4 步",
+   "fact": "ArkData 自 API 14 的 createTransaction 创建事务对象并开始事务。Transaction.execute 支持以单条 SQL 执行 PRAGMA 和表结构语句，commit 或 rollback 在该事务对象上收口。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-Transaction.md，execute；鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.createTransaction、Transaction.execute、Transaction.commit、Transaction.rollback",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 3 步",
+   "fact": "SQLite 的 recursive_triggers 可在已开启的事务内设置，变更作用于该连接上的语句。",
+   "source": "https://android.googlesource.com/platform/external/sqlite/+/android-16.0.0_r1/dist/sqlite-autoconf-3440300/sqlite3.c，sqlite3Pragma、PragTyp_FLAG 与 SQLITE_RecTriggers",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 4 步",
+   "fact": "Stage RdbStore.version 自 API 10 对库的 schema 版本读写，属性访问会占连接。API 14 起官方普通库示例在同一个 Transaction 中读取和设置 PRAGMA user_version，与建库或升级 DDL 一起提交。IMMEDIATE 类型在创建时即开始写事务。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，属性；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，开发步骤；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-e.md，TransactionType",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2、3、4 步",
+   "fact": "设备实测的普通库使用事务连接上的 recursive_triggers 和持久关系触发器时，首批父子关系导入能够完成，导入后的孤儿检查为空。",
+   "source": "卡里上机实测（case-aef75f4e761b1d5cc7c0）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "新目标系统上若切换到逐连接原生外键，分别验证开库、普通写、读结果和独立事务路径，含 REPLACE 的子行级联。原卡的实测范围是导入完成和无孤儿，未提供单独的父键更新轨迹。"
+ ],
+ "dropped_notes": 0
+}

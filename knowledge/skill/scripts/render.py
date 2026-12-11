@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""把知识文件渲染成交给模型的那段文字（不调模型，只读；只往 --out 指定的目录写）。
+"""把经验渲染成交给模型的那段文字（不调模型，只读；只往 --out 指定的目录写）。
+2026-12-08 起默认只出正文（含「## 参考」），不出知识段、不出来源支持行；--with-facts 照旧印知识段，给人核对。
 
   - 知识段（知识文件有条目时才有）：
       已核实的平台事实（核实时用的是 <sdk.harmony>；安卓 <sdk.android>。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
@@ -50,6 +51,7 @@ def block(d, with_source=False, kinds=None):
 
 def body(path):
     t = SRC_RX.split(io.open(path, encoding="utf-8").read(), maxsplit=1)[0]
+    t = re.sub(r"(?m)^来源支持：.*\n?", "", t)          # 2026-12-08：来源支持不交给 agent
     t = re.sub(r"(?m)^\[本主题\]\(index\.md\)\n\n?", "", t)
     t = re.sub(r"(?m)^ID：`lesson-[0-9a-f]+`.*\n\n?", "", t)
     return t.strip() + "\n"
@@ -96,9 +98,12 @@ def apply_changes(text, changes, lid):
     return text, n, problems
 
 
+WITH_FACTS = False   # 2026-12-08：交给 agent 的只有正文和「## 参考」；事实是证据记录，--with-facts 才印出来（给人核对）
+
+
 def render_one(d, lesson_path=None, with_source=False, kinds=None):
     """-> (文字, 套上的改句数, 问题列表)。没有 lesson_path 时只出知识段。"""
-    b = block(d, with_source, kinds)
+    b = block(d, with_source, kinds) if (WITH_FACTS or not lesson_path) else ""
     if not lesson_path:
         return b, 0, []
     lid = d.get("id") or os.path.basename(lesson_path).split(".")[0]
@@ -116,7 +121,10 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--with-source", action="store_true")
     ap.add_argument("--kinds")
+    ap.add_argument("--with-facts", action="store_true")
     a = ap.parse_args(argv)
+    global WITH_FACTS
+    WITH_FACTS = a.with_facts
     kinds = set(x for x in a.kinds.split(",") if x) if a.kinds else None
     files = sorted(glob.glob(os.path.join(a.path, "lesson-*.json"))) if os.path.isdir(a.path) else [a.path]
     lib = {}

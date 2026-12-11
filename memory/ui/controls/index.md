@@ -1,0 +1,268 @@
+# ui/controls
+
+界面迁移 · controls
+
+[上一级](../index.md)
+
+## 本级经验
+
+- [ArkUI 条件块后有空语句、分支省花括号或普通方法画组件时，恢复声明式构建语法](lesson-310d435202bfba12fe29.lesson.md)
+  - 时机：编写或展开 ArkUI build()、@Builder、子容器和列表项的 UI 构建闭包时，发现普通方法体直接画组件，if 或 else 裸接组件，或条件块后多了分号。
+  - 情境：适用于 @Component 和 @ComponentV2 页面中的条件渲染及复用片段，包括 ForEach、LazyForEach 或已采用的 Repeat 列表项。
+  - 例外：合法的属性链和事件回调沿用。普通逻辑中的分号和 UI 后的空语句按各自语法处理。
+- [Builder 普通参数拿到动态翻译、尺寸或列表快照时，让渲染表达式读取当前可观察值](lesson-27d3c4fc7f98d4c7f7cf.lesson.md)
+  - 时机：源语言、状态或异步结果变化会换文案、列表、当前页、图标或几何，目标 @Builder 用普通位置实参接标量、对象或 getter、t()/tr() 的返回值。切换后只有函数外的视图更新时也命中。Tab 占位、延迟菜单、替换通知条、换绑行模型、取色器和可空条目同样适用。源独立开关的有参回调被改成无参取反也命中。
+  - 情境：用于 ArkUI 中消费会变的对象、集合和派生属性的局部或全局 Builder，以及替换这些 Builder 的 V2 子组件。
+  - 例外：固定参数可按值传递，已通过单对象字面量、API 20 起的 Binding 或等效订阅刷新时沿用。；V2 中按值传整个 @ObservedV2 实例且后续只改同一个实例的 @Trace 字段时，保留原地观测。
+- [Compose Slider 的 steps 大于零时，把内部点数换成区间数再写目标步长](lesson-01a53ca76bbbe7a2f3f7.lesson.md)
+  - 时机：源端 Slider 或 RangeSlider 同时给定 valueRange 和正整数 steps，规格写成 steps 个区间或 steps+1 个取值，或 ArkUI 的 step 按这个分母计算。
+  - 情境：迁移固定数值范围的 Compose Material3 离散滑杆，覆盖规格里的取值集合和 ArkUI 实现里的数值步长。
+  - 例外：steps = 0 表示连续滑动。目标需要保持连续效果时，保留连续语义并按目标可表达的精度验收，ArkUI 省略 step 仍采用其默认值 1。；计算出的步长超出内置 Slider 支持范围时，保留源取值集合，使用能表达该集合的实现。
+- [Compose 选择行用条件尾标表示选中时，保持整行点击和源选中图形](lesson-9fd5df6dde323dfb4d70.lesson.md)
+  - 时机：源码用 `selectable(selected)` 的行和 `if (selected)` 尾部图标，或用 `selectableGroup` 组织这些行。目标仅凭单选语义写 Radio，使未选行也出现圆圈。
+  - 情境：用于自己绘制选中标记、由同一选中值驱动的行组。分开落实点击区域、图形与选中语义。
+  - 例外：源实际绘制 RadioButton 或保留未选图形时，沿用该可见分支。已由实际状态驱动同样的尾标与整行交互时沿用。
+- [EditText 用 Material inset 或 Holo 状态底图时，分开绘制区、文字内距和输入高度](lesson-861cee0638e5da5fcc09.lesson.md)
+  - 时机：源 EditText 未覆写背景，生效的 editTextBackground 是 Material inset 包住状态九宫格或 Holo 状态图。目标输入线满宽贴底、用 inset 当文字内距、只画静态灰线，或多行框按字号猜行距。源裸下划线、background=@null 或透明 Spinner 被目标套默认底也命中。
+  - 情境：用于紧凑横排、普通页、偏好对话框和自定义内容内的输入或关闭态选择。以实际主题、状态、输入行数和外盒为准。
+  - 例外：源显示实色、OutlinedBox、显式无底或另设背景、字号、内距或光标时，用其实际设置。现有样式、内距和状态等效时沿用。
+- [ExpandableListView 只预展开若干组或组点击未消费时，用可变展开状态控制组头和子项](lesson-8581822f92e27c91ccf0.lesson.md)
+  - 时机：源 ExpandableListView 的 getGroupView 按 isExpanded 画箭头，只在初始化 expandGroup(n)，组点击监听缺失或返回 false。目标组头不可点，箭头或子项用固定组下标判断。
+  - 情境：用于把框架分组列表迁到 ArkUI List 或 ListItemGroup，保留源组头、子项与可变展开状态。
+  - 例外：源 OnGroupClickListener 返回 true 的分支只执行它已消费的动作；监听体主动展开、收起或改变其他组时，按实际动作写展开集合。；源有明确的展开组数限制、还原记录或程序控制时按该条件初始化及更新，已有等效组头、箭头和子项时沿用。
+- [LazyForEach 切换整批数据或适配器时，保留 IDataSource 宿主并按变化通知](lesson-94f2b205a37a5bbc6026.lesson.md)
+  - 时机：源列表会 setAdapter、排序或异步换批，目标 LazyForEach 绑定 IDataSource，更新时直接重新赋值该实例，或只改内部数组，已有行滞留或交给错误对象。
+  - 情境：用于同一 LazyForEach 生命周期内更新数据集、交换代理适配器和复用列表节点。
+  - 例外：列表本来会整体卸载再创建时按源重建。项目已有稳定数据源、实时通知及正确行键时沿用。
+- [ListView 分隔线越出项间时按可绘边界落线，展开组另保留指示器和子项线](lesson-99ef35710c0d1683f46f.lesson.md)
+  - 时机：源 ListView 或 ListActivity 未设置 divider、dividerHeight，框架主题提供 listDivider。规格只列手画的横线，目标行间无线条，或只开 List.divider 导致源可见的末项下方无线条。 ExpandableListView 的组行未自绘箭头、列表使用 indicatorLeft/Start 或 childDivider，而目标把箭头放行尾、统一分隔色或仅设 List.divider 时也适用。
+  - 情境：用于框架 ListView 的普通正向列表分隔线规格和 ArkUI 实现。源的线条图、厚度、横向范围与哪一侧绘制都参与列表几何。 也覆盖普通正向可展开列表的框架指示器和两种分隔线。
+  - 例外：显式 divider、dividerHeight、空 drawable 或代码 setDivider 依实际生效值。源使用 stackFromBottom、overscroll drawable 或不同的头尾分隔策略时保留该方向和边界。现有线条、缩进和占位已等效时沿用。
+- [Material3 滑杆仍用库默认几何时，按实际滑块和轨道样式绘制 ArkUI 外观](lesson-f3476e47bb26eed94327.lesson.md)
+  - 时机：源 Material3 Slider 只传部分颜色，thumb 或 track 仍是默认构建器，目标规格只记录主题色，或目标直接用内置圆形滑块。
+  - 情境：默认 Material3 风格与目标内置样式存在可见差异的水平离散滑杆。形状、间隙、刻度和末端点一起由同一个值驱动。
+  - 例外：源已传自定义 thumb、track 或颜色时，沿用相应源构建器和覆盖色。；源版本、实测外观或目标内置样式已满足对应几何和状态时，沿用符合它的实现。
+- [SaveButton 直达保存还需要下载时，先备好本地媒体再在临时授权内创建资产](lesson-0ef600bb292556829834.lesson.md)
+  - 时机：已有流程在准备媒体后才让用户点击 SaveButton，直达改造把下载、转码或等缓存塞进 SUCCESS 回调，冷缓存时用户点击后相册没有对应媒体。
+  - 情境：用于主窗口或应用子窗口中以 SaveButton 临时授权保存到图库的入口，媒体文件需要从远程资源、缓存或本地处理获得。
+  - 例外：媒体已缓存且可读时直接就绪并复用。已有临时授权获取的有效文件句柄时，句柄读写可跨授权到期，但仍需临时授权的新建资产和获取句柄要在授权期内完成。；若现有流程使用授权弹窗返回的目标 URI，保留该流程的 URI 及权限契约。
+- [SeekBar 的主题位图、双粗细轨道或触摸取值未迁出时，按生效滑条样式和触摸规则还原](lesson-39c12df52b31e01a8cf0.lesson.md)
+  - 时机：源 Android SeekBar 只给尺寸和值域，thumb、progressDrawable 由主题提供，或已从显式 drawable 取到滑块几何。规格只写 Slider 和回调，目标只换颜色、给 blockSize 传单个数字，或同一轨道比例点按得到不同值。
+  - 情境：用于页面和弹窗里的水平框架 SeekBar，也适用于显式滑块的 ArkUI Slider。规格记录轨道、滑块状态图、内距、值域和点拖取值。
+  - 例外：源 style、布局属性或代码覆盖 drawable、内距和尺寸时使用有效值。源无拇指或当前几何、状态和点拖取值已等效时沿用。目标 Slider 使用 NONE 时 blockSize 不生效。
+- [Spinner 初始或恢复后显示所选文字时，为 Select 同时绑定索引和按钮文字](lesson-0e18992e245a8b2d8e72.lesson.md)
+  - 时机：源 Android Spinner 的折叠视图显示 setSelection、偏好恢复或参数切换选定的项目。目标 ArkUI Select 只有 selected(index) 与 onSelect，首次进入或重新进入时折叠按钮为空或仍显示旧项。
+  - 情境：用于有源选项标签和初始、恢复或外部切换值的下拉单选，包括选项集合会随上一级选择改变的表单。
+  - 例外：源折叠槽有独立文案或定制展示时，按钮使用源规定的字面值或等效展示。已有等效的初始值、选择及恢复时沿用。
+- [TabLayout 由 fixed 的 fill／center 或 auto 定标签宽度时，按有效样式排页签](lesson-8664682ee6a61ecceefc.lesson.md)
+  - 时机：源 Material TabLayout 的 tabMode、tabGravity、标签样式或指示线由布局、主题或库默认决定。目标只用字符串页签或横竖恒定均分，导致条高、指示条、居中或溢出方式不符时适用。
+  - 情境：用于以文本和滑动条表达选中的水平页签，源样式可能来自库、主题或布局覆写。
+  - 例外：源并非下划线页签或有自定义 Tab 视图时按其真实外观。已保留短列表和溢出两种呈现时沿用。
+- [Theme.Material3 默认 FAB 没有显式样式时，按有效容器形状和配色重建浮动按钮](lesson-f7fcd7b7d77a7c6c10bf.lesson.md)
+  - 时机：源为 FloatingActionButton 并由 Material3 主题提供 floatingActionButtonStyle，目标基于通用圆形模板、品牌底加白图或固定深色投影。
+  - 情境：用于普通主色 FAB 及其显式小型、扩展、次色和表面分支。只把真实形状和着色绑定给按钮本体，父锚按实际布局保留。
+  - 例外：源覆写 XML、style、ThemeOverlay 或运行时形状、tint、elevation 时以真正生效的配置为准。；M2、mini、extended 或其他角色用对应变体的有效形状、尺寸和颜色，现有目标等效时沿用。
+- [偏好行由框架或 Compose 库装配时，按有效模板还原装饰、控件与锚定选择](lesson-61aeef9b0a3b01c5d7e0.lesson.md)
+  - 时机：源用 PreferenceActivity 或 PreferenceFragment 加偏好 XML，规格或 ArkUI 把方形勾选写成 Switch、给仅有 icon 或跳转的行加箭头，或把分类头、分隔线和列表留白套成通用设置页。AndroidX PreferenceFragmentCompat 的尾槽、分组或图标被样板覆盖时同样适用。 源 android.preference.PreferenceFragment 从 XML 装配、行未自绘，目标估计行距、改用目标系统色、缩短分隔线，或把默认 SwitchPreference 直接写成独立可点的 Toggle 时也适用。 me.zhanghai.compose.preference 的普通 Preference 被加分隔线或尾箭头，或 ListPreference(DROPDOWN_MENU) 被写成行内展开时也适用。
+  - 情境：用于设置、帮助或关于等实际装载偏好 XML 的列表规格与行组件，区分 Android 框架 Holo 的内置布局和 AndroidX 的 preferenceTheme。 框架 Material 的普通行与开关行按生效的 preference_material 和 widgetLayout 处理。 Compose 行由 ProvidePreferenceTheme 和实际组件槽决定，列表选择按源 type 决定承载。
+  - 例外：以实际装载的 layout、widgetLayout、节点 style、子类和运行时绑定为准。明确画出箭头或开关的定制分支保留对应控件和点击。；局部主题、实例字号、分组色或图标 tint 有覆写时用有效资源。源与目标的槽、控件和线条已经等效时沿用。；源使用独立可拖动的 Switch、定制 widgetLayout 或覆盖行点击时，各自保留有效命中和焦点。目标开关已具相同可见两态与点击归属时沿用。
+- [共享 @Builder 的多参数实参读取状态时，让实际图标或文案在构建体内读取当前值](lesson-71e1276dd64bbf4f0211.lesson.md)
+  - 时机：源在模式变化后重设图标、无障碍标签或文本，目标从状态算出三元表达式或格式串，再以普通参数传入 @Builder。切换后控件停在首次图标或标签时也适用。
+  - 情境：用于共享 ArkUI 视图构建函数内需要随状态更新的渲染参数，覆盖 Image 数据、可见文本和无障碍标签。
+  - 例外：常量资源和仅在创建时确定的入参保留值参数。已有渲染时读取可观察状态并能更新的构建方式沿用。
+- [共享 AttributeModifier 已设置菜单时，为同一标题栏属性选一个设置入口](lesson-143be534afb34376cefe.lesson.md)
+  - 时机：源 Toolbar 菜单迁到 Navigation 或 NavDestination。共享 attributeModifier 在 applyNormalAttribute 写 menus（缺选项时常写 \[\]），页面又在同一节点写 .menus(builder) 或第二份菜单。title 等受支持的属性遇到同一写法也适用。
+  - 情境：用于组件属性与共享修饰器同时接入的标题栏。按原菜单契约选择原生菜单数组或自绘构建器。
+  - 例外：同节点各设置入口管理不同属性，且每个入口的实际行为等效时沿用。源要求固定栏位、勾选或特殊子菜单时保留该效果。
+- [内联 UI 挪进 @BuilderParam 或新增默认槽时，按槽签名保住父组件的 this](lesson-d2b794bfcd0fa0a3bb96.lesson.md)
+  - 时机：把系统容器尾随闭包中的内容移入自定义组件，或给共享组件传入读父状态的成员 @Builder，实参写成裸 this 方法。也用于默认槽写普通箭头、多槽误用尾随闭包、命名槽箭头直接构造 UI。
+  - 情境：用于 ArkUI 普通组件与 @ComponentV2 的有参或无参槽，覆盖子组件本地默认、父内容注入与多层共享组件接线。
+  - 例外：全局 @Builder、在自身组件内调用的局部 @Builder 与绑定和更新都等效的现有槽可沿用。；源槽必传时保留显式传入契约。已存在签名正确的局部或全局默认 Builder 时沿用。
+- [列表单行原用地址替代空名称而目标新增地址副行时，重新决定主行空值](lesson-36d43bd0290af7cffdf0.lesson.md)
+  - 时机：源列表只用一个名称位显示真实名称或地址。目标另有地址或 ID 副行，主行仍以该地址兜底，或实际名称字段与本行地址相同。
+  - 情境：用于设备扫描、配对和已连接等清单中同一对象的主要名称及独立标识展示。
+  - 例外：目标仍为单名称行时沿用源名称空值回退到地址的规则。如果有来源明确确认的显示名，按其显示，即使格式像十六进制。
+- [包装 Material3 Snackbar 只改颜色和形状时，按实测行数与操作布局还原几何](lesson-a7f1eb8f8341962e06c2.lesson.md)
+  - 时机：源 Snackbar 转交给 androidx.compose.material3 实现，仅改色、形状或 actionOnNewLine，规格没有几何值，目标固定为单一 48 高或给文字猜出上下 14。
+  - 情境：用于还原随文字换行、同排操作、另行操作或关闭按钮变化的 Snackbar，区分 Snackbar 本体与外层宿主的留白。
+  - 例外：源实际代理的是不同库、重写了内容布局或指定自有几何时，沿其实现。若源有额外宿主边距，按宿主保留，不作为条内文字内距。
+- [单个图形报线宽偏差而源共用描边 helper 时，在目标共享绘制分支统一描边](lesson-b74d3d97e96c21365818.lesson.md)
+  - 时机：某个图形显粗或显细，源同类路径由公共 helper 以可选宽度或同一默认值描边，目标多个图形落在同一画布分支，准备按条目键特判或已仅改动一个键。
+  - 情境：用于 Android Paint 的 STROKE 或 FILL_AND_STROKE 迁到 ArkUI Canvas，包括由同一目标 helper 画的路径、矩形和分流到不同 helper 的图形。
+  - 例外：源显式按类别、路径或状态传入独立宽度时，在各自配置保留覆盖。不同源规则的绘制分支以及已有等效实现沿用。；源宽为零且走 Android 的单像素发丝描边时，按单像素外观映射为目标的正宽度。
+- [地图从占位换成真实组件且源定位要移动相机时，接上控制器、覆盖物与坐标转换](lesson-407c18158c75fb7d2917.lesson.md)
+  - 时机：源 MapView 在定位或轨迹回调中移动相机、画当前位置、标记或折线。目标仍只有空白底图或自绘覆盖物，或者已挂原生组件但定位按钮只调用占位 provider 缓存中心，地图上的相机与位置标记不变或错位。
+  - 情境：用于已要求迁移交互地图时的实际地图服务接线、当前位置及路线覆盖物，包括用高德组件替换占位和用 Stage Map Kit 接入。
+  - 例外：源为静态配图或已批准静态降级时按批准范围。已有可交互底图、正确相机与同一坐标语义的覆盖物时沿用。；相机和覆盖物输入已符合底图消费坐标系时直接使用。源不随定位移动相机时保持该行为。
+- [外观值按类型或预览分支绘制时，接全写回、实际背景层与可见合成](lesson-c11ddb53f5fbd7dcd605.lesson.md)
+  - 时机：源选项由列表配置、会话值和 Drawable 或绘制分支驱动。目标照截图估选项、只改选中标记、只处理 url、把缩略图混作预览，或把所选背景垫在实色占位或成品图下面。
+  - 情境：用于预设色板、渐变、素材、边框及调色盘、相册或图库动作。区分列表资源、保存和恢复用的会话值、动态渲染的背景层及静态或空态预览。
+  - 例外：源明确共用同一素材或在未选择时确实有固定轮廓或边框时，按源保持。目标的选项、写回及各层已经等效时沿用。；源数据随主题、尺寸或配置变化时，保留同一条件对应的完整数组或资源变体。；成品图底色或前景无法用可控合成保真时，优先换成可分层素材或同一动态绘制路径；素材能力不足时把受影响的预览分支登记为缺口。
+- [子选择器确认会刷新父表单时，保留清空、强制值和空值回填的完整分支](lesson-01f3d58b2f89ea2c759d.lesson.md)
+  - 时机：源父编辑器在子选择器确认回调中调用刷新函数，按所选模式改另一输入框。目标规格只写选择结果和提交校验，或目标草稿只有可见文本且漏了空值回填。
+  - 情境：用于规格及实现承接子选择器到父草稿的联动。选择器结果、父表单当下字面值与模型保存值的来源可以不同。
+  - 例外：源明确允许普通模式提交空值或仅在保存时补值时，沿其原时点。源普通分支对已有非空文本保持输入时原样保留。
+- [安全控件用透明自身底色露出外层装饰时，把可见底色和圆角设在控件本体](lesson-6a07124ee58b613a9b78.lesson.md)
+  - 时机：SaveButton 或共享安全控件样式的 PasteButton 需要匹配源渐变、胶囊或视频上的半透明操作。目标把背景画在 Row 或 Stack 上，再给安全控件自己设 Color.Transparent。
+  - 情境：用于安全控件可见面及形状迁移。常规浅色、深色或半透明效果取源主题的各模式有效色，授权按钮本身必须保持可辨识。
+  - 例外：现有合法样式的控件面、轮廓和授权体验都已吻合时沿用。
+- [工具栏的 actionBarSize 或默认标题来自主题时，按同名资源的横竖和最小宽档分别写栏高与字号](lesson-a1d839ea50d3d72ea52d.lesson.md)
+  - 时机：源 AppCompat Toolbar、窗口 ActionBar 或 MaterialToolbar 高度引用 ?attr/actionBarSize，或标题继承库默认外观。共享栏、横屏页面和自绘栏只留 56vp 或 20fp 常量时适用。BottomNavigationView 沿用 bottomNavigationStyle 而目标只改颜色或把徽标锚在整槽时也适用。 框架 Material 栏高已切横屏分支而标题仍写死 20fp，或只核了栏高的限定目录时也适用。
+  - 情境：用于 Android View 工具栏和底部导航的主题缺省值，以及界面规格需要给自绘 ArkUI 栏确定度量时。
+  - 例外：显式布局尺寸、theme overlay、组件 style 或运行时 setter 生效时，取其有效值。已有栏的实际度量、选中态和锚点均等效时沿用。；图标和徽标另设大小、重力、偏移或布局方向时，按源有效图标盒和偏移放置。
+- [持久化枚举有显式字符串值时，用共享枚举成员映射图标和页面样式](lesson-37232f4e89ff95350604.lesson.md)
+  - 时机：共享模型把类别、模式或图标保存为显式字符串值，页面有本地枚举或资源表。目标拿展示名、标识符拼写或大小写变换后的字符串和持久化值比较。
+  - 情境：用于已知共享枚举的持久化值与页面表示不同的映射。目标还可能有已经按共享枚举选资源的函数。
+  - 例外：源协议明确允许旧值、别名或未知值时，在解码入口处理这些值并保留既有回退。已有共享映射涵盖所需页面表示时直接复用。
+- [显式或继承的 Widget.ImageWell 提供状态框时，按当前密度铺原九宫格和内距](lesson-6f33e459d44e9e145204.lesson.md)
+  - 时机：源 Button 或 ImageButton 显式引用 @android:style/Widget.ImageWell，或有效 style/imageWellStyle 继承它；目标规格写成透明无框，或只给透明图标叠通用蓝层。
+  - 情境：用于需要保留框架状态 drawable 的文字按钮、图标键和同一控件族的共享背景。
+  - 例外：实例或代码明确覆盖掉 background，取最终有效 drawable；源已换外观的分支按自己的选择器。目标图、边界和状态都等效时沿用。
+- [框架或 AppCompat 菜单有 ifRoom 时，按可见项分配栏位并用生效主题锚定溢出](lesson-4ba6a99bbd25c2b4d9a9.lesson.md)
+  - 时机：框架 Holo ActionBar 有 showAsAction=never 或 ifRoom 溢出项，而规格直接套 Menu/MenuItem，目标面板只改底色和字色、默认圆角或点击返回退页时适用。 源菜单项有图标，或长按链接、条目时打开一组操作。目标出现 `MenuItem({ startImage: … })`、`uiContext.openMenu/closeMenu`，或对话框选项里的 `title` 替代了内容标题。 源 onCreateContextMenu 有标题、选择态守卫和按条目的操作规则，目标长按直接选中、漏标题、改顺序，或页面区段改成底部菜单。 源 showAsAction=ifRoom 或 always 且已有图标，目标全塞进溢出。源 checkable，目标只写 selected 而未显示勾选时也适用。 同一已登记 View 既可由无坐标 openContextMenu 点击，也可长按按触点弹出时，按源两条分支。AppCompat 支持菜单只写 android:showAsAction 却被目标放到工具栏时也适用。 AppCompat 溢出或 PopupMenu 中的资源标题会随语言变长，目标把某张截图的最小显示宽写成固定 width 时也适用。 同一 AppCompat 菜单在选项菜单和 StandaloneActionMode 之间复用、存在未声明项，或溢出分支丢子菜单箭头或标准子菜单标题时也适用。 源框架 ActionBar 在旋转或可用尺寸变化后重分 always、ifRoom 和溢出；目标只在普通函数读 display/getDefaultDisplaySync，或 ForEach 按下标和显示标志复用节点时也适用。 框架 Material 菜单把所有带图标的 ifRoom 项写进上栏，或把默认 Material 溢出画成贴栏下的白框时也适用。
+  - 情境：用于原生菜单项和自定义长按操作表。根据是否有可挂载的菜单锚点，以及现有 SDK 是否声明动态菜单 API，保留触发、选项和关闭语义。
+  - 例外：现有锚定菜单已保留触发位置、图标、操作和关闭时沿用。把操作表替成对话框的分支仅用于允许模态呈现的源契约。
+- [框架状态 drawable 已定义复选框或单选圆点时，用原画布与状态图保留选择标记](lesson-58dc548f198f6fe08959.lesson.md)
+  - 时机：源 CheckBox、CheckBoxPreference 或 RadioButton 的状态图来自有效主题，或 setSingleChoiceItems 的行带固定选择标记。目标直接套 Checkbox 或 Radio，或缩到内部图形尺寸后放置，导致圆角、勾形、圆点或行尾留白不同。
+  - 情境：用于规格和实现复选、单选的显示槽。区分必须保留原图形的状态 drawable 与仅要基本形态的控件样式，保留源复选、单选分组和选择状态。
+  - 例外：源 drawable 自定义方框、图标或单选形态时按它生效的几何与选中资源。现有形态和单选规则等效时沿用。；源要求可见的状态转场时保留其实际动画，静态端点图只承接稳定状态。显式角色与选中属性按 SDK 可用性设置。
+- [源 Compose FAB 按尺寸变体给图标槽和内容色时，分别还原按钮盒、图标盒和状态色](lesson-4f7965f1ed7edf244d68.lesson.md)
+  - 时机：源 LargeFloatingActionButton 的 Icon 使用 LargeIconSize，或普通与大号 FAB 按状态换容器色且 Icon 未覆写 tint，目标统一 24 图标、固定主色前景或给无 tint 媒体额外着色。
+  - 情境：用于 Compose Material3 FAB 的尺寸变体以及显式选用默认内容色的 Icon。独立的无 tint 完成图保留源画面。
+  - 例外：应用自己指定容器尺寸、图标尺寸、内容色或 tint 时，取对应状态的有效值。使用 Android View 的 FAB 时按它的实际 style 解析。
+- [源 EditText.setError 随字段焦点弹出时，用错误图标与锚定浮层保留弹窗尺寸](lesson-a6c75858006f5a2dc3aa.lesson.md)
+  - 时机：Android 校验失败调用 EditText.setError，尤其在 Builder.setView 或 customView 的输入框中。目标规格或实现把提示换成表单流里的行内 Text，错误一出现弹窗就变高，或输入框只有透明背景时适用。 密码或名称表单把 setError 直接翻成常显 errorMessage 时同样命中。
+  - 情境：用于迁移 Android 框架 TextView/EditText 及继承相同行为的 AppCompatEditText 字段错误反馈，按真正生效的背景和校验触发落在输入字段。
+  - 例外：源实际使用 TextInputLayout 的行内辅助错误、应用自绘的行内错误或自定义背景时，用它的实际承载和主题。目标已经保持图标、文字时序和外盒时沿用。
+- [源 M3 进度重载省略 progress 时，用同形逐帧指示器保留不定进度与叠放](lesson-d21e8bef53d42e182de6.lesson.md)
+  - 时机：源 LinearProgressIndicator() 或 CircularProgressIndicator() 没有 progress 参数，或封装把它画在正文上。目标为常量 Progress、扫光半条、固定圆点 LoadingProgress，或把叠放条放到 Column 里推挤内容。
+  - 情境：用于与源外观及动作等价的共享进度件，按真实重载、外盒、着色与同页现有内容选择绘制。
+  - 例外：源有实际 progress 时继续用定值路径，使用目标内置件的外观和取值等效时可保留。源原本占布局高度、显式色或尺寸时分别照源保留。
+- [源 Material 按钮命中局部 Dialog 主题或实际样式时，绑定该控件的配色和字阶](lesson-fac5d0b6538414f524a8.lesson.md)
+  - 时机：源为使用填充样式的 MaterialButton，或 Material inflater 实际替换的 XML Button。XML 只写文案、字号和布局，规格只写全局主题或零硬编码，或目标按钮链漏掉源主题提供的底色、字色、圆角或最小高度。 源 TextButton 的 textAppearance 带 letterSpacing 或描边按钮有按状态的文字色，目标只复制字号、使用固定 accent 时也适用。 Material3 填充按钮仅仿写尺寸而漏主题底色，或 OutlinedButton 子样式只覆写 backgroundTint、目标标签却漏原字重时也适用。 Activity 使用独立 MaterialComponents Dialog 主题，而 TextButton 字色绑到应用主题同名 colorPrimary 时也适用。
+  - 情境：用于把 MaterialComponents View 按钮的有效样式落到 ArkUI 文本按钮。覆盖主题和控件样式提供可用态的底色、字色与圆角，以及源按钮布局本身规定的最小高度。 也用于显式文字和描边变体的标签字距、前景色与状态。
+  - 例外：若 inflater 未将 XML Button 替换为 MaterialButton，按实际控件的样式处理。显式背景、文字颜色、形状、窗口主题覆盖或运行时修改取其有效值；文字、描边样式与禁用态保留自身的色值和状态规则。；目标已有等效底色、字色、半径或最小高度时保留对应属性。源只给最小高度时保持内容可撑高，有独立可见背景或点击边界时按源各自范围处理。
+- [源 SearchView 作为展开的工具栏 actionView 时，按当前栏绘制搜索背景、图标与提示文字](lesson-7da36ee792f8f65ce4fa.lesson.md)
+  - 时机：菜单把 SearchView 放在 Toolbar 的 actionView 中。源码实际搜索槽没有填色胶囊，目标 ArkUI Search 却沿用兄弟页的 surface 填充、默认提示色或默认搜索图标时适用。
+  - 情境：用于工具栏内搜索动作展开后的外观，不同页面各自解析菜单、actionView 控件的样式与有效主题。
+  - 例外：源 search/query 背景或图标明确由主题、样式或代码设置时沿用其可见装饰；独立搜索卡或非展开 actionView 按各自真实结构。目标的可见背景、色与节点已等效时沿用。
+- [源 SeekBar 建表后同时设上限和进度时，把刻度、选中索引与首显接成同一次更新](lesson-7e282e04ee16a4a837ed.lesson.md)
+  - 时机：源曝光、ISO、快门、白平衡滑条由一个建表函数同时写 setMax(size−1) 与 setProgress，或增减按钮沿离散索引移动。目标只返回进度、把 max 留为初值、面板没有调用初始化，或者直接对偏好加减。
+  - 情境：用于离散值映射为 Slider 的相机面板，包括自动转手动时用实际采集结果建立刻度和定位。
+  - 例外：源本来用连续数值或源规定的别种空档行为时保留各自入口。已有同一状态写入、首显接线和步进语义时沿用。
+- [源 Snackbar 有动作、关闭钮、结果或宿主排队时，保留同一层提示和逐条结束](lesson-ff53768e84f5dafb3068.lesson.md)
+  - 时机：源调用提供 actionLabel、withDismissAction 或读取 SnackbarResult，目标用 showToast、Toast 加确认框，或把所有消息定时放入同一单槽。 源 Material3 SnackbarHostState.showSnackbar 先后提交带或不带 actionLabel 的消息，或显式指定 duration，目标共用单槽 4 秒计时并用新消息覆盖前一条。
+  - 情境：用于同一个宿主中逐条显示的操作结果、恢复提示和带动作的消息。完成需要通知原调用者结果时，保留 ActionPerformed 或 Dismissed。
+  - 例外：源用了显式替换、主动取消或自己的时长规则时按该路径。实际时长受源无障碍推荐时间影响时保留该放宽或有效策略。
+- [源 Switch 明确在滑块画图标时，用实际选中状态把内容画在目标滑块内](lesson-5ebd4aa4cf62b8409847.lesson.md)
+  - 时机：源 Compose Switch 向 thumbContent 传 Icon 或别的子内容，特别是选中后才显示图标，目标只构建 Toggle.Switch，未实现该槽却当作原生默认效果。
+  - 情境：用于源拇指内容可见且要随同一 checked 状态更新的自绘或定制开关。
+  - 例外：源没有自定义拇指内容且现有原生外观和状态等效时沿用。目标已有等效槽时直接消费源内容。
+- [源位图受单轴限制或权重槽小于 padding 时，分开外盒与实际绘制区](lesson-525733e4fa92a510e124.lesson.md)
+  - 时机：源 ImageView、ImageButton 或复合 drawable 有固有大小，或源有单独点击盒、绘制尺寸和缩放。目标把位图画满槽、在同一 Image 链先写图大小又追加热区大小、猜相邻图尺寸，或把 Compose 小图标的布局和交互面积写成同一个盒。 源角标或同类条目的 ImageView 宽高取 wrap_content，目标多个页面只保留 objectFit(ImageFit.Contain)，迟交媒体后角标随大外盒缩放。 源用 ImageView 的 padding 缩小 src 内的纯色形状，目标把形状铺满原外盒时也按实绘盒分层。 父约束只夹紧位图的一轴、目标却用夹紧后的宽乘图片比例定外盒高（或反过来）时也适用。 源是 GridView 或 ListView 的适配器项，未给固定 LayoutParams 高，wrap_content 图按密度后宽于列或可用宽，目标用 aspectRatio(1)、列宽乘比例或百分比为整行定高时，也命中。 源 0dp 高加 layout_weight 的 FIT_CENTER 图有大 padding，目标 Image 的 padding 撑开槽、挡住下方文字时也适用。
+  - 情境：用于 ArkUI 图标行及按钮，分别还原图像、外部占位、可见背景和点击区域。密度、主题、状态变化取实际匹配资源。 也用于非交互角标和列表中重复出现的密度位图。 对 GridItem／ListItem 把像素测得的条目高度与内图绘制区分开。
+  - 例外：源有显式尺寸、父约束更紧、绘制调用显式设置 Drawable bounds 或覆写 LocalMinimumInteractiveComponentSize 时，按该实际约束实现。目标已有等效绘制、占位及命中时沿用。；adjustViewBounds 生效时，只有非 EXACTLY 轴可按扣除 padding 的绘制比例改外盒，按实际 MeasureSpec、maxWidth、maxHeight 和旧目标版本的增长约束定尺寸。；固定高、其他有更高自然尺寸的子项、负向排列或不同行高的 Adapter 按源实际测量与放置，不用单张位图推整组。
+- [源偏好分别给标记、整卡或其它页面着色时，把各显示槽作为独立组件输入](lesson-18e2ceefa3fbd0666eff.lesson.md)
+  - 时机：源 Adapter 从同一枚举或字符串偏好切换标记与整行背景，目标只有 disabled/非 disabled，或把原整卡分支也接到色条时适用。
+  - 情境：用于偏好控制同一记录在列表、卡片和详情各作用层的着色。原状态和显示槽可分别观察。
+  - 例外：多个状态在当前组件确实同色时可共享该组件的渲染结果，原偏好值与存在区别的下游消费者继续分开。目标各态画到原槽时沿用。
+- [源加减为普通字符且数量组居中时，保留字形和按内容定宽](lesson-917b39f478be484d298d.lesson.md)
+  - 时机：源布局把普通加减字符和包裹内容宽的数量框居中摆放。目标准备用带圈的符号替代，或把数量框设权重填满，导致字符变形或按钮压到背景分隔线。
+  - 情境：用于票券、计数卡等带底图的横排数量控件，也用于没有装饰的同类居中数量组。
+  - 例外：源按钮本身带圆形轮廓、使用图标资源，或源明确让输入框填余宽时，按该分支还原字形和宽度。现有的形状、位置与热区等效时沿用。
+- [源加载值控制下拉指示、手势单独请求时，分接 Refresh 的业务状态与指示器复位](lesson-d4f253e7ac7778d82984.lesson.md)
+  - 时机：源 SwipeRefreshLayout 分开 setRefreshing 和监听，或 Compose 将 loading 与 onRefresh 分传。目标用菜单、冷启或订阅值驱动 refreshing，又在 onRefreshing 直接发请求，或用单向参数接 loading、调用方一直为 false 时转圈不收。
+  - 情境：用于一个页面或多页共享作业的 ArkUI Refresh。源程序加载可显示同一指示器，用户下拉申请一次；调用方可能切换 loading，也可能只触发仓储并靠数据流更新。
+  - 例外：无程序置真入口且刷新只由手势发起、由完成回调关闭时，保留单入口。；源允许不同对象同时刷新时，用本次对象或作业作用域的运行态判定；已有等效的触发、显示与复位时沿用。
+- [源勾选控件写回同一记录时，隔开用户切换与异步快照，防止旧值回灌成反向命令](lesson-8695339c6eae7d0b0325.lesson.md)
+  - 时机：源列表或详情的 checked 来自当前记录，用户切换要持久化该记录。目标缺少可操作的 Checkbox 或写入，或 `.select(this.state.item.completed).onChange(...)` 等直接读整份异步快照，通知、加载等中间发布仍夹带点击前的值。
+  - 情境：用于 ArkUI Checkbox 的行内或详情勾选，也用于相同异步接线的 Toggle.Switch。短时显示值由界面处理，真实值和写入结果仍以 ViewModel 与仓储为准。
+  - 例外：源只有只读状态标记时按展示规则渲染；整项另有详情动作时保留独立点击区域和导航入口。；现有绑定能提交同一记录的真实新值，且无关发布不会重送旧值或触发写入时沿用。
+- [源受控输入一次返回文本和选区时，在当前输入框同步两者](lesson-03347e07555e7320d840.lesson.md)
+  - 时机：源 Compose TextFieldValue 连同 selection 返回，格式键、插入链接或替换选中文字后，目标只回写字符串和本地起止下标，控制器从未调用。
+  - 情境：用于受控 TextArea 与 TextInput 的程序编辑。下标以编辑后的文本为准，当前输入框承担高亮和插入点。
+  - 例外：源只返回字符串且操作没有选区变更约定时，沿用已有文本接线。现有输入框已呈现正确选区和插入点时沿用。
+- [源受控输入拒绝非法值时，在 ArkUI 文本提交前拦截并保留现值](lesson-70957b68df3b074837c4.lesson.md)
+  - 时机：源 OutlinedTextField 或 BasicTextField 将值交给宿主，onValueChange 对非法值直接 return。ArkUI TextInput 或 TextArea 在 onChange 只让已有宿主值保持不变，被拒字符却还在组件内。
+  - 情境：用于按拟变更后的完整文本判断能否接受的受控字段，包括键入、删除、替换与粘贴。
+  - 例外：源允许临时非法文本并在提交时验证时保留那个时点。目标低于 API 15 时只在原校验确实等同于字符过滤时使用过滤，涉及整值的规则需要可拒绝编辑的承载。
+- [源同一个 EditText 可编辑且带样式区间和输入过滤时，使用常驻的可编辑分段组件](lesson-d329c4224af38b702d83.lesson.md)
+  - 时机：源 EditText/AppCompatEditText 使用 Spannable 并在编辑态仍着色，可有 AllCaps、内容宽或重建恢复焦点。目标提出 TextArea 加 Span，或拆成着色只读和单色编辑，把大写化放到保存。
+  - 情境：用于可编辑分区文本的组件选择和会话实现。维护同一正文的范围、选区、插入样式和重建规则。
+  - 例外：若目标最低 API 缺这些能力，规格明确记录不可等效的功能入口与待批准替代。已有常驻保真编辑实现沿用。
+- [源图片经全局加载器或设置分流时，显式还原占位、错误、过渡与动图策略](lesson-586491ec98bb6357ca7c.lesson.md)
+  - 时机：源 AsyncImage 从 Coil 的 ImageLoaderFactory、setImageLoader 或显式 loader 取得行为，而规格只有图片地址，目标默认播动图或把 alt 当成全部加载状态。
+  - 情境：用于图片管线规格和共享渲染落地。按加载器及调用点区分列表、内嵌图和查看器。
+  - 例外：实际调用显式传不同 loader、解码器或请求的默认覆写时，以该调用生效配置为准。源没有切换动图策略时沿用其实际表现。
+- [源局部视图以 fade 控制显隐时，先挂载再淡入，淡出完成才按源隐藏或移除](lesson-e2feb1c603658b37e4b2.lesson.md)
+  - 时机：源显隐路径调用 fade、View.startAnimation 或 alpha 动画，并在监听器里 VISIBLE、INVISIBLE 或 GONE。目标 if 条件直接依附数据非空、接线只更新文本或隐藏状态时适用。
+  - 情境：用于表单行、覆盖内容、提示条等仍在同一页面树内的显隐过渡。保留源动画方向、首末帧、内容槽与结束时的布局状态。
+  - 例外：源明确即时显隐，或现有 ArkUI 条件渲染已保留对应入退场轨迹、完成时机和布局语义时沿用。整页路由转场由实际参与的页面承载。
+- [源按钮同一槽随状态换图时，在 ArkUI Button 中保留唯一子节点](lesson-f45516ed4c9f61c7a795.lesson.md)
+  - 时机：Android 单个图标按钮用状态 drawable 或代码替换图标，目标 ArkUI Button 里用了两段独立 if 建立两个同位节点。
+  - 情境：用于 ArkUI Button 的单子组件内容，状态分支可更新同一图片，也可选择互斥的子树。源本来显示多项时给它们一个共同根节点。
+  - 例外：以 `Button(label)` 表达纯文字，或目标 Button 已有唯一内容节点及正确的状态读值时沿用。
+- [源按钮继承默认底或只覆写部分外观时，按实例保留生效背景、内距与交互](lesson-33338e61d348efa94f58.lesson.md)
+  - 时机：Android 按钮引用 style、shape drawable，或控件有显式圆角、实色和渐变覆盖。目标沿用默认胶囊、复制相邻几何，或按 accent、primary 一类名字把已知实色绑到异值资源。 源 Button 或 AppCompatButton 只给 background、textColor、textSize 等部分值，目标漏了大写、字重或按下投影，或把显式换底且字色固定的 setEnabled(false) 直译成整钮变淡的 enabled(false) 时也适用。 同一对按钮在 layout 与 layout-land 背景不同，运行时 setter 仅写其中一个，而目标给两者共享相同圆角或颜色时也适用。 框架 ImageButton 只有 src、可选 padding 和动作，未覆写有效背景，目标 Row/Image 只画图标和按下层、常态无底时也适用。
+  - 情境：用于实际由源控件属性读取或背景 drawable 提供外观的按钮。先落实继承与显式覆盖，再分别处理有效填充、圆角、尺寸限制和点击盒。 覆盖用普通形状或状态 drawable 替换默认背景的按钮，以及代码独立选择启用和禁用背景的按钮。
+  - 例外：形状由另设背景、运行时 setter 或外层绘制控制时，按实际可见边界。目标已经保留实际有效形状与尺寸时沿用。；源 Material Components MaterialButton 按该库有效主题和样式分支处理；样式有独立背景管理时沿该控件契约。源采用透明或无常态底的实际 drawable 时保留该外观。；目标默认禁用效果与源稿的背景、文字、阴影、焦点和交互均等效时可沿用 enabled(false)。允许按键或无障碍激活的控件按源合同接入相应输入。
+- [源操作共用 SnackbarHost 时，让成功与失败经过同一提示入口](lesson-47450c969ac83f7a011d.lesson.md)
+  - 时机：源备份、恢复等操作共用一个 SnackbarHost，目标把成功与失败各画在底边，多个条件可同时成立，或验收要求报错但 error 只写入状态、渲染没有对应分支。
+  - 情境：用于把操作结果接到一个页面内的反馈宿主，源可能省略时长、带动作、排队，或目标验收另规定失败提示与状态清理。
+  - 例外：源定义并行宿主或不同位置显示不同种类反馈时，保留该布局和队列范围。用户取消选择器若属正常取消，走取消分支，选择器、读写或解析实际失败时按合同呈现错误。
+- [源操作完成后短提示带实际结果时，把返回值接到发起页的反馈入口](lesson-0fd6e63611c556b19f43.lesson.md)
+  - 时机：源导入、导出等完成后调用 showToast(toMessage(result))，文案含当次结果的计数或警告。目标页面包装 Promise&lt;void&gt;、只写无人读取的结果状态，或只准备了固定成功提示。
+  - 情境：用于接线开始于当前页面、完成结果应回到同一反馈宿主的异步动作。操作可成功提交并带分项失败或同步提醒。
+  - 例外：源只需要固定通知或正常取消时无提示的，沿用该约定。结果已通过实际被本页消费的状态或回调呈现时，保持等效路径。
+- [源文字 Toast 用默认底部位置时，显式传相对导航区的偏移并保留长短、文案和偏好](lesson-1fb1e4e32ac9bf34d7bf.lesson.md)
+  - 时机：源 Toast.makeText 或源共享入口沿用 Android 默认重力和偏移，而 Stage 封装或页面、ViewModel 直调 showToast 没传 bottom。目标统一了 duration、跳过源提示开关或丢掉文案加工时也适用。
+  - 情境：用于前台文字 Toast 的规格、公共封装和直接调用，区分框架默认位置与生效的调用方位置覆盖。
+  - 例外：系统无障碍延时和排队是 Android 调度层行为。已有另外批准的队列或无障碍策略按其合同处理。
+- [源显示槽用专用格式器或映射时，按原分支接各槽的值并保留联动精度](lesson-ac28350356582ba31bf0.lesson.md)
+  - 时机：源布局给空字段留了标签，适配器调用专用格式器、用业务码或实体 ID 选图与取色，或逐个下标生成固定槽。目标塞入数据状态或数量挡住文案回退、只格式化开始时刻、用接口图标跳过本地映射、交接空间时只传名称图标，或用泛用切片多出卡片。目标把提醒码拼成文本、把重复类型当文案、用截止日期有无代替显示谓词，或在空间头像中额外插入当前用户时也适用。 源详情在十字光标或高亮回调中传品类精度，静态字段也有专用格式器，而目标共享基类 getter 用了通用精度时也适用。 Android Formatter.formatShortFileSize 被换成自猜单位或进位，或 ListPreference 的 summary XML 含格式标记却被当作静态文案时也适用。
+  - 情境：用于给列表条目、详情、表头、首屏概览、小时行和状态卡组装展示字段，也用于恢复或切换共享页头。按各槽实际绑定的输入、日夜、配置和分支产出。 相同字段在静态、高亮联动及无值分支各有实际的消费者。
+  - 例外：源同条件下明确共享资源或文案时可共用，批准改单槽时保留其他槽绑定，已有等效显示时沿用。；源按稳定键匹配且支持重排或缺项时继续按键，只有源保证位置语义和同顺序时才按下标补键或回退。
+- [源界面在静态底图上按状态换动画文件时，把媒体映射和可播放覆盖层一起接入](lesson-67b179bcfbb18ef9b3b6.lesson.md)
+  - 时机：XML 有 LottieAnimationView 等动画层，运行时监听按状态 setAnimation(资产) 或调用播放，目标只画同名静态图、固定单一时刻的图片或画出空覆盖层。
+  - 情境：用于源静态底图与状态驱动动画一起显示的页面，覆盖包内动画 JSON、平台可用的渲染器、装载和更新入口。
+  - 例外：源确实只在某状态显示静态图时沿原分支，在相同状态可播放同一资源、图层和时序等效的目标实现可复用。；批准的静态降级按批准范围执行。
+- [源矢量由 atEnd 或状态转场驱动时，用实际首末帧与源时序保留路径形变](lesson-08e6dbdfa8ca5f59fc35.lesson.md)
+  - 时机：源 AnimatedImageVector/rememberAnimatedVectorPainter 按 atEnd 播放，或 animated-selector 依状态切 transition。目标同名 SVG 只有首帧、静态图共用、SymbolGlyph 仅切换，或规格把端点切换作为全部验收。
+  - 情境：用于有状态的矢量图标。可以复用等效矢量资源、预生成具有相同表现的动画，或在兼容路径上自绘。
+  - 例外：源调用确实只展示固定时刻的图形时，沿用经过核对的那一帧。已有目标资产或动画具备相同状态图和所需过渡时，复用其接线。
+- [源表单通过只读字段打开级联选择时，按原数据树选出路径再回填整组字段](lesson-d73b53d336476271008a.lesson.md)
+  - 时机：源表单字段只显示已选值，点击区域打开选择器，回调同时返回多层值。目标却把各层拆成可自由输入的文本框，或选完一级就提交。
+  - 情境：用于地区和其他多级目录作为一个表单值的场景。源选择路径可能来自本地树或服务下发数据，表单可分别保存各层名称或编号。
+  - 例外：源允许独立编辑或明确有手填回退时，保留对应编辑入口。已有等效的层级选择、回填和取消行为时沿用。
+- [源角标按计数分支自绘时，从实际绘制边界推导无字圆点和数字角标尺寸](lesson-0385c6f74cca54f9859a.lesson.md)
+  - 时机：Android 自绘角标由 count 或模式选无字圆点、数字或宽底形状。目标给 Circle 或角标底形填了共享半径常量、有数字的高度、外部入口尺寸，或把 dp 转得的 px 数直接写成 vp 时使用。
+  - 情境：用于把 Canvas 自绘角标迁到 ArkUI 图形或装饰层。绘制尺寸从生效状态和密度分支得出，角标与承载入口的大小分别处理。
+  - 例外：源实际用位图或 drawable 固有尺寸时按生效资源和边界。目标已在对应状态、密度和位置绘出等效大小时沿用。；源有画布缩放、描边或裁剪时先计实际可见外沿。纯填充圆的直径公式用于无额外缩放和裁剪的实绘圈。若已明确批准目标调整值，则按该场景的批准值与宿主比例验收。
+- [源输入分别处理编辑、回填和提交时，映射字段限制并区分程序回显](lesson-38fa0d2cf48be662a1f7.lesson.md)
+  - 时机：源 TextField、OutlinedTextField 或 BasicTextField 用 value 回显状态，并在 onValueChange 里按长度或内容决定是否写回，目标 TextInput、TextArea 或 Search 只在 onChange 里跳过写回。Android EditText 允许小数并在提交时解析，目标却写 TextInput.type(InputType.Number) 或只加 onChange，键盘始终输入不了小数点。同一组 Android EditText 只有个别 XML、样式或输入过滤器限制长度，目标却通过共同模板或批量修改给整组 maxLength 时也适用。EditText 只有 textCapCharacters、textNoSuggestions 或 numberSigned，目标却强制大写、提前过滤业务字符、漏了预上屏设置或用无符号数字键盘时也适用。源 EditText 先 setText 再登记 TextWatcher，而 ArkUI onChange 把模型回写也计为用户修改时也适用。
+  - 情境：用于迁移 Android 声明式输入和 Compose 值式输入。分别还原键盘与字符集、框内编辑限制及确认时校验。
+  - 例外：源允许临时输入，只在确认、保存或失焦时校验的，保留对应时机。已有等效的编辑前限制时沿用。；只有源或已批准的要求设了固定小数位、符号或小数分隔符规则时才收紧到该规则。已有等效类型和可见编辑结果时沿用。
+- [源高低折线共享绘图区或坐标已含偏移时，用一个视口、同一数值域和一次定位](lesson-6bb747a0a97faa5b2156.lesson.md)
+  - 时机：源 Canvas、RecyclerView.ItemDecoration 或无相对顺排规则的 RelativeLayout 同区域绘制多条线、节点和标签。目标把曲线上下堆、原始极值代替源显示域、折线重复加顶部偏移，或 Canvas 导入报错后退成文本。
+  - 情境：用于有实际绘制数据的图层。源有固定视口时保留总高、内容层、点与文字的相对关系，以及源滚动方式。
+  - 例外：源确实分开视口或标签与点有间隔时保留各自范围和相对偏移，已有画面与滚动等效时沿用。；获批降级按批准范围落实，没获等价确认的可见画线继续记为缺项。
+- [线性进度条引用 progressDrawable 时，按图层还原轨道、圆角和进度填充](lesson-c146e8f8d3a9f5c8f858.lesson.md)
+  - 时机：Android ProgressBar 的有效 progressDrawable 是带轨道和进度层的 drawable，但规格只记录布局外距和初值，或目标 Linear Progress 沿用细轨、套用了其他语义的底色或漏掉渐变。
+  - 情境：迁移有明确层、裁切或尺寸约束的确定性线性进度条，包含启动页，也包含普通进度提示。
+  - 例外：源由 indeterminateDrawable 绘制时保留源的循环和未知进度样式。源另设 tint、运行时换图或有 secondaryProgress 时按实际生效的图层分别保留，已有等效表达时沿用。
+- [组件属性的 CustomBuilder 已有成员 @Builder 时，直接传菜单或半模态内容](lesson-ba4b3e5f885fea11eb1e.lesson.md)
+  - 时机：目标把 DropdownMenu 或其他弹出内容接到 `.bindMenu(...)`、`.bindContextMenu(...)` 或 `.bindSheet(...)`，当前 struct 已有成员 @Builder，实参却又包成 `() =&gt; { this.menuBuilder(); }`；编译通过后面板可能仍打不开。
+  - 情境：用于 ArkUI 声明式属性的内容参数，包含点击触发、显式显隐与上下文菜单，以及使用组件属性承载的 Stage 半模态。
+  - 例外：直接传 MenuElement 数组或已有等效 Builder 的调用可沿用。运行时 `PromptAction.openCustomDialog({ builder: () =&gt; { ... } })` 与自定义组件命名 `@BuilderParam` 按各自的回调约定接线。
+- [裸 EditText 只做密码掩码时，保留输入类型并关闭 ArkUI 默认显隐图标](lesson-fbad2829cbf37290969c.lesson.md)
+  - 时机：源使用裸 EditText 的 android:password、textPassword 或 numberPassword，本字段没有生效的 TextInputLayout 切换或自绘按钮。目标用 Password、NUMBER_PASSWORD 或 NEW_PASSWORD 模式但尾部多了显隐图标。
+  - 情境：用于迁移只有掩码的单行文字、数字密码或带掩码的数字验证码。核对实际包裹控件和生效的尾部动作。
+  - 例外：源确有可见性切换入口时，按源位置、图标、切换和掩码状态保留该入口。已有等效掩码和尾部外观的目标沿用。
+- [资源化、换符号组件或复制事件链时，按当前 ArkUI 接收者写实参和回调](lesson-a15059c5287f10b94190.lesson.md)
+  - 时机：尺寸原来是数值而目标批量换成 $r，或目标换成 SymbolGlyph 后沿用单个颜色值，或把 Touch 回调的方法照抄到 onClick。模板来自并行页面或 grep 片段且尚未真实编译时也适用。
+  - 情境：用于迁移视觉效果、分页间距、符号渲染和点击事件。当前组件类型、回调事件和项目 SDK 决定接收实参的类型。
+  - 例外：当前签名明确接受资源或已组装了正确实参时沿用。Length、ResourceColor 等包含 Resource 的参数仍可做资源绑定。；源另有手势或触摸所有权时，保留相应事件或命中行为，按事件实际类型处理传播。
+- [输入框的光标来自字段 drawable 或实际主题时，按当前字段取色量宽再写 caretStyle](lesson-671c8075fb0c0dbc91b1.lesson.md)
+  - 时机：Android 输入控件只在某些字段上声明 textCursorDrawable，或当前页没有显式光标样式而另页颜色不同。目标复制邻页的 caretColor、写 caretWidth，或根据其他 Activity 的光标采样补当前页。
+  - 情境：用于实现和对齐 TextInput 的光标宽、色及垂直位置。TextArea 或 Search 采用同一源值判定，但使用各自支持的目标接口。
+  - 例外：源字段无显式覆盖且目标已有同配置下等效光标时沿用。当前源页面无法到达且有效主题链和控件着色无法核实时，先保留现值并把该基准标为待确认。

@@ -7,7 +7,7 @@ r"""检查知识文件（不调模型，只读，不写任何文件）。写知�
         device_todo（字符串列表）、dropped_notes（非负整数），可有 note（字符串）；不许再有 unverified、doubts（统一时要清掉）。
         entries 为空时 note 必须写明为什么没有条目。
   条目  step、fact、source、kind、origin 都是非空字符串；kind 是 鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证；origin 是 沿用并复核 / 新查；
-        step 是正文的部分名（标题、何时使用、适用情境、例外与边界、原因、做法第 N 步、做法第 N、M 步），几个部分用「 / 」连。
+        step 是正文的部分名（标题、何时使用、适用情境、例外与边界、原因、参考、做法第 N 步、做法第 N、M 步），几个部分用「 / 」连。
   改句  where、before、after、basis、type 都是非空字符串；type 是 改错 / 加条件 / 写成明确做法 / 改措辞；where 同 step 的写法。
         给了 --memory（经验库的 memory 目录，按 <经验号>.lesson.md 递归找）或 --bodies（平铺的正文目录，<经验号>.md）时：
         经验文件要在；改句按渲染时的办法依次套（原句在当前文本里逐字出现一次，或空白可有可无地对上恰好一处），
@@ -51,7 +51,7 @@ KINDS = ("鸿蒙接口", "安卓平台", "依赖库", "卡里验证")
 ORIGINS = ("沿用并复核", "新查")
 TYPES = ("改错", "加条件", "写成明确做法", "改措辞")
 TOP = ("id", "sdk", "changes", "entries", "device_todo", "dropped_notes")
-PART_RX = re.compile(r"^(标题|何时使用|适用情境|例外与边界|原因|做法第 \d+(?:、\d+)* 步)$")
+PART_RX = re.compile(r"^(标题|何时使用|适用情境|例外与边界|原因|参考|做法第 \d+(?:、\d+)* 步)$")
 MACHINE_RX = [("盘符路径", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]")),
               ("Users 目录", re.compile(r"(?i)(?<![A-Za-z0-9])users[\\/]")),
               ("App" "Data", re.compile(r"(?i)app" r"data"))]   # 分两段写：本文件自己过仓库的提交前扫描

@@ -1,19 +1,172 @@
 # ui/navigation
 
-页面导航：先确定宿主和注册方式，再处理参数与跳转契约，或返回键与栈变更；同窗口 push 替代另起 Activity 时的窗口方向切换与恢复。宽屏下的列表-详情分栏与自适应导航结构见 adaptive。
+页面导航
 
 [上一级](../index.md)
 
-## 子主题
-
-- [adaptive](adaptive/index.md) — 宽窗自适应导航结构：列表-详情分栏的进入条件、各目的地的 pane 角色（列表、详情、全宽 push）与无详情时的占位，分栏宽度阈值的来源
-- [back-stack](back-stack/index.md) — 系统/页面返回（含 OnBackPressedDispatcher 后登记先问的回调分发到嵌入子页）、覆盖层关闭顺序、清栈重建与重复导航的净效果，底部 tab 的 popUpTo 返回语义与外部深链的清栈，唯一页面压在空 Navigation 首页上时根页的返回（按源端默认退到后台）；handleDeepLink 外部拉起时清栈并合成“起始页 + 目标页”；NavHost 起点在会重组的壳层里重算时的换图清栈
-- [hosts](hosts/index.md) — Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工具栏、包住导航宿主的 SideBarContainer 抽屉壳的内置控制按钮，自绘抽屉对源端默认侧滑与拖动归位的承接）、嵌入页取栈、单 Activity 壳内 loadChildFragment 子页的壳内回退栈与嵌入承载、半透明卡片式 Activity 的透明 DIALOG 路由、路由跳板和跨页面共享生命周期，外部入口（推送、快捷方式）宿主导航执行器的可用性守卫；NavHost 四向自定义转场到 customNavContentTransition 与页面绑定，导航目的地内 LocalLifecycleOwner 的 ON_STOP/ON_RESUME 接到 onHidden/onShown；Activity 切换转场（overridePendingTransition(0,0) 与未调用时的主题默认窗口动画）；单容器 Fragment 事务（replace+addToBackStack、popBackStack、finish）与 Activity/Fragment 生命周期回调到 NavPathStack、NavDestination 的映射；共享标题栏 AttributeModifier 与页面自设 menus/title 的冲突；Activity 前后台回调在非 @Entry、非 NavDestination 页面上的挂点
-- [parameters](parameters/index.md) — 跳转契约：点击接导航、路由名与参数、默认值/有效性、多个来源入口，以及跳转前共享状态的交接。；pushPathByName 参数与目标页 instanceof 判型的名义匹配，子页 pop(result) 与来源页 onPop 的回传配套
-
 ## 本级经验
 
-- [把“另起 Activity”的跳转翻成同窗口 push 时补方向隔离：横屏可触发的入口先切到目标页方向，返回后恢复原方向再续做](lesson-17b47c23f2d25008c808.lesson.md)
-  - 时机：交互实现阶段，把 Android 启动独立 Activity 的跳转（如登录拦截）翻译成同窗口 Navigation push，该入口在横屏界面也能触发、而目标页只按竖屏设计时
-  - 情境：源端页面可在运行时切横屏（setRequestedOrientation），并在其中调用 startActivity、userService.login 等另起页面；目标用 Navigation 在同一窗口 push，方向由 window.setPreferredOrientation 在窗口级控制，目标页按竖屏设计。
-  - 例外：目标页该用的方向以源端被启动 Activity 自己的方向声明为准（清单里的 android:screenOrientation）；源端被启动的 Activity 也允许横屏、目标页同样适配横屏时，不切方向，也不改动原页面的方向设置。
+- [ArkUI Web 带整页失败和重试时，只让主框架错误切换页面级状态](lesson-52e867c99feb5e8f6a0d.lesson.md)
+  - 时机：ArkUI Web 承载 H5 并有加载进度或整页失败卡。onErrorReceive 用无参模板，或没有判断请求是否为主框架就关闭进度和盖失败层。
+  - 情境：用于 Web 自管的整页状态，含资源加载错误和已约定为整页失败的 HTTP 错误。
+  - 例外：源约定了资源级提示或错误占位时，在受影响的资源或子视图内保留反馈。现有整页状态已按同等范围分派时沿用。
+- [Compose 在切屏分支外清理共享资源时，把切换和释放条件分别写进规格](lesson-cecce2b686bca32b23d4.lesson.md)
+  - 时机：源在同一 Composable 内用 if 或 when 切换内容，任务、播放器或订阅的 DisposableEffect 在分支外。目标拆成 Navigation 多页，规格只写某一子页退出就取消、停止或注销。
+  - 情境：用于写共享资源的迁移规格及验收条件，尤其是切换到另一个屏仍要持续的播放、任务或外层订阅。
+  - 例外：源的 effect 在将被移除的分支内，或其键在切屏时会变，规格保留该切换触发的清理或重建。
+- [H5 在同一宿主页切换自带导航栏时，用双向状态映射控制宿主标题栏](lesson-2007bb5c85339f02792c.lesson.md)
+  - 时机：源截图或交互显示 H5 的不同状态中有的依赖原生返回和标题，有的自带栏。目标为了去掉双栏把宿主栏全删，或只在部分 URL 命中时隐藏，回首页仍无栏。
+  - 情境：用于 ArkUI Web 中共用同一宿主的页面级导航，尤其是保持同一 URL 的 SPA 子状态。
+  - 例外：各状态确实统一由宿主或网页负责时使用单一栏。源未能确认的页面按已有可见要求保留并标出待验证状态。
+- [TabContent 页签写成 { title } 或编译修复碰到已有 tabBar 时，按页签内容选重载](lesson-a04a0184ec4b867608f2.lesson.md)
+  - 时机：底栏或分类栏的 TabContent.tabBar 收到 { title: … } 一类自造对象并报重载错误，或准备重写含 Tabs 的文件以修复别处的导入和导出错误。
+  - 情境：面向 Tabs 子项的页签内容设置，覆盖纯文字、图文及自绘页签。
+  - 例外：错误只指向别的符号且现有页签满足内容约定时，保留其重载和外观。
+- [业务 Activity 基类回调有查找或状态守卫时，先按各子类布局和回调分支接副作用](lesson-b83ea81b31ad29fd96d2.lesson.md)
+  - 时机：源页只继承自定义 Activity 基类、仅覆写页面名或调用 super，而基类有 onCreate/onDestroy、可见周期、返回或 dispatchTouchEvent 的业务行为；目标 struct 只有显式埋点、共享对象无逐页调用，或触摸只剩计数。 基类在 onResume/onPause 开关 NFC、在 onNewIntent 消费标签，而目标只在某一页注册、按 struct 存活订阅或收到后广播给多页时也适用。 findViewById 判空、instanceof 或标志位被抄成所有子类都执行的义务，或迁移页在源缺少受查子节点时仍启动整页动画，也适用。
+  - 情境：用于写业务基座与接入目标页面。页面可能先于共享帮助对象产出；事件映射以源端触发、页面身份及目标宿主实际生命周期为准。 NFC 的系统监听归实际 UIAbility，应用内分发归当前有效页。
+  - 例外：源基类没有该副作用、该路径已获准裁剪或目标宿主已在相同触发上执行等效动作时，沿用当前行为。生命周期实例、前后台可见性或代理触摸由实际宿主拥有时，把相应动作接在该宿主。
+- [入口等待授权、奖励或登录结果时，接通终态并从真实返回恢复原操作](lesson-51869b4de7395b12af61.lesson.md)
+  - 时机：源按钮、确认框或自动调用需要触发服务并消费结果，目标只开忙态、借另一入口回调或漏反馈。源仅奖励完成才跳页，而目标把 provider 未装配与关闭、失败归成同一布尔值，或悄悄当成功时也适用。源有权限、启动或解析失败分支，以及获批用保存和手动设置替代直设的入口，同样按本条。 源登录回调会在成功时继续所点操作，目标守卫只打开登录页并返回 false，或从横屏入口同窗 push 竖屏目标页而沿用窗口方向时也适用。
+  - 情境：用于写入口或巡检修复单及落实异步接线。覆盖开始、持久写入、成功、失败、取消、能力不可用、导航和已获批的替代终态。 受保护操作可能要在目标页返回、会话已更新且原窗口恢复方向后续做。
+  - 例外：源失败或取消静默时保留相应静默，源仍允许返回旧页时保留对应历史。目标已有等效服务与同一终态的单一消费者时沿用。；直调没有可用界面上下文时，把请求和待显示结果交给已挂载的宿主，依赖可用且开始操作时才开启忙态。；入口明确要求仅 granted 才能继续时，按该入口约定阻断并显示实际结果。核心操作本身依赖缺失能力而无法实际执行时，按批准范围报告受限及恢复条件。；源成功后仍要求用户再次操作时按原回调停止。目标同方向或已有独立窗口管理方向时沿现有方向策略。；非主窗口、自由窗口或设备不支持该旋转时，保留可用的窗口布局，按实际回执收口依赖固定方向的分支。
+- [冷启动固定进主页或按会话分流时，保留源入口顺序、功能级登录和首屏任务](lesson-516f0ce354e11f708a07.lesson.md)
+  - 时机：隐私同意后的源启动入口直接进主页，登录只由受保护操作触发，目标却按凭证有无切换根页。也适用于源启动确实按用户、凭证或引导标志分流，目标漏分支、颠倒顺序或只返回路由名。
+  - 情境：用于迁移、重构和验收含会话恢复的冷启动，覆盖游客与已登录用户共用主页、独立登录门禁以及目的页自己的初始化。
+  - 例外：已有等效去向、分支顺序、首次初始化及失败处理时沿用。源只恢复页面且无启动副作用时，只对齐去向。；产品已明确获批前移会话拦截时，只改变获批组合，保留其他组合与独立的失效处理。
+- [分页首批装配或父级重传 Tab 数组时，用同一选中项驱动初始定位、回写与数据](lesson-5faeaa10b2ee2a515ae7.lesson.md)
+  - 时机：Android 在列表装配后设置 currentItem，或选项变化后另存选中 ID、加载主数据及附属区块。目标 Swiper 总从 0 开始、赋列表后立刻发控制器命令，或接线仅兑现主要请求，持久值与次要区块仍是默认值。 源只在首批非空分类到达时选首项，翻页时只同步 Tab。目标 @Monitor 监听 @Param items，每次得到新数组就清初始化标志并回调 0，父页滑到下一项即回首项。
+  - 情境：用于分页首次装配与选中回调，涵盖按稳定身份找页、按位置偏移换算日期、播放或查询，以及接手尚无实现的前向钩子。 包含父级把新构造的数组与受控选中索引传入 V2 Tab 子组件的场景。
+  - 例外：空列表、找不到保存项或索引越界按源入口或批准的有效域回退，只有源约定使用首项时才取首项。；只有源有持久化或附带行为时才接对应动作。已挂载后收到有效翻页指令，或已有等效初始定位与联动时沿用。；源显式重开一个选择会话或更换目录且约定重选时，按该业务信号重新初始化。数组新引用仅作为数据变化使用。
+- [同一内容兼作页签和真实路由目的地时，按挂载加导航壳并保留宿主栈](lesson-967346dd89882ede899a.lesson.md)
+  - 时机：父页直接构建 Tabs、Swiper 或 Navigation 首页，另有按路径打开的独立页或由宿主控制器弹出的对话框。目标把 pages/ 下所有文件写进 main_pages.json、为 10905402 给子组件补 @Entry，或让直接挂载的 NavDestination 覆盖宿主栈。 源 hide/add/addToBackStack 后底栏或常驻条还在，目标调用清栈切换或推独立 NavDestination，也适用。 源同一内容既有页签也可 push 打开，目标的路由表直接返回普通 Tab 组件，入栈白屏或取不到 onReady 时也适用。
+  - 情境：用于 Stage 按路径的 Router 页面、宿主弹窗与 Navigation 的直接内容、首屏入栈及实际目的页。
+  - 例外：首屏契约要求在栈外常驻时，由 Navigation 直接构建普通子组件。独立嵌套 Navigation 管自己的栈。；命名 Router 的页面装载遵循其 @Entry({ routeName: … }) 契约。现有入口登记和同栈入栈路径等效时沿用。
+- [启动页依赖 NavDestination 回调或子页结果时，按真实导航载体装配首屏](lesson-c7c062283da128939410.lesson.md)
+  - 时机：Stack 模式的启动页是普通内容或已登记的 NavDestination。目标隐藏了 NavBar 却仍把启动 Builder 放在 Navigation 内容槽、栈为空或冷启白屏。自绘栏已经接上但原生标题栏或工具栏仍占布局、底栏悬空时也适用。若源启动 Activity 依赖复显、返回裁决或子页结果，目标虽登记路由却只把 Builder 放在 Navigation 首页内容槽，也使用。
+  - 情境：用于 Stage 的单栏导航壳。普通内容、长期作为空栈首页的内容、需要随栈退出的临时启动页各自有承载和显示条件。根与每个目的页的原生栏分别控制。
+  - 例外：需要原生标题栏、返回按钮或工具栏的页面保留相应原生栏，自绘哪一栏才隐藏同层那一栏。；若高度差来自已经生效的系统安全区留白，维持该留白。；已有深链、暖恢复或其他合法入口填栈时，按真实入口落点显示，避免抢占已存在的栈顶。空栈仍要显示首页时保留 NavBar。
+- [唯一 NavDestination 返回有备用目的地时，沿源导航契约清栈并保留根级裁决](lesson-6c248fcedab2c9b4bbc4.lesson.md)
+  - 时机：源正常退栈失败后调用备用 destination 自己的 navigate，目标却以通用 push 把备用页压在唯一旧页上时也命中。 @Entry 的 Navigation 内容区为空，初始路由压入唯一 NavDestination。源任务根有 Activity 默认返回，目标把退后台兜底写进 @Entry.onBackPress 或放栈底回调返回 false，按键弹出页面露出空壳；也包括固定退后台留下本应复位的页面状态。 源根暂停、锁定、弹出设置或外部请求有返回覆盖，目标在注释里交给 Navigation 却未接裁决，也适用。
+  - 情境：用于冷启路由、深链重建、业务清栈后的同一 Stage 根级返回，也覆盖源根 Activity 整理实例资源而进程态应在下次启动可用的情况。
+  - 例外：源有返回覆写、ActionBar/Fragment/输入法或顶层弹层先消费时，保留实际优先级。栈内有可退子页时按源出栈。已有等效实例与进程行为时沿用。
+- [宽窗列表－详情有 pane 角色时，按当前目的地和有效列表切换 Navigation 单双栏](lesson-36d398b180f1e5191da2.lesson.md)
+  - 时机：源 ListDetailSceneStrategy 或路由表逐目的地标出列表、详情和普通整页。目标按宽度加顶层入口选 Split，或留给 Auto，宽窗中普通 push 页被挤进详情栏。
+  - 情境：用于一个 ArkUI Navigation 以 NavBar 承载列表、以 NavDestination 承载栈顶页面的列表－详情实现，宽窄窗沿用同一路由栈。
+  - 例外：源独立浮层或 extraPane 由其他已明确的场景规则控制时，按该场景保留原可见窗格和返回行为。目标已按当前目的地给出等效布局时沿用。
+- [抽屉 NavigationView 委托默认菜单样式时，按生效选中态、分组和留白重建行](lesson-8e6e467a970705ea1a14.lesson.md)
+  - 时机：源 NavigationView 没有显式 itemIconTint、itemTextColor、itemBackground 或 itemTextAppearance，目标自定义抽屉只同步 checked、复用兄弟页的两色草稿，或把分隔线缩成固定内缩线。
+  - 情境：用于把 Android Material NavigationView 的菜单装到自绘抽屉或公共基座。实际 navigationViewStyle、主题覆盖层、菜单 group 和 header 决定各槽状态。
+  - 例外：XML、主题、菜单、代码或状态资源覆写时取该分支实际结果；已有等效抽屉时沿用。；命中 MaterialComponents 或 Material3 的有形背景分支时，按其 effective shape、inset、前景、字阶和着色选择器，不使用旧式通栏背景假设。
+- [提醒动作源走透明独立 Activity 时，按入口窗口就绪和真实可见状态处理](lesson-ecef99ccdbf9bef3e5ba.lesson.md)
+  - 时机：源点击提醒后先进入透明或无普通页面的 Activity，并按取消或已过时刻决定弹窗，结束后回到原任务。Stage 只在 onCreate 或 onNewWant 转给主导航，冷启时取全局最后窗口，或热入口弹窗留在后台。
+  - 情境：用于提醒或通知进程被冷启动、现有 Ability 接新 Want 及同进程热处理的暂态界面，保留源独立返回范围和实际覆盖行为。
+  - 例外：源动作纯后台且无需拿窗口时直接交业务处理。明确要进常规页面的分支继续走主路由。
+- [桌面长按、系统分享或深链进入 UIAbility 时，接通注册、专用载荷和目标路由](lesson-3b4a7a6ea0871d9672b8.lesson.md)
+  - 时机：源只在 Intent 有专用 extra 时处理通知或快捷方式，目标在共用桌面 Ability 用 want.uri 已定义判断入口，或把系统参数当成业务标记。 源有 VIEW/BROWSABLE、桌面快捷方式、通知、SEARCH 或 SEND，目标只改路由或 HOME skill、用显式启动验外部匹配、分享面板不列出接收方，或把源 standard 的预填页面和 finish() 都绑到唯一桌面 UIAbility。源冷启需要门控、发送与多发混成一条或未核首栈时也适用。 源外部拍摄的选摄 extras 有短路优先级，而目标猜键名、把未知值当后摄，或单例只写新 Want 快照且页面只在构造时读取，也命中。 源收到有效 SEND 即进入预填页而目标用三槽全空丢弃，或用前缀正则把含网址的普通句子当链接时也适用。 接收方只照抄 MIME、实际面板缺席，或文本转发省略 Want.uri 而目标把空串当成文件时，分别补注册和解析。 源清单引用 android.app.shortcuts，而目标只有复用的应用内菜单、已转换图标文案或原样 XML 时，仍缺桌面入口。
+  - 情境：用于系统外部入口的匹配、载荷解析、独立 UIAbility 与实例复用、接收后的业务路由。区分系统会投递的参数、路由可处理的输入及处理后实际保留的任务或页面序列。
+  - 例外：源仅有应用内路由时沿用该入口。现有的匹配、投递和栈分支均等效时沿用。；只有承诺验证域名的 HTTPS App Linking 才做网站关联与 domainVerify，源生效的 HTTP 兼容入口仍按普通链接声明。
+- [源 Activity 完成回调无条件回投或窗口标志先于校验时，保留退出范围和副作用顺序](lesson-627b56573caf03a0dd7f.lesson.md)
+  - 时机：源后台任务完成后 Handler.post 把提示、打开页、finish 作为同一条路径，目标销毁时置 destroyed 丢回调。或 FLAG_KEEP_SCREEN_ON 在源校验某些输入前置位，目标把它移到全部校验后的成功分支。
+  - 情境：用于写有异步工作、导航和窗口标志的功能验收或实现。以源条件、调用方身份和退出路径确定各个副作用的时机。
+  - 例外：销毁进程、窗口不可用与明确批准的行为裁剪按各自合同处理。页面实例离开不单独等同于业务任务取消。
+- [源 FLAG_KEEP_SCREEN_ON 只加在 Activity 窗口时，同窗导航按可见页申请和释放常亮](lesson-f241177d82b89268f98c.lesson.md)
+  - 时机：源 Activity 按偏好给自己的 getWindow() 加 FLAG_KEEP_SCREEN_ON，目标把多个页面放在同一主窗，且契约或实现只在创建时调用 setWindowKeepScreenOn(true) 或忽略设置。
+  - 情境：用于同一 Stage 主窗承接多个原 Activity 的可见期常亮。保留源实际读取的开关和默认值，以及读取时机。
+  - 例外：原来就是窗口全程常亮、各页拥有独立目标窗口或现有控制已随实际持有期释放时，沿用窗口的实际所有者。；源用 WakeLock 或 keepScreenOn View 时先确定实际持有者；只有它的可见期与该目的页一致才套用同一显隐规则。
+- [源 M3 NavigationBar 和文本 Badge 使用有效主题角色时，按版本还原槽位与计数](lesson-35d87be0be769d40204e.lesson.md)
+  - 时机：源用 Material3 NavigationBar/NavigationBarItem 与 Badge { Text(count.toString()) }，目标自绘底栏用 surface 代替缺失的 surfaceContainer、增大指示器或使用默认 99+ 和字色。
+  - 情境：用于底栏容器、状态化导航项和随内容变宽的角标，系统导航条着色属于窗口的独立设置。
+  - 例外：源有明确 NavigationBarItem.colors、Badge 自有文本格式、颜色、上限或具体几何时，以源覆盖值为准。已有等效图标槽、浅深色和完整文案时沿用。
+- [源 NavHost 起点随壳层重组变化时，按有效换图清栈并更新顶级返回基准](lesson-d1f72d212bfbb30fa90e.lesson.md)
+  - 时机：源 NavHost(startDestination = 表达式) 在可重组壳层中求值，读取会话内可变的偏好或状态。目标规格只有空栈首压一次，或顶级导航器把首屏名称当永久 popTo 基准。
+  - 情境：用于 Compose NavHost 的起点参数变化确实会交给同一控制器一张不同导航图的普通应用导航，覆盖引导完成、会话状态改变和壳层重组交织的路径。
+  - 例外：源起点是常量、被 remember 固定，或普通导航、状态写入之后还没有触发源宿主重新求值时，继续用当前图与返回栈。；恢复或深链由源显式接管时按原规则处理；已有等效换图与重进机制时沿用。
+- [源 WebView 拦截用户链接或交系统处理时，按来源分流并保留失败加载](lesson-9acc9678bcbc6277c07a.lesson.md)
+  - 时机：源 WebViewClient.shouldOverrideUrlLoading 处理用户链接，正文由 loadDataWithBaseURL 注入。目标 onLoadIntercept 只按主框架或猜测的 about:blank/baseUrl 拦截，或异步查询一返回就 loadData。源仅 loadUrl 本地 HTML、未设 WebViewClient，而目标用 Web 默认站内加载，或隐式 Want 缺 browsable 实体、打开失败后丢掉原导航时也适用。
+  - 情境：用于 ArkWeb 加载应用生成正文、相对链接及历史记录。包括直接显示的详情和初始隐藏、由标签首次显示的正文。
+  - 例外：源还接管重定向、程序导航或子框架时，按对应分支保留其实际契约。手势主框架守卫用于只接管用户点击的入口。首帧已有正文且挂接后加载稳定时沿用初始入口。
+- [源 launchMode、跳板或 Fragment 事务决定实例与回栈时，按源任务语义接线](lesson-c375a8d1d07782638a32.lesson.md)
+  - 时机：源 Activity 初始化直接 startActivity 并 finish，或同一成功事件、观察者或回调明确到另一页并结束当前页。目标画出需额外点击的中转页、成功只改页面字段、同栈重复 pop，或把含 popUpTo、inclusive、saveState、CLEAR_TOP|NEW_TASK 的源回栈简化成只切页。 源 MAIN/LAUNCHER 是会 finish 的跳板，目标只在冷启选首页。或者调用 TaskStackBuilder.addNextIntentWithParentStack 后 startActivities，目标在任意来源页上单次 push。 源有 replace＋addToBackStack、同名详情先 popBackStackImmediate 再创建新对象、异步 popBackStack 或 finish 分支，而目标只写同名 push 或无条件同步 pop 时，也适用。 规格、派工只交接方向和布局，实际 Activity 的 launchMode 或 onNewIntent 去向没有承接时也适用。
+  - 情境：用于单入口和独立 NavPathStack。先确定目标是 Navigation 外置内容、栈内应复用的页、应重建的根或中间页，并写明重访要保留什么状态。 用于桌面冷启、存活实例收到新的启动 Want、近期任务回前台，以及应用内根据清单父链合成新任务。 Fragment 替换、回根和结束独立 Ability 必须对应实际导航载体。
+  - 例外：源只切 tab、只弹一层或要求保留详情历史时按原行为保留。源标准启动模式的 CLEAR_TOP 若因无单顶复用而重建，目标继续提供重建的可见效果。；同一结果的通知还有数据或提示订阅者时保留各自副作用，已由等效单一出口归口的栈操作继续由该出口负责。；从最近任务切回或普通 onForeground 只恢复可见性且未收到需要重分流的启动请求时，保留当前路由。进程恢复沿独立恢复判据处理，目标已有等效栈序和状态时沿用。
+- [源任务保留后要恢复返回栈时，按启动原因恢复完整页序与原路由参数](lesson-7064adcf303a41a9f2b3.lesson.md)
+  - 时机：源 rememberNavController 与 NavHost 交给宿主保存状态，或 Activity 从 savedInstanceState 显式还原页面与参数。目标规格只写冷启进首页，或 UIAbility 每次都 loadContent 或重置起始路由，恢复页还假定参数保留类实例。 源系统回收进程后为保留的 Activity 任务重建原栈，而目标无条件读 last_route，只重压末页或把原入栈参数一律改为续玩时也适用。
+  - 情境：用于 Stage Navigation/NavDestination 迁移中的进程回收恢复。规格写明可恢复的路径、参数与业务状态，宿主和页面消费同一份恢复条件。 同时覆盖已经确认需复刻保留任务且采用 App 自己保存快照的路径。
+  - 例外：仅收到非空 savedInstanceState 的可能性或只把它传给 super 的签名不足以判定业务栈可恢复。源明确丢弃页面或源有重定向门槛时按源分支。；API 14 以下、任务被正常关闭或移除、不具备任务保留能力、设备重启等场景分别按实际支持安排正常入口或获准的持久化替代。；退出原因是诊断信号，仍需同一个有效任务或经部署验证可替代的保留门控及有效快照。任务被强停、移除、升级或已确认为丢失时，清除已失效的候选并走源正常入口。
+- [源分页有有效横拖或明确禁滑时按页壳接线，ViewPager 指定物理时保留释放定页与归位](lesson-b0d293f90ce006f543a8.lesson.md)
+  - 时机：源 ViewPager 或 ViewPager2 的适配器恒为一项，或源关闭滑动却保留子页点击及 setCurrentItem。规格照类型统一写 Swiper，或实现给 Swiper 写 .enabled(false)、自绘标签只改高亮或只有滑动能切页。源用分页容器在拖动中露出相邻页，目标却让单个 Canvas 自己累计横向位移、只调阈值或动画曲线时也适用。 源直接或经库壳使用传统 ViewPager 且要求复现拖动、抬手定页和归位，规格只写 ViewPager → Swiper 或目标仍用缺省翻页物理时也适用。
+  - 情境：从真实页数、分页拖动开关和程序化入口确定页面壳，并用实际选中页驱动标签高亮。
+  - 例外：页数随数据变化时保留所有可达页，少页手势沿源约定。源确实要求整块不交互时按源禁用范围处理。分页、命中和选中态等效时沿用。；下述定页和归位算法用于已确认沿用传统 ViewPager 的触屏路径。ViewPager2、自定义 Pager、PageTransformer、Scroller 或自定义边界按实际契约。
+- [源区分 Fragment 替换、窗口遮挡和前后台时，用独立状态驱动各生命周期副作用](lesson-68a21455d87b02b22738.lesson.md)
+  - 时机：源 Fragment 把 init 放在 onActivityCreated、清理放在 onDestroyView，Activity 又分 onPostCreate、onResume、onStop。目标把所有副作用放到 NavDestination.onShown/onHidden 或 onPageShow，返回常驻列表时没重建、覆盖时误清理。
+  - 情境：用于 Android Activity、Fragment 生命周期迁到同宿主 ArkUI Navigation 和独立 UIAbility 的规格与实现，按源实际副作用区分实例创建、视图创建、暂停、停止和恢复。
+  - 例外：源页面没有对应视图重建或停止副作用时，只落实它实际有的分支。源覆盖仍可见时按暂停分支；真正不可见的外部 Activity 和全屏覆盖都走源停止条件。
+- [源同页有直达、查询结果或弹层内链接时，把每个真实入口的参数、路由和验收接全](lesson-65431c9249ed17590c61.lesson.md)
+  - 时机：源按钮、菜单、横幅或弹层文内链接有独立回调，直接打开目的页或由查询结果、结果启动器、Fragment 的 start、授权或奖励回调选页。目标规格只列事件名、只写弹层显示与同意拒绝或仅在结构写「协议链接」，实现少接链接、只画文字、只提示、清空回调或跳错页时适用。
+  - 情境：用于写入口规格与页面接线，包括固定 URL、带参详情、查询结果或其他完成回调才选定的目的页、由宿主提供的前向接线，以及弹层的同意、拒绝、返回与关闭。同一文档页可以接收来自不同链接的各自 URL。
+  - 例外：已批准仅交付指定页面，或批准排除、替代或延期时，按批准范围落入口，并在规格、验收和交付说明写实际可见行为。；只有说明且没有生效动作的源节点保持展示。已有等效触发、参数、路由和返回时沿用。
+- [源工具栏标题占整栏中心且末端动作独立时，在实际页面壳里分层绘制标题、动作和返回](lesson-a660bb36ef4cacb91a8c.lesson.md)
+  - 时机：源自绘工具栏没有返回按钮，标题或图文组相对整栏居中，末端另有动作。目标 NavDestination 的 title 或 menus 自定义槽空白、额外显示返回键，或页内头部用 Row 剩余宽度把中心推偏时使用。
+  - 情境：用于 Navigation 的 NavDestination 和独立模态已有的头部。源普通 Ionic iOS IonTitle 配 slot=end 时，整栏中心和末端动作分属两层。按原控件和已定交互决定返回与折叠。
+  - 例外：原生栏已呈现源标题、返回与菜单布局时沿用。源确有大标题折叠或工具栏有随滚动的行为时，按实际滚动触发保留。；源没有视觉返回按钮且系统返回仍工作时，继续保留原系统返回路径。
+- [源工具栏由主题或 DrawerToggle 接管时，迁移最终导航槽、进度和返回顺序](lesson-9bd0caf6d162df6b0fe1.lesson.md)
+  - 时机：源有 AppCompat 窗口 ActionBar、setSupportActionBar 的 Toolbar 或基类装抽屉开关。目标只凭有没有调用 setDisplayHomeAsUpEnabled 绘制箭头，或自绘标题栏时省掉抽屉、工具栏动作、AppBar 内标签与局部主题。 源 AppBarLayout 或 Toolbar 的 android:theme、兼容 app:theme 设了 ThemeOverlay，目标从 Activity 的 DarkActionBar 猜白标题和白汉堡，或用系统符号代替 DrawerArrowDrawable 时也适用。 指示器禁用、菜单更新后 syncState 或返回委托被留在注释中，或者汉堡与箭头用两个图标交叉淡化时也适用。
+  - 情境：用于规格和 ArkUI 自绘标题栏的导航入口与共享栏装配。沿 Activity 和基类的实际初始化次序还原工具栏，系统返回走源的独立返回契约。 在有效布局上下文分别确定标题色、导航与溢出色、抽屉图形、标题锚点和 AppBar 阴影。
+  - 例外：手工 Toolbar 或自绘栏以最后生效的 navigationIcon 和点击逻辑为准。抽屉指示器关闭、装在另一 Toolbar 或图标和点击被后续覆盖时，按实际最终写者判定。已有等效入口和样式时沿用。；组件或实例另设 titleTextColor、导航图标/tint、style、contentInset、titleMargin、AppBar 状态动画或任一资源变体时，按该字段实际生效值。Material3 标准 Toolbar 或独立的窗口 ActionBar 各用本身主题和度量。
+- [源弹窗或下拉可按返回关闭时，沿用系统关闭或在真实宿主只收顶层](lesson-fbfc82240527f85d0af7.lesson.md)
+  - 时机：源 Dialog、AppDialog 或可接收返回的 Popup、ExposedDropdownMenu 通过 onDismissRequest 收层，或 BackHandler、PredictiveBackHandler、Activity 返回按状态分支。目标以 Stack、if 和可见标志画浮层，按返回直接退页，或只接自绘返回、无条件 pop、把系统处理写到普通子组件。 源 OnBackPressedDispatcher 或窗口返回先关闭临时层或退出 ActionMode，而目标壳先 pop、换默认页或 finish 时也适用。 Android AlertDialog.Builder.setOnCancelListener 存在，而目标页内 Stack 只响应蒙层，返回会退页或再弹未保存提示时也适用。 页内弹层因数据条件没有实际画出但开关为真，返回仍被吞时也适用。
+  - 情境：用于 Stage 已提交的系统返回，覆盖普通原生弹窗、同页自绘浮层、真正入栈的目的页和 @Entry 直接组合的活动子组件。
+  - 例外：PredictiveBackHandler 还用手势进度或取消控制画面时另保留手势反馈，本条布尔回调处理提交。；系统弹层或宿主已有等效关闭、消费和回退链时沿用。源 Popup 只有能接收返回且允许返回关闭时才套用 onDismissRequest，源要求关闭受限与点外条件时逐项保留。
+- [源抽屉没有独立开关时，关闭 SideBarContainer 的内置控制按钮](lesson-8dc7b9e8280dc104f92e.lesson.md)
+  - 时机：源抽屉包住页面或导航宿主，顶级页菜单、指定手势或业务回调负责开合，详情页同一栏位负责返回。目标映射到 SideBarContainer 时省略 showControlButton、打开了默认按钮，或点菜单、返回和其它页内控件时误切换侧栏。常驻栏或响应式宽窄分支多出一个开关时也适用。
+  - 情境：用于确定由 SideBarContainer 承载的抽屉开合入口。按当前路由与布局分支匹配独立开关、页内按钮、手势和返回。
+  - 例外：源有常驻的独立开关，并且现有目标在相同可见条件、位置和热区切换同一侧栏时，沿用现有实现。；目标采用自绘抽屉时沿用它自己的入口及层级。源有随页变化的导航图标、单向开合或业务守卫时，由实际拥有这些规则的按钮或回调负责。
+- [源未锁方向且有横屏资源时，在规格保留布局变体并把方向交给实际 UIAbility](lesson-e2b2132fc8882a143d61.lesson.md)
+  - 时机：源 res 有 layout-land 或与窗口宽度相关的变体，入口未锁方向，目标账本和页面规格只记录基础手机竖屏。 源 Activity 未设 screenOrientation 且无运行时覆盖，手机源窗随传感器和系统旋转锁在横竖之间切换，目标规格只写双布局，或者 module.json5 未给对应 UIAbility 写有效方向。源有固定或传感器单轴方向时，目标只设 FLAG_FULLSCREEN 的布局效果、同窗页漏设方向或退出后沿用上一页，也适用。 规格只记录手机或平板，漏掉 screenOrientation、configChanges 含 orientation 或真实旋转后的保留规则时也适用。 已读到准确的目标方向，但它只留在不产出 module.json5 的页面规格、参考目标值表或报告里，功能规格、计划及模板清单没有相应值时也适用。
+  - 情境：用于 Stage 主窗的方向规格、module.json5 交接和同窗路由实现。窗口具备旋转能力时，同时落启动策略、页面临时覆盖和退出后的策略。
+  - 例外：源无页面方向覆盖且目标全局设置已等效时沿用。对分屏、桌面设备和其它不支持改变方向的显示形态按设备能力及批准范围处理。；有独立主窗或各页面已有等效方向控制时，保留实际方向所有者。；源确实把显示方向交由系统裁量且没有明确的旋转行为要求时，使用系统判定分支。明确的运行时方向调用优先于清单缺省。
+- [源模态抽屉默认可拖时，从常驻宿主接开合，按真实行程跟手归位](lesson-7a2730c3ccb16657bf6c.lesson.md)
+  - 时机：源 ModalNavigationDrawer 省略 gesturesEnabled 或显式传 true，或 AndroidX DrawerLayout 有可拖的未锁定侧栏。目标规格漏了拖动，或自绘抽屉只有开态左滑、把 Compose 正文起手缩到窄边、越阈值立刻切换、遮罩恒定或返回直接退页。
+  - 情境：用于单个 Stage 页面或 Navigation 壳自绘的模态侧栏，覆盖闭合起手、拖动、松手、遮罩、退出和需要保存的抽屉内容状态。
+  - 例外：源显式禁用手势或锁定时，按原程序开合、点外和返回分支处理。DismissibleNavigationDrawer 或 PermanentNavigationDrawer 的正文联动沿各自容器契约。；源使用带 drawerState 的系统返回或预测式返回时保留实际处理层与进度。已有等效开合、命中与状态保存时沿用。
+- [源深链先按字符串算路径和查询再分发时，保留解析产出、跳转门槛与路由兜底](lesson-2ec6084e8bcf2c0f8acb.lesson.md)
+  - 时机：完整复刻的源监听器用 split、索引、拼接和真值判断产出深链路径与 search，再交给路由。目标规格与示例写出不同 query，给缺分隔符加空串守卫，或把路由未命中的处理写成 resolver 拒绝时命中。
+  - 情境：用于深链规格和解析实现定义原始输入、解析结果和分发门槛。系统投递与目的页 query 解码按各自原契约继续处理。
+  - 例外：源解析器本身过滤路径或规范化缺省时按原表达式执行。批准改变旧解析结果或兜底规则时按决策覆盖对应验收。现有分层产出与用户路径都等效时沿用。
+- [源清单的 VIEW 链接由外部打开时，为接收 UIAbility 单列 URI skill，并按 HTTPS 分支保留域名校验](lesson-164dd8dc37eb04fc53f3.lesson.md)
+  - 时机：源 AndroidManifest 有外部 VIEW URI 过滤，目标 onCreate 或 onNewWant 已处理 want.uri，但 module.json5 只有桌面入口 skill。源 VIEW/BROWSABLE 带 autoVerify=true 或明确选择 HTTPS App Linking，而目标只填 uris 时也适用。
+  - 情境：用于 Stage 的外部自定义 scheme、普通网页深链及已验证的 HTTPS App Linking。按实际接收 UIAbility 落实系统投递、域名关联和收到 Want 后的业务路由。
+  - 例外：仅应用内部跳转且源未对外开放该 URI 时，沿用应用内路由。已有等效外部过滤和收发路径时沿用。；普通 URI 与专用 scheme 用普通匹配。需兼容 HTTP 的入口按批准范围保留，域名校验走 HTTPS。
+- [源用 URLSearchParams.get 预填页面时，按表单编码逐对解出 query 的键、值和缺省](lesson-49b4a994d067273d92cb.lesson.md)
+  - 时机：源用 URLSearchParams.get 或明确按 application/x-www-form-urlencoded 读原始查询串。目标按 &amp;、= 拆分后仅 decodeURIComponent，先解码整段，或者把缺键和空值合并时命中。
+  - 情境：用于深链、分享路由及同类表单 query 的预填取值。入参是路由实际交付的原始查询串，出参保持源调用方可观察的有值、空值或缺键。
+  - 例外：源按 URI 路径或原样查询字段取值，或协议把加号作为原始字符时，按该字段契约处理。已解析好的值沿用，省略二次解码。
+- [源路由或 Fragment 事务有缩放、交叉淡变或零动画时，把进退四段绑定到实际参与画面](lesson-e444b127c91693e5c2a2.lesson.md)
+  - 时机：源 Activity 或其基类在成功启动后用 overridePendingTransition(0,0) 覆盖本次开启动画，而目标只给抽屉路径禁用或有 push、replace 漏传 animated。源 NavHost 的 enterTransition、exitTransition、popEnterTransition 或 popExitTransition 有位移、缩放、淡变或时序参数，目标却选系统默认、只声明转场常量，或只有 Navigation 回调而页面没有消费动画状态。 源 Activity 用 startActivity/finish 且未见显式覆写，导航表却填 none，或 @Entry 的 router 页完全没声明 pageTransition 时也命中。 源 FragmentTransaction.setCustomAnimations、源码缩放辅助方法或页面规格要求共享元素、列表快照缩放和覆盖淡退，目标只写 push、只留注释或用默认横滑时也适用。
+  - 情境：用于 Stage 同一 Navigation 路由栈内的非交互转场，规格给出进出画面和接线位置，实现让真正进出场的目的页消费属性。 也用于 Activity 打开过渡迁到同栈的各路由入口。 已有 router 页可在进入和退出的两个实际页面声明转场，无需为这项迁移改变路由结构。 同栈 Fragment 覆盖与替换把底层是否保留、顶层及共享元素的绘制顺序写到实际导航边。
+  - 例外：源实际默认与目标等效时沿用。场景过渡、跨任务或预测返回的交互进度与取消单独按原效果实现。；只将生效的零动画应用于该次开窗或关窗。系统动画配置、设备覆盖或窗口在录像上的行为与 SDK 基线不同时，以同一参照设备上确切的源路径为准。
+- [源输入页离开组合后重建时，目标常驻页返回须区分获焦和用户开始输入](lesson-f0ec7911f3d5d4d703dc.lesson.md)
+  - 时机：源 Compose 页离开组合时丢弃 remember 状态，返回应看到空白未编辑页。目标把输入留在 Navigation 的常驻 NavBar，虽然 resetState，退栈后 TextInput.onFocus 仍把业务状态改回编辑态。
+  - 情境：用于源明确重新进入要复位、目标根页继续挂载的输入器。常见触发是详情页返回后自动显示建议列表或软键盘。
+  - 例外：源要求保留查询、焦点或编辑时按该约定。还有键盘、无障碍或程序入口允许主动启动输入时，用该入口的显式激活信号参与判断，保留它们的预期焦点和键盘。
+- [源页按显隐移交任务或存档时，对齐触发时机，避免销毁重复累计](lesson-f1cc78af06fed4e80232.lesson.md)
+  - 时机：源在 NavHost 目的地从 LocalLifecycleOwner 取 owner，并用 DisposableEffect 注册生命周期观察。任务在 ON_STOP 移交、ON_RESUME 取回，目标只写应用前后台，或在 NavDestination 离开时直接销毁引擎。 源 Activity 只在 onPause、系统保存状态或明确返回动作里存档，目标又在组件销毁时保存、计时或计数，也适用。
+  - 情境：用于计时等受目的页生命周期控制的任务。覆盖页面被普通目的页遮住、出栈、恢复当前页以及宿主前后台。 用于规格和目的页接线时区分应用前后台、目的页显隐、配置或状态保存、返回与实例销毁。
+  - 例外：源直接监听 Activity、进程或其它覆写的 owner 时用其实际触发。只观察宿主前后台的分支用 UIAbility 前后台，源只在导航页显隐时动作的分支用该目的页回调。仍可见的浮动目的地与过渡按源 lifecycle 状态和 guard 决定。；任务已结束或源 guard 未通过时沿用源分支。已有等效接线时保留。；源确实在 onDestroy 或明确的 finish 路径提交时，只在与该分支等效的实例销毁或退出入口提交一次。按返回决定是否销毁时，先执行该返回分支再放行系统。
+- [窗口主题提供框架 ActionBar 时，复用共享栏并按源 home 分支决定 Up 与系统返回](lesson-1288a9a8b08b45241e41.lesson.md)
+  - 时机：源 android.app.ActionBar 来自 Activity 主题，应用布局不包含标题栏；目标 hideTitleBar 后只写“标题＋返回”、各页画不同灰栏，或把框架 Up 或 ⋮ 当作没有原图。 源为 Material 窗口栏、规格已有共享栏，目标却用 NavDestination.title()/menus() 顶替，或将 home 与覆写的 onBackPressed 合并时也命中。
+  - 情境：用于 Holo 或 Material 框架窗口栏的规格、ArkUI 共享栏装配和该栏的导航接线。当前活动主题和窗口布局决定外观，最终 displayOptions 与 home 分支决定图标和动作。
+  - 例外：NoActionBar、FEATURE_NO_TITLE、NoTitleBar 或运行时隐藏生效时按源无栏分支。应用 Toolbar、自定义 actionBarStyle、logo 或自绘槽覆盖时取实际组件及运行配置。；已有等效栏、正确的层叠和两种返回入口时沿用。应用 Toolbar 或 AppCompat 自己装配导航槽时按其真实图标、样式和监听处理。
+- [系统表面批准改成应用内页时，在作用域内写明入口并保住对等页面布局](lesson-2e1c184196704c4390a2.lesson.md)
+  - 时机：决策把系统表面降级成新增应用内页，源应用没有该入口，且账本保护已有页面布局或导航。规格只写新页向外的动作，巡检提示不可达，或修复给受保护页面另加可见按钮。
+  - 情境：用于写与落实替代决策的入口。以批准范围和受保护页面源组件的可见结构及原有操作为边界。
+  - 例外：批准范围明示可新增或改动可见入口时按已批准位置及形式交付。没有合规入口或已有手势冲突时，将入口作为决策冲突，交回补定位置和行为。
+- [跨页传参或回传结果时，接收端用 instanceof 就共用导出类，并对齐实际字段与入口](lesson-435a6b854543a3eaa8ad.lesson.md)
+  - 时机：目标页的 `onReady` 用 `instanceof` 读跨页对象，发送方留着同形局部类，或路由前向项只确认注册名与字段就准备关闭时适用。 源壳转发 pathname 与 search，各目的页读取自己的 query 键，目标分发只给示例路由构造参数、其余推空对象时适用。源保存或导出成功后打开结果页，目标成功分支只写 Store。源用 extra、arguments、路径参数或宿主输入决定内容、可见动作或下一跳，目标只传 ID、字段有声明无读取、只登记深链或用无参 Builder 时适用。用未导出类的 instanceof 判来源、用默认类别或把非空编号当成固定类别、仅凭发送端布尔值增设首屏动作也适用。目标把完整对象当 ID 或预览地址、只做选择页跳转却无结果回填，或专页收到空会话时同样适用。 将 JSON 数据交给 instanceof DTO，或子页裸 pop() 而来源页只在 onPop 取共享槽时也适用。
+  - 情境：用于制定和落实真实页面的收发契约，覆盖 Router、Stage Navigation、已有路由封装、Tabs 或父容器直接构造子页，以及已加载对象、队列、专页会话和选择结果在页面之间的交接。
+  - 例外：参数用于选择不同注册页时先选固定注册名再传值。固定值、可选值、空 ID 和零 ID 依入口契约处理。；实际参数类、字段读取、回调、队列、当前项时机、播放与可见动作都已等效时沿用。与页面输入无关的操作继续由原归属方处理。；既有入口明确构造目标类的子类，实例已通过该守卫且字段读取等效时，沿用原继承关系。；字段只在源发送端出现、接收页及其委托链均无消费者时，可兼容透传。首屏和点击沿用源已有分支。
+- [预构建或缓存的分页子页嵌原生地图时，用宿主实际显隐驱动地图生命周期](lesson-37fede617e9420010d23.lesson.md)
+  - 时机：源 SDK 将地图创建、恢复、暂停和销毁分开。目标原生地图挂在 Swiper、Tabs 或可缓存的栈页中，却随子组件构建立即初始化，或在切离仍挂载的子页时直接释放。
+  - 情境：用于把原生地图生命周期从桥接接到真正的 ArkUI 宿主，包含首次可见、重回可见、暂时隐藏及最终撤销。
+  - 例外：目标宿主确实在每次切离卸载整个地图实例时，在该卸载点释放。现有回调已经与真实可见、实例归属和卸载对齐时沿用。

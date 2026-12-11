@@ -1,69 +1,56 @@
 # ui/theme
 
-主题、语义色、排版样式、控件默认样式与 style 继承属性（圆角、高度、渐变、字号）的迁移：宿主、foundation 组件、依赖库与 Android 框架主题（Theme.Holo 等，值取本机 SDK 平台资源）隐式提供的外观，ArkUI 组件自带默认外观的显式覆盖，Material 库组件与框架主题组件（如 PreferenceActivity 偏好列表）的默认几何与内部留白，深浅主题状态的可观察与渲染期取色、应用内切换时命令式取色与系统栏的重解析，?attr 主题属性色按各主题导出颜色键、深色资源键的同步追加，字体文件的注册与按控件应用（多字重、三方 typeface 属性），被引用 drawable 的取值，同时设圆角与描边时 border() 对圆角的覆盖，Compose Brush 渐变背景，视觉属性逐项取自源布局与适配器，颜色约束的写法，以及按色值与字号选择资源键，DayNight 框架默认色按深浅两态成对建 token；颜色值按 ARGB 四通道插值与混合
+主题
 
 [上一级](../index.md)
 
 ## 本级经验
 
-- [Compose 以 Brush 渐变着色的背景迁为 linearGradient：把调色板名解析成具体色序，透明 Surface 背景设透明，不压成单一品牌色](lesson-46805f8bf5da7b0c914b.lesson.md)
-  - 时机：界面实现与共享组件实现阶段，把 Compose 按钮、卡片的 Brush.horizontalGradient(colors.xxx) 背景，或页面里已有的渐变字面色值落为 ArkUI linearGradient 与颜色资源时
-  - 情境：源组件用主题中的渐变列表（如 JetsnackTheme.colors.interactivePrimary、gradient2_2）经 Brush 着色，常配 Surface(color = Transparent)；目标要求颜色走 color.json 资源引用，而 color.json 只收录了调色板的部分色阶。
-  - 例外：GradientDirection.Right 只对应 Brush.horizontalGradient；源端是 Brush.verticalGradient 时用 GradientDirection.Bottom（自上而下，也是 linearGradient 不写方向时的默认值），带起止坐标的 Brush.linearGradient 按坐标换算方向或角度，不统一写成 Right。；linearGradient 的 colors 每项都要带位置：源端没给色标位置时颜色沿渐变线均匀分布，n 个颜色的第 i 个位置取 i/(n−1)；源端给了 colorStops 的按源端的位置写，不要改成等分。
-- [“页面零硬编码色值”只禁止字面色值，不禁止用 $r 引用语义色](lesson-2e4279c4b82f06af64fd.lesson.md)
-  - 时机：规格提取阶段书写颜色约束，或页面实现阶段解读规格里的颜色约束时
-  - 情境：规格或功能说明写有“页面代码零硬编码色值”“深浅色由资源限定词目录负责”等全局约束，而具体控件仍需要与源端一致的颜色。 也包括源端由应用内设置选择深浅档或多套调色板（经 MaterialTheme(colorScheme = …) 下发给所有页面），目标的色板令牌放在稍后建立的可观察主题对象里，而 color.json 只有一套 base/dark 资源色。
-  - 例外：源端在多套调色板间切换，或应用内深浅档只保存在主题对象里、不经 ApplicationContext.setColorMode 应用时，页面主题色不以 $r 满足本条，改按第 1 步后半句读主题对象的色板令牌
-- [主题提供的颜色按各主题与深浅两态取值导出成对 base/dark 键：先把引用分成 ?attr 主题属性与 @color 写死两类，values-night 同名 style 未写的主题属性回落框架深色默认；取 Android 框架实际值，不以目标平台 sys token 代替](lesson-1856958fc6d369f0e2bb.lesson.md)
-  - 时机：资源前置、规格提取或界面实现阶段，为引用 ?attr 的图标 fillColor、工具栏主题色、自绘组件前景色或文字色新建或选择颜色 token 时；把 AppCompat DayNight 应用（含日间覆写主题色、values-night 重新定义同名 AppTheme 的情况）映射为 base/dark 颜色资源与页面配色时
-  - 情境：源图标与控件颜色来自主题属性（应用自定义的图标色属性、colorControlNormal=colorOnSurface、colorOnSecondary 等），各主题取值不同；目标 SVG 只保留浅色值，color.json 可能缺对应键。也包括 AppTheme 只继承 Theme.AppCompat.DayNight、没有 values-night、没有 colorPrimary/colorAccent 覆写：窗口、对话框、ActionBar、状态栏、按钮、主次文字、提示、禁用、强调色与分隔线都来自框架默认并随深浅色变化。也包括日间 AppTheme 覆写了 colorPrimary/colorPrimaryDark/colorAccent，values-night 重新定义同名 AppTheme 却没写这些项：夜间回落 AppCompat 深色默认（#212121/#000000/#80CBC4），布局中 ?attr/colorPrimary 处随之变色，@color/colorPrimary 写死处保持不变。这组回落值只在夜间那份 AppTheme 声明的父主题属于 AppCompat 一系时成立；父主题属于 MaterialComponents 一系时默认值不同（如 colorPrimary 浅色 #6200EE、深色 #BA86FC），其他主题族同理，先按应用在 values 与 values-night 里实际声明的父主题和所依赖的库版本解析，不套用 AppCompat 的这组值。规格可能把业务调色板镜像到 dark 当作深色适配，各页转换器各自补键、按某一模式写死 white，或改用目标平台 sys.color 语义色。这里的「@color 写死」指只在 values 里定义、values-night（或 color-night）里没有同名颜色的资源；源端在夜间限定目录里给了同名颜色的，它本身随深浅色变化，按两态各自的取值写成 base/dark 成对键，不并成常量。
-- [同时需要圆角与描边时把 radius 写进 .border()](lesson-8b7c4ece5e5bf7704a44.lesson.md)
-  - 时机：界面实现阶段，为同一视图设置圆角与描边（按钮 cornerRadius 加 stroke、OutlinedBox、GradientDrawable setStroke）时
-  - 情境：目标写成 .borderRadius(X) 后接不带 radius 的 .border({ width, color })；映射参考可能把圆角与描边分列成两个属性。
-- [委托 Material/AppCompat 库或平台框架（Theme.Holo、android.preference、框架 AlertDialog）提供外观的组件，先在本机 SDK 平台资源或依赖库 res（含 values-land、values-sw600dp 等限定目录）查默认外观与几何，查过仍无才标待核；内部留白按库规则分侧落实](lesson-5a82d62ff7e087616968.lesson.md)
-  - 时机：规格提取与界面实现阶段，翻译只显式传入部分参数、其余外观交给 Material3 库默认的组件（Slider、Snackbar、TopAppBar 等），或源码没写 padding、留白由库组件内部布局提供时；为 View 体系的工具栏、底部导航、FAB、按钮、TabLayout、偏好分组标题确定高度、字号字重、圆角与配色，而布局 XML 未写具体值时；把 android.preference 的 PreferenceActivity/PreferenceFragment 偏好列表与 ListPreference、框架 AlertDialog 转成目标行与对话框，确定行几何、分类头、分隔线、对话框几何与行内控件类型时；判断这些默认值是否随横竖屏或窗口宽度变化时
-  - 情境：源组件只传少数颜色或尺寸，thumb 形状、留隙、刻度、容器高度、内距等来自库默认与 MaterialTheme；TopAppBar 等容器的标题槽、导航与动作槽留白由库内部布局决定，源码本身没有 padding 修饰符；目标组件的内置样式与之不同。也包括 View 体系源用 ?attr/actionBarSize、MaterialToolbar、BottomNavigationView、TabLayout、未写 style 的 FAB 或 OutlinedButton，取值由 Theme.Material3.*、MaterialComponents 或 AppCompat 父主题与组件默认样式决定，且库在 values-land、values-sw600dp 下另有取值（如 AppCompat 横屏 actionBarSize 48dp、Toolbar 标题 14dp；TabLayout 横屏 tabGravity=center），应用自身 res 没有对应覆盖。也包括 PreferenceFragment（preference_material）行、ListView 分隔线、框架 AlertDialog 与 ListPreference 单选对话框，几何在本机 SDK 平台资源里。也包括 View 体系 Activity 继承 android.preference.PreferenceActivity、主题为 Theme.Holo，页面没有布局 XML，复选框、分类头、行高与内边距、列表左右内边距、分隔线规则由平台 preference_holo 等布局与资源隐式提供。源端主题属于 DayNight 一系（如 Theme.Material3.DayNight，深色模式下父主题换成 Theme.Material3.Dark）或应用有 values-night 覆盖时，查到的颜色按浅、深两套写进目标颜色资源（默认目录与 dark 限定目录）；替换目标里跟随深浅色的颜色引用时，不换成只有浅色一套的固定值。
-- [字体文件逐个 registerFont（多字重按“族-字重”命名），排版样式与对应 Text 引用注册名；不以 fontWeight 合成粗体代替字体文件](lesson-046baeb5ffbb10a6abc5.lesson.md)
-  - 时机：主题令牌与界面实现阶段，把 Compose FontFamily(Font(R.font.x, weight), ...) 或 View 布局里按控件指定的字体文件（三方 TextView 的 typeface 属性、android:fontFamily）迁到 ArkUI，或确定全局字体注册由谁调用时
-  - 情境：源字族为同一族声明多个字重文件，资源阶段已把字体文件放进 rawfile；目标要先 registerFont 才能用 fontFamily 引用；主题令牌、公共组件、页面与入口由不同任务分批生成。 也包括 View 布局用三方库属性（如 pixlui:typeface）或 android:fontFamily 给不同 TextView 指定不同字体文件，映射基线只写“→ fontFamily，字体入 rawfile/fonts”。
-  - 例外：字体要在整个应用生效时，文档要求在 EntryAbility 的 onWindowStageCreate 里、windowStage.loadContent 的回调中注册；工程已在那里注册的，保留原调用点，不要挪到入口页 aboutToAppear，也不要在两处重复注册（registerFont 是异步接口，不支持并发调用）。“入口页 aboutToAppear 调用一次”只用于还没有任何真实调用点的情形。；familyName 文档建议只用字母、数字和下划线：“族-字重”指每个文件一个名字的命名结构，注册名写成 Family_Bold 这类形式即可，已按此注册的名字不必改成连字符。
-- [布局引用的 @drawable（progressDrawable、背景 shape、标签背景、光标 shape）先打开取数值：高度、圆角、轨道色、渐变、描边与光标宽色写进规格与实现](lesson-771d1ba1a032b769097a.lesson.md)
-  - 时机：规格提取与界面实现阶段，为进度条、搜索框、分组标签等引用 drawable 的控件确定高度、圆角、颜色与描边时
-  - 情境：源布局以 progressDrawable=@drawable/xxx、background=@drawable/bg_xxx 引用 layer-list/shape 资源，尺寸、圆角、轨道色、渐变和描边写在被引用文件里；目标工程可能已有名称相近、含义不同的颜色资源。也包括 EditText 用 textCursorDrawable 引用 shape 定义光标宽度与颜色，且只设在部分字段上。
-  - 例外：被引用的是位图或九宫格（png、9.png、&lt;bitmap&gt;、&lt;nine-patch&gt;）时用图片承接（Image 或 backgroundImage），不改成纯色加圆角；第 3 步只管 shape；被引用的是 &lt;selector&gt;，或随选中、按压态切换的几份 shape 时，逐个状态打开取值并按状态落实（stateStyles 或随选中态切换的属性），不只取默认态那一份
-- [应用内主题切换不只依赖 setColorMode：命令式取色、系统栏与画布要随主题重解析](lesson-f1069f514c0eb98702fb.lesson.md)
-  - 时机：实现阶段，设计应用内深浅色切换，并为系统栏、Canvas、HTML 样式等非 $r 消费点取色时
-  - 情境：源换主题靠 Activity 重建，系统栏背后是随主题变化的页面背景、源端浅色主题下系统栏图标为深色（主题设了 windowLightStatusBar=true）时，第 3 步的 #000000/#FFFFFF 才成立；源端状态栏下是深色底、浅色主题也用白色图标的，按源端各主题实际的图标深浅取值；目标用 ApplicationContext.setColorMode 切换，同时存在 getColorSync 取色、setWindowSystemBarProperties 内容色、Canvas 画笔色与内联 CSS。应用用 setColorMode 设置深浅色时收不到这次切换的 onConfigurationUpdate 回调，第 2、3 步的重解析、重绘与系统栏重设要挂在主题切换处（主题态变化）触发，onConfigurationUpdate 只覆盖跟随系统时的系统切换。
-- [引用 style 或抽成共享 @Builder 的控件：先展开共享默认值，再逐实例叠加元素自身的覆写（字号、圆角、间距）；圆角不按半高推，也不照抄相邻控件](lesson-bc5b8558ab086168b462.lesson.md)
-  - 时机：界面实现阶段（含返修期重写弹窗或按钮），为通过 style 继承形状、尺寸与渐变的控件确定修饰链时；把重复 XML 元素抽成 @Builder 时；为 TextView 的 maxLines/lines、TextAppearance 字号字重行高，或 LinearProgressIndicator 等 Material 控件的轨道色确定取值时
-  - 情境：源 XML 控件以 style="@style/X" 继承圆角、高度、渐变等属性，元素本身只覆写部分项；style 自身还有父样式时（parent= 指定，或没写 parent 时按名字里点号前缀的隐式父样式），第 1 步的「全部 item」包括整条父链上的项，近的覆盖远的，不只看这一个 style 块；同一或相邻布局里有圆角更大的卡片，或同 style 但显式覆写成胶囊的按钮。或按键等控件以 style 给默认 textSize、单个控件再覆写不同字号；多个同构元素（分组标题）各自带不同的 layout_marginTop。也包括 maxLines/lines、TextAppearance 与 trackColor 来自 style 引用或 Material 控件默认样式，布局 XML 本身没写。也包括 TextView 只声明 textAppearance（如 ?android:attr/textAppearanceMedium）而没写 textColor，映射参考只说“展开为样式”，写者只取了字号。
-- [把主题、控件默认样式或依赖库隐式提供的外观写成目标显式样式：按“控件 style → 祖先布局 android:theme 覆盖 → Activity 主题 → 应用主题”定位提供方并解析到值（框架主题查本机 SDK 平台资源），部分属性显式时其余仍取控件默认；未写颜色的 TextView 取次文字色（Material/AppCompat 为 textColorTertiary，Holo 与老主题为 textColorSecondary），EditText 才取主文字色](lesson-47785524c7f132ea7efe.lesson.md)
-  - 时机：规格提取阶段写控件转换决策，或页面实现阶段写出按钮、文本、工具栏等控件的修饰链时；为带 android:theme 覆盖（ThemeOverlay）的 AppBarLayout/Toolbar 定色时；为只显式写了部分属性的 Button、未写颜色的 TextView、SwitchPreference 开关、NavigationView 菜单项确定默认外观时；为未写 tint/color 的 Compose Icon、Text 着色，翻译未传 textStyle 的 BasicTextField，或迁移 GlanceTheme 等依赖库主题色时；把 CheckBox、RadioButton、MaterialButton、TabLayout、EditText/Spinner、工具栏 SearchView 等 Material 控件映射为 ArkUI 组件时；为框架主题提供的窗口背景、文字色、列表分隔线、文字行框（单行与多行），以及平台 drawable 状态背景（ImageWell 按钮、EditText、SeekBar 的位图或 9-patch，Material CheckBox/RadioButton 的向量）确定目标取值时
-  - 情境：源布局中的控件没有声明（或只声明了部分）background / backgroundTint / textColor / 圆角 / 字重 / 投影，外观来自应用主题、控件默认样式或祖先布局上的 android:theme 覆盖；ArkUI 对应组件不设样式时使用平台默认外观。也包括 AppBarLayout/Toolbar 以 android:theme 指定 ThemeOverlay（如 AppBarOverlay 的父样式为 ThemeOverlay.AppCompat.Light），而 Activity 主题是 DarkActionBar。也包括 Button/AppCompatButton 只写了 background、textColor、textSize，没有 style、textAllCaps、stateListAnimator、elevation，或自定义 View 继承 AppCompatButton 只换背景。也包括 TextView 未声明 textColor/textAppearance/style（缺省 textAppearanceSmall：次文字色、14sp、includeFontPadding）与 EditText 未声明 textColor（缺省主文字色）。也包括 PreferenceFragment 的 SwitchPreference 开关、未写 item 样式的 NavigationView 菜单项。也包括 Compose 的 Icon/Text 未写 tint/color、颜色来自宿主 Surface 的 LocalContentColor；foundation 的 BasicTextField 不传 textStyle；颜色来自 GlanceTheme 一类依赖库主题、源码与规格里都没有具体色值。也包括映射参考只给一对一或逐属性映射，而 ArkUI 组件自带的默认外观与源端 Material 默认不同：Checkbox 默认圆形、Radio 默认勾选样式、Toggle 胶囊开关、TextInput/Search/Select 默认填充底、Tabs 默认标签样式。也包括应用主题父链止于 android:Theme.Holo/Material/DeviceDefault 的老工程，外观由框架主题或 style="@android:style/*" 引用提供，本机装有 Android SDK 平台资源。
-  - 例外：源控件在应用自有的 layout 或 style 中写出了具体值时，按显式声明转换这些属性；显式声明只覆盖被声明的几项，其余属性仍按控件默认样式补齐；style="@android:style/*" 或 ?android:attr 引用不算显式声明；决策记录明确要求目标端采用平台默认外观；应用主题属于 Material3 一系（Theme.Material3.*、ThemeOverlay.Material3.*）时，库把 textColorPrimary/Secondary/Tertiary 换成 M3 色板：material 1.12.0 下未写颜色的 TextView 浅色取 on_surface_variant #49454F、深色取 #CAC4D0，用了动态取色的主题另按系统色板取；做法第 10 步给的十六进制值只适用于平台 Material、AppCompat 与 MaterialComponents（非 M3）主题，先解析应用自己的主题链再取值；源端取值随深浅色或主题切换（DayNight 主题、values-night 下另有定义、取自 ?attr 主题属性）时，显式化写成在 base 与 dark 下各有取值的颜色资源引用，不写单一字面色；目标已用随深浅色切换的资源引用时保留引用，只核两套取值
-- [按源端实际色值与字号在资源里反查同值键：主题语义色、排版样式先解析到值，不按 accent、primary、title/body 等名称或别页令牌选键](lesson-4e9507a2a793c5583aa8.lesson.md)
-  - 时机：界面实现阶段，为按钮、背景、文字与渐变色阶设置颜色资源引用，或为文本绑定字号资源令牌时
-  - 情境：源端颜色以 shapeSolidColor、background、textColor 等硬编码色值或色值资源给出；目标工程已有多组语义名相近但色值不同的颜色资源（如脚手架留下的 color_accent 与迁移出的 brand_accent）。也包括 Compose 源端以主题语义色（如 colors.textPrimary）或排版样式（如 MaterialTheme.typography.titleMedium）取值，而目标 color.json/float.json 只有部分令牌：有名称相近或其他页面前缀的键（text_secondary、feed_font_title），缺同值键，流程要求缺令牌时报告 design_tokens_missing。也包括用 text_size_large、text_size_small 一类名称暗示大小的命名资源承载源端数值（如 16sp 标题、12sp 信息条），或同一组件中语义不同的颜色（进度轨道与选中行底色）准备共用一个已有 token。也包括 Java 以 Color.GREEN、Color.RED 等框架颜色常量着色，规格映射成名称相近、色值不同的应用色（如 light_green #FF66FF66）。 ## 例外与边界 - 源端颜色随深浅色变化（values-night 资源、主题按深浅色切换调色板）时，浅色、深色两套值都要对上：目标键在基础目录与 dark 限定目录里的值分别等于源端两套值才算同值键；目标已有随深浅色变化、两套值都对的引用，不换成只在浅色下同值的键或字面色值。源端颜色固定、不随深浅色变时，不选在 dark 目录里另有取值的键。
-- [深浅主题与应用内色板状态放在可观察对象里并由入口同步，组件在渲染期从主题对象读取主题色：应用内切换色板时 build() 里的 $r 资源色不算](lesson-7b19b801e0f21481d1d6.lesson.md)
-  - 时机：主题层实现深浅色切换，以及组件、页面读取主题色（含对主题色做插值等数值运算）时（源端有多套色板、应用内切换或对主题色做数值运算时）
-  - 情境：源端 Theme(darkTheme = isSystemInDarkTheme()) 经 CompositionLocal 下发两套颜色，组件在组合期读取；目标用模块级主题函数与 $r 颜色资源实现，由入口读取系统 colorMode。也包括源端对 MaterialTheme.colorScheme 的颜色做数值插值（如按折叠比例 lerp 顶栏容器色），而 $r 资源不能直接参与运算。 也包括源端 MaterialTheme.colorScheme/typography 随多套色板、明暗与字号缩放在运行时取值，而页面转换时目标还没有全局响应式主题状态，或主题运行时归另一切片负责。源端只跟随系统深浅、只有一套色板、也不对主题色做数值运算时，目标颜色全部经 base/dark 同名的 $r 资源取值就会随系统切换自动换值，不必为此改成主题对象；已是这种写法的代码不在本条改动范围内。
-- [源为 Ionic/Web 组件库时，先取组件 mode 样式与库默认 CSS，再合并应用 css 与 inline style；库控件不套应用 accent](lesson-ab14c9f0e0bf983385e9.lesson.md)
-  - 时机：规格提取与界面实现阶段，把 Ionic 卡片、卡片头、工具栏、按钮等组件，或第三方 Web UI 库控件（如 Swiper 的 navigation/pagination）自建为 ArkUI 控件，确定渲染顺序、颜色、形状、尺寸与位置时
-  - 情境：源为 Ionic React/Angular 或其他 Web 应用：以 setupIonicReact({mode:'ios'}) 一类配置固定组件模式，tsx 只写少量 inline style，其余视觉由 node_modules/@ionic/core 中各组件 &lt;组件&gt;.&lt;mode&gt;.css 的 :host 规则决定；或组件只引入第三方库默认 CSS（swiper/css/navigation、swiper/css/pagination），没有主题变量覆盖；组件的 color 属性只绑定在部分子元素上。目标用 Column/Text/Image 手写对等结构。
-  - 例外：源工程用应用 css 或 CSS 变量显式覆盖了对应属性时，按覆盖后的值取；读哪一套 &lt;组件&gt;.&lt;mode&gt;.css 取决于源端实际生效的 mode：本条的来源是用 setupIonicReact({mode:'ios'}) 一类配置固定了 mode；源工程没有固定 mode 时，先确认源应用在它运行的平台上实际用的是哪个 mode，再取那个 mode 的样式，不默认读 ios。；把 CSS 的 letter-spacing（px）写成 Text 的 letterSpacing 时，传纯数字会按 fp 解释、随系统字体大小变化，CSS 的 px 不随它变；要保持源端的固定字距，写成带 vp 单位的字符串。
-- [源主题以 CSS 变量加深色覆盖块提供中性色时，背景、正文、卡片、分隔线导出成对 base/dark 资源，页面不写 hex](lesson-eafa5f24acae0a19559b.lesson.md)
-  - 时机：规格与计划阶段划分设计令牌与深色资源职责时；页面转换阶段为页面底色、文字、卡片、分隔线等中性色取值时；拥有深色验收的切片或收口检查交付前
-  - 情境：源工程用主题 CSS 变量提供页面级中性色（--ion-background-color、--ion-text-color、--ion-card-background 等），在 body.dark、.ios body.dark 或 prefers-color-scheme 块里给出深色值；目标靠 base/dark 资源限定符与 ColorMode 切换深浅，页面转换与设计令牌任务可能并行。
-  - 例外：dark 目录里没有的颜色键在深色模式下会回落到 base 的值：源主题深浅两值相同的键只在 base 定义即可，交付前的覆盖比对针对深色值与浅色值不同的键，不为两值相同的键补 dark 条目或记成缺口；引用的是随深浅切换的系统资源（sys.color.*）的颜色也不需要另建 dark 条目。
-- [源端一个背景选择对象同时表达图片、单色与渐变时，逐分支迁移到目标渲染绑定：url 非空用图片，否则按颜色数与方向生成纯色或渐变](lesson-2dc88a09f6cfbbe3393c.lesson.md)
-  - 时机：渲染实现阶段，把编辑器的背景选择对象绑定到预览或组件的背景渲染节点时
-  - 情境：源端一个选择对象同时承载 url、colors、orientation，渲染方法按 url 非空→图片、colors 长度 1→纯色、长度 2→按方向渐变分支；目标在模型层把选择对象映射到运行时渲染属性，外观配置模块已能保存与恢复 colors 和 orientation。
-- [视觉属性逐项取自源布局、item 布局与适配器分支，缺项就补读，不以近似值、通用卡片或自拟分隔线代替；菜单行与操作栏的图标、按状态切换的图与颜色同列清单](lesson-e4e65a99e545871f96ae.lesson.md)
-  - 时机：界面转换与视觉返修阶段，确定标题栏背景、文字颜色与字号、周末与选中样式、item 尺寸、胶囊圆角、行高与分隔线时；把弹出菜单行、列表分组标题与批量操作底栏转成组件时
-  - 情境：页面规格只给合成的结构（无颜色与尺寸），视觉数值分散在 Fragment 布局、include 布局、item 布局与适配器 convert 分支里；转换者可能只读到部分文件，或读到了却按经验取整。 也包括增量迁移的差异清单与规格只按功能行为描述新入口，菜单行或操作按钮由 ImageView 加 TextView 组成、标题用 drawableLeft 图标与专用颜色资源，部分图标随选中状态切换。
-- [追加主题颜色资源时同一次写深色限定目录的同名键，已存在的资源文件只追加不覆盖](lesson-1e972af4bc7e27b23d9c.lesson.md)
-  - 时机：页面转换或资源阶段，为主题色追加颜色资源键时（源端有按深浅色选用的两套调色板时）
-  - 情境：源主题有 Light/Dark 两套调色板，并按系统深浅色选用（如 Compose 用 isSystemInDarkTheme() 选调色板）；目标颜色资源分 base 与 dark 限定目录，多个任务会分别追加，部分文件由模板预置。dark 目录里的值按应用当前的颜色模式选取：应用没调 setColorMode 时跟随系统，调了则以设定为准；源端只有一套调色板或固定一种外观的，不在这条范围内，不为它补 dark 值。
-- [颜色插值或混合按 ARGB 四通道拆分并输出同一格式：#AARRGGBB 串与 getColorSync 数值不按 #RRGGBB 偏移取子串](lesson-b742fb724345e4cfeb50.lesson.md)
-  - 时机：界面实现阶段，对主题色等颜色值做插值、混合或其他按通道的运算（折叠顶栏背景、状态色过渡、按压混色）时
-  - 情境：目标代码先把颜色取成 '#AARRGGBB' 字符串或 32 位 ARGB 数值（resourceManager.getColorSync 的结果、8 位 color.json 值），再在两个颜色之间按比例插值或混合；写者自写分量运算，工程里可能已有或稍后才有 ARGB 混色工具。两个端点都确定是不带透明度的 6 位 #RRGGBB 串、输出也是 6 位串时，按 #RRGGBB 偏移取 R/G/B 本身是对的，这样的代码不在本条改动范围内。
+- [Android 色表或绘制代码给出明确 ARGB 时，按原值匹配 Stage 颜色资源](lesson-d0193027a1fd2c290399.lesson.md)
+  - 时机：批量转换 Android values 取色时，脚本把八位颜色拆为 A、R、G、B 后以 R、G、B、A 拼回，或待写 color.json 仍混有 @android:color/、@color/、?attr/ 以及断链的 $color:。 Java 或 Kotlin 用 android.graphics.Color 常量给文字、背景或绘制着色，规格只按名字把它绑定到不同值的项目颜色时也适用。
+  - 情境：用于 APK 解包及源码颜色表迁移，覆盖 base、dark 派生项，以及随主题、限定配置、系统色板或状态实际生效的颜色。 也覆盖代码中的固定平台色映射。
+  - 例外：各生效配置等效且目标引用可解析时沿用。库、配置、样式或运行时仍消费的键继续保留，即使 ArkTS 文本没命中。；状态列表有多种状态时在消费点保留状态取色。只有源明确指定取某个状态才落单值。；写入 SVG 图源等有独立颜色语法的产物时遵循该产物格式。
+- [Compose Shape 的 Brush 描边迁成 ArkUI 时，用同形渐变环保留原边宽与内底](lesson-a40bda21969dbd2c8792.lesson.md)
+  - 时机：源 border 或扩展函数传 Brush 与 Shape，目标边框只剩首色、环宽与扩展默认值不同，或挂了外渐变但内层颜色函数没有用在实际节点。
+  - 情境：用于圆、胶囊及圆角矩形的内描边，组件可能在选中或按压时改变描边与底色，外层大小可能由内容量出。
+  - 例外：源是 SolidColor 时可以沿用等效单色边线。源底需透出下方内容时绘制空心环，见第 2 步。；源状态本来无边线时停用对应边线，保持该状态的外轮廓尺寸和源背景。
+- [Compose 阴影和内容模糊迁到 ArkUI 像素参数时，统一按窗口密度换算](lesson-555c99b7a15a55ddc2e0.lesson.md)
+  - 时机：源 Modifier.shadow、Surface elevation 或 Modifier.blur 给出 dp。目标 ShadowOptions 或 blur 照抄逻辑数值，或共享投影与卡片、提示层各用手填参数及固有预设。
+  - 情境：适用于源有明确长度的投影与内容模糊。Android 平台投影可用单层近似，透明度、轮廓和偏移由实际源外观校准。
+  - 例外：源已给物理 px 时按该坐标系解释，跨密度先恢复逻辑尺寸。源 elevation 为零则关闭对应投影。；源允许模糊边缘扩散时保留对应边缘处理。源确实使用主题影级时，可选择等效影级或校准自定义阴影。
+- [源 Brush、渐变 shape 或滚动两端 FadeClip 迁为线性渐变时，定向量、停点和透明端色](lesson-07e0d1b528ca51acb37c.lesson.md)
+  - 时机：源背景、描边或叠层用 Brush 渐变，或目标把已正确的渐变裸值改为资源。目标压成纯色、以近名键代换停点，或把由端点决定的斜线、周期和位移误写为固定方向、完整宽度或旋转。 源 ImageView 对线性 shape 用 app:tint（默认 SRC_IN）按主题着色，目标 SVG 用 url(#…) 渐变又用 Image.fillColor 当 tint、深色留下浅带时也适用。 源滚动内容在边缘淡出并露出底色，而目标用叠在内容上的 linearGradient，出现横竖轴互换或末端使用透明黑形成灰带时也适用。
+  - 情境：用于 Compose 线性刷映射到 ArkUI `linearGradient`。整宽、整高的渐变可直接用方向，另设端点或平铺时按实际绘制区域计算。 源为线性 shape 时同时解出 drawable 的 alpha 与有效 tint mode。 FadeClip 的叠层分支适用于底下为当前主题的均匀不透明色并且遮罩从外边向内容内侧变透明。
+  - 例外：源确为实色时保留实色。源已指定固定角度或每帧确实改变端点向量方向时按实际值更新。已有等效轴、色序、透明底、周期和相位时沿用。；源用其他混合模式、描边或复杂分层时按原合成规则。本 tint 分支限于线性 shape 上的单色 SRC_IN。；底色为图案、不均匀色或半透明层时，单色叠层无法等效露出底下实际像素，保留真实内容 alpha 遮罩。源显式带色渐隐时保持源覆盖色及其停点。
+- [源 Compose 在运行时选择色板或排版时，让首屏、页面、公共组件和自绘读取同一有效主题](lesson-3f9064bedb86f59157ef.lesson.md)
+  - 时机：源用 `isSystemInDarkTheme()`、应用偏好或动态主色选主题，页面或复用组件读 `MaterialTheme.colorScheme` 或 `MaterialTheme.typography`。目标只有两套常量却直引浅色值，或只储存偏好、切 `setColorMode`、读一次字段初值、沿用固定 `$r` 或系统控件色，导致实际消费者不切换。源在 `super.onCreate` 或 `setContentView` 前应用偏好而目标先 `loadContent`，或目标把源动态取色无条件标成不支持、开关恒可用时也适用。
+  - 情境：用于 Stage 的代码派生主题和运行时字阶。覆盖应用壳、已打开和后开的页面及弹层、复用组件、按状态派生的颜色、要重取值的 Canvas 和本地 HTML。色彩模式决定选哪一档，壁纸主色是动态生成色板的一项输入。
+  - 例外：源允许应用偏好覆盖系统时保留其优先级。源明确给某个消费者独立配色或固定浅色时按其单独约定，包括已明确固定的服务卡片、遮罩和启动窗。；同名限定资源或覆盖 ResourceManager 已能表达实际浅深，且消费者随配置重新取到有效值时沿用。代码在同一浅深档还要切多套色板时走共享主题。；壁纸取色不可调用、没有可用主色或偏好关闭时，按当前浅深使用固定资源。源要求完整动态角色时按已批准的等价方式、能力范围和设备条件落实。
+- [源 View 同时设 elevation 和背景轮廓时，只有实际可投影的轮廓才画目标阴影](lesson-304f08d09cf02f347576.lesson.md)
+  - 时机：源码有 elevation 或 translationZ，同时 outlineProvider 为 background 或 null，目标照数值给封面或装饰层加了 shadow，源有效背景为空时也出现阴影。
+  - 情境：用于迁移 View 的平台轮廓阴影。前景图片、背景 Drawable 与实际轮廓提供方可能是不同属性。
+  - 例外：源另有手画、背景资产内建阴影或父层投影时，在真实拥有它的层保留。源与目标已有等效外观时沿用。
+- [源主题或页面决定系统栏前景时，在已取得的同一个主窗按生效模式逐栏更新](lesson-44fb8a61c810c81c6b1b.lesson.md)
+  - 时机：应用或 Activity 的窗口主题在 values-vNN 重定义，却从 values/ 回落样式写规格，Stage 页面沿用模板底色或只开启系统栏。源 theme、基类或运行时改背景、浅底外观、三键栏着色，目标把两栏当成同一套配置时也适用。 Compose 将 isAppearanceLightStatusBars 绑定到有效主题，目标壳写死白色，或在 UIAbility.onCreate 用 getLastWindow 设置极性、隐私窗时也适用。
+  - 情境：用于窗口主题规格及 Stage 主窗系统栏和可透出的内容底。覆盖保留系统栏避让与铺到栏下两种布局，实际可见栏、色值和前景分别决定。框架窗口栏仍按有效 actionBarStyle 在共享栏承载。
+  - 例外：主窗口处于自由悬浮、分屏等既非全屏也未最大化的模式，或承载者为子窗时，系统栏属性按窗口能力和实际生效分支。窗口是全屏或最大化模式但内容保留避让时，仍为主窗设置系统栏属性。源隐藏某栏时保留显隐，手势指示条依手势分支。；实例已有效设置背景、图标和全部显隐时保留现有承载。源透明、图案或特别遮挡视图按实得图层保留。
+- [源图标对填充或描边施加主题色时，按图源及着色范围保住原覆盖](lesson-50fe90d114c887fc5d64.lesson.md)
+  - 时机：源 VectorDrawable 有根 android:tint、使用点 tint 或引用主题的 fillColor，目标转换器只替换 @/? 开头的填色，或把应当可见的路径输出为 fill="none"。工具栏图标、实际画笔或渐变被替换成近名资源、固定强调色时也适用。 源 Image 的 ColorFilter.tint 或 ImageView 的 tint、滤镜实际作用于位图，目标规格把 fillColor 列成位图染色选项，或白色透明图在浅色底上几乎消失时也适用。 源 Path.stroke 或 VectorDrawable 的 strokeColor 绑定主题，目标 SVG 仍只有描边、Image 只链 fillColor 时也适用。
+  - 情境：用于页面实现或资源接线选择真实前景、文字、填充和渐变各停点颜色，覆盖工具栏动作、列表动作、空态图标与 Canvas 画笔。 着色规格与 Image 实现用同一份实际图源、主题状态、混合模式和有无 tint 分支。
+  - 例外：产品批准替换时按批准值。现有资源的语义和生效配置、状态全等效时沿用。；无有效 tint 或源分色依赖非 SRC_IN 混合时按实际路径、分层和状态表达。真正无填充才用 fill="none"。以 Image.fillColor 动态替换的分支须是单色等效表达。；源有意不着色的条目仍显示原图。复杂 SVG 或渐变矢量源整体滤镜与替换路径填充效果不等价时，按有效合成输出。
+- [源封面背景先模糊又做 LightingColorFilter 乘色时，逐层移植效果和参数](lesson-1e67d6fa1655a8128f70.lesson.md)
+  - 时机：源图经过模糊变换和 LightingColorFilter(mul, add)，目标只叠固定半透明黑色或把背景模糊挂到其他层。源前景封面另用 fitCenter 和独立占位时也适用。
+  - 情境：用于有明确图像效果链的封面或标题背景，前景图和操作文字独立绘制。
+  - 例外：原图有透明边或 RGB 乘数不同，且加数为 0 时使用矩阵分支；加数非零时保留原逐通道变换，照原输出像素预处理后再显示。
+- [源深浅主题改变属性取值时，按配置解析同名资源及动态色关闭后的回退](lesson-1b29094371b9577252f6.lesson.md)
+  - 时机：源 CSS 深色选择器、DayNight 的 ?attr 或 values-night 会改变实际页面色，目标只有 accent 有 dark、把中性色写成浅色 hex、漏掉限定变体或覆盖整个 dark 色表时命中。夜间同名 style 省略日间属性、只继承 DayNight 或卡片从 GlanceTheme.colors.widgetBackground 取色也适用。 目标静态色表因未找到同名 dark 色就填浅色，或仅动态取色才把派生文字和图标色接到主题角色时也命中。
+  - 情境：在 HarmonyOS 用同名颜色资源表达跟随配置的颜色，包括品牌色、渐变停靠点、服务卡片背景和启动页背景。 DayNight 默认提供窗体、ActionBar、下拉、弹窗、文字及交互状态的配色，即使项目没有 values-night。 也覆盖以选择器切换定值的页面或共享组件。
+  - 例外：若源在当前 Light 与 Dark 下实际同值，保留共享资源。；Glance 传入了自己的 ColorProviders 或显式 backgroundColor 时，使用实际覆盖值。；源存在局部主题、父主题变体、主题属性覆盖或运行态叠加时，以实际生效分支替换基线。在未确认的库版本或设备配置，用源资源解析或运行取样确定值后再写共享色表。
+- [源渐变参与内容混合或控制边缘透明度时，按实得内容盒隔离合成](lesson-85ac8dfac98ae7dda959.lesson.md)
+  - 时机：源 drawWithContent 先画内容，再用带 BlendMode 的 Brush 叠色。目标 fillColor 只取首色、给独立兄弟写 PLUS/DARKEN + OFFSCREEN，或改 SRC_IN 后原样使用色标。 源内容边缘用 alpha 渐隐，目标 `.mask({ gradient })` 编译失败后直接删功能，或列表内把遮罩写为 height('100%') 令短项撑满视口时也适用。
+  - 情境：适用于依赖已绘制字形或同形底图的渐变混色，深浅和按压分支按各自源参数合成。 同时适用于源内容边缘淡出后露出实际底层像素的 alpha 遮罩。
+  - 例外：普通单色着色沿用单色资源。API 11 以下用等效预合成层，只有各状态都可静态确定时才用预生成图。；源有意混合页面底图时将实际底图纳入目的画布。需要屏幕取样的背景或模糊效果保留独立层。；目的像素随背景、位置或交互动态变化，或源与目的透明度无法分离成字形覆盖时，使用组内逐像素混合，或预合成实际像素。
+- [运行时颜色已是 ARGB 数值或八位字符串时，按四个通道运算并核对首尾颜色](lesson-9f11fbd8883b6bf13682.lesson.md)
+  - 时机：源折叠、按压或状态过渡需要两端颜色和比例，目标从 getColorSync、有效主题或色表得到 ARGB，却在代码中用 #RRGGBB 的切片偏移或拼成六位色。
+  - 情境：用于渲染期把已求出的 sRGB 色值送进插值、混色或其他通道运算。用源的过渡模型决定如何运算，用目标颜色表示决定如何拆装。
+  - 例外：源定义了 Oklab、其他色空间或预乘混合时沿用该模型，仅在输入输出边界转换格式。将要写入不同格式的媒介时按其格式编码。；已有共享工具能按源算法保留 alpha 且输入输出一致时直接复用。
