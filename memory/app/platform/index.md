@@ -1,6 +1,6 @@
 # app/platform
 
-系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）；拉起系统联系人编辑器（addContactViaUI）的入参形状
+系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）；拉起系统联系人编辑器（addContactViaUI）的入参形状；全盘存储访问（MANAGE_EXTERNAL_STORAGE）替代时的授权入口与两种授权范围
 
 [上一级](../index.md)
 
@@ -50,6 +50,10 @@
   - 时机：服务层实现阶段，把源端 OAID（MSA 或厂商通道）采集迁到鸿蒙 identifier.getOAID 时
   - 情境：源端在隐私协议同意后静默采集 OAID，写缓存、上送归因接口并发布就绪事件；鸿蒙 getOAID 需要 user_grant 权限 ohos.permission.APP_TRACKING_CONSENT，未授权时返回全零串；Android 端没有对应的运行期授权。
   - 例外：用户拒绝过 APP_TRACKING_CONSENT 后，再次调用 requestPermissionsFromUser 不会再弹窗；之后的启动照常走全零串（未授权）分支继续，不把申请没成功当作阻塞启动或报错的条件。
+- [替换 MANAGE_EXTERNAL_STORAGE 全盘访问时，给浏览器留用户可达的授权入口，逐个文件授权与整个目录授权分开设计；导入的副本不算改到共享原件](lesson-2545125c8242ee7f8de9.lesson.md)
+  - 时机：应用外壳与存储服务实现阶段，把源端启动时的全部文件访问检查和共享存储浏览映射为鸿蒙首启流程、浏览器授权入口与文件读写方式时；规格提取阶段为这项替代写差异决策与验收时
+  - 情境：源应用（如文件管理器）启动时检查 MANAGE_EXTERNAL_STORAGE（全部文件访问），弹说明框、拒绝即退出，授权后按路径直接浏览共享存储；目标没有等价的全盘权限，规格改用系统文件选择器（DocumentViewPicker）授权，并把首启请求、选择器授权写成验收项，授权服务由切片新建。目标设备可能是 API 26 之前的手机。
+  - 例外：规格已批准应用只在自己的沙箱内工作、不访问共享存储，并登记了这项差异
 - [源端 Activity 对自身 getWindow() 加的标志（FLAG_KEEP_SCREEN_ON、FLAG_SECURE 等）随该 Activity 窗口失效；映射到应用共享的 UIAbility 主窗口时按页面可见性成对开关（onShown 开、onHidden 关）](lesson-ea9a6cfecca9e091c7ea.lesson.md)
   - 时机：规格提取与页面实现阶段，把 Activity 的窗口标志映射为鸿蒙窗口 API 并写验收时
   - 情境：源端某个 Activity 在 onCreate 给 getWindow() 加标志且没有清除代码，靠该 Activity 不可见或 finish 时随窗口失效；目标各页以 Navigation/NavDestination 共用一个主窗口，经 window.getLastWindow 调 setWindowKeepScreenOn 等窗口级 API。页面是 router 管理的 @Entry 页而不是 NavDestination 时，成对的时机换成该页的 onPageShow / onPageHide；该页面对应独立的窗口（单独的 UIAbility 主窗口或子窗口）时，窗口标志随那个窗口失效，不在本条范围内。

@@ -11,7 +11,7 @@
 ## 例外与边界
 
 - 更新方式是对 @ObservedV2 条目的 @Trace 字段原地赋值，子组件绑定的仍是同一对象，此时可保留只含 id 的键；已有代码是这种写法时，不为套用本条把原位写入改成不可变替换，也不删掉原位 @Trace 写法而不在键里补可变字段
-- 行组件里有自己的 @Local 状态（展开、输入中的文字、动画进度）或重建会抖动时，不把高频变化的字段并入键：键一变整行按新组件重建，这些行内状态回到初值；这类列表改用做法第 4 步的原位更新
+- 行组件里有自己的 @Local 状态（展开、输入中的文字、动画进度）或重建会抖动时，不把高频变化的字段并入键：用 ForEach 时，键一变整行按新组件重建，这些行内状态回到初值；用 Repeat 时，全量模式下同一次更新里有被删的键，新键就按先进后出接手被删键的旧节点（不新建，只更新 item 和 index），这些行内状态不重新初始化、留着那个旧节点上的值（可能是别的行留下的），没有可接手的旧节点时才新建、回到初值，懒加载模式默认也从空闲节点缓存池取旧节点复用、同样留着旧值；这类列表改用做法第 4 步的原位更新
 
 ## 原因
 
@@ -19,7 +19,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 
 ## 做法
 
-1. 先定更新方式：替换对象或整表重建就把会变且显示的字段并入键，如 `${item.id}:${item.name}:${item.count}`；改为给 @Trace 字段原地赋值则可保留 id 键。
+1. 先定更新方式：替换对象或整表重建就把会变且显示的字段并入键，如 `${item.id}:${item.name}:${item.count}`；改为给 @Trace 字段原地赋值则可保留 id 键。用 Repeat 时键变化不一定新建节点：全量模式下同一次更新里有被删的键时，新键按先进后出复用这些被删键的旧节点并换上新 item，没有可复用的才新建；懒加载模式默认从空闲节点缓存池取节点复用（API 18 起可用 VirtualScrollOptions 的 reusable: false 关掉）。不论哪种模式，each 里交给 @Builder 的都要是完整 RepeatItem；按值传 ri.item 时，被复用的节点换了键也不刷新。
 2. 写键前列出条目内所有展示字段，并查源端的刷新方式（替换对象、重新请求后 setList），不把“整表重载”当作会重渲染的依据；嵌套 ForEach 时，外层条目的展示字段包括内层子项显示的可变字段（子项名称、图标、计数）：外层项按旧键复用时不再执行该项构建，内层 ForEach 拿不到新数组，内层键含该字段也不起作用。
 3. 对每个修改动作核一遍：动作 → 数组元素是否换成新对象 → ForEach 键是否变化 → 子组件 @Param 与条目事件闭包（onClick 等）捕获的是哪个对象，确认新值能到达条目界面；闭包里要定位当前行时，按行内唯一字段在当前数组里 findIndex，不用对象身份 indexOf，也不用生成时的 index；键至少包含条目身份（id、资源 id 或命令标识），不只用下标加分类属性；页面交付自检对每个 ForEach 都做这一核对。
 4. 为消除抖动稳定键时，同步把条目或页模型改为 @ObservedV2 类、需要显示的字段标 @Trace 并原位赋值，@Builder 与子组件 @Param 链传可观察实例或完整 RepeatItem；在测试断言或注释中写明该实例禁止整体替换。
@@ -30,7 +30,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 
 - 行内状态（如下载完成后的按钮）在设备上不刷新时，检索写入新对象而键不含实例分量的列表
 
-来源支持：14 张卡 · 12 次迁移 · 12 个应用
+来源支持：15 张卡 · 13 次迁移 · 13 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-05（提交 83bf7994）；安卓 android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 1 步〕ForEach 非首次渲染时检查新生成的键值在上次渲染中是否存在：不存在就创建新组件，存在就不创建新组件、直接渲染该键值对应的已有组件（不重新执行条目生成函数）；键值变化时框架视为该数组元素已被替换，按新键值新建组件
@@ -40,13 +40,18 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 - 〔做法第 3 步〕ForEach 键值含 index 时，向数组中间插入一项会让该项及其后所有项重新创建组件；键值只用 index 时插入后旧键都还在，组件被按位置复用，界面显示错位（渲染结果非预期）
 - 〔做法第 6 步〕ForEach 出现重复键值时框架发出运行时警告，UI 更新时框架可能无法正常工作；基本类型数组用数据项本身作键值时必须保证数据项不重复
 - 〔例外与边界 / 做法第 4 步〕Repeat 根据键值是否变化判断数据项是否更新：.key() 缺省时生成新的随机键值，遇到重复键会在已有键值基础上递归生成新键；全量加载模式下更新前后键值相同时，即使数据改变页面也不刷新，新数组里找到相同键值的直接沿用对应子组件节点、只更新 index
+- 〔做法第 1 步〕Repeat 全量加载模式（不调 .virtualScroll()）下数组变化时：先把新数组里没有的旧键记入 deletedKeys；再按新数组的键逐个处理——旧数组里有相同键的，直接用对应的子组件节点、只更新 index；没有相同键而 deletedKeys 非空时，按先进后出取一个被删键的节点，更新它的 item 和 index（复用旧节点，不新建）；deletedKeys 为空才新建节点；遍历完仍留在 deletedKeys 里的节点销毁
+- 〔做法第 1 步〕Repeat 懒加载模式（调了 .virtualScroll()）下，滑动或数组变化时离开显示区和预加载区的子组件节点进入空闲节点缓存池，要生成新组件时先从池里取节点复用并更新 item 和 index（API 18 起可用 VirtualScrollOptions 的 reusable 关掉复用）；节点更新一节写明数据更新时按当前索引处节点的 item 是否变化判断要不要刷新，只改键值、不改 item 不触发刷新（同一文档懒加载模式的说明里另写「键值变化或数据变化均会触发页面刷新」）；Repeat 节点复用时不触发 aboutToRecycle、aboutToReuse
+- 〔做法第 1 步〕Repeat 与 @Builder 混用时，只传 RepeatItem.item 或 RepeatItem.index，参数值改变不会引起 @Builder 内 UI 刷新；要把 RepeatItem 整体传参，或（API 20 起）用 UIUtils.makeBinding(() => ri.item) 包成 Binding<T> 传入、在 @Builder 内读 .value；文档的使用限制对 Repeat 与自定义组件混用同样要求整体传 RepeatItem，组件才能监听到数据变化
+- 〔做法第 1 步〕Repeat 的声明（组件声明文件里的全局类型，不用 import，均 API 12 起）：interface RepeatItem<T> { item: T; index: number }；each(itemGenerator: (repeatItem: RepeatItem<T>) => void)；key(keyGenerator: (item: T, index: number) => string)；virtualScroll(virtualScrollOptions?: VirtualScrollOptions)；文档示例里接收整个 RepeatItem 的 @Builder 参数类型写 RepeatItem<number>
+- 〔做法第 1 步〕Repeat 全量加载模式下 each 把 ri.item 与 ri.index 按值传给 @Builder、数组整体换成另一组键（进入另一个目录）时，设备上列表行数与新数组一致，但各行显示的是被复用节点上的旧条目；某项键不变而数据变化（覆盖同名文件、大小变了）时，该行显示的仍是旧值
 - 〔例外与边界 / 做法第 1、4 步〕@ObservedV2 类中被 @Trace 装饰的属性值变化时，触发绑定该属性的 UI 组件刷新；未被 @Trace 装饰的属性用在 UI 中无法感知变化，也无法触发刷新
 - 〔做法第 4 步〕@Param 由父到子单向同步，不允许在组件内部直接修改；类对象等复杂类型的 @Param 接受数据源的引用，组件内改对象属性会同步到数据源
 - 〔原因 / 做法第 1 步〕ForEach 键只含 id、改名后以保留 id 的新对象替换数组项时，设备上反馈已显示新名，卡片仍显示旧名
-- 〔原因 / 做法第 4 步〕Swiper 页模型是普通对象、键只含页标识、异步结果以新对象替换时，真机上各视图都显示为空；用 Repeat 但把 RepeatItem.item 解包后传给子组件时，两轮真机仍为空；页模型为 @ObservedV2 类、字段 @Trace 并原位赋值时数据显示，页对象换成不可变替换时又无数据
+- 〔原因 / 做法第 4 步〕Swiper 的页模型是普通对象（不是 @ObservedV2 类）、ForEach 键只含页标识、异步结果以新的页对象替换数组项时，真机上各页都显示为空；同样条件下用 Repeat、把 RepeatItem.item 解包后按值传给子组件时，真机上同样为空；页模型是 @ObservedV2 类、显示的字段 @Trace、异步结果在同一页对象上原位赋值时，真机上数据正常显示；键只含页标识时，即使页模型是 @ObservedV2 类，页对象以新对象整体替换时真机上也没有数据
 - 〔原因 / 做法第 3 步〕整表重建为新对象后，同键复用的行里 onClick 闭包捕获的仍是旧行对象，按对象身份 indexOf 当前数组得 -1，再取该下标元素的字段时设备上 TypeError 闪退
 - 〔适用情境 / 做法第 5 步〕行键只含 id 和选中位、下载完成时整体换入同 id 新实例时，设备复查中行按钮仍停在下载前的状态
 - 〔原因 / 做法第 2 步〕嵌套 ForEach 的外层键只含分组 id、展开态和条数，改名后整表换成新对象时，设备上改名成功提示已出现、首页分组卡片里仍显示旧名（内层子项行的键含名称也一样），切换筛选让列表重建后才显示新名；外层键含分组名和各子项的名称、图标时，不切换筛选就显示新名
 - 〔原因 / 做法第 3、6 步〕常驻子组件里用 ForEach 渲染内容块、键只返回 index，父组件把整段内容换成另一份（摘要换成全文或错误信息）传给它时，设备上相同位置仍显示旧块，只有超出旧块数的新块被追加：新块多于旧块时新旧内容拼在一起，新块数不多于旧块数时界面仍只有旧内容
 - 〔例外与边界 / 做法第 4 步〕条目类为 @ObservedV2、数量字段 @Trace 并在同一实例上原位写入时，设备上行内数量随增减变化
-- 〔做法第 3 步〕安卓 ListActivity 的 onListItemClick(l, v, position, id) 由 ListView 的条目点击回调转来：position 是被点视图在列表里的位置（ListView 加了 header 时 header 也计入位置），id 是适配器给这一项的行 id；子类要取被点行的数据时，文档给的写法是 getListView().getItemAtPosition(position)，它按位置向适配器取当前数据里的那一项（有 header 时经 HeaderViewListAdapter 扣掉 header 数），不依赖对象身份；点击排队期间数据集变了、列表还没重新布局时，这次点击被丢弃、不回调
+- 〔做法第 3 步〕安卓 ListActivity 的 onListItemClick(l, v, position, id) 由 ListView 的条目点击回调转来：position 是被点视图在列表里的位置（ListView 加了 header 时 header 也计入位置），id 是适配器给这一项的行 id（加了 header、footer 时经 HeaderViewListAdapter 包装，数据行取原适配器的 getItemId，header、footer 行为 -1）；子类要取被点行的数据时，文档给的写法是 getListView().getItemAtPosition(position)，它按位置向适配器取当前数据里的那一项（有 header 时经 HeaderViewListAdapter 扣掉 header 数；位置落在 header、footer 上时返回 addHeaderView、addFooterView 时给的 data），不依赖对象身份；触摸点击执行时数据集已变而列表还没重新布局、该位置的适配器 isEnabled 为 false、点击排队之后列表所在窗口重新附着过，或这一行的视图已不在屏上时，这次点击被丢弃、不回调；列表设成 CHOICE_MODE_MULTIPLE_MODAL 且多选 ActionMode 进行中时，点击只切换这一行的勾选并回调 MultiChoiceModeListener.onItemCheckedStateChanged，不回调 onListItemClick（CHOICE_MODE_SINGLE、CHOICE_MODE_MULTIPLE 下点击先切换勾选，照样回调 onListItemClick）

@@ -1,6 +1,6 @@
 # ui/interaction
 
-点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工
+点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工；文件列表行菜单与目录级入口的操作对象
 
 [上一级](../index.md)
 
@@ -37,6 +37,10 @@
   - 时机：弹窗或浮层实现与改造阶段，为遮罩、内容面板、根容器设置 hitTestBehavior，或把页面内浮层迁到 showCustomDialog/showBindSheet、openCustomDialog 等真弹窗时
   - 情境：弹窗或底部面板采用“根 Stack + 遮罩 + 内容面板”结构，在根或内容面板上写 hitTestBehavior(HitTestMode.Block)（含 visible ? Block : None）防止点击穿透；面板内有按钮、checkbox、列表项等要响应点击的子控件。也包括源端用全屏空 clickable 拦截层防穿透、遮罩点击关闭、居中卡片阻止冒泡，目标在包住遮罩、卡片、滑杆与滚动区的弹层根 Stack 上写 Block。
   - 例外：删掉自绘遮罩改用框架弹窗时，源端遮罩的行为要用弹窗参数对上，不随遮罩一起丢：用带 BaseDialogOptions 的弹窗接口时，isModal 默认 true（有蒙层、蒙层不透传事件），autoCancel 默认 true（点蒙层就关闭），maskColor 默认 0x33000000；源端点遮罩不关闭（如强制更新）时设 autoCancel 为 false，源端遮罩颜色与默认不同时显式写 maskColor。
+- [把文件列表操作接到行弹出菜单或页面入口时按源端的操作对象接线：行菜单项作用于被点那一行，以当前目录为目标的粘贴挂在目录级常驻入口](lesson-52db12e9fc27280637f4.lesson.md)
+  - 时机：功能接线阶段，把复制、剪切、重命名、删除、粘贴等文件操作接到条目弹出菜单或页面级入口，选择调用的视图模型接口与入口宿主时
+  - 情境：源端行菜单以被点的那一行为操作对象（如 rename(rowItem)），只有多选模式的菜单才取已选中项；粘贴由复制或剪切后出现的目录级提示条（Snackbar）提供，目标取当前目录、不需要选中项。目标视图模型同时有按多选状态取目标的接口和显式传入目标的接口，页面已有逐行弹出菜单，菜单在未选中任何项时也能打开。
+  - 例外：源端该菜单本就是多选模式（ActionMode）的菜单、作用于已选中项时，按选中集合取目标
 - [接入已有专页时逐项兑现它的 @Event 回调契约：要求回传会话或结果的回调给出真实值或交父页分派，不用空值短路专页自带的导航](lesson-c061106fa1d809e518da.lesson.md)
   - 时机：界面实现阶段，把源端编辑项 Fragment 对应的现有 ArkTS 专页接入容器、实现专页回调时
   - 情境：源端工厂把同类数据的不同 type 映射到不同 Fragment（如 photo 进照片编辑页，photo_select/photoPicker 进图片选择）；目标已有专页经 @Event（如 requestPhotoEditorSession(key, onReady)）把会话与导航交给父容器，父容器里已有一个可复用的通用入口。

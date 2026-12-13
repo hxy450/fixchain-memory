@@ -20,7 +20,7 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [列表条目以新对象替换或整表重建时，ForEach/Repeat 键要包含会变且需要显示的字段；要稳定键就改为可观察实例原位更新](lesson-2e636699fa65aefd63f0.lesson.md)
   - 时机：功能实现与页面接线阶段，为可编辑或会重新拉取的列表选定条目更新方式与 ForEach 键时；为消除重建抖动而稳定 ForEach/Repeat 的键时
   - 情境：列表条目编辑（如改名）后以保留 id 的新对象替换，或操作成功后重新请求列表并整表 setList（id 不变、计数等字段变化）；ArkUI 用 ForEach 渲染，并把条目字段作为子组件的 @Param 传入；源端是 Compose 不设 key 的 forEach 加不可变 copy，或 RecyclerView 整表刷新。也包括分页或 Swiper 的页模型是普通 interface，键原先拼入请求状态与数据导致每次加载都销毁重建（抖动），修复者准备把键缩成只含页标识。也包括 RecyclerView 的 remove+add+notifyItemChanged 被迁成 arr\[pos\] = 新实例、splice 或整表赋值，行内显示取自条目可变字段（下载态、播放态），注释以“@Trace 字段级刷新”代替键检查。也包括源端 removeAllViews 后逐项 inflate 的结果区改成嵌套 ForEach，键只用显示内容拼接（内容可能完全相同，如多个全零数据块），条目是普通 class，每次计算整体重建。
-  - 例外：更新方式是对 @ObservedV2 条目的 @Trace 字段原地赋值，子组件绑定的仍是同一对象，此时可保留只含 id 的键；已有代码是这种写法时，不为套用本条把原位写入改成不可变替换，也不删掉原位 @Trace 写法而不在键里补可变字段；行组件里有自己的 @Local 状态（展开、输入中的文字、动画进度）或重建会抖动时，不把高频变化的字段并入键：键一变整行按新组件重建，这些行内状态回到初值；这类列表改用做法第 4 步的原位更新
+  - 例外：更新方式是对 @ObservedV2 条目的 @Trace 字段原地赋值，子组件绑定的仍是同一对象，此时可保留只含 id 的键；已有代码是这种写法时，不为套用本条把原位写入改成不可变替换，也不删掉原位 @Trace 写法而不在键里补可变字段；行组件里有自己的 @Local 状态（展开、输入中的文字、动画进度）或重建会抖动时，不把高频变化的字段并入键：用 ForEach 时，键一变整行按新组件重建，这些行内状态回到初值；用 Repeat 时，全量模式下同一次更新里有被删的键，新键就按先进后出接手被删键的旧节点（不新建，只更新 item 和 index），这些行内状态不重新初始化、留着那个旧节点上的值（可能是别的行留下的），没有可接手的旧节点时才新建、回到初值，懒加载模式默认也从空闲节点缓存池取旧节点复用、同样留着旧值；这类列表改用做法第 4 步的原位更新
 - [判定模型字段不需要可观察之前，先读修改它的方法和显示它的界面](lesson-4d1c980bbbd20275f5c3.lesson.md)
   - 时机：数据模型阶段，决定模型字段是否需要 @Trace 或其他可观察包装，或在模型注释里写“静态、不会修改”时
   - 情境：源端模型是不可变数据类，字段值通过 copy 替换变化；只读模型定义看不出哪些字段会变，目标端要决定哪些字段可观察。
@@ -107,8 +107,8 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 情境：源端 Fragment 按登录态等状态对多个控件 setVisibility（如登录后隐藏用户名、显示签到区），部分 setText 被注释；目标 ArkTS 按状态条件渲染；工程可能有显隐或绑定检查器报告源控件丢失。
   - 例外：每个状态的显隐以 Fragment、ViewHolder/Adapter 里运行时的 setVisibility 分支为准，XML 里的 visibility 只是初值；做法第 4 步「invisible 容器在任何状态都占位」只在代码没有把它改成 GONE 时成立。；目标用 .visibility(Visibility.None) 隐藏源端 GONE 的控件，与条件不渲染一样不占位，不必改写成 if 分支；源端 INVISIBLE 的对应 Visibility.Hidden，不能用这两种不占位的写法。
 - [随状态变化的控件参数不作 @Builder 值参，改为内联读取状态或用 @ComponentV2 子组件的 @Param](lesson-8d2979542fa2cd65150c.lesson.md)
-  - 时机：界面实现阶段（页面转换与公共组件抽取），以及返修或按源端几何重写已有页面时，为源端带状态参数的子控件、多个同构开关行或数据文字选择 ArkUI 复用写法时；把 LazyForEach 改写为 Repeat、拆出条目 @Builder 时
-  - 情境：源端 Compose 子 Composable 以当前状态算出的值作参数（如 enabled = count &gt; 1、颜色随选中态变化），或 Android 页面有多个同构的开关行、各自持有状态；目标 ArkUI 组件需要在状态变化后刷新 enabled、颜色、开关图标等属性，准备把子控件或开关行抽成共享的 @Builder 方法。也包括用多参数 @Builder 渲染会被异步重新赋值的数组或对象（搜索结果、定位城市卡）的情形。也包括把 LazyForEach 改为 Repeat 时，each 回调写成 this.Row(ri.item)，把 RepeatItem.item 按值传给 @Builder。也包括页面转换为子页面嵌入点写只含前向引用的空 @Builder 槽位，并把异步加载的分类数组与选中索引作为位置值参传入。也包括返修时为对齐源端几何重写已能刷新的内联文字（设置摘要、统计数值、按 onAreaChange 尺寸计算的布局），把 this.&lt;状态&gt; 或尺寸作为值参传入新抽出的 @Builder。 也包括单选列表用同一 @Builder 画行：ForEach 内的行以含选中态的键驱动重建，ForEach 外单独调用的固定行（“无”“关闭”“自动”）把选中态作值参传入。
+  - 时机：界面实现阶段（页面转换与公共组件抽取），以及返修或按源端几何重写已有页面时，为源端带状态参数的子控件、多个同构开关行或数据文字选择 ArkUI 复用写法时；用 Repeat 渲染列表（由 LazyForEach 或 RecyclerView 改写，懒加载或全量模式）并拆出条目 @Builder 时
+  - 情境：源端 Compose 子 Composable 以当前状态算出的值作参数（如 enabled = count &gt; 1、颜色随选中态变化），或 Android 页面有多个同构的开关行、各自持有状态；目标 ArkUI 组件需要在状态变化后刷新 enabled、颜色、开关图标等属性，准备把子控件或开关行抽成共享的 @Builder 方法。也包括用多参数 @Builder 渲染会被异步重新赋值的数组或对象（搜索结果、定位城市卡）的情形。也包括用 Repeat 渲染列表（把 LazyForEach 改为 Repeat，或把 RecyclerView 直接写成不开 virtualScroll 的 Repeat）时，each 回调写成 this.Row(ri.item) 或 this.Row(ri.item, ri.index)，把 RepeatItem.item 按值传给 @Builder。也包括页面转换为子页面嵌入点写只含前向引用的空 @Builder 槽位，并把异步加载的分类数组与选中索引作为位置值参传入。也包括返修时为对齐源端几何重写已能刷新的内联文字（设置摘要、统计数值、按 onAreaChange 尺寸计算的布局），把 this.&lt;状态&gt; 或尺寸作为值参传入新抽出的 @Builder。 也包括单选列表用同一 @Builder 画行：ForEach 内的行以含选中态的键驱动重建，ForEach 外单独调用的固定行（“无”“关闭”“自动”）把选中态作值参传入。
   - 例外：传入 @Builder 的只有文案、尺寸等在该组件生命周期内不随状态变化的值；@Builder 只有一个参数、调用处直接传对象字面量（如 this.Row({ value: this.count })）时属于按引用传递，状态变化会刷新 Builder 内的 UI，不属于这条要改的情形；有两个及以上参数、或值参和对象字面量混传时仍按值处理，照这条改
 - [页面向单例仓库或偏好注册监听时，把回调或句柄存成字段，在 aboutToDisappear 用同一引用移除](lesson-14b7f4090b7b83873b22.lesson.md)
   - 时机：功能接线阶段，在页面 aboutToAppear 里向应用级单例仓库、数据库或偏好注册数据监听时

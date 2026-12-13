@@ -1,0 +1,240 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-29bc73a90377fe223aa9",
+  "created_at": "2026-12-13T07:38:08.560123+00:00",
+  "migration_key": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+  "title": "解除文件打开前向引用时把所有文件都交给系统打开，丢掉了文本文件进入应用内编辑页的分支",
+  "when": "功能切片实现阶段，实现文件列表的条目点击与「打开方式」路由、解除对应前向引用时",
+  "description": "安卓文件管理器点击文件走 ACTION_VIEW/打开方式对话框，而本应用自己的 Activity（如文本编辑器）在 manifest 里登记了 text/* 等 MIME 的 intent-filter，所以安卓上点文本文件会回到应用内编辑器；鸿蒙端同名编辑页是 Navigation 里的 NavDestination，隐式 viewData want 解析不到它。",
+  "summary": "安卓预期：MainFragment.onListItemClicked 对普通文件调 openFile，FileUtils.openFile 经 OpenFileDialogFragment 列出能处理该 MIME 的应用；\nTextEditorActivity 在 AndroidManifest 声明了 text/*、application/json 等 VIEW intent-filter（标签 Amaze Text Editor），\n所以点文本文件或在 Open As 里选 Text 都会进入应用自己的编辑器。返修清单 C04/C14 记录安卓经 Amaze Text Editor 保存、重开 marker.txt，\n并经 Open with → Text 读到 .hidden-note 正文。\nSlice 02（F002 本地文件浏览）worker 写前实际收到三份一致的输入：page_0008_MainFragment.md 导航表「打开文本文件 → page_0003_TextEditorActivity」\n（agent-a67bd143d5ed7cd18.jsonl:L49-L50）；MainContent.ets 里 Stage 1 留下的 FWD-REF P-S02-003，原文写明\n「文件 FileUtils.openFile → #dialog-open-file-instance、压缩包 → page_0010、数据库 → page_0004、文本 → page_0003」（同转录 L73-L74，改前 L529-L530 再次读到）。\n这些输入已经正确、足够指出文本文件要进入编辑页。本次输出却把 onRowActivated 写成只分目录和\n「Regular file: launch the system view handler; fall back to the chooser sheet」两支，所有文件都走 vm.openFile 的隐式 viewData want；\n同一次 Edit 里 onOpenFileAction 的 just_once/always/open_as 也全交给系统选择器（L541-L542），回执仍把 P-S02-003、P-S02-006 记为 resolved，未报任何被丢的分支（L901）。\nF002-AC24 只写「点击文件交给系统打开…普通文件以 want 打开」，page_0008 对 Open As 也只写「选择外部应用」，没有写出 Text 类型项会回到本应用编辑器；\n这两处措辞较含糊，但导航表和 FWD-REF 已明确给出文本分支，本链在 worker 处停止上溯。\n生成交付时 TextEditorPage 只在 Index 路由表注册，工程内没有任何 pushPathByName('TextEditorPage') 调用，module.json5 也没有声明文本类型的 viewData skill，\n因此编辑器整页（读入、编辑、保存、搜索）在应用中都进不去。后续文本编辑切片 worker 用 grep 确认过除路由表外没有调用方（agent-a6d04958006cd5a1d.jsonl:L164-L166），\n回执仍写 decision_gaps: []（L672）；第 3 组收尾者只按 FWD-REF 标记清零判定 F006 已接线（agent-acfeeed372103834b.jsonl:L276、L388），缺口一直保留到 execute-end。\n首测 M04：新建 marker.txt 后直接打开及 Open with → Just Once 只到系统预览（M04-13-after-just-once.jpeg），没有编辑或保存入口；\nM14：.hidden-note 常规打开与 Open As 都只得到系统提示 No options to open with（M14-15-no-handler.jpeg）。\n修复 fixes/07（b46fd7b）在 MainContent.onRowActivated 的系统打开之前加入 isTextEditorPath 判断，文本/代码类扩展名\npushPathByName('TextEditorPage', new TextEditorParam(path))，行菜单新增 Open as text；为让 MainContent 能导入参数类，\nTextEditorParam 从页面移到 TextEditorViewModel 并新增 isTextEditorPath，两份 string.json 新增 open_as_text。\n修后复测：从空 targets/edit 新建 marker.txt 点行进入编辑器，拼音输入「中文」、换行、粘贴后保存并重开一致，设备独立读回 18 字节（ev/harmony/M04/05-pinyin.jpeg、10-reopened.jpeg、09-file-bytes.txt）；\n.hidden-note 经 Open as text 显示 hidden fixture，SHA-256 与种子一致（ev/harmony/M14/02-text.jpeg、04-readback.json）。\n",
+  "recommendations": [
+    "功能切片实现阶段解除「打开条目」类前向引用时，把 FWD-REF 原文和页面规格导航表列出的每个分支（目录、归档、数据库、文本→编辑页）逐条落成代码；不要用一个系统打开兜底覆盖全部，确实暂不实现的分支在回执里报为缺口，不把该 FWD-REF 记为 resolved。",
+    "安卓靠 ACTION_VIEW/打开方式对话框打开文件、而本应用 Activity 在 manifest 声明了对应 MIME 的 intent-filter 时，鸿蒙端先按扩展名或 MIME 把这些类型路由到应用内页面（pushPathByName 编辑页），其余再交 startAbility；「Open As → Text」这类按类型打开也要回到应用内编辑页，不能只发隐式 viewData want。",
+    "规格提取阶段写文件打开映射时，查 AndroidManifest 里本应用 Activity 的 intent-filter；本应用自己处理的 MIME 要在 AC 和对接点里写明进入哪个应用内页面，不只写「交给系统打开」。",
+    "切片收尾与验收阶段，对路由表中每个已注册页面，按规格导航表核对至少有一个实际调用入口；FWD-REF 标记清零不等于页面可达，发现无人调用的页面要作为缺口上报。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/components/MainContent.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/amaze/harmony/spec/baseline/ui/page_0008_MainFragment.md",
+          "at": "2026-12-08T10:26:35.534Z",
+          "reason": "正常输入：Slice 02 worker 按派工必读读取页面规格，导航表写明「打开文本文件 | page_0003_TextEditorActivity | Activity 跳转」，并列出归档→page_0010、数据库→page_0004；足以说明文本文件点击要进入编辑页（agent-a67bd143d5ed7cd18.jsonl:L49-L50）。"
+        },
+        {
+          "key": "C:/m/amaze/harmony/entry/src/main/ets/components/MainContent.ets",
+          "at": "2026-12-08T10:26:44.745Z",
+          "reason": "正常输入：worker 读回 MainContent 当前内容，onRowActivated 内 FWD-REF P-S02-003 写明「文件 FileUtils.openFile → #dialog-open-file-instance、压缩包 → page_0010、数据库 → page_0004、文本 → page_0003」，resolve_by=Slice 2 Step 3d，即本 worker 负责（同转录 L73-L74；改前 L529-L530 再次读到同一段）。"
+        },
+        {
+          "key": "e2a8b029-5dcf-4287-9dd7-609083895ad7:a67bd143d5ed7cd18",
+          "at": "2026-12-08T10:32:24.637Z",
+          "reason": "已收到上述导航表与 FWD-REF，Edit 却把 onRowActivated 写成只分目录与「Regular file: launch the system view handler」，所有文件走 vm.openFile 隐式 viewData want，文本→page_0003 等分支被删除；onOpenFileAction 的 open_as 也只交系统选择器（L541-L542）。回执把 P-S02-003/006 记为 resolved、未报丢弃分支（L901）。偏差在此开始，本链停止上溯。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/ets/pages/TextEditorPage.ets",
+      "reason": "fixes/07 的配套改动：删除页面内的 TextEditorParam 声明并改从 ViewModel 导入，使 MainContent 能构造路由参数（TextEditorPage 已导入 MainContent 的 PropertiesDialogBody，参数类留在页面里会形成循环导入）；页面本身的读写逻辑未改，不是独立的生成偏差，归因见 MainContent 图。"
+    },
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/ets/viewmodels/TextEditorViewModel.ets",
+      "reason": "fixes/07 的配套改动：接收移来的 TextEditorParam（带构造参数）并新增 isTextEditorPath 供浏览器判断文本/代码类扩展名；是补入口所需的新代码，不是独立的生成偏差，归因见 MainContent 图。"
+    },
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/resources/base/element/string.json",
+      "reason": "fixes/07 为行菜单新增的 Open as text 入口补 open_as_text 字符串；随入口修复新增，不是独立的生成偏差。"
+    },
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/resources/zh_CN/element/string.json",
+      "reason": "fixes/07 为行菜单 Open as text 入口补中文 open_as_text（以文本打开）；随入口修复新增，不是独立的生成偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在文件浏览器里点文本文件、Open with → Just Once 或 Open As 都只到系统预览或系统提示 No options to open with，应用自带的文本编辑页整页进不去，无法编辑、保存、重开文本（M04-13-after-just-once.jpeg、M14-15-no-handler.jpeg）。",
+    "quote": "编辑器整页（读入、编辑、保存、搜索）在应用中都进不去",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移没有使用经验库（job 无 memory 组），生成转录中检索不到「首次明确写入前的经验提示」注入记录或任何 lesson ID，也没有影子会话；偏差由 Slice 02 worker 自行写出。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "文本编辑页这一整个页面在应用中没有任何入口，其读入、编辑、保存、搜索等功能一起用不了，属于页面整个进不去的 B 档。"
+  },
+  "job": "issue-29bc73a90377fe223aa9",
+  "metadata": {
+    "migration": {
+      "id": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+      "project": "Amaze File Manager"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-51e296173269ee7d3ffe",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "31ed6b19-4dbe-476e-a9b5-0f75048fde67"
+      ]
+    }
+  },
+  "revision": "1287dc3f1e686db916e143b36b2fbf7d8b5c8bdf2f78420cf67875b5930f29f0"
+}

@@ -1,0 +1,286 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-8333b94f0f626782b9d1",
+  "created_at": "2026-12-13T07:38:05.008389+00:00",
+  "migration_key": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+  "title": "首启未接文件访问引导、浏览器缺共享存储授权入口：授权服务只建接口、没有页面调用方",
+  "when": "应用外壳实现阶段，把安卓启动权限检查与全盘存储授权映射为鸿蒙首启流程和浏览器授权入口时",
+  "description": "源应用在 MainActivity.onCreate 调 checkForExternalPermission，经 PermissionsActivity 弹全部文件访问与通知授权说明，拒绝即退出，授权后浏览共享存储；规格用差异决策把 MANAGE_EXTERNAL_STORAGE 换成系统选择器授权，并把首启请求和选择器授权写成带 判:ui/device 的验收项，落点服务由同一切片新建。",
+  "summary": "安卓预期（checklist C01；MainActivity.java:414、568；PermissionsActivity.java:109、242）：首启 onCreate 调\ncheckForExternalPermission，R+ 未获全部文件访问时 requestAllFilesAccess 弹说明框，NEGATIVE 直接 finish 回桌面；\nTIRAMISU+ 另请求通知权限；同意后浏览共享存储里的实验目录。\n\n写前实际收到：Slice 01 worker（agent-a4c2856415acf6a5b）整读 F001 规格（L34-L35）。其中 F001-AC23 要求\n「首次启动按版本与权限缺口分别弹存储/通知请求」，落点 StorageAccessService.ensureAll()；F001-AC13/AC15 写了说明框与拒绝分支；\nF001-AC24 与 PD-C6-F001-05 要求未获全盘授权时用文件选择器逐目录授权、未授权目录触发 Picker。它还用 sed 读回\nMainActivity.java 568-650 行的 checkForExternalPermission 正文（L145-L146）；派工所附 4-slice-worker.md 写明\n「[真机] 不豁免实现」、UI 事件绑定须完整、接线证据指向调用方（L28-L29）。输入正确且足够。派工消息的 Step 3d 重点只点名\n抽屉、菜单、FAB、返回键和 intent 路由，没有单列权限引导（根会话 L2742），但同一派工要求整读 F001 规格、一次完成 3a→3d。\n\n输出偏离：该 worker 在 L348 写出的 StorageAccessService 只有 checkNotificationGranted/requestNotification/requestMedia/\npickDirectory 等接口，注释称「This unit owns no UI ... lets the shell page react」，没有 AC23 的 ensureAll 入口；\nL480 改写 MainPage 的 aboutToAppear/loadDrawerData 启动装配时，只调用 shellVM.initialize 并填抽屉数据，没有调用任何通知、\n访问引导或选择器流程，侧栏存储组只有沙箱 filesDir 一行。它的 pickDirectory 名为选目录，却按默认 FILE 模式调用\nDocumentViewPicker，并把返回的 URI 记成已授权目录。source-notes 差异清单（L852）和返回信封（L1380）都没有记录启动授权未接线。\n并行的 Slice 02 worker 读到 F002-AC52（agent-a67bd143d5ed7cd18.jsonl:L41-L42）后写出 StorageVolumeService.requestDirectoryAccess\n（同转录 L408），同样没有调用方。生成结束（execute-end）时 MainPage 不引用 StorageAccessService，该缺口一直保留到返修前。\n\n用户可见后果（首测 first-pass-results M01：不完备、不可用；first-pass/ev/harmony/M01-01-launch.jpeg、M01-03-storage-action.jpeg、\nM02-00-internal-root.jpeg）：首启直接打开空的应用私有目录 /data/storage/el2/base/haps/entry/files，显示 No Files；\nInternal Storage 行仍回沙箱，浏览器没有共享目录授权入口，冷启仍打开私有根，共享存储里的任何文件都看不到、无法打开或操作；\n只有 FTP 配置里的 Shared Path 能调出系统选目录。首测后续各项只能改用沙箱样本。\n\n修复（refs/fixes/01，c174f4d；返修转录 L245、L259、L503、L626、L755-L759）：MainPage 新增 initializeStorageAccess\n（首启请求通知、弹访问引导、恢复已选共享目录），侧栏增加「Choose shared folder」与「Import files」；StorageAccessService.pickDirectory\n改用 FOLDER 模式并支持上次 URI，新增 resolveDirectory 与 importDocuments（逐文件选择后把副本复制进应用 filesDir）；两份 string.json 补文案。\n\n修后复测与范围区分：已验证通知授权弹出（repair/ev/harmony/M01/02-launch.jpeg）、拒绝通知并取消访问引导后可从侧栏重开系统选择器\n（13-file-access-cancel.jpeg）、逐文件导入实验 ZIP（19-import-retry.jpeg）、共享 Download 原件与 filesDir 副本 SHA-256 一致\n（20-import-hashes.txt）、冷启从桌面打开导入件（21-cold-import.jpeg）。导入得到的是复制进应用目录的副本，改副本不会写回共享原件，\n不能算作共享文件已在原位置被修改。两种授权范围分开看：API 23 Phone 上可用的是逐个文件授权，应在原文件 URI 上读写、在原位置保存，\nfix01 没有实现原位保存，也没有验证；整个目录授权（FOLDER 模式，华为 Phone 自 API 26 起支持）在 Pura 90 API 23 镜像上进入实验目录后\n没有「使用此文件夹」操作（11-folder-entered.jpeg），列为设备不具备，未验证。repair-results 中 M01 仍为「不完备、部分可用」。\n",
+  "recommendations": [
+    "应用外壳实现阶段：规格把源端启动权限检查写成验收项（如 checkForExternalPermission → ensureAll、判:ui 首次启动弹请求）时，在启动装配点（aboutToAppear/首屏加载）实际调用对应流程；只新建服务方法不算实现。交付前逐条 grep 判:ui/device 验收落点方法的页面调用方，没有调用方就补接线，或写进差异清单与决策缺口。",
+    "替换 MANAGE_EXTERNAL_STORAGE 时，给浏览器一个用户可达的授权入口（首启引导加侧栏或存储列表），并按目标设备 API 分开设计两种范围：逐个文件授权（API 23 Phone 可用）在原文件 URI 上读写、原位置保存；整个目录授权（DocumentSelectMode.FOLDER，华为 Phone 自 API 26 起支持）先确认设备支持再作主路径，不支持时走逐文件路径。",
+    "不要用复制进应用目录代替对共享原件的授权；提供导入时在界面和验收里标明是副本，修改共享文件的验收要读回原位置的文件。",
+    "选目录的方法显式设置 selectMode（SDK 注释写明默认 FILE），并核对返回的 URI 是目录还是文件，再记入授权集合。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/pages/MainPage.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/amaze/harmony/.claude/skills/a2h-execute/references/agent-prompts/4-slice-worker.md",
+          "at": "2026-12-08T10:11:11.492Z",
+          "reason": "正常输入：派工要求先整读的切片 worker 规程，Read 回执写明「[真机] 不豁免实现」、UI 事件绑定须完整、接线证据须指向调用方（agent-a4c2856415acf6a5b.jsonl:L28-L29）。"
+        },
+        {
+          "key": "C:/m/amaze/harmony/spec/baseline/features/F001-app-shell-navigation.md",
+          "at": "2026-12-08T10:11:12.024Z",
+          "reason": "正常输入：整读回执含 F001-AC23（首次启动按版本与权限缺口分别弹存储/通知请求，落点 StorageAccessService.ensureAll）、AC13/AC15 说明框与拒绝分支、AC24 与 PD-C6-F001-05（未获全盘授权时用文件选择器逐目录授权、未授权目录触发 Picker），足以要求首启引导和浏览器授权入口（同转录 L34-L35）。"
+        },
+        {
+          "key": "/c/m/amaze/android/app/src/main/java/com/amaze/filemanager/ui/activities/MainActivity.java",
+          "at": "2026-12-08T10:11:47.779Z",
+          "reason": "正常输入：sed 读回 568-650 行，返回 checkForExternalPermission 正文：缺存储权限时 R+ requestAllFilesAccess、低于 R requestStoragePermission，TIRAMISU+ 缺通知权限时 requestNotificationPermission；此前 grep 回执已显示 onCreate 第 414 行调用它（同转录 L129-L130、L145-L146）。"
+        },
+        {
+          "key": "agent-a4c2856415acf6a5b.jsonl",
+          "at": "2026-12-08T10:17:18.282Z",
+          "reason": "已收到上述输入，Edit 改写 MainPage 的 aboutToAppear/loadDrawerData 启动装配，只调用 consumeInitialIntent、shellVM.initialize 并填抽屉数据，没有调用通知、访问引导或选择器流程，也没有为浏览器加共享目录授权入口；差异清单与信封未记录这一缺口（同转录 L480-L481、L852、L1380）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "worker 的 Bash 先 cd /c/m/amaze/android，再 sed -n '568,650p' app/src/main/java/com/amaze/filemanager/ui/activities/MainActivity.java，回执返回 checkForExternalPermission 正文（存储/全部文件访问与通知权限请求分支）；这是 MainPage 启动装配写入前的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4c2856415acf6a5b.jsonl",
+              "line": 145
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4c2856415acf6a5b.jsonl",
+              "line": 146
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/services/StorageAccessService.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/amaze/harmony/spec/baseline/features/F001-app-shell-navigation.md",
+          "at": "2026-12-08T10:11:12.024Z",
+          "reason": "正常输入：F001-AC23 把首启权限检查的落点写成 StorageAccessService.ensureAll()，AC24/PD-C6-F001-05 要求未授权目录经选择器逐目录授权（agent-a4c2856415acf6a5b.jsonl:L34-L35）。"
+        },
+        {
+          "key": "agent-a4c2856415acf6a5b.jsonl",
+          "at": "2026-12-08T10:15:38.546Z",
+          "reason": "Write 新建 StorageAccessService，只提供 checkNotificationGranted/requestNotification/requestMedia/pickDirectory 等接口并声明不拥有 UI、交给外壳页面响应，没有 ensureAll；pickDirectory 按默认 FILE 模式调用 DocumentViewPicker，却把返回 URI 当作已授权目录（同转录 L348-L349）。外壳页面随后也没有调用这些接口。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "未追查后续 group-closer 为何在 impl-claims.json 把 F001-AC23/AC24、F002-AC52 记为 slice 已实现（整包声明，未逐条给调用方证据）；本卡归因停在切片实现者。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/resources/base/element/string.json",
+      "reason": "fix01 为新增的访问引导弹框与侧栏「Choose shared folder」「Import files」补英文文案。生成结束时该文件已含安卓授权说明文案（grant_all_files_permission、grantper 等），本项偏差不在资源写入；缺文案是 MainPage 未接引导与入口的附带结果，未单独画链。"
+    },
+    {
+      "key": "C:/m/amaze/harmony/entry/src/main/resources/zh_CN/element/string.json",
+      "reason": "fix01 为同一批新入口补中文文案；生成期没有与本问题相关的资源偏差写入，缺文案随 MainPage 未接引导而产生，未单独画链。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前首启直接进入空的应用私有目录，浏览器没有共享存储授权入口，共享存储里的文件看不到也无法操作，冷启仍回私有根（first-pass M01-01-launch.jpeg、M02-00-internal-root.jpeg）；修后可用的只是逐文件导入副本，整目录授权与原位保存未验证。",
+    "quote": "共享存储里的任何文件都看不到、无法打开或操作",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "job 记录 memory_injections 为 null（本次迁移无 memory 组），生成转录中没有「首次明确写入前的经验提示」注入记录，也没有影子会话；偏差来自切片实现者未接线。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "文件管理器的本地浏览模块对共享存储整体达不到用途，任何共享文件都无法浏览或操作、只剩空沙箱，属模块不可用。"
+  },
+  "job": "issue-8333b94f0f626782b9d1",
+  "metadata": {
+    "migration": {
+      "id": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+      "project": "Amaze File Manager"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-51e296173269ee7d3ffe",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "31ed6b19-4dbe-476e-a9b5-0f75048fde67"
+      ]
+    }
+  },
+  "revision": "912122d96ac8fe1a551ea3eae0680988c4524baaaf55f8f5dc364eeb478e214f"
+}

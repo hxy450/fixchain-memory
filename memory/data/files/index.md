@@ -1,6 +1,6 @@
 # data/files
 
-文件系统操作与导入导出：fileIo 建目录、移动与复制在目标已存在时的行为与幂等写法；导入导出按源端运行时与库默认语义实现（OOM 兜底、选择数量上限、zip 压缩方式、picker 显示名解码）；源端后台线程里的拷贝与导入改用异步 IO 或 taskpool；OutputStream 覆盖写改 fileIo 时的 TRUNC、短写与字节视图切片；gzip 损坏识别从抛异常改为魔数校验；原生后端承载的交换文件格式与同步协议在目标无后端时的实现路线（真实格式、N-API 移植或显式占位，不以自拟格式冒充）
+文件系统操作与导入导出：fileIo 建目录、移动与复制在目标已存在时的行为与幂等写法；导入导出按源端运行时与库默认语义实现（OOM 兜底、选择数量上限、zip 压缩方式、picker 显示名解码）；源端后台线程里的拷贝与导入改用异步 IO 或 taskpool；OutputStream 覆盖写改 fileIo 时的 TRUNC、短写与字节视图切片；gzip 损坏识别从抛异常改为魔数校验；原生后端承载的交换文件格式与同步协议在目标无后端时的实现路线（真实格式、N-API 移植或显式占位，不以自拟格式冒充）；zlib.decompressFile 的输出目录前提；安卓存储类型与设备路径前缀判定的移植
 
 [上一级](../index.md)
 
@@ -12,6 +12,9 @@
 - [fileIo.mkdirSync 对已存在目录会抛 13900015：翻译“确保目录存在”时先判断或只放过该错误码，覆盖写先处理已存在目标](lesson-3f6b5d0b0ea6806a1b0c.lesson.md)
   - 时机：数据与服务层实现阶段，把 Android 的建目录、文件移动/复制落盘步骤翻译成 @kit.CoreFileKit fileIo 调用时
   - 情境：源端用 createOrExistsDir、mkdirs、getExternalFilesDir 保证目录存在，并在同一固定目录内重复下载、复制或覆盖（ignoreFilePathOccupy、exists 后 delete 再 copyTo）；目标用 fileIo.mkdirSync / moveFileSync / copyFileSync 实现同一管线。源端在同名非空文件已存在时直接复用、不再下载的短路分支要照样保留：第 2 步的删旧覆盖只用于源端确实覆盖写入的那一步，不改成每次都删旧重下。
+- [zlib.decompressFile 的 outFile 必须是已存在的目录：先用 fileIo.mkdtemp 或建目录再传入，900002 先查输出目录](lesson-488d372172853de6423e.lesson.md)
+  - 时机：数据与服务层实现阶段，用 @ohos.zlib 的 decompressFile 实现 ZIP 解压、为它准备输出目录或临时工作目录时；规格把源端按条目解压映射为整包解压时
+  - 情境：源端按条目解压（zip4j、ZipInputStream 一类），写出每个条目前自动建父目录；目标改用 zlib.decompressFile 整包解到目标目录或临时目录再拷贝；SDK d.ts 对 outFile 只写“输出路径”，错误码只列 900002 The input destination file is invalid。
 - [“不搬运设备旧数据”不覆盖应用自有的备份与原始库导入：源备份是普通 SQLite 时按源格式只读读取，不另造快照格式](lesson-b8d83026cb8503c93fcd.lesson.md)
   - 时机：规格提取阶段，为备份恢复与原始数据库导入确定交换文件格式及与源格式的兼容边界时；实现导入时遇到规格要求拒收源格式时
   - 情境：源应用的备份 ZIP 内含源端 Room/SQLite 库文件（本机库可选加密，导出备份前先解密），外部导入也可直接选单独的数据库文件；迁移范围排除设备旧数据搬迁与旧版本迁移向导，但保留面向用户的本地导入导出；目标数据库用 relationalStore。
@@ -30,3 +33,6 @@
   - 时机：数据层实现阶段，把依赖 GZIPInputStream 抛异常识别损坏或非 gzip 数据的读取路径改写为 HarmonyOS zlib 时
   - 情境：源端读取 gzip 压缩的正文、缓存或备份文件，损坏或非 gzip 数据由 GZIPInputStream 抛 ZipException/EOFException 落入失败分支（如显示加载失败）；目标用 @ohos.zlib 的 gzopen(path, 'rb') 一类接口读取。
   - 例外：魔数校验只挡住非 gzip 输入；源端对头部正确、但正文截断（EOFException）或尾部 CRC、长度不符（ZipException）的数据同样走失败分支。加了魔数校验后，原有对读取或解压抛错的 catch 要保留并接到同一失败分支，不因有了魔数判断就删掉。
+- [移植安卓按存储类型或设备路径前缀判定的受限目录、root 分支时，不改写成鸿蒙绝对路径前缀：应用沙箱本身就在 /data/storage/ 下](lesson-698077e830e5461eb162.lesson.md)
+  - 时机：功能实现与页面转换阶段，把源端受限目录、root 或“路径可访问”判定辅助函数，以及按存储类型分派的分支，翻译成目标侧的目录检查和按钮可用条件时
+  - 情境：源端按文件对象携带的存储类型字段判定禁建目录（如经 SAF 访问的 Android/data、Android/obb），或用硬编码的安卓设备路径前缀（/storage、/mnt/media_rw 一类）判定 root、不匹配即要求 root 权限并禁用确认；目标应用实际浏览的是应用沙箱（context.filesDir 等，路径形如 /data/storage/el2/base/...）和用户授权的位置。

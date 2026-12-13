@@ -1,6 +1,6 @@
 # ui/navigation/parameters
 
-跳转契约：点击接导航、路由名与参数、默认值/有效性、多个来源入口，以及跳转前共享状态的交接。；pushPathByName 参数与目标页 instanceof 判型的名义匹配，子页 pop(result) 与来源页 onPop 的回传配套
+跳转契约：点击接导航、路由名与参数、默认值/有效性、多个来源入口，以及跳转前共享状态的交接。；pushPathByName 参数与目标页 instanceof 判型的名义匹配，子页 pop(result) 与来源页 onPop 的回传配套；本应用 Activity 自己处理的 MIME 在应用内路由
 
 [上一级](../index.md)
 
@@ -23,6 +23,9 @@
   - 时机：跨页回传接线阶段，确定子页成功出栈的调用与来源页读取回传结果的触发点时；规格或基础设施阶段定义回传通道时
   - 情境：源端用 savedStateHandle 的 addReturn/ConsumeReturn 在子页返回后把结果交给来源页；目标来源页用 NavPathStack.pushPathByName(name, param, onPop) 或共享返回值通道接收，生产页与消费页由不同任务分别实现。
   - 例外：只给源端会写回传结果的出栈点补 result：源端取消、系统返回等路径不调用 addReturn 时，目标保持不带 result 的出栈，来源页 onPop 不触发正对应源端没有回传；系统返回、侧滑返回本身不带 result，不触发 onPop，需要在取消时也收到通知的，要单独写取消分支，不靠给所有出栈点硬塞 result。
+- [本应用 Activity 声明了某 MIME 的 VIEW intent-filter 时，点该类型文件先路由到应用内页面，其余再交系统打开](lesson-19fcea3969a580d2a3ca.lesson.md)
+  - 时机：功能实现阶段，实现文件列表条目点击和“打开方式/按类型打开”的分类型路由时；规格提取阶段写文件打开映射时
+  - 情境：安卓文件管理器点击文件或在打开方式里选类型时发 ACTION_VIEW（或经选择器），本应用自己的 Activity（如文本编辑器）在 AndroidManifest 声明了 text/* 等 MIME 的 VIEW intent-filter，所以这些类型在安卓上回到应用内页面；目标里对应的页面是 Navigation 下的 NavDestination。
 - [源端 Fragment 在 onAttach 把宿主强转为 Listener 时，目标页的导航回调不写成默认空实现的可选 @Event](lesson-c45dcbba307e9998b13f.lesson.md)
   - 时机：页面转换与功能切片实现阶段，把源端由宿主统一接收的导航回调（Listener 接口）落到目标页面组件、而宿主接线可能交给其他任务时
   - 情境：源 Fragment 在 onAttach 中把宿主 Activity 强转为自定义 Listener，结果、建议、历史等点击都经 listener 打开详情；目标页面被多个宿主挂载（主框架浮层、其他页的浮层、Navigation 路由），写页面的任务只有页面文件写权，宿主接线按流程交给后续任务。

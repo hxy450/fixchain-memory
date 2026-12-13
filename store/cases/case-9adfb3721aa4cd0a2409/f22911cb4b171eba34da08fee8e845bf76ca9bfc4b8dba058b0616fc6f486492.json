@@ -1,0 +1,287 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-9adfb3721aa4cd0a2409",
+  "created_at": "2026-12-13T07:46:22.736761+00:00",
+  "migration_key": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+  "title": "Repeat 行把 ri.item 按值传给多参数 @Builder，换目录后复用节点仍显示旧行",
+  "when": "界面实现阶段，用 ArkUI V2 Repeat 渲染会整体替换数据的列表或网格，并把行内容拆到 @Builder 或子组件时",
+  "description": "源端 RecyclerView 在 setItems/notifyDataSetChanged 后由 onBindViewHolder 按 position 用当前数据重绑每一行；目标端改用 Repeat（全量加载模式，未开 virtualScroll）渲染文件列表/网格，each 里把 ri.item、ri.index 作为两个参数传给 @Builder，再交给 @Param 子组件；数据源在切换目录、刷新、覆盖后整体替换。",
+  "summary": "安卓预期（checklist C02，MainFragment.java:632、1125，MainActivity.java:922）：进入 source 显示 17 B 的 same.txt，进入 sub 显示 18 B 的 same.txt 和 needle-1208.txt，返回后路径和列表一致。\n安卓 RecyclerAdapter.setItems 清空并重建条目后 notifyDataSetChanged，onBindViewHolder 每次按 position 取当前条目重绑标题、大小和日期，ViewHolder 复用不会留下旧内容。\n鸿蒙首测 M02（完备、部分可用）：进入 sub 后位置栏已是 sub，列表仍显示上一层的 zero.dat 和 z-small.bin（first-pass M02-08-sub-stale.json 读到 0 B、1 B 两行），切到网格后才出现 18 B 的 same.txt（M02-09-sub-grid.jpeg）。\nC10 覆盖同名文件后，destination 列表仍显示旧的 21 B，再进入目录才显示 17 B（M10-10-after.json）。\n写前，Stage 1 的 MainFragment 转换器 agent-a59408ea802538186 收到三份输入。\n主会话派工（根转录 L2201）写明“列表用 List/Grid + LazyForEach/Repeat”；页面规格 page_0008 的转换决策是“RecyclerView + RecyclerAdapter → List + ForEach/Repeat + FileItem 组件”（L19-L20）；它还用 sed 读了 RecyclerAdapter 的 onBindViewHolder 段（L93-L94、L101-L102）。\n这些输入把安卓的“按位置用当前数据重绑”讲得足够清楚，但派工和规格都没有附 Repeat 的节点复用规则：@Builder 只拿到 ri.item 时，节点更新后不会刷新。它只读了 repeat.d.ts 的 RepeatItem 字段签名（L523-L524）。\n它在思考里把 ForEach 的做法直接套到 Repeat 上：“In ForEach pattern, the key includes checked state so items rebuild”，于是给 key 加上选中态；同时也意识到工程里其余列表都用 ForEach、Repeat 从没编译过，但仍为了照派工用了 Repeat（L528）。\n它 Write 的 MainContent（L560）在 listView/gridView 里写成 Repeat<FileEntry>(this.rows).each(ri => this.listRow(ri.item, ri.index)).key(item.id + '#' + 选中态)，listRow/gridCell 再把 entry 交给 FileListRowView/FileGridCellView 的 @Param。\nOpenHarmony 的 Repeat 文档写明：全量加载模式下数组变化时，新 key 优先复用 deletedKeys 里旧节点并更新 item 和 index，key 不变时只更新 index；与 @Builder 混用时只传 RepeatItem.item 或 index，参数变化不会刷新 @Builder 内的 UI，要整体传 RepeatItem。@Builder 有两个参数时也不支持刷新。\n这一偏差出在“已选定 Repeat”到“行内容如何随数据更新”这一环：输入没给 Repeat 的复用约束，属于输入缺口；但转换器自己把 ForEach 的“key 变就重建”当成了 Repeat 的语义，写出了节点被复用却拿不到新数据的结构。\nSlice 02 的 worker agent-a67bd143d5ed7cd18 之后接线：Write 的 FileListService 把行 id 定为 2_ + 路径 + _ + 序号，每次加载整体替换 vm.rows；它在思考里认为“Replacing this.rows = newRows triggers. Good.”（L388），然后只把 Repeat<FileEntry>(this.rows) 换成 this.vm.rows（L583），没有改按值传参的结构。\n于是从 source 进 sub 时，旧 key 全部进入 deletedKeys，sub 的两条新 key 按先进后出依次拿到 zero.dat 和 z-small.bin 的旧节点，行内仍是旧条目，正好对上首测看到的两行；覆盖后同名文件的 key 不变，节点保留，大小停在 21 B。两处是同一根因，合在本卡。\n这段结构到 execute-end 未变（MainContent.ets:1552、1593）。返修 fixes/03（2d2d8dd）把两处 Repeat 换成 ForEach，键为 JSON.stringify([id, subtitle, date, permissions, 选中态])，行内容一变就重建节点（返修 rollout L926、L1143）。\n同一提交还调整了 FileBrowserViewModel.openDirectory：先 await 读完排序、视图模式，再比对 requestId，最后一次性写入路径、配置和列表（见第二张图）。\n修后复测：sub 显示 needle-1208.txt 25 B 和 same.txt 18 B，设备返回和从 Settings 返回都回到 source 的 17 B 列表（repair ev/harmony/M02/02-source.jpeg、03-sub.jpeg、05-parent-device-back.jpeg、08-settings-return.jpeg，rollout L1038-L1111）；M10 覆盖后列表即时显示 17 B（M10/02-overwritten.jpeg）。\n返修中曾怀疑 fixes/03 让多选勾选不再更新（X01），复核后归为测试设施问题，不计入本卡。\n",
+  "recommendations": [
+    "实现阶段在 Repeat.each 里调用 @Builder 时，把整个 RepeatItem 传进去（或用 UIUtils.makeBinding 包一层），行内用 ri.item 读字段；不要写成 this.row(ri.item, ri.index) 这种多参数按值传递。",
+    "不要把 ForEach 的“key 变了就重建节点”套到 Repeat：Repeat 全量模式会把被删 key 的旧节点更新给新 key，key 不变时只更新 index。行内容拿不到可观测的 RepeatItem 时，改用 ForEach，并让 key 包含会改变显示的字段，例如路径、大小、修改时间、权限和选中态。",
+    "接线阶段把静态预览数据换成会整体替换的 ViewModel 数组时，先检查现有 Repeat/ForEach 的传参和 key 能不能让行随数据刷新，不能只改数据源的名字。",
+    "写完文件列表后，用数据变化场景自查：进入一个文件更少的子目录、返回上级、覆盖同名文件后，逐行核对标题和大小与磁盘一致，不只看首屏。",
+    "派工或页面规格指定 Repeat 时，同时写明 RepeatItem 要整体传给 @Builder，以及全量模式下的节点复用方式。",
+    "ViewModel 加载目录时，按安卓 setListElements 的顺序，在同一次仍有效的请求里一起写入路径、排序、视图模式和列表：先 await 完所有配置，再比对请求号，最后一次性赋值。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/components/MainContent.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl",
+          "at": "2026-12-08T09:12:34.153Z",
+          "reason": "派工输入：主会话派出 page_0008 转换器，要求输出 MainContent.ets，写明“列表用 List/Grid + LazyForEach/Repeat”；没有附 Repeat 与 @Builder 混用时要整体传 RepeatItem 的约束，属于输入缺口，不是偏差起点（根转录 L2201）。"
+        },
+        {
+          "key": "C:/m/amaze/harmony/spec/baseline/ui/page_0008_MainFragment.md",
+          "at": "2026-12-08T09:12:35.838Z",
+          "reason": "规格输入：Read 回执的转换决策写 RecyclerView + RecyclerAdapter → List + ForEach/Repeat + FileItem 组件，理由是 item 类型分发和组件复用；只给了组件选型，没写 Repeat 节点复用后行内容如何刷新（agent-a59408ea802538186.jsonl:L19-L20）。"
+        },
+        {
+          "key": "C:/m/amaze/android/app/src/main/java/com/amaze/filemanager/adapters/RecyclerAdapter.java",
+          "at": "2026-12-08T09:12:50.577Z",
+          "reason": "正常输入：sed 回执给出 notifyDataSetChanged、getItemCount，以及 onBindViewHolder/bindViewHolderList 每次按 position 从 itemsDigested 取当前 rowItem 重绑。安卓的预期是复用的行一定用新数据重绑（同转录 L93-L94、L101-L102）。"
+        },
+        {
+          "key": "agent-a59408ea802538186.jsonl",
+          "at": "2026-12-08T09:23:06.235Z",
+          "reason": "偏差起点：它以为 Repeat 像 ForEach 一样“key 变就重建”，只给 key 加选中态（L528）。Write 的 listView/gridView 用 Repeat(this.rows).each(ri => this.listRow(ri.item, ri.index)).key(item.id + '#' + 选中态)，行内容按值传给多参数 @Builder 再交给 @Param 子组件。Repeat 复用节点时拿不到新条目，换目录后仍显示旧行（同转录 L560）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "转换器在 Bash 中 cd 到安卓工程后 sed 打印 RecyclerAdapter.java 的 680-800、800-1000 行，回执返回 notifyDataSetChanged、getItemCount 和 onBindViewHolder/bindViewHolderList 按 position 取当前条目重绑；两次读取都在它 Write MainContent 之前，说明写前已收到安卓的重绑语义。",
+          "evidence": [
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a59408ea802538186.jsonl",
+              "line": 93
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a59408ea802538186.jsonl",
+              "line": 94
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a59408ea802538186.jsonl",
+              "line": 101
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a59408ea802538186.jsonl",
+              "line": 102
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/viewmodels/FileBrowserViewModel.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/amaze/android/app/src/main/java/com/amaze/filemanager/ui/fragments/MainFragment.java",
+          "at": "2026-12-08T10:27:14.822Z",
+          "reason": "正常输入：Read 回执给出 loadlist 的回调，加载完成后在同一处算出 isPathLayoutGrid，再调用 setListElements(data.second, back, providedPath, data.first, isPathLayoutGrid)，把列表、路径、打开方式和视图模式一起交出（agent-a67bd143d5ed7cd18.jsonl:L187-L188）。"
+        },
+        {
+          "key": "agent-a67bd143d5ed7cd18.jsonl",
+          "at": "2026-12-08T10:31:16.702Z",
+          "reason": "偏差：Write 的 openDirectory 在比对 requestId 后先写 this.currentPath = path，再依次 await dirSortBy、getSortType、isGrid，最后才写 entries 和 rows。位置栏先切到新目录，列表要等三次读取完才更新；三次 await 期间也不再比对请求号（同转录 L438）。持续的旧行来自第一张图，本图只归因路径先于列表更新。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "没有核到转换器能否查到 OpenHarmony 的 Repeat 指南。工程 skills 里 arkts-architecture-refactor 有“RepeatItem 整体传 @Builder”的规则，但它不在转换器的派工和实际读取里。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，在文件浏览主列表进入子目录后，位置栏已是 sub，列表却显示上一层的 zero.dat 和 z-small.bin，要切到网格才看到真实文件；覆盖同名文件后列表仍显示旧的 21 B，重新进入才更新（first-pass M02-08、M10-10）。",
+    "quote": "列表仍显示上一层的 zero.dat 和 z-small.bin",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "job 的 memory_injections 为 null；生成转录（含转换器 agent-a59408ea802538186 和 Slice 02 worker）没有“首次明确写入前的经验提示”注入，也没有影子会话；本次迁移没有使用 memory 库。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "界面显示的目录内容与磁盘实际不一致，换视图或重进可恢复，属于“看到的数据和实际不一致”，判 C。"
+  },
+  "job": "issue-9adfb3721aa4cd0a2409",
+  "metadata": {
+    "migration": {
+      "id": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+      "project": "Amaze File Manager"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-51e296173269ee7d3ffe",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "31ed6b19-4dbe-476e-a9b5-0f75048fde67"
+      ]
+    }
+  },
+  "revision": "f22911cb4b171eba34da08fee8e845bf76ca9bfc4b8dba058b0616fc6f486492"
+}

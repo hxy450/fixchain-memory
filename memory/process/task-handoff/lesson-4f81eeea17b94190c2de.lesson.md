@@ -1,6 +1,6 @@
 # 要靠其他文件或任务补实现的功能，登记成带负责方、验证方式和源端确定值的移交项，不只写在注释或动作摘要里
 
-ID：`lesson-4f81eeea17b94190c2de` · 版本：20
+ID：`lesson-4f81eeea17b94190c2de` · 版本：21
 
 [本主题](index.md)
 
@@ -26,7 +26,7 @@ ID：`lesson-4f81eeea17b94190c2de` · 版本：20
 6. 修复轮核出、但本轮不修的相邻偏差，当轮写入持久的偏差台账（如迁移报告的“已知未修偏差”），写明源端条件与文件位置；不只留在思考或会话上下文里，压缩会丢掉这类判断。
 7. 当场做不完的源行为登记为占位，不只写进报告的“保真缺口”；UI 阶段规格写明交互留给后续切片时登记占位，不照兄弟页写成与源端不符的真实实现。
 
-来源支持：52 张卡 · 已知 20 次迁移（部分未记录） · 已知 19 个应用（部分未记录）
+来源支持：53 张卡 · 已知 21 次迁移（部分未记录） · 已知 20 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -92,6 +92,8 @@ ID：`lesson-4f81eeea17b94190c2de` · 版本：20
   卡片版本：`7f0190cc5271245273bc98c6b6bd0ab4dba9fdb5a16bb4a39da58362fa6d6a58`
 - [case-8128c57ee5fb2e4f49d1](../../../store/cases/case-8128c57ee5fb2e4f49d1/2d311b6ded4f7bab98eb58a772af3332ed111ab1f877fdd07ad07dd44da92bc4.json) · 结论：recommendation:3
   卡片版本：`2d311b6ded4f7bab98eb58a772af3332ed111ab1f877fdd07ad07dd44da92bc4`
+- [case-84c377da0f0a88ea9762](../../../store/cases/case-84c377da0f0a88ea9762/9ba5ef9e82b8ebf7e5562da68d8cf5be60ad128c076bce0ba975a34bbd9a348e.json) · 结论：recommendation:3, recommendation:4
+  卡片版本：`9ba5ef9e82b8ebf7e5562da68d8cf5be60ad128c076bce0ba975a34bbd9a348e`
 - [case-8555b02fdd531952938b](../../../store/cases/case-8555b02fdd531952938b/544a2e7d4cee5012d3e5b352be5868f55e5a9ac940a7cd5248b4f3e6893bb8a1.json) · 结论：recommendation:1
   卡片版本：`544a2e7d4cee5012d3e5b352be5868f55e5a9ac940a7cd5248b4f3e6893bb8a1`
 - [case-85c033903030498c795d](../../../store/cases/case-85c033903030498c795d/0e756fa53c463beeedb1a8d1e5b86982f9df2b698c3d31d761f93770c8abfcee.json) · 结论：recommendation:1

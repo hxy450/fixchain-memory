@@ -1,0 +1,269 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-1b8dff4034d233089146",
+  "created_at": "2026-12-13T07:34:34.072387+00:00",
+  "migration_key": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+  "title": "调用 zlib.decompressFile 时把未创建的临时目录当作输出目录",
+  "when": "功能实现阶段，用平台解压 API 实现 ZIP 解压，并为它准备输出目录或临时工作目录时",
+  "description": "源端按条目解压，写出前自动建父目录（zip4j / ZipExtractor）；目标端改用 @ohos.zlib.decompressFile，先整包解到临时目录再拷到目标位置。SDK d.ts 只列出 900002「The input destination file is invalid」，没写输出目录是否必须事先存在。",
+  "summary": "写前，Slice 04 实现者（a2h-execute 切片 worker agent-a5481dacab003bd4c）实际读到三份材料。\n安卓 ZipExtractor.kt 按条目写出，写前先用 MakeDirectoryOperation.mkdir 建父目录（L105-L106）。\nF004 规格只要求 zlib 的 inFile/outFile 是应用沙箱路径，还把 API 写成并不存在的 uncompressFile，没写输出目录的前置条件（L34-L35）。\nSDK @ohos.zlib.d.ts 里 decompressFile 的 outFile 只写了“输出路径”，同时列出 900002 The input destination file is invalid（L255-L256）。\n它在思考里两次自问输出目录是不是必须不存在，但没有查 API 参考，就定成“生成一个不存在的新临时路径、不预建”（L214、L308）。\n之后它 grep 到了 fileIo.mkdtemp 的签名（L351-L352），Write 的 ZipService.extractInternal 仍然只拼接 workDir + '/amaze_zip_' + 时间戳 + 随机数，直接交给 zlib.decompressFile（L406-L407）。\nOpenHarmony 的 decompressFile 参考写明：outFile 是“解压后的文件夹路径，文件夹目录路径需要在系统中存在，不存在则会解压失败”；错误码 900002 的可能原因也包括“目标路径不存在或不是目录”。\n偏差出在从平台 API 前置条件到实现这一环。规格和 d.ts 都没写这个前提，属于输入缺口；但实现者已经意识到不确定，手里也有 mkdtemp 和 ensureDir，仍按猜测写成了相反的做法。\n这段代码到 execute-end 没有改动。所有 ZIP 解压都走这条共享路径，结果是 ZIP 解压的共享路径失效，文件列表解压和归档内成员打开两处页面功能都做不成：\n首测时，文件列表 Archive → Extract 把与安卓 SHA-256 相同的有效 nested.zip 报成“corrupted archive”，消息为 BusinessError 900002: The Input destination file is invalid，实验树里没有 nested/（M18，checklist C18，分级 1）；\n归档浏览器进入 nested.zip/right 后点 same.txt，弹出同样的 900002 提示，成员打不开（M17，C17，分级 0.5，首测截图 M17-04-member-preview.jpeg）。\n安卓则在同级 nested/ 解出 4 个文件（left/right 下同名 same.txt 分别为 5 B 和 6 B、一个空文件、一个中文名文件），也能从成员列表打开文本。\n返修 fixes/02（31484fd）把临时目录改成 await fileIo.mkdtemp(workDir + '/amaze-zip-XXXXXX')，顺带让非法成员路径提前判为 badArchive，结果按 failedExtractEntry 和取消状态判定（返修 rollout L707、L776-L780、L919-L922）。\n修复前，返修在设备上复现了同一条 900002 提示（rollout L763-L772）。修复后，Archive → Extract 解出 nested/，四个成员的大小和 SHA-256 都与清单一致（ev/harmony/M18/06-nested-extracted.jpeg、07-readback.json，rollout L900-L909）；\n在归档内点 same.txt 能打开预览，读到 right（ev/harmony/M17/02-right.jpeg、03-preview.jpeg，rollout L2268-L2277）。\n",
+  "recommendations": [
+    "实现阶段调用 zlib.decompressFile 等平台文件 API 前，先查官方 API 参考的参数说明和错误码说明，确认输出路径是必须已存在、必须不存在，还是会自动创建；d.ts 只列出 900002 这类错误码时不能凭猜测定。decompressFile 的 outFile 必须是已经存在的目录。",
+    "需要整包解到临时目录时，先用 fileIo.mkdtemp（或递归 mkdirSync）创建唯一的工作目录，把返回的路径交给解压 API，在 finally 里清理。",
+    "写完解压实现后，用一个有效 ZIP 实际解压一次并读回成员；如果出现 900002，先检查输出目录是否存在，不要直接当成归档损坏。",
+    "规格映射阶段如果把源端按条目解压映射成 zlib 整包解压，在映射表里写清真实 API 名、outFile 必须是已存在的目录，以及临时目录由谁创建、由谁清理。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/amaze/harmony/entry/src/main/ets/services/ZipService.ets",
+        "since": "2026-12-08T11:40:44.397Z",
+        "at": "2026-12-08T13:31:22.227Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/amaze/harmony/spec/baseline/features/F004-archive-management.md",
+          "at": "2026-12-08T10:56:40.436Z",
+          "reason": "上下文输入：Read 回执中的映射表要求 zip 解压走 @ohos.zlib，inFile/outFile 是应用沙箱路径 string；API 名写成了不存在的 uncompressFile，没写输出目录必须事先存在。这是规格层的缺口，不是正确依据（agent-a5481dacab003bd4c.jsonl:L34-L35）。"
+        },
+        {
+          "key": "C:/m/amaze/android/app/src/main/java/com/amaze/filemanager/filesystem/compressed/extractcontents/helpers/ZipExtractor.kt",
+          "at": "2026-12-08T10:56:55.492Z",
+          "reason": "正常输入：Read 回执显示源端逐条目写到 outputDir，写前用 MakeDirectoryOperation.mkdir 建目录和父目录。安卓的预期是解压前目标目录已就绪（同转录 L105-L106）。"
+        },
+        {
+          "key": "/c/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.zlib.d.ts",
+          "at": "2026-12-08T10:58:56.718Z",
+          "reason": "API 输入：sed 回执给出 decompressFile(inFile, outFile, options?) 的签名，outFile 只写作输出路径，列出 900002 The input destination file is invalid，没写目录必须存在。信号不充分，但足以提示目标路径有前置条件（同转录 L255-L256）。"
+        },
+        {
+          "key": "/c/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.file.fs.d.ts",
+          "at": "2026-12-08T11:00:05.312Z",
+          "reason": "可用手段：grep 回执返回 mkdtemp(prefix): Promise<string> 和 mkdtempSync 的签名，写前已知道可以创建唯一临时目录（同转录 L351-L352）。"
+        },
+        {
+          "key": "agent-a5481dacab003bd4c.jsonl",
+          "at": "2026-12-08T11:02:37.273Z",
+          "reason": "它在思考中自问 decompressFile 是否要求输出目录不存在，没有查文档就定为“传一个不存在的新路径、不预建”（L214、L308）。Write ZipService 时，tempDir 只拼接 workDir + '/amaze_zip_' + 时间戳 + 随机数，紧接着 await zlib.decompressFile(archivePath, tempDir)，之后才 ensureDir(outputDir)。这正与目录必须存在的平台要求相反（L406-L407）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "写者在 Bash 中 sed 打印 @ohos.zlib.d.ts 的 1080-1180 行，回执返回 decompressFile 的签名、outFile 说明和 900002 错误码；这次读取发生在写 ZipService 之前，说明写者写前已收到这份 API 输入。",
+          "evidence": [
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a5481dacab003bd4c.jsonl",
+              "line": 255
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a5481dacab003bd4c.jsonl",
+              "line": 256
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "写者在 Bash 中 grep @ohos.file.fs.d.ts，回执返回 mkdtemp、mkdtempSync 的声明行号和签名；这次查询发生在写 ZipService 之前，说明写者写前已知道有创建临时目录的 API。",
+          "evidence": [
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a5481dacab003bd4c.jsonl",
+              "line": 351
+            },
+            {
+              "source": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a5481dacab003bd4c.jsonl",
+              "line": 352
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "没有核到生成期 agent 能否访问 OpenHarmony API 参考文档。它可用的 arkts-knowledge-verifier 资料里没有 zlib 条目，SDK d.ts 也没写输出目录必须存在。",
+    "fixes/02 里另外两项改动（非法成员提前判 badArchive、ok 改按 failedExtractEntry 和取消判定）在首测中没有对应的独立用户可见失败，本卡不单独归因。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，鸿蒙解压有效 ZIP 全部失败：文件列表 Archive → Extract 报 corrupted archive，没有产物（M18）；在归档浏览器里点成员也弹出同样的 900002 提示，打不开（M17）。",
+    "quote": "ZIP 解压的共享路径失效，文件列表解压和归档内成员打开两处页面功能都做不成",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "job 的 memory_injections 为 null；生成转录（包括写者 agent-a5481dacab003bd4c）里没有“首次明确写入前的经验提示”注入，也没有影子会话；本次迁移没有使用 memory 库。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "共享的 ZipService 解压路径出错，波及文件列表 Extract 和归档浏览器成员打开两个页面的功能，属于共享封装波及两页，判 B。"
+  },
+  "job": "issue-1b8dff4034d233089146",
+  "metadata": {
+    "migration": {
+      "id": "amaze-file-manager-e2a8b029-5dcf-4287-9dd7-609083895ad7",
+      "project": "Amaze File Manager"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-51e296173269ee7d3ffe",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:30:18.406Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L34",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L33",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony\\.claude\\skills",
+        "at": "2026-12-08T08:30:55.768Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L44",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7/subagents/agent-a4a98decabb12d593.jsonl:L43",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "23",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.2.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\amaze\\harmony",
+        "at": "2026-12-08T08:31:13.807Z",
+        "ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L198",
+        "request_ref": "generation/e2a8b029-5dcf-4287-9dd7-609083895ad7.jsonl:L197",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "31ed6b19-4dbe-476e-a9b5-0f75048fde67"
+      ]
+    }
+  },
+  "revision": "3ec8d3cd9f6d0f2536551dc52a3a2fa05e8fb13fdebcb242bbf9ce0958e1226a"
+}
