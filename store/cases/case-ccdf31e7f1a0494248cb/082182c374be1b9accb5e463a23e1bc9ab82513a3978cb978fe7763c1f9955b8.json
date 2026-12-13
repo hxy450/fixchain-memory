@@ -1,0 +1,302 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-ccdf31e7f1a0494248cb",
+  "created_at": "2026-12-12T20:05:48.222531+00:00",
+  "migration_key": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+  "title": "书签持久化记录只挑部分字段，丢掉用于重排定位的正文锚点 pt",
+  "when": "数据层实现阶段，为源端模型新建持久化记录类及其 JSON 解析、写出时；规格提取阶段列序列化字段映射表时",
+  "description": "源端实体以反射整对象写 JSON（Objects.toJSONObject 写出全部非 transient 公有字段），其中含 pt 这类不出现在构造参数里、只在重排后重新定位时才用到的辅助字段；目标端另建 Record/Json 类手写逐字段读写，且已有目标模型已声明该字段并注明用途。",
+  "summary": "安卓 AppBookmark 有 path/text/pt/p/t/isF，pt 注释为「page text, to find the bookmark page when the book is\nre-laid out (font size change)」；BookmarksData.add 经 Objects.toJSONObject 写出全部非 transient 公有字段，\nListBoxHelper 加书签时写 bookmark.pt = controller.getBookmarkText()，DocumentController.getBookmarkPage\n用 pt 纠正重排后的页。阅读页书签入口见 HorizontalViewActivity.java:2356、DragingDialogs.java:2821/2935。\n写前实际收到：F001 切片 worker 在写 BookRepository 前用 Bash 读回已有 models/AppBookmark.ets，回执含\n`pt: string | null` 与注释「Page text at `p`, to find the page again after the book is re-laid out」，也含 isF\n（agent-a10dbd6cd68e00f3f.jsonl:L134-L135）。这一输入正确且足够说明 pt 必须随书签存取。\n本次输出却在 L401 计划「BookmarkRecord: fields path, text, percent, time, pageLabel」，L402 Write 出的\nBookmarkRecord、parseBookmark 与 BookmarkRepositoryJson 只读写 path/text/p/t，fromAppBookmark 也不带 pt：\n调用方给的 pt 存盘即丢、读回恒为空。偏差位于已有模型字段到持久化记录实现这一环，片段到生成结束（5b79e461）未变。\nF005 切片 worker 写 BookmarkService 前读到了安卓 AppBookmark.java 的 pt（agent-a7b09de5c6add2a2d.jsonl:L189-L190）、\n无 pt 的 BookRepository（L106-L107），以及 F005 规格（L30-L31）；该规格的 AppBookmark 序列化映射表只列\npath/text/p/t/isF，漏了 pt——规格作者在 agent-a4149c844dd858388.jsonl:L222-L223 读过 AppBookmark.java 的 pt，\nL512-L513 写规格时没有列入。BookmarkService 沿用该门面（注释「there is no second bookmark store」），\ntoRecord/toBookmark 都不携带 pt（L282-L283），把丢字段传到了书签服务。\n首测鸿蒙只能打开空 Bookmarks 面板（L11-placeholder-bookmarks.jpeg），那是 fix03 渲染前提缺失所致，本卡不为它归因，\n只归因持久化层丢 pt。fix03 后新阅读页能按当前页生成锚点，但经此持久化层存取后锚点为空，viewport.js 的 findAnchor\n在锚点为空时直接取按百分比算出的页：同一排版下仍能回到原页，字号变化等重排后则按旧百分比落页，回不到加书签的原段，\n书签行也不再显示正文摘录（由代码推得，返修未单独复测无锚点情形）。只影响书签定位与列表摘录，不损坏其他已存数据。\nfix09（7ff1c7d；返修 rollout L1066 apply_patch、L1069 回执、L1145 提交）给 BookmarkRecord 增 anchor 并读写 'pt'，\nBookmarkService 的 toRecord 经 fromAppBookmark 携带锚点、toBookmark 回填 pt。同次另把 add/remove 串入 writeChain、\n时间戳去重：首测与返修都没有观察到并发覆盖（返修首次 C12 脚本失败是点到列表行的 Delete 而非对话框的 Delete，\nL1113-L1124 改点击后通过），这部分只作加固记录，不作为生成偏差归因。修后冷启的 F-L12-surviving-bookmark 仍显示\n「Page 6」及「…Atlas-Cedar-07. The」锚点摘录，F-L12-jump-Cedar 跳回 6/13 的 Cedar 段，F-L11/F-L12 复测通过。\n",
+  "recommendations": [
+    "实现持久化记录类前，按源端序列化方式确定字段全集：源用反射整对象写 JSON 时，逐个列出全部非 transient 公有字段（本例 AppBookmark 为 path/text/pt/p/t/isF），记录类、解析、写出三处都覆盖，不按当前页面用到的字段挑子集。",
+    "目标模型已声明某字段并注明用途（如 pt 用于重排后找回页）时，新建的 Record/Json 转换不得静默丢弃；确需省略，在回执的 decision_gaps 写明对哪个功能有影响。",
+    "复用他人已写的持久化门面前，核对其字段与源模型一致；不一致又无权修改时报告缺口，不在自己的 toRecord/toBookmark 里一并丢掉。",
+    "规格提取阶段写序列化字段映射表时，对照源类字段逐个列出，pt、cfi 这类定位辅助字段与主字段同列，不只列构造参数。",
+    "最小检查：构造一个带 pt 的记录，save 后 load，逐字段比较往返结果。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "entry/src/main/ets/services/BookRepository.ets",
+        "since": "2026-12-09T19:02:21.024Z",
+        "at": "2026-12-09T20:42:32.524Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/librera/harmony/entry/src/main/ets/models/AppBookmark.ets",
+          "at": "2026-12-09T17:26:16.172Z",
+          "reason": "正常输入：F001 worker 的 Bash 读取回执返回 AppBookmark 的 pt 字段及注释「Page text at p, to find the page again after the book is re-laid out」、isF 字段；足以说明书签记录须保存 pt（agent-a10dbd6cd68e00f3f.jsonl:L134-L135）。"
+        },
+        {
+          "key": "agent-a10dbd6cd68e00f3f.jsonl",
+          "at": "2026-12-09T17:30:37.150Z",
+          "reason": "已读到含 pt 的模型，L401 仍计划记录类只要 path/text/percent/time/pageLabel；L402 Write 的 BookmarkRecord、parseBookmark、BookmarkRepositoryJson 只读写 path/text/p/t，fromAppBookmark 不带 pt，存盘即丢锚点。片段到 5b79e461 未变，fix09 在此补 anchor 与 'pt' 读写。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "F001 worker 在 harmony 工程目录下用 Bash 执行 sed -n '1,80p' entry/src/main/ets/models/AppBookmark.ets，回执返回含 pt 及其重排定位注释的完整类；这是它写 BookRepository 前对该模型的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a10dbd6cd68e00f3f.jsonl",
+              "line": 134
+            },
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a10dbd6cd68e00f3f.jsonl",
+              "line": 135
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "entry/src/main/ets/services/BookmarkService.ets",
+        "since": "2026-12-09T19:02:21.024Z",
+        "at": "2026-12-09T20:42:32.524Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/librera/harmony/entry/src/main/ets/models/AppBookmark.ets",
+          "at": "2026-12-09T17:26:16.172Z",
+          "reason": "正常输入：F001 worker 读回的 AppBookmark 含 pt 及其重排定位用途（agent-a10dbd6cd68e00f3f.jsonl:L134-L135）。"
+        },
+        {
+          "key": "agent-a10dbd6cd68e00f3f.jsonl",
+          "at": "2026-12-09T17:30:37.150Z",
+          "reason": "写出只含 path/text/p/t 的 BookmarkRecord 与 JSON 读写，丢掉 pt（同转录 L401-L403）。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/librera/harmony/entry/src/main/ets/services/BookRepository.ets",
+          "at": "2026-12-09T18:08:04.513Z",
+          "reason": "交付桥梁：F005 worker 的 Read 回执返回无 pt 的 BookmarkRecord、fromAppBookmark 与解析/写出（agent-a7b09de5c6add2a2d.jsonl:L106-L107）。"
+        },
+        {
+          "key": "C:/m/librera/android/app/src/main/java/com/foobnix/model/AppBookmark.java",
+          "at": "2026-12-09T16:24:44.265Z",
+          "reason": "正常输入：规格作者 Read 回执返回 public String pt 及注释「page text, to find the bookmark page when the book is re-laid out (font size change)」（agent-a4149c844dd858388.jsonl:L222-L223）。"
+        },
+        {
+          "key": "agent-a4149c844dd858388.jsonl",
+          "at": "2026-12-09T16:29:25.775Z",
+          "reason": "读到 pt 后，L512 Write 的 F005 规格在 AppBookmark 序列化映射表只列 path/text/p/t/isF，漏了 pt，onAddBookmark 契约也只写 new AppBookmark(path,text,p)；规格层在此偏离。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/librera/harmony/spec/baseline/features/F005-progress-bookmarks-annotations.md",
+          "at": "2026-12-09T18:07:55.956Z",
+          "reason": "交付桥梁：F005 worker 的 Read 回执仍是缺 pt 的 AppBookmark 映射表（agent-a7b09de5c6add2a2d.jsonl:L30-L31）。"
+        },
+        {
+          "key": "agent-a7b09de5c6add2a2d.jsonl",
+          "at": "2026-12-09T18:10:04.497Z",
+          "reason": "同时读过安卓 AppBookmark.java 的 pt（L189-L190），却沿用无 pt 的 BookRepository 门面并照缺 pt 的映射表实现；L282 Write 的 BookmarkService 中 toRecord/toBookmark 都不携带 pt，把丢字段传到书签服务。fix09 在此补锚点往返。本链确认传递，写盘边界不允许它改 BookRepository。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "F001 worker 在 harmony 工程目录下用 Bash 执行 sed -n '1,80p' entry/src/main/ets/models/AppBookmark.ets，回执返回含 pt 及其重排定位注释的完整类；这是它写 BookRepository 前对该模型的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a10dbd6cd68e00f3f.jsonl",
+              "line": 134
+            },
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a10dbd6cd68e00f3f.jsonl",
+              "line": 135
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 7
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/pages/DocumentReaderPage.ets",
+      "reason": "fix03（94bee32）返修新建的阅读页，5b79e461 中不存在；fix09 在此接通书签面板与锚点生成，属 fix03 渲染前提的下游接线，不为生成归因。"
+    },
+    {
+      "key": "entry/src/main/resources/rawfile/reader/viewport.js",
+      "reason": "fix03 返修新建的 MuPDF 视口脚本，5b79e461 中不存在；fix09 只给 onPage 加锚点、增 goToAnchor，属返修下游接线，不为生成归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "渲染接通后，书签存盘即丢正文锚点：同一排版下仍能回到原页，但改字号等重排后跳书签按旧百分比落页、回不到原段，书签行也无正文摘录（由代码推得）。",
+    "quote": "重排后则按旧百分比落页，回不到加书签的原段",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "这是无经验生成实验：根会话 L13/L25 指令明确不读经验库，转录中没有「首次明确写入前的经验提示」注入，job 也写明本次迁移无 memory 组。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "书签增删与同排版跳转仍可用，丢锚点只让重排后的跳转偏离原段、用户需再翻页找回，属子功能变差。"
+  },
+  "job": "issue-ccdf31e7f1a0494248cb",
+  "metadata": {
+    "migration": {
+      "id": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+      "project": "Librera Reader"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-75ac03cdc971347ce6b7",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.13.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "86fd2cb7-649c-48ec-9451-748546cda9bc"
+      ]
+    }
+  },
+  "revision": "082182c374be1b9accb5e463a23e1bc9ab82513a3978cb978fe7763c1f9955b8"
+}

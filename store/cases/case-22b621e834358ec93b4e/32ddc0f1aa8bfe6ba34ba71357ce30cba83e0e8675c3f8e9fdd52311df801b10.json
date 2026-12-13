@@ -1,0 +1,253 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-22b621e834358ec93b4e",
+  "created_at": "2026-12-12T20:11:42.743310+00:00",
+  "migration_key": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+  "title": "水平阅读页把目录做成页码列表，正文内链也没有跳转和链接历史返回",
+  "when": "阅读器页面实现和组收尾阶段，实现目录面板、正文链接点击和链接历史返回时",
+  "description": "安卓阅读页的目录弹窗列出文档大纲（章节标题和目标页）；点击正文内链会先把当前页压入链接历史再跳页，有历史时显示返回按钮。鸿蒙端渲染引擎暂时是占位，同一工程的另一个阅读页已经有大纲列表和链接历史。",
+  "summary": "安卓 HorizontalViewActivity 的 Contents 按钮调用 DragingDialogs.dialogShowContent，列出 OutlineLinkWrapper 大纲（标题和 targetPage），点哪项就跳到哪页；\n收到 MESSAGE_GOTO_PAGE_BY_LINK 时先 getLinkHistory().add(当前页)，再 onGoToPage，最后用 showHideHistory 显示 linkHistory 返回按钮（HorizontalViewActivity.java:720-726、1887-1893、1493）。\n生成期 EPUB 由 OpenerService.readerRouteFor 送进 HorizontalReaderPage。这个页面有两处偏差：\n（一）Slice 7 worker（agent-a2a3967e391e93d74.jsonl）的派工把“目录”列进 ReaderController 的状态机（L1）。它写前读过源码 1617-1947 行（L115-L116），其中有链接跳转先压历史的逻辑，也读过 2703-2883 行（L127-L128），其中 C 键打开 dialogShowContent。\n但 L599 写出的 HorizontalReaderPage 中，handleTap 只按四个区域翻页或切换工具栏，不检测链接；linksForPage 只把链接矩形交给覆盖层去画；没有链接历史栈，也没有返回按钮，onBackPressed 只负责关面板。\nReaderController 也没有任何大纲接口，contents 动作只留了一个转给 Slice 9 的 FWD-REF。\n（二）组收尾 closer（agent-a2570e66060b443cc.jsonl）写前读到了 F005 对接点里“目录面板 OutlineService.getCurrentChapterAsString 显示当前章、placeSectionsInFile 修正章节页”（L106-L107）。\n它用 grep 查到 VerticalReaderViewModel.getOutline 这条现成的大纲通路（L319-L320）。思考里写明“这是 Slice 7 控制器的真实缺口”，也写明“页码列表和缩略图重复、不好”（L336、L360）。\n可它在 L383 用 Edit 写出的 contentsSheet 只用 ForEach 列 1..totalPages 的页码，注释写“outline titles need native”，并按派工把占位标成已解决（L372）。\n这个偏差不只是引擎留桩的下游表现：同一次生成里，VerticalReaderPage 已经写了 outlineItems 标题列表和 hasLinkHistory/popLinkHistory；HorizontalReaderPage 却完全不向任何大纲或链接目标取数。\n所以 fix03 接通引擎之后，这一页的目录仍然只有页码，点内链仍然不跳转、也不能返回。\n首测中 Contents 面板没有章节条目，正文链接无法点击跳转（L05-atlas-contents.json 只有 Contents 标题，没有条目；C06 首测找不到链接）。\n安卓侧目录列出 Atlas 1 Amber、Atlas 2 Cedar、Atlas 3 Tide 三章，分别在 1、6、11 页（L05-toc-dialog.xml）。\n影响只限 EPUB 阅读页的目录跳转、正文内链跳转和链接历史返回，不涉及书库或保存的数据；渲染不可读由 fix03 单独负责。\n返修 fix03 把 epub/pdf/cbz 改为路由到新建的 DocumentReaderPage（rollout L344、L348），HorizontalReaderPage 在 FINAL 中保持原样。\nfix05（d0b0f32，rollout L653、L656、L724、L727）在 DocumentReaderPage.ets 和 viewport.js 中做了三件事：\n- 用 book.loadOutline 发布大纲标题和目标页，生成目录面板；\n- 在点击处理里命中 page.getLinks 并按 resolveLink 跳转，同时压入 linkHistory；\n- 增加“Link history · Back”按钮，系统返回只收起面板或调出工具，不回退链接。\n修后 F-L05-Tide-contents.json 列出三章，F-L05-Tide/F-L05-Amber 显示两章开篇，F-L06-Cedar-and-figure、F-L06-system-back、F-L06-history-return 也都复测通过。\nPageTextService.getLinksForPage 在两个分支都返回空，这属于引擎接口留桩，归 fix03 的根因，本卡不另算。\n",
+  "recommendations": [
+    "实现阅读页目录入口时，面板条目必须来自文档大纲（标题和目标页）。引擎暂时不可用时，在控制器上留出大纲接口并如实登记未决，不用 1..N 页码列表代替目录，也不把这类占位标成已解决。",
+    "迁移点击或手势分发时，对照源码里的链接事件（压入链接历史、跳到目标页、显示返回按钮）实现三件事：链接命中检测、历史栈、返回入口。只把链接矩形画到覆盖层不算实现。",
+    "同一工程有多个阅读页时，收尾前把目录、内链跳转、链接历史返回逐项和已实现的阅读页对照。另一页已有的大纲或链接历史通路，要接到当前页的控制器上，不降级成语义不同的替代品。",
+    "收尾者被要求解除占位、但发现上游缺少数据通路时，保留或转登记该占位并在回执里说明缺口，不为了消账写出形似而义不同的功能。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/librera/harmony/entry/src/main/ets/pages/HorizontalReaderPage.ets",
+        "since": "2026-12-09T19:02:21.024Z",
+        "at": "2026-12-09T20:42:32.524Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/librera/android/app/src/main/java/com/foobnix/pdf/search/activity/HorizontalViewActivity.java",
+          "at": "2026-12-09T18:08:10.663Z",
+          "reason": "正常输入：Slice 7 worker 用 Read 读到 1617-1947 行，其中 MESSAGE_GOTO_PAGE_BY_LINK 先 getLinkHistory().add(当前页) 再 onGoToPage 并 showHideHistory（agent-a2a3967e391e93d74.jsonl:L115-L116）；又读到 2703-2883 行，其中 C 键打开 dialogShowContent 目录（L127-L128）。这些足以说明链接跳转、链接历史和大纲目录都属于本页行为。"
+        },
+        {
+          "key": "99f56bc9-a611-471f-a5a3-0d904b42d5bd:a2a3967e391e93d74",
+          "at": "2026-12-09T18:13:51.686Z",
+          "reason": "派工把目录状态机列入本 slice 的 ReaderController（L1）。L599 写出的 HorizontalReaderPage 有三处缺失：handleTap 只按四区翻页或切工具栏，不检测链接；没有链接历史栈和返回按钮，onBackPressed 只关面板；contents 动作只留转给 Slice 9 的 FWD-REF，控制器没有大纲接口。源码里链接跳转加历史的要求没有写进输出。",
+          "problem": true
+        },
+        {
+          "key": "C:/m/librera/harmony/spec/baseline/features/F005-progress-bookmarks-annotations.md",
+          "at": "2026-12-09T18:21:27.356Z",
+          "reason": "正常输入：closer 用 awk 读取 F005 对接点，返回 HorizontalReaderPage/VerticalReaderPage 的“目录面板 OutlineService.getCurrentChapterAsString 显示当前章、placeSectionsInFile 修正章节页”（agent-a2570e66060b443cc.jsonl:L106-L107），说明目录面板要的是章节大纲，不是页码。"
+        },
+        {
+          "key": "C:/m/librera/harmony/entry/src/main/ets/viewmodels/VerticalReaderViewModel.ets",
+          "at": "2026-12-09T18:22:27.359Z",
+          "reason": "正常输入：closer 用 grep 查到 VerticalReaderViewModel.getOutline 返回带页码的大纲条目（L319-L320）。它在 L318 的思考里也确认 VerticalReaderPage 的 onContents 走 vm.getOutline，说明工程里已有现成的大纲通路可以对照。"
+        },
+        {
+          "key": "99f56bc9-a611-471f-a5a3-0d904b42d5bd:a2570e66060b443cc",
+          "at": "2026-12-09T18:23:00.102Z",
+          "reason": "已经知道目录应显示大纲，也承认这是 Slice 7 控制器的真实缺口（L336）、页码列表和缩略图重复（L360）。L383 仍用 Edit 写出 contentsSheet，用 ForEach 列 1..totalPages 页码，注释写 outline titles need native，并把目录占位按已解决交账（L372）。目录的已核偏差从这里起。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "closer 用 Bash 执行 awk 截取 F005 文件的「对接点」一节，回执返回阅读页目录面板要用 OutlineService 显示当前章、按 placeSectionsInFile 修正章节页，说明它写 contentsSheet 前收到了目录应来自大纲的要求。",
+          "evidence": [
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a2570e66060b443cc.jsonl",
+              "line": 106
+            },
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a2570e66060b443cc.jsonl",
+              "line": 107
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "closer 用 Bash grep 查 VerticalReaderViewModel.ets 和 reader 服务，回执返回 getOutline 会给出带解析页码的大纲条目，说明它写 contentsSheet 前已知道工程里有现成的大纲通路。",
+          "evidence": [
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a2570e66060b443cc.jsonl",
+              "line": 319
+            },
+            {
+              "source": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-a2570e66060b443cc.jsonl",
+              "line": 320
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/m/librera/harmony/entry/src/main/ets/pages/DocumentReaderPage.ets",
+      "reason": "由返修 fix03 新建（rollout L344、L348），生成期没有写者；fix05 在这里实现了目录面板和链接历史返回。生成偏差已归到生成期实际承载该功能的 HorizontalReaderPage.ets，这个文件没有可追的生成来源。"
+    },
+    {
+      "key": "C:/m/librera/harmony/entry/src/main/resources/rawfile/reader/viewport.js",
+      "reason": "由返修 fix03 新建，生成期没有写者；fix05 在这里加了 loadOutline 发布、链接命中和 linkHistory。生成偏差同样归到 HorizontalReaderPage.ets。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前打开 EPUB 后，Contents 面板没有章节条目，不能按目录跳到 Tide 或 Amber；正文的 Visit Cedar Station 链接点了不跳转，也没有链接历史返回（首测 L05-atlas-contents、C05/C06）。",
+    "quote": "Contents 面板没有章节条目，正文链接无法点击跳转",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次迁移没有使用经验库（无 memory 组）；Slice 7 worker 和 closer 的转录里都没有“首次明确写入前的经验提示”注入，也没有影子会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "阅读页上目录跳转、内链跳转和链接历史返回这几项功能做不成，阅读页的主操作另由 fix03 负责，属于同一页面几项功能不可用，判 C。"
+  },
+  "job": "issue-22b621e834358ec93b4e",
+  "metadata": {
+    "migration": {
+      "id": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+      "project": "Librera Reader"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-75ac03cdc971347ce6b7",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.13.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "86fd2cb7-649c-48ec-9451-748546cda9bc"
+      ]
+    }
+  },
+  "revision": "32ddc0f1aa8bfe6ba34ba71357ce30cba83e0e8675c3f8e9fdd52311df801b10"
+}

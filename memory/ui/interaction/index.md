@@ -96,6 +96,6 @@
   - 情境：源端整行可点（PreferenceScreen 的 Preference/ListPreference 行、子屏入口等），目标把行抽成 @ComponentV2 子组件放进 ListItem 或容器；组件内部声明带空默认实现的 @Event（如 onTap: () =&gt; void = () =&gt; {}）并在内层 Row 挂 .onClick 调用它，调用点却不传该事件，而把真实动作挂在外层 ListItem().onClick 上。
   - 例外：父子确需响应同一次点击（如内层另有独立动作、外层仍要处理）时，按 ArkUI 手势规则在父容器（外层 ListItem 或行容器）上用 parallelGesture 绑定点击手势（mask 用默认的 GestureMask.Normal，不屏蔽子组件手势），子元素保留自己的 onClick，不依赖冒泡
 - [迁移带点击绑定的控件时按源点击处理器的分支逐项迁移副作用，不只做状态取反和换图](lesson-55e33a0621c3008ab8b3.lesson.md)
-  - 时机：界面迁移阶段，为布局中带 onClick 绑定、状态选图或滑动面板的控件编写 ArkUI 事件与状态逻辑时
-  - 情境：源布局控件用 android:onClick/数据绑定声明点击，或按 ViewModel 状态选图；实际行为（按键音、振动、偏好持久化、历史面板展开与回填）写在 Fragment 统一点击处理器、ViewModel 或第三方面板组件中；目标页需复刻这些开关与面板。 也包括源端 ViewModel 的选择与写操作（再次点击同一项即取消、前置为空即失败、同商品同规格累加写入本地购物车）由页面弹层触发。
+  - 时机：界面迁移阶段，为布局中带 onClick 绑定、状态选图或滑动面板的控件编写 ArkUI 事件与状态逻辑时；UI 转换先给按钮留动作占位、后续切片按动作名补点击实现时
+  - 情境：源布局控件用 android:onClick/数据绑定声明点击，或按 ViewModel 状态选图；实际行为（按键音、振动、偏好持久化、历史面板展开与回填）写在 Fragment 统一点击处理器、ViewModel 或第三方面板组件中；目标页需复刻这些开关与面板。 也包括源端 ViewModel 的选择与写操作（再次点击同一项即取消、前置为空即失败、同商品同规格累加写入本地购物车）由页面弹层触发。 也包括点击监听不在布局里声明，而在 Activity/Fragment 的 onCreate 等处经 findViewById(R.id.x).setOnClickListener 绑定，且控件 id 与 contentDescription 语义冲突（如 id 表示日夜切换、描述写“亮度”）；UI 转换按描述给动作占位命名，接线者按动作名分段阅读源 Activity、没读到监听，两个按钮落到同一面板。
   - 例外：迁移“写哪个偏好键”时保留源端的键名和读取默认值：Preferences.getSync 的 defValue 取源端读取该键时给的默认值（值缺失时返回它），putSync 只改内存、要 flush 才写到文件，源端用 apply/commit 持久化的开关目标也要 flush

@@ -14,6 +14,13 @@
    "after": "选择器返回的 URI 只带临时读写权限，应用退出或设备重启后失效",
    "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/file-persistPermission.md，场景介绍（临时授权在应用退出后或者设备重启后会清除）；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/select-user-file.md，选择文档类文件（注意第 1 条：select() 返回的 URI 是临时读写权限，待退出应用后台后失效）",
    "type": "改错"
+  },
+  {
+   "where": "做法第 4 步",
+   "before": "可以在选择后立即经返回的 URI 把文件复制进应用沙箱作为书库来源（按来源 URI 去重），复制后刷新书库并打开，之后读副本不再依赖选择器的临时授权。",
+   "after": "可以在选择后立即经返回的 URI 把文件复制进应用沙箱的 filesDir 作为书库来源（按来源 URI 去重），复制后刷新书库并打开，之后读副本不再依赖选择器的临时授权。复制时先用 fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY) 打开返回的 URI，把所得 fd 交给 fileIo.copyFile 或 copyFileSync（它们的源只收沙箱路径或 fd，不收 URI），复制完 closeSync；副本不放 cacheDir（目录超配额或系统空间达到一定条件时会被自动清理）或 tempDir（应用退出后即清理）。",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-fs.md，fileIo.copyFile；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-fs.md，fileIo.copyFileSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/faqs/faqs-file-management.md，“datashare://”路径使用fileIo.open可以打开，但使用fileIo.copyFile会报错(API 9)；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/photoEditorExtensionAbility.md，调用方拉起图片编辑类应用编辑图片；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/app-sandbox-directory.md，应用文件目录与应用文件路径；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，copyFileSync（src 为 Path or FD）。原句「复制出的副本不再依赖临时授权」与沙箱文档一致（应用文件目录里的文件由应用自己保存和处理），只补上复制用的接口和副本要放的目录",
+   "type": "写成明确做法"
   }
  ],
  "entries": [
@@ -39,11 +46,32 @@
    "origin": "新查"
   },
   {
-   "step": "做法第 1 步",
-   "fact": "通知授权：import { notificationManager } from '@kit.NotificationKit'；notificationManager.requestEnableNotification(context: UIAbilityContext): Promise<void>（首段 @since 10）拉起通知授权弹窗，要在应用界面加载完成（loadContent 成功）后才能调用；用户在弹窗里拒绝后，再调它不会再弹窗；二次申请用 notificationManager.openNotificationSettings(context: UIAbilityContext): Promise<void>（首段 @since 13）拉起半模态的应用通知设置页；requestEnableNotification 的错误码含 1600004（Notification disabled）、1600013（通知弹窗已在显示）",
-   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-notification-kit/js-apis-notificationManager.md，notificationManager.requestEnableNotification；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-notification-kit/js-apis-notificationManager.md，notificationManager.openNotificationSettings；鸿蒙 SDK 的 ets/api/@ohos.notificationManager.d.ts，notificationManager.requestEnableNotification",
+   "step": "适用情境 / 做法第 4 步",
+   "fact": "应用沙箱里应用默认只看得到自己的应用文件和少量系统文件，用户放在共享存储（如 Download、Documents）里的文件不在 filesDir 等应用文件目录下；应用可以直接在自己的应用文件目录里保存和处理文件，访问用户文件才走 Picker 等用户文件的授权方式。filesDir 存放长期保存的文件，随应用卸载清理；cacheDir 在目录超过配额或系统空间达到一定条件时由系统自动清理，用户经系统空间管理类应用也可能清理它；tempDir 只在应用运行期间保留，应用退出后即清理。ApplicationContext 取到的是应用级目录（<加密等级>/base/files 等，随应用卸载删除）；UIAbilityContext、AbilityStageContext、ExtensionContext 取到的是所在 Module 的目录（<加密等级>/base/haps/<module-name>/files 等），随这个 HAP/HSP 卸载删除",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/app-sandbox-directory.md，应用沙箱目录；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/app-sandbox-directory.md，应用文件目录与应用文件路径；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/application-context-stage.md，获取应用文件路径",
    "kind": "鸿蒙接口",
    "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 4 步",
+   "fact": "Picker 返回的 URI 权限按选择器不同：DocumentViewPicker 的 select() 返回临时读写权限；AudioViewPicker（音频）的 select() 返回临时只读权限；这两种临时权限都在退出应用后失效。图片、视频改用 photoAccessHelper.PhotoViewPicker（import { photoAccessHelper } from '@kit.MediaLibraryKit'；@kit.CoreFileKit 里的 picker.PhotoViewPicker 自 API 12 起废弃），它的 select() 返回的 PhotoSelectResult.photoUris 是只读权限、具有永久授权，经 photoAccessHelper.getAssets 使用",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/select-user-file.md，选择用户文件；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/select-user-file.md，选择文档类文件；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/select-user-file.md，选择音频类文件；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-media-library-kit/arkts-apis-photoAccessHelper-PhotoViewPicker.md，select；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/medialibrary/photoAccessHelper-photoviewpicker.md，指定URI读取文件数据；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-picker.md，PhotoViewPicker",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "通知授权：import { notificationManager } from '@kit.NotificationKit'；notificationManager.requestEnableNotification(context: UIAbilityContext): Promise<void>（首段 @since 10）拉起通知授权弹窗，要在应用界面加载完成（loadContent 成功）后才能调用；用户在弹窗里拒绝后，再调它不会再弹窗；二次申请：本机 SDK（API 23）里是 notificationManager.openNotificationSettings(context: UIAbilityContext): Promise<void>（首段 @since 13），拉起半模态的应用通知设置页；文档 master 在 requestEnableNotification 的说明里改指 openNotificationSettingsWithResult(context: UIAbilityContext): Promise<NotificationSetting>（起始版本 26.0.0，超出本机 SDK 的 API 23），它在半模态窗口关闭时返回用户的通知设置；requestEnableNotification 的错误码含 1600004（Notification disabled）、1600013（通知弹窗已在显示）",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-notification-kit/js-apis-notificationManager.md，notificationManager.requestEnableNotification；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-notification-kit/js-apis-notificationManager.md，notificationManager.openNotificationSettings；鸿蒙 SDK 的 ets/api/@ohos.notificationManager.d.ts，notificationManager.requestEnableNotification；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-notification-kit/js-apis-notificationManager.md，notificationManager.openNotificationSettingsWithResult；鸿蒙 SDK 的 ets/api/@ohos.notificationManager.d.ts，notificationManager.openNotificationSettings",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "@ComponentV2 组件里（API 12 起）：@Event 装饰的回调父组件没有传入时，本地有默认函数的用本地默认，没有的自动生成一个空函数作默认回调，调用它什么也不做，父组件不传也合法；@Param 变量允许本地初始化，父组件没传时用本地初始值，本地初始值和外部传入值都有时用外部传入值；@Param 不写本地初始值时要和 @Require 一起用，配了 @Require 的 @Param（以及 @Prop、@State、@Provide、@BuilderParam 和普通成员变量）父组件构造时不传参会编译不通过；@Event 不在 @Require 可装饰的范围内",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-event.md，概述；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-param.md，装饰器说明；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-param.md，变量传递；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-require.md，限制条件；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-require.md，使用场景",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
   },
   {
    "step": "原因 / 做法第 2 步",
@@ -116,6 +144,20 @@
    "origin": "新查"
   },
   {
+   "step": "做法第 4 步",
+   "fact": "把 Picker 返回的 URI 指向的文件复制进沙箱：fileIo.copyFile(src: string | number, dest: string | number, mode?: number): Promise<void> 与 fileIo.copyFileSync(src: string | number, dest: string | number, mode?: number): void（import { fileIo } from '@kit.CoreFileKit'，首段 @since 9）的 src、dest 只收沙箱路径或文件描述符，不收 URI（文档常见问题写明 copyFile 不支持 URI，要先用 open 打开 URI 拿到 fd 再调 copyFile）；文档示例的写法是 fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY) 得到 File，以 file.fd 作 src、沙箱路径作 dest 调 copyFileSync，用完关闭 File（fileIo.closeSync(file: number | File)）；mode 只支持 0（默认），目标文件已存在时整个覆盖、多出的部分截掉。fileIo.copy(srcUri: string, destUri: string, options?: CopyOptions): Promise<void>（首段 @since 11）的入参是文件或目录 URI、强制覆盖，文档示例里的 URI 都由 fileUri.getUriFromPath 从沙箱路径得到，没有写明是否接受 Picker 返回的文档类 URI",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-fs.md，fileIo.copyFile；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-fs.md，fileIo.copyFileSync；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-core-file-kit/js-apis-file-fs.md，fileIo.copy；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/faqs/faqs-file-management.md，“datashare://”路径使用fileIo.open可以打开，但使用fileIo.copyFile会报错(API 9)；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/photoEditorExtensionAbility.md，调用方拉起图片编辑类应用编辑图片；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/select-user-file.md，选择文档类文件；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，copyFileSync；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，copyFile；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，copy；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，openSync；鸿蒙 SDK 的 ets/api/@ohos.file.fs.d.ts，closeSync",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 4 步",
+   "fact": "DocumentViewPicker（和 AudioViewPicker）选择或保存返回的是文档类 URI：前缀 file://docs/storage/ 后接 Users、currentUser 两级目录（合起来是文件管理器的根目录），再接文件在根目录下的相对路径（如 Download/、Documents/）和文件名；文档写明用户文件 URI 是文件的唯一标识，不建议解析 URI 中的片段用于业务代码",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/user-file-uri-intro.md，用户文件URI介绍；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/user-file-uri-intro.md，文档类URI介绍；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/file-management/user-file-uri-intro.md，文档类URI获取方式",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
    "step": "做法第 2、4 步",
    "fact": "API 23 手机上，DocumentViewPicker 按文件模式（不设 selectMode）选中共享 Download 目录里的文件后，应用能经返回的 URI 读出文件内容：复制进应用 filesDir 的副本与共享原件的 SHA-256 相同",
    "source": "卡里上机实测（case-8333b94f0f626782b9d1，逐文件导入后比对原件与副本的 SHA-256）",
@@ -133,7 +175,9 @@
  "device_todo": [
   "API 23 手机上，用 DocumentViewPicker 文件模式选中共享目录里的一个文本文件，以 fileIo.openSync(uri, OpenMode.READ_WRITE | OpenMode.TRUNC) 写入新内容并关闭，再从系统文件管理器打开原文件，看内容是否已变（卡里没有验证原位保存）。",
   "API 23 和 API 26.0.0 以上手机上 canIUse('SystemCapability.FileManagement.UserFileService.FolderSelection') 的返回值；API 26.0.0 以上手机 FOLDER 模式选目录后，返回的目录 URI 能否直接 listFile、能否在其下新建文件。",
-  "对 Picker 返回的文档类 URI（file://docs/...）调用 fileUri.FileUri(uri).getFullDirectoryUri()，文件 URI 是否返回所在目录、目录 URI 是否原样返回。"
+  "对 Picker 返回的文档类 URI（file://docs/...）调用 fileUri.FileUri(uri).getFullDirectoryUri()，文件 URI 是否返回所在目录、目录 URI 是否原样返回。",
+  "DocumentViewPicker.select() 拉起后用户直接取消（不选任何文件返回）时，Promise 是以空数组 resolve 还是 reject、错误码是什么（文档和声明都没写）：在 API 23 手机上拉起后直接返回，记下结果。",
+  "fileIo.copy(srcUri, destUri) 能否以 DocumentViewPicker 返回的 file://docs/... URI 作 srcUri、以 fileUri.getUriFromPath(filesDir 下路径) 作 destUri 完成复制（文档没写明是否接受文档类 URI）：在 API 23 手机上各试一次并比对副本与原件的哈希。"
  ],
  "dropped_notes": 0
 }

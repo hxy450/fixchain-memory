@@ -1,0 +1,209 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-48f5a93588223b033bbc",
+  "created_at": "2026-12-12T20:04:24.355610+00:00",
+  "migration_key": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+  "title": "进度存档写入端存成JSON字符串数组、读取端只收对象，冷启动后阅读进度全部丢失",
+  "when": "功能实现阶段，为持久化服务同时编写存档的写入（序列化）与读取（反序列化）函数时",
+  "description": "源端把每条记录作为JSON对象存进档案（如按文件名为键的进度对象），目标端改用preferences里的一个JSON数组字符串保存，并参照了工程中已有的“数组元素为JSON字符串”的存储写法；运行时读取先走会话内缓存，只有冷启动才真正从存档反序列化。",
+  "summary": "F005切片worker写ProgressService前实际读到三份正确输入：安卓SharedBooks.java中flush把\nObjects.toJSONObject得到的对象直接put进按文件名为键的档案，load用getJSONObject按同一形状读回，\n写读两端形状一致；工程已有的BookRepository则是另一套自洽写法：saveBookmarks把每条记录\nJSON.stringify后组成数组再整体存，loadBookmarks对typeof item === 'string'的元素逐条解析；\nF005规格要求flush读取-合并-写入、load取回最新记录（AC11/AC12）。worker在思考中先计划存成\n“按文件名为键的对象”或“AppBook对象数组”，写读取时又计划“字符串元素解析、对象元素直接读”。\n本次输出却在同一次Write里把writeAll写成每条记录先JSON.stringify再整体stringify（数组元素是字符串），\nreadAll只接受typeof item === 'object'的元素，字符串元素被全部跳过。\n偏差位于“存储格式决定→写读两端实现”这一环：写入端照搬了BookRepository的字符串数组，\n读取端却按对象数组写，两端互不匹配，且没有做保存后冷读回的往返核对。\n后果：load命中会话缓存时正常，所以同一会话内重开不受影响；冷启动后readAll返回空列表，\n冷启动后每本书都从开头打开；doFlush读到空列表后只把本批记录写回，其他书已存的记录也被覆盖掉。\nexecute-end时生成的HorizontalReaderPage/VerticalReaderPage已经通过ProgressViewModel调用\nProgressService.load/save，只因首测时正文渲染不可用、位置从未前进而没有触发。\n返修fix10用脚本把键从fileName换成bookKey并接通DocumentReaderPage的保存（L1152、L1200），\nreadAll/writeAll未动；随后冷启复测仍回到Amber开篇（Restored: 1 / 13，返修转录L1253、L1257）。\n返修在L1262读到readAll/writeAll，L1270用apply_patch让readAll对字符串元素先JSON.parse再按对象读，\n跳过空路径和坏记录，writeAll未改；L1318提交fix(11) 23f8d72，保留到FINAL。\n修后check12强停后从桌面重启，Fixed回到2 / 3、Atlas回到停下前的Tide段（L1281、L1314），\n终验L13/L18完备可用（F-L13-Tide-restored、F-L18-fixed-restored、F-L18-atlas-restored）。\n同一worker用同一模板写的AnnotationService、RecentFavService、TagService在FINAL仍是同样的\n“写字符串数组、读只收对象”，不在本轮返修范围内，用户影响未核实。\n",
+  "recommendations": [
+    "同一个服务里，写入和读取要按一个格式决定一起写：确定数组元素是对象还是JSON字符串后，读取端只认这一种（或两种都兼容）。照搬已有存储（如BookRepository的字符串数组）时，写入和解析两半都要照搬，不能只抄一半。",
+    "写完持久化服务后，拿一条记录手工走一遍：writeAll的输出是什么类型的元素，readAll的过滤条件会不会放行它。再按AC做一次清空缓存或换新实例的“保存→冷读回”往返检查，因为会话缓存会把问题挡住。",
+    "源端记录本来是嵌套JSON对象（如SharedBooks按文件名存LinkedJSONObject）时，优先直接存对象，不要二次stringify。用同一模板写出的其他服务（标注、最近/收藏、标签存档）一起核对写读是否对称。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/m/librera/harmony/entry/src/main/ets/services/ProgressService.ets",
+        "since": "2026-12-09T19:02:21.024Z",
+        "at": "2026-12-09T20:42:32.524Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/m/librera/android/app/src/main/java/org/ebookdroid/common/settings/books/SharedBooks.java",
+          "at": "2026-12-09T18:08:23.523Z",
+          "reason": "正常输入：worker的Read回执给出flush里obj.put(key, LinkedJSONObject值)和IO.writeObjSync，load(obj,key)用obj.getJSONObject(key)读回；记录以对象存、以对象读，写读形状一致，足以说明档案读写必须对称（agent-a7b09de5c6add2a2d.jsonl:L201-L202）。"
+        },
+        {
+          "key": "C:/m/librera/harmony/entry/src/main/ets/services/BookRepository.ets",
+          "at": "2026-12-09T18:08:04.513Z",
+          "reason": "正常输入：工程已有存档写法，saveBookmarks逐条JSON.stringify成字符串后整体setString，loadBookmarks对typeof item === 'string'的元素解析；字符串数组配字符串解析，自洽可照搬（同转录L106-L107）。"
+        },
+        {
+          "key": "C:/m/librera/harmony/spec/baseline/features/F005-progress-bookmarks-annotations.md",
+          "at": "2026-12-09T18:07:55.956Z",
+          "reason": "正常输入：规格把ProgressService.flush定为读取-合并-写入本设备进度档案、load取回最新记录（F005-AC11/AC12），并给出AppBook字段映射与记录键；保存后能读回是明确要求（同转录L30-L31）。"
+        },
+        {
+          "key": "agent-a7b09de5c6add2a2d.jsonl",
+          "at": "2026-12-09T18:09:55.222Z",
+          "reason": "已收到上述输入，思考里也计划过读取时字符串元素解析、对象元素直接读（L275）；但Write写出的writeAll把每条AppBookJson先JSON.stringify再整体stringify，readAll只收typeof item === 'object'的元素，字符串记录全部被丢弃。写入端照搬了BookRepository的字符串数组，读取端却按对象写，两端在同一次输出里不匹配（同转录L276-L277）；之后L373、L408、L428三次Edit都没碰readAll/writeAll，到execute-end原样保留。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前只要阅读位置被保存过，冷启动后每本书都回到开头：Atlas回到Amber开篇第1页而不是Tide段，Fixed也不回原页（返修转录L1253、L1257）；同一会话内重开不受影响。",
+    "quote": "冷启动后每本书都从开头打开",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "这次迁移没有注入经验：根会话L13/L25的指令写明是无经验生成实验，不读经验库；worker转录里没有“首次明确写入前的经验提示”，也没有经验ID。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "丢的是“冷启动后恢复阅读位置”这一项功能，阅读本身和会话内重开照常，相当于进度存不上，属于单功能不可用。"
+  },
+  "job": "issue-48f5a93588223b033bbc",
+  "metadata": {
+    "migration": {
+      "id": "librera-reader-99f56bc9-a611-471f-a5a3-0d904b42d5bd",
+      "project": "Librera Reader"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code",
+        "codex"
+      ],
+      "models": [
+        "deepseek-flash",
+        "gpt-6.2-sol"
+      ],
+      "providers": [
+        "openai"
+      ],
+      "client_versions": [
+        "0.172.0",
+        "2.1.302"
+      ]
+    },
+    "source_set_id": "sources-75ac03cdc971347ce6b7",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.13.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:04:52.127Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L477",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-aa73c6cc510a15ae0.jsonl:L476",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\m\\librera\\harmony",
+        "at": "2026-12-09T16:52:48.322Z",
+        "ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L87",
+        "request_ref": "generation/99f56bc9-a611-471f-a5a3-0d904b42d5bd/subagents/agent-afbe0d0ed75a49c93.jsonl:L86",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.11",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "86fd2cb7-649c-48ec-9451-748546cda9bc"
+      ]
+    }
+  },
+  "revision": "994b6387b6fe245481696a235c77a2aca6784c9aa984e532388795f5ea1ae71f"
+}

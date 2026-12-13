@@ -61,8 +61,8 @@
   - 情境：源端 Kotlin/Java 只有薄封装（如 col.backend.answerCard、undoableOp、getQueuedCards、newNote 一类调用），行为在构建脚本按坐标钉住版本的原生库里（例：anki-android-backend 封装的 Rust 后端），源码树里看不到实现；规格把这些操作写成“无等价后端，按验收行为重写”，只给可见行为的验收项。
   - 例外：目标决定把同一版本后端交叉编译成鸿蒙原生库经 N-API 调用时，行为由后端本身承担，只核对封装层的调用与参数
 - [源端经 JNI 调用可移植的 C/C++ 库时先评估同版本库经 N-API 移植，平台 Kit 少字段或只出位图不等于平台无对等](lesson-0177694efbba32ffe842.lesson.md)
-  - 时机：规格提取与平台映射阶段，为源应用依赖的 JNI 包装 C/C++ 库（识码、条码编码、编解码等）选择鸿蒙实现，并判定能力差异记为 HARD 还是 HARD-DIV 时
-  - 情境：build.gradle 依赖一个 JNI 包装的开源 C/C++ 库（坐标与版本写在构建脚本里，如 zxing-cpp），源端结果模型或导出由它产出：识码的原始字节、码制、纠错级别、版本、掩码、序列与 GTIN，编码的位图之外还有按码元矩阵生成的 SVG 与文本；候选鸿蒙平台 Kit（如 ScanKit 的 detectBarcode、generateBarcode.createBarcode）只返回文本、码制、位置或 PixelMap，而 SDK 带 native 工具链（CMake、N-API 头文件）。
+  - 时机：规格提取与平台映射阶段，为源应用依赖的 JNI 包装 C/C++ 库（识码、条码编码、编解码等）选择鸿蒙实现，并判定能力差异记为 HARD 还是 HARD-DIV 时；收尾或门禁阶段准备把这类库的占位改判为“无鸿蒙对等”、永久留桩时
+  - 情境：build.gradle 依赖一个 JNI 包装的开源 C/C++ 库（坐标与版本写在构建脚本里，如 zxing-cpp），源端结果模型或导出由它产出：识码的原始字节、码制、纠错级别、版本、掩码、序列与 GTIN，编码的位图之外还有按码元矩阵生成的 SVG 与文本；候选鸿蒙平台 Kit（如 ScanKit 的 detectBarcode、generateBarcode.createBarcode）只返回文本、码制、位置或 PixelMap，而 SDK 带 native 工具链（CMake、N-API 头文件）。 也包括文档渲染引擎（如 MuPDF）：源码树里自带该库的 C 源码与 JNI 构建目录，或库上游另发布了同版本的官方 WebAssembly 构建（如 mupdf.js），规格、台账或收尾说明却写成“无鸿蒙对等”。
   - 例外：决策台账里有经用户批准、写明受影响字段与页面的范围裁剪
 - [源端行为经 helper、DAO、适配器或子组件层层委托时，追到最终实现再写规格与代码，不以调用点推断](lesson-4606ccc434e247d4a240.lesson.md)
   - 时机：规格提取与页面、数据层实现阶段，源端调用点只是一行委托（Activity 调 DialogHelper.showXxx、Repository 经 DAO 调 Helper、Fragment 的分页适配器再建 item 适配器、Compose 页面把整块列表交给另一文件的子 Composable）时；增量迁移源端经公共构建器新注册的条目、列出目标端需要登记的全部位置时；规格提取阶段枚举列表多选、上下文菜单等由页面所继承的共享基类提供的行为与状态机时
