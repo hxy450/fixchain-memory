@@ -1,6 +1,6 @@
 # ui/web
 
-Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原生标题栏与 H5 自带导航栏按页面状态的显隐，整页滚动中 wrap_content WebView 的测高与锁定自身滚动，导航拦截区分用户导航与程序装载、loadData 的挂接时机，WebSettings 排版（viewport）的显式落实，未设 WebViewClient 时链接的默认外部打开，未做设置的 WebView 按 Android 默认值对齐；WebViewClient 拦截供给的私有目录媒体与依赖包网页的来源映射（onInterceptRequest 与虚拟源 baseUrl）
+Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原生标题栏与 H5 自带导航栏按页面状态的显隐，整页滚动中 wrap_content WebView 的测高与锁定自身滚动，导航拦截区分用户导航与程序装载、loadData 的挂接时机，WebSettings 排版（viewport）的显式落实，未设 WebViewClient 时链接的默认外部打开，未做设置的 WebView 按 Android 默认值对齐；WebViewClient 拦截供给的私有目录媒体与依赖包网页的来源映射（onInterceptRequest 与虚拟源 baseUrl）；规格把源端 assets 网页映射到 rawfile 时以源 HTML 为底稿移植
 
 [上一级](../index.md)
 
@@ -43,6 +43,9 @@ Web 组件承载 H5：加载错误回调的范围与整页失败态，宿主原�
 - [源端 WebView 内容由 WebViewClient 拦截供给时按来源映射：私有目录文件经 onInterceptRequest 返回，拿不到的网页改原生实现](lesson-e8a7ef1b6303da2cfaf4.lesson.md)
   - 时机：规格提取与 Web 页面实现阶段，决定 ArkWeb 卡面或页面里的 HTML、图片、音频从哪里加载时
   - 情境：源端以 loadDataWithBaseURL 或本地服务地址加载 HTML，WebViewClient.shouldInterceptRequest 按请求路径从应用私有目录读文件，或把页面请求转到依赖包内的网页资源（如后端包 assets 下的页面，不在源码树里）；目标用 ArkWeb Web 的 loadData 或 src 渲染，文件在沙箱 filesDir 下。
+- [规格把源端 assets 网页映射到 rawfile 时以源 HTML 为底稿移植，只改路由与接口绑定：不按契约字段手写新页面](lesson-3475e8de799bede4e6c4.lesson.md)
+  - 时机：数据层或资源实现阶段，为应用内置 HTTP 服务、WebView 或本地页面产出 rawfile 下的 HTML/JS/CSS 时；规格提取阶段列这类资产的源码锚点时
+  - 情境：源工程把浏览器观看页、帮助页等完整 HTML 放在 assets 下，由内置服务原样返回或由 WebView 加载；规格把它映射到 resources/rawfile 并要求字节原样，但 android_source_anchors 只列 Kotlin/Java 文件，页面含 viewport meta、密码输入等浏览器端属性。
 - [隐藏 Web 生成 PDF：HTML 写进沙箱文件用 file:// 作 src 加载，onPageEnd 对上该地址再 createPdf，主框架失败立即报错](lesson-a5a33a314f674390bdaa.lesson.md)
   - 时机：服务实现阶段，为 HTML→PDF 导出选择隐藏 ArkWeb Web 组件装载应用内生成 HTML 的方式，并确定 createPdf 的触发与失败判定时
   - 情境：源端用 WebView.loadDataWithBaseURL 加载内存中的 HTML 字符串，在 onPageFinished 后打印；目标用不可见的 Web 组件加 WebviewController.createPdf，HTML 由应用生成（可能内嵌 base64 图片），结果写入经系统保存选择器新建的文件。

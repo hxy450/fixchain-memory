@@ -1,0 +1,237 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-b3cf5d7d8f3edc30d0d8",
+  "created_at": "2026-12-13T19:09:26.832777+00:00",
+  "migration_key": "hmbot-mensinator-2026-12-09-0xac4f794",
+  "title": "把 org.json getString/optString 对 JSON null 与对象值的转换写成抛错或返回空串",
+  "when": "数据层实现阶段，为源端 org.json 取值调用编写 ArkTS 等价解析工具时",
+  "description": "源端导入器用 org.json JSONObject.getString/optString 读取字段，目标端改为对 JSON.parse 结果按键取值；导入文件的字段可能缺失、值为 JSON null，或是嵌套对象/数组。",
+  "summary": "写前实际收到：slice-08 生成者读取了 ClueImport.kt，其中用 getString 读 type、date 和 tests 下的 option\n（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-adf4d03a390c0f210.jsonl:L14）；读取了 FloImport.kt，\n其中用 optString 读 period_start_date、period_end_date、category、subcategory、date，随后以 isNotEmpty\n和 LocalDate.parse 决定跳过或抛错（同转录 L16）；还读取了 F008 规格（同转录 L10）。规格中 org.json 映射行\n只写“JSON.parse + 解析侧字段按 string 域读取”，未写缺键与 null 的取值规则；派工（main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L576）\n只要求逐格式对齐 F008。源码调用本身清楚正确。本卡用到的安卓 org.json 语义是：getString 仅键缺失抛错，\n值为 JSON null 时返回 \"null\"，值为对象/数组时返回其 JSON 文本；optString 键缺失返回空串，值为 JSON null 时返回 \"null\"\n（Android SDK android-36.1 org/json/JSONObject.java getString/optString 与 NULL.toString、JSON.java toString）。\n本次输出却把 requireJsonString 写成值不是 string/number/boolean 就抛错，JSON null 与对象/数组都抛；\noptionalJsonString 只在值为字符串时原样返回，键存在但为 JSON null 也返回空串（同转录 L91-L92）。\n生成者在文件头自称“与 org.json 的 coerce 语义一致”，其 source-notes 同样记为“缺键/非基础类型抛错”（同转录 L161），\n写前转录中没有核对 org.json 文档或 SDK 源码的读取。偏差位于把源端平台 API 语义翻译成 ArkTS 等价工具这一环。\n该文件此后到修复前没有其他写入，首个修复者写前读回的全文与生成稿逐字相同\n（s-a69e022f-0335-47a4-83e9-14b0f1b7c26d/agent-aeeea2cd91a5f3aae.jsonl:L4）。\n修复一把 requireJsonString 改为 JSON null 返回 \"null\"、对象/数组返回 JSON.stringify 文本、键缺失仍抛错（同转录 L17-L20）；\n修复二给 optionalJsonString 增加 JSON null 返回 \"null\"，键缺失仍返回空串（s-cc2ac46f-3c43-4636-a1cc-55b5869c7fb7/agent-a71b457e33f388ecd.jsonl:L17-L20）。\n这些分支保留到观察截止。\n修复前的后果：Clue 文件中有 type 为 null（或 tests 下 option 为 null）的条目时，鸿蒙端 requireJsonString 抛错，\n整份导入回滚返回 false、显示导入失败；安卓端得到 \"null\" 后跳过该条继续导入。Flo 文件的 period_start_date、\nperiod_end_date 或排卵事件 date 为 null 时，鸿蒙端得到空串，静默跳过该条并报导入成功；安卓端得到 \"null\"，\nLocalDate.parse 抛错后整份回滚返回 false。影响限于这两类第三方文件导入；同一工具也被 Mensinator 自有格式导入的\ndate、setting_key/setting_value 读取复用（agent-aeeea2cd91a5f3aae.jsonl:L8），本卡只按 Clue/Flo 核验。\n本轮不纳入成卡范围：optionalJsonString 对数字、布尔、对象/数组等非 null 的非字符串值的处理，末版未修、与 job 范围矛盾\n（agent-a71b457e33f388ecd.jsonl:L17-L20；evidence/catalog/delta/D024.diff 末态）。\n",
+  "recommendations": [
+    "为 org.json 取值编写 ArkTS 等价工具前，先按 Android SDK 的 JSONObject/JSON.toString 源码或文档，分别列出键缺失、键存在但值为 JSON null、getString 遇到对象/数组时各得到什么，再逐项实现；不要凭印象把 JSON null 当成缺键或类型错误。",
+    "getString 等价：只有键缺失才抛错；值为 JSON null 返回 \"null\"，对象/数组返回 JSON 文本。optString 等价：键缺失返回默认值，值为 JSON null 返回 \"null\"。ArkTS 中 typeof null 为 'object'，要先分清 undefined（缺键）和 null。",
+    "写完后用调用方的最小样例核对：Clue 条目 type 为 null 时应跳过该条而不是整份失败；Flo 日期字段为 null 时应和安卓一样导入失败并回滚。",
+    "规格提取阶段若把 org.json 映射为 JSON.parse，在契约列写明缺键、JSON null 与对象值的取值规则，供实现者直接对照。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/service/ImportJsonUtils.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/business/ClueImport.kt",
+          "at": "2026-12-09T22:47:02.727086+08:00",
+          "reason": "正常输入：生成者 Read 回执给出 validateImportData/processData 用 obj.getString 读 type、date，并在 tests 下用 getString 读 option；type 不是 period/tests 的条目落在 when 之外被跳过（agent-adf4d03a390c0f210.jsonl:L13-L14）。调用清楚，按安卓 org.json 语义 null 值得到 \"null\" 而不是抛错。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/business/FloImport.kt",
+          "at": "2026-12-09T22:47:04.200961+08:00",
+          "reason": "正常输入：Read 回执给出 cycle.optString 读起止日期、event.optString 读 category/subcategory/date，随后 isNotEmpty 判断与 LocalDate.parse（agent-adf4d03a390c0f210.jsonl:L15-L16）。按安卓语义 optString 对存在的 null 返回 \"null\"，非空后解析抛错并回滚。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/features/F008-data-import-export.md",
+          "at": "2026-12-09T22:46:59.625567+08:00",
+          "reason": "规格输入：org.json 映射行只写 JSON.parse/JSON.stringify 与“解析侧字段按 string 域读取”，AC15 写字段缺失/类型不符等解码失败回滚返回 false，没有写 getString/optString 遇到缺键、JSON null 或对象值时的取值规则（agent-adf4d03a390c0f210.jsonl:L9-L10）。规格未写错，但没有给出这一契约。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:adf4d03a390c0f210",
+          "at": "2026-12-09T22:54:59.822207+08:00",
+          "reason": "收到上述源码后，Write 创建 ImportJsonUtils.ets：requireJsonString 对 JSON null 与对象/数组抛错，optionalJsonString 对键存在的 JSON null 也返回空串，文件头却称与 org.json coerce 语义一致（同转录 L91-L92）。写前无 org.json 文档或 SDK 源码读取，平台语义由生成者自行判定。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，Clue 文件含 type 为 null 的条目时鸿蒙端整份导入失败，安卓则跳过该条照常导入；Flo 文件日期字段为 null 时鸿蒙静默跳过并报成功，安卓则导入失败。",
+    "quote": "整份导入回滚返回 false、显示导入失败",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "生成者 adf4d03a390c0f210 在偏离写入（L91）前没有 memory_search/memory_detail 调用或注入记录，派工（main L576）未带经验，主会话起始记忆块（main L1）也没有 JSON 取值相关经验。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "导入文件含 JSON null 字段时 Clue 导入这一项功能完全做不成（整份回滚失败），属单功能不可用。"
+  },
+  "job": "issue-b3cf5d7d8f3edc30d0d8",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-mensinator-2026-12-09-0xac4f794",
+      "project": "Mensinator",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-e3c2ec42b73fc70f35a5",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.1.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2025.12.01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "d0973294-f395-4de6-bf9c-cc117980f82d"
+      ]
+    }
+  },
+  "revision": "450bbebaf73293ad98b2588602dc78ab816b276cbf38f0c3405b5dc419a1643b"
+}

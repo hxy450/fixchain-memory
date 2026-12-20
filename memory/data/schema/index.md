@@ -25,13 +25,13 @@ Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符
 - [relationalStore 写操作返回受影响行数时取 update/delete 的返回值，不在 executeSql 后另查 changes()](lesson-4ada94833c1fdf169dfe.lesson.md)
   - 时机：数据层实现阶段，为 UPDATE/DELETE 编写 DAO 方法或共享写入 helper，并决定受影响行数从哪里取时
   - 情境：源端 Room @Query UPDATE/DELETE 返回 Int，或目标 DAO 签名承诺 Promise&lt;number&gt; 受影响行数；目标 relationalStore 的 executeSql 返回 Promise&lt;void&gt;，update(values, predicates) 与 delete(predicates) 返回 Promise&lt;number&gt;。
+- [relationalStore 手写或 ValuesBucket 插入时省略 Room autoGenerate 主键列：默认 0 是未赋值，写入即按主键冲突](lesson-5c101b4b3f08ab317202.lesson.md)
+  - 时机：数据层实现阶段，把 Room 实体与 @Insert 方法翻译成 relationalStore 手写 INSERT/INSERT OR REPLACE SQL 或 ValuesBucket 插入（insert、batchInsert 带冲突策略）、决定自增主键列是否写入时
+  - 情境：源 Room 实体用 @PrimaryKey(autoGenerate = true) val id = 0，行由映射函数新建且 id 保持默认 0，再经 @Insert(onConflict = REPLACE 或 IGNORE) 单条或批量写入；目标用 executeSql 手写插入，或把行装成 ValuesBucket 交给 insert/batchInsert，插入与更新共用一个按标志决定是否放入主键的 bucket 构造函数；行接口保留 id 字段。
+  - 例外：源端确实为该行指定了非 0 的真实主键（如按固定 id 播种），此时照源端写入该值；主键声明为可空的 Long?/Int?（默认 null）时，Room 把 null 而不是 0 当作未赋值：值为 null 的新行同样省略该列，非 null 的值（含 0）照源端写入
 - [手写 relationalStore 建表 SQL 时给表名与列名统一加引号，关键字列名尤其不能裸写](lesson-c55c56444f5271471a64.lesson.md)
   - 时机：数据层实现阶段，把 Room 实体或列清单手写成 relationalStore 的建表与索引 SQL 字符串时；规格或侦察阶段为实现者整理表结构列清单时
   - 情境：源端表结构由 Room 注解生成，Room 导出的 createSql 会给表名、列名加反引号；目标端用字符串数组手写 DDL 并在 init 中顺序执行，实体列名可能是 to、order、group、index、default、key 一类 SQL 关键字；SQL 写在字符串里，ArkTS 编译不检查。
-- [手写 relationalStore 插入语句时省略 Room autoGenerate 主键列：默认 0 表示未赋值，显式写入会让同批行按主键互相替换](lesson-5c101b4b3f08ab317202.lesson.md)
-  - 时机：数据层实现阶段，把 Room 实体与 @Insert 方法翻译成 relationalStore 手写 INSERT/INSERT OR REPLACE SQL、决定自增主键列是否写入时
-  - 情境：源 Room 实体用 @PrimaryKey(autoGenerate = true) val id = 0，行由映射函数新建且 id 保持默认 0，再经 @Insert(onConflict = REPLACE) 批量写入；目标用 executeSql 手写插入，行接口保留 id 字段。
-  - 例外：源端确实为该行指定了非 0 的真实主键（如按固定 id 播种），此时照源端写入该值；主键声明为可空的 Long?/Int?（默认 null）时，Room 把 null 而不是 0 当作未赋值：值为 null 的新行同样省略该列，非 null 的值（含 0）照源端写入
 - [源端交给 Room @Update 回写的实体主键为空（调用点传插入前的对象）时回写不生效：规格按实际效果写，目标不传带 id 的记录](lesson-a33df82e95dcdf1eff27.lesson.md)
   - 时机：规格提取阶段，把源端服务方法里的数据库回写写成验收条目时；实现阶段决定把插入前的对象还是插入后带 id 的记录传给会回写数据库的服务方法时
   - 情境：源端服务方法在成功分支用 entity.copy(字段 = …) 交给 Room @Update（或 @Delete）回写，例如凭据校验成功后用服务端返回的用户名改记录名；调用点先 insert 得到带 id 的新记录，却把插入前、主键仍为默认 null 的原对象传进这个方法；目标的更新接口按 id 写库，调用方手里是已入库、带 id 的记录。

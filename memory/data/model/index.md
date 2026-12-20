@@ -43,9 +43,9 @@
 - [服务器下发的大整数 id 在 JSON.parse 之前保住原文：源端 Long 用 bigint，源端 String 承接的数值 id 保真为字符串](lesson-c066489fcf35ab37378c.lesson.md)
   - 时机：数据模型与网络层实现阶段，映射 Kotlin Long 字段或以 String 承接的数值标识、编写全局响应解析入口与序列化时；规格提取阶段写服务层签名与接口字段类型时
   - 情境：服务器生成的 id、hash、userId 以 JSON 数字下发，取值可达 19 位；源端用 Kotlin Long（Flutter 侧 Dart int）承载，或用 String 字段承接（Gson 把数值 token 直接读成字符串）；目标端 ArkTS 的 number 是双精度，JSON.parse 遇到超过 2^53 的整数直接舍入。
-- [模型字段按源端类型与构造路径建模：装箱数值不改成字符串域，null 与空串分开承载，规格缺省值在构造时赋值](lesson-9f2d3b8b099a927b53f4.lesson.md)
-  - 时机：规格提取阶段为实体写字段表与序列化契约时；模型实现阶段为字段确定类型、可空性与缺省值时，尤其实体继承自外部库基类
-  - 情境：源实体字段为 Double/Long 等装箱类型，另有接受 String 的 setter 或以 String.valueOf 写出 Parcel；某些构造路径显式传 null，另一些调用点传 ""；规格字段表给出构造缺省值（如 id 缺省为当前毫秒）；目标为 ArkTS 显式字段、手写 toJson/fromJson 与 relationalStore 绑定。
+- [模型字段按源端类型与构造路径建模：装箱数值不改成字符串域，null 与空串、0 分开承载，规格缺省值在构造时赋值](lesson-9f2d3b8b099a927b53f4.lesson.md)
+  - 时机：规格提取阶段为实体写字段表与序列化契约时；模型实现阶段为字段确定类型、可空性与缺省值时，尤其实体继承自外部库基类；把源端可空字段映射进非空的列表或界面模型时
+  - 情境：源实体字段为 Double/Long 等装箱类型，另有接受 String 的 setter 或以 String.valueOf 写出 Parcel；某些构造路径显式传 null，另一些调用点传 ""；规格字段表给出构造缺省值（如 id 缺省为当前毫秒）；目标为 ArkTS 显式字段、手写 toJson/fromJson 与 relationalStore 绑定。也包括源端可空数值（如图片宽高 Int?）在消费处以 ?: 代入缺省值后再与阈值比较（缺失按大值代入即可通过），目标列表或界面模型把字段声明为非空 number、以 0 初始化。
 - [源端 Room TypeConverter 以显式 dbValue 表存枚举时，目标编解码照抄该映射，不用枚举序号或 as 恒等转换](lesson-d895ad54c5358e55ca1d.lesson.md)
   - 时机：数据层实现阶段，为枚举字段写数据库读写转换（TypeConverter 的等价函数）与 DAO 写入，或接入另一任务产出的模型枚举时
   - 情境：源端枚举在库里存的是转换器里单独定义的旧编码（dbValue），与枚举声明顺序不同；目标模型枚举由另一个并行任务产出，其数值是否等于库值在写数据层时未经核实。

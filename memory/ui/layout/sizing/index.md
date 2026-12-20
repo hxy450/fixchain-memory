@@ -18,9 +18,9 @@
   - 时机：界面实现阶段，把 Compose Image/AsyncImage 的 contentScale 映射为 ArkUI Image 属性、且源端取值为 ContentScale.FillWidth 或由调用方传入时
   - 情境：源端图片用 ContentScale.FillWidth（如模糊缩略图、横幅），或由调用方传入 contentScale；目标 ArkUI Image 只有 objectFit 的 Fill、Cover、Contain 等取值。
 - [LinearLayout 以 gravity=center 摆放的 wrap_content 子项组转成 Row 时保留居中与按内容定宽，不给中间输入框 layoutWeight(1) 拉满](lesson-02b2fcd7d157d97f95c8.lesson.md)
-  - 时机：界面实现阶段，把数量步进器（减号、数量框、加号）一类居中的 wrap_content 子项组翻译成 ArkUI Row 时
-  - 情境：源端 LinearLayout 设 gravity=center 与固定外边距，子项是 wrap_content 的按钮与 EditText；控件可能叠在带装饰的背景图（票券存根、竖虚线）上。
-  - 例外：只针对源端子项都是 wrap_content 的情形；源端中间项本来就是 layout_width=0dp 加 layout_weight，或 match_parent 撑满时，目标给它 layoutWeight(1) 是对的，保留，不改成按内容定宽。
+  - 时机：界面实现阶段，把数量步进器（减号、数量框、加号）一类居中的 wrap_content 子项组翻译成 ArkUI Row 时；把 Compose 居中 Column 里按内容测量的分段按钮行或按钮组转成 ArkUI Row 时
+  - 情境：源端 LinearLayout 设 gravity=center 与固定外边距，子项是 wrap_content 的按钮与 EditText；控件可能叠在带装饰的背景图（票券存根、竖虚线）上。也包括 Compose 源端把未写 fillMaxWidth 的 MultiChoiceSegmentedButtonRow、SingleChoiceSegmentedButtonRow 或按钮 Row 放在 horizontalAlignment = Alignment.CenterHorizontally 的 Column 里，调用处没给各段写 weight；目标准备给 Row 写 width('100%')、给各段 layoutWeight(1)。
+  - 例外：只针对源端子项都是 wrap_content 的情形；源端中间项本来就是 layout_width=0dp 加 layout_weight，或 match_parent 撑满时，目标给它 layoutWeight(1) 是对的，保留，不改成按内容定宽。；Compose 源端给分段按钮行或按钮 Row 写了 fillMaxWidth 或其他宽度修饰符时，按源端的修饰符定宽（fillMaxWidth 即撑满父宽），不改成按内容测量。
 - [LinearLayout 的 weightSum 与子权重之和不等，或 wrap_content 子项带权重时，不用 layoutWeight 归一化：余量（可用尺寸减各子项自然尺寸）按 w/剩余 weightSum 依次分配，份额耗尽的子项只留自然尺寸，超出 weightSum 的末块被裁](lesson-adad817f2c3c8f1eaa09.lesson.md)
   - 时机：界面实现阶段，把 Android LinearLayout 的 layout_weight/weightSum 分配翻译成 ArkUI 尺寸时；规格提取阶段写权重布局时
   - 情境：源布局声明 weightSum 且与子权重之和不等（如根 weightSum=10 而子权重 4/1/9，列 weightSum=6 而 8 个 wrap_content 子项各权重 1），或 wrap_content 子项带权重、自然尺寸各不相同。 也包括带权重的 wrap_content ImageView 未设 adjustViewBounds、位图按密度放大后宽于父级，各子项自然尺寸之和可能超过可用尺寸（横屏、小屏）。
@@ -29,6 +29,10 @@
   - 时机：界面实现阶段，把横向 LinearLayout 中位于固定尺寸兄弟之后的 wrap_content 文字转成 ArkUI Row 子项时
   - 情境：源横向 LinearLayout（常见于 layout-land）中，固定 dp 的 ImageView 之后跟 wrap_content 宽、带左右 padding 的多行 TextView；文本长于剩余宽度时 Android 以 AT_MOST 取行内剩余宽折行。目标 Row 本身可能已设 width('100%')。
   - 例外：flexShrink 只在 Row 设了主轴宽度（width 或 size）时生效；Row 没设宽度时按子项尺寸自适应、不会挤压文字，要先让 Row 取得确定宽度，单加 flexShrink(1) 不会折行。；源 TextView 是 wrap_content 宽：短文案时文字只占自然宽度。用 layoutWeight(1) 会忽略 Text 自身宽度、占满剩余空间，文字带背景、边框或 Row 设了主轴对齐方式时会改变短文案的显示，这类情况用 flexShrink(1) 保留自然宽度。
+- [Row 子项同时有 weight 与 fillMaxHeight 时，layoutWeight 只管主轴，交叉轴另写 height('100%')](lesson-cfbc08c2b4f7db900830.lesson.md)
+  - 时机：界面实现阶段，把 Compose Row 里带 weight 的子 Column（卡片文字列、内容列）转成 ArkUI 并确定它的宽高时
+  - 情境：源 Row 有确定高度（固定高度，或用 height(IntrinsicSize.Min)、height(IntrinsicSize.Max) 让行高由定高的兄弟决定；Row 没有任何高度约束时，fillMaxHeight 撑到 Row 外层给的最大高度、外层无界时按内容取高，都不是兄弟撑出的高度），子 Column 用 weight(1f) 分配横向余量、用 fillMaxHeight() 占满父行高度，列内再用 verticalArrangement 纵向居中或分散；目标写成 Row 里带 layoutWeight 的 Column。
+  - 例外：父 Row 没有确定高度、高度由这一列的内容撑开时，百分比高度无从落地：先按源端确定父行高度，再让子项撑满
 - [Row(height(IntrinsicSize.Min)) 先算出固有高度写成显式高度，再让子项按百分比撑满并保留源偏移](lesson-cb1a12afca61db08ed9a.lesson.md)
   - 时机：页面转换阶段，遇到 Row(height(IntrinsicSize.Min)) 且子项 fillMaxHeight、带 padding(top) 等偏移，固有高度由尺寸固定的子项（如按钮的最小触控尺寸）决定时
   - 情境：源 Row 以固有最小高度定高，高度由最高的子项（如按钮的最小触控尺寸）决定；子项用 fillMaxHeight 并在内部偏移；目标端没有固有尺寸测量，迁移陷阱表提示不定高父级下的百分比子项会撑满。

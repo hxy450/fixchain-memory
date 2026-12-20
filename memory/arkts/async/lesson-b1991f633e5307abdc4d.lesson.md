@@ -1,6 +1,6 @@
 # 源端阻塞到完成才返回的 void 方法（排空队列、关闭设备、停录）改为 Promise 签名并逐层 await，销毁、重启、重开排在完成之后
 
-ID：`lesson-b1991f633e5307abdc4d` · 版本：2
+ID：`lesson-b1991f633e5307abdc4d` · 版本：3
 
 [本主题](index.md)
 
@@ -27,10 +27,12 @@ void 签名承载不了等待：调用方只能 fire-and-forget（void promise�
 2. 不能 await 的生命周期回调只发起一个 async 序列（如 void this.vm.destroySequence()），引擎销毁放在该序列的 await 之后，页面不再另行同步销毁；成对的挂接与拆卸 hook 都返回 Promise。
 3. 为异步窗口写明请求语义：关闭进行中到来的打开记为待重开，关闭完成后执行；重复停止返回同一个共享的停止任务；启动链每个 await 之后检查是否已请求停止，已请求则不再启动。
 
-来源支持：2 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：3 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-435356ad8ad15a8165c6](../../../store/cases/case-435356ad8ad15a8165c6/7845348dce38b3842939ad9b634ff009254d8170e785f73678cafdea034145f3.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`7845348dce38b3842939ad9b634ff009254d8170e785f73678cafdea034145f3`
 - [case-742303a1abdd7ba274ec](../../../store/cases/case-742303a1abdd7ba274ec/06768eaf9a22cf9073cdaf0386093887b236cac5220801e288e497c2b918aa94.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`06768eaf9a22cf9073cdaf0386093887b236cac5220801e288e497c2b918aa94`
 - [case-b89cd099bfa87829fd2d](../../../store/cases/case-b89cd099bfa87829fd2d/074ca3ee31900baa6a1b1ce27695d7f22fd31bf7ef8836398a08346b27fca308.json) · 结论：diagnosis, recommendation:2, recommendation:3, recommendation:4

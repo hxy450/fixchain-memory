@@ -1,6 +1,6 @@
 # app/entry
 
-入口 Ability 与应用级配置：onCreate/onDestroy 中基础设施的显式初始化时机、需要补上的平台级守护，系统配置变化（源 Activity 未声明 configChanges 时的重建语义，含旋转、非托管对话框与 NonConfigurationInstance 取回）在 onConfigurationUpdate 与页面中的承接与跟随系统字号的 configuration，以及 module.json5 中入口 Ability 的 skills（深链、App Links 的 domainVerify）声明、桌面快捷方式（shortcuts）声明与外部 Want 的入口分支；冷启动首帧前按偏好同步恢复主题的时机；进程回收后页面栈恢复（setRestoreEnabled、restoreWindowStage、recoverable）；AndroidManifest 各 intent-filter 到 skills 的逐条映射与入口载荷键；System.exit 式重启迁为 restartApp 并携带界面状态；被第三方拉起并回传结果的入口（terminateSelfWithResult 单一出口）、singleton 入口经 onNewWant 收到的新请求的观察与重放、外部一次性请求在设备就绪回调中消费；setContent 组合副作用与 onCreate 语句的执行先后，配置回调按真实变化把关（应用自设语言会回灌）；外部拉起参数转交给多布尔取 OR 的模式开关时的实参来源
+入口 Ability 与应用级配置：onCreate/onDestroy 中基础设施的显式初始化时机、需要补上的平台级守护，系统配置变化（源 Activity 未声明 configChanges 时的重建语义，含旋转、非托管对话框与 NonConfigurationInstance 取回）在 onConfigurationUpdate 与页面中的承接与跟随系统字号的 configuration，以及 module.json5 中入口 Ability 的 skills（深链、App Links 的 domainVerify）声明、桌面快捷方式（shortcuts）声明与外部 Want 的入口分支；冷启动首帧前按偏好同步恢复主题的时机；进程回收后页面栈恢复（setRestoreEnabled、restoreWindowStage、recoverable）；AndroidManifest 各 intent-filter 到 skills 的逐条映射与入口载荷键；System.exit 式重启迁为 restartApp 并携带界面状态；被第三方拉起并回传结果的入口（terminateSelfWithResult 单一出口）、singleton 入口经 onNewWant 收到的新请求的观察与重放、外部一次性请求在设备就绪回调中消费；setContent 组合副作用与 onCreate 语句的执行先后，配置回调按真实变化把关（应用自设语言会回灌）；外部拉起参数转交给多布尔取 OR 的模式开关时的实参来源；Application 级观察到 Exiting 即关闭窗口的退出观察者，页面取得的控制器实例由页面注入宿主上下文的时点；同一窗口在主入口页与外部入口宿主页之间切换时宿主页的驻留状态
 
 [上一级](../index.md)
 
@@ -21,11 +21,15 @@
   - 情境：源 Activity 在 onCreate 中 setContent 挂载 Compose 内容，组合内用 LifecycleEventEffect(ON_CREATE)、LaunchedEffect、DisposableEffect 读取持久计数或状态，而 onCreate 在 setContent 之后还有写同一状态的语句（如启动计数自增）；目标要显式排列首启或重放里的读写次序，上游规格或契约注释可能只凭行号写“先判后增”。
 - [onNewWant 收到的新 Want 交给已显示的页面时，用回调或可观察状态立即消费：应用已在前台时 onPageShow 不会触发](lesson-804f78850da3336f6216.lesson.md)
   - 时机：入口接线阶段，决定 UIAbility.onNewWant 收到的新 Want（通知点击、深链、分享）由页面在什么时机消费并驱动导航时
-  - 情境：源 Activity 以 singleTop/singleTask/singleInstance 复用实例，在 onNewIntent 或 addOnNewIntentListener 里新 Intent 一到就解析并导航（如点通知直接打开对应条目）；目标入口 UIAbility 为 singleton，onNewWant 把解析结果写进 AppStorage 或共享队列，准备由根页面在 onPageShow 里读取。
+  - 情境：源 Activity 以 singleTop/singleTask/singleInstance 复用实例，在 onNewIntent 或 addOnNewIntentListener 里新 Intent 一到就解析并导航（如点通知直接打开对应条目）；目标入口 UIAbility 为 singleton，onNewWant 把解析结果写进 AppStorage 或共享队列，准备由根页面在 onPageShow 里读取。 也包括冷启动 Want 或代理提醒按钮的订阅回执经服务转发，页面处理器（打开详情、数值输入、贪睡选择）在列表页 aboutToAppear 才注册，服务在处理器为空时只记日志就丢弃动作。
   - 例外：onNewWant 也会在不带新请求的场景触发（如实例已存在时从桌面图标再次进入、系统把已有实例调回前台）：Want 里没有源端载荷键时不触发导航，照原有页面栈停留
 - [入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参数）识别通知点击，不用 want.uri 是否 undefined 区分普通启动](lesson-093cd8135633a73be55c.lesson.md)
   - 时机：入口实现阶段，在 UIAbility 的 onCreate/onNewWant 解析器里区分提醒（通知）点击入口与普通桌面启动，并决定何时弹失效提示时
   - 情境：源端只在启动 Intent 带专用 extra（如通知任务 ID）时进入通知分支；目标让提醒 WantAgent 带自定义 URI（如 &lt;scheme&gt;://reminder/&lt;id&gt;）与参数打开同一个 EntryAbility，每次 onCreate/onNewWant 都调用解析器，判为无效的入口会弹提示或面板。
+- [同一 UIAbility 窗口在主入口页与外部入口宿主页间切换时，宿主页是否驻留由装载方与退出方共用状态，切页成功才更新](lesson-4f795d798cb0a112ea82.lesson.md)
+  - 时机：入口接线阶段，外部分享等入口与主入口共用一个 UIAbility 窗口、宿主页由自己的出口切回主入口，决定 onNewWant 收到新载荷时只更新宿主页还是重新装载它时
+  - 情境：源端用独立 Activity 承接外部入口（如接收分享来的链接并自动搜索），返回或保存成功后启动主界面并 finish；目标在同一个 UIAbility 的窗口里用 windowStage.loadContent 或 window.setUIContent 在主入口页与宿主页之间切换：入口 Ability 负责装载宿主页，宿主页的返回、保存成功出口自己切回主入口页，onNewWant 按“宿主页是否已装载”决定只写新载荷还是重新装载。
+  - 例外：承接外部分享的是独立的 multiton Ability（每次分享新建实例、结束只 terminateSelf 本实例）时，不存在跨次驻留，不需要本条
 - [把入站解析结果转交给多个布尔取 OR 的模式开关时，每个实参取自解析结果：缺字段复用已算好的总标志或传 false，不用字面量 true 占位](lesson-04411c75e623ea82281d.lesson.md)
   - 时机：跨切片接线阶段，在入口或页面冷启动处理器里把已解析的外部拉起参数转交给持久化等全局模式开关接口时
   - 情境：源端按外部 Intent 是否携带某几个 extras 关闭持久化等全局模式（任一存在即关闭），桌面图标普通启动不带这些 extras、保持默认；目标的入站解析状态已算好总标志，页面上的转交接口却按多个布尔参数取 OR，解析状态里缺其中某个字段。
@@ -43,14 +47,17 @@
   - 时机：规格提取与入口配置阶段，把源端 ACTION_SEND/SEND_MULTIPLE 接收入口映射为目标 Ability 的实例形态、module.json5 skills 声明与结束范围时；接线阶段给入口 Ability 加分享解析或结束逻辑时
   - 情境：源 AndroidManifest 在某 Activity（常是 LAUNCHER）上另有 SEND + DEFAULT + mimeType（如 text/plain）的 intent-filter，未声明 singleTop/singleTask/singleInstance/singleInstancePerTask（API 31 起），源码没有 onNewIntent，只在 onCreate 读 EXTRA_TEXT 等处理，结束时 finish()。目标工程只有入口 EntryAbility（launchType 默认 singleton），外部数据经系统分享面板送达，接收方用 systemShare.getSharedData 读取。
   - 例外：源 Activity 声明 singleTop/singleTask/singleInstance 或实现 onNewIntent 承接分享：按源端复用实例的语义映射到已有 Ability 的 onNewWant；把分享承接从 EntryAbility 移到独立 Ability 时，只删 EntryAbility 里为分享加的解析、热启动分支和中转事件槽；它的桌面入口 skill（ohos.want.action.home 加 entity.system.home）和 onNewWant 里其他来源的处理保留；新 Ability 的分享 skill 不挂 entity.system.home
+- [源端 Application 级见 Exiting 即 finishAndRemoveTask 时，目标用退出观察者 terminateSelf 关窗](lesson-456576f638bbce605c1f.lesson.md)
+  - 时机：应用壳、模块服务与入口 Ability 实现阶段，落实“退出后关闭窗口、清理任务”的验收项时
+  - 情境：源端在 Application 或进程级协程收集管理器状态，进入 Exiting 即对全部 appTasks 调 finishAndRemoveTask，入口 Activity 在 onCreate 发现已是 Exiting 就直接结束；目标侧壳层用全局退出标志驱动导航禁用，退出状态由另一单元的单例管理器服务发布。
 - [源端“getLast(Custom)NonConfigurationInstance 为空才按启动参数建立状态”只在配置变化重建时取回实例：目标按“本次是否由配置变化重建”区分，正常进入一律按入口参数分支，不用单例是否存在代替](lesson-ed571550c44efdeb321e.lesson.md)
   - 时机：规格提取与页面实现阶段，翻译源 Activity.onCreate 中“取回保留实例为空才读启动参数”的建局或建状态逻辑时
   - 情境：源 Activity 未声明 configChanges，用 onRetain(Custom)NonConfigurationInstance 与 getLast(Custom)NonConfigurationInstance 跨配置变化保留对象，该对象可能同时是静态单例（只在退出时 destroy）；目标页面不因配置变化重建，单例跨页面常驻，同一页面有多个入口模式（如新开与续局）。
   - 例外：源 onCreate 另外还按 savedInstanceState（进程被回收后重建时非空）恢复状态的，那条路径上取回保留实例同样为空，但它不是“正常进入”：把它单独保留为恢复分支，不并进按入口参数新建的分支
 - [源端在入口 onCreate 首帧前按偏好设主题时，目标在 EntryAbility.onCreate 同步读取偏好并在 loadContent 前 setColorMode；恢复函数返回 Promise 而调用方不等待，就是首帧后才生效](lesson-dcb3c5e66dec2d126234.lesson.md)
   - 时机：入口与应用级配置阶段，规格提取或实现冷启动时应用持久化外观设置（深浅色等）的时机，并为启动恢复写移交或接线时
-  - 情境：源入口 Activity 在 onCreate 首行（super.onCreate 之前）按 SharedPreferences 同步设置 DayNight 主题；目标 ApplicationContext.setColorMode 是进程态，偏好仓库只提供异步 init；功能规格只写“保存后即时生效”，没有冷启动恢复要求；恢复函数由一个任务写成 async，并以 HANDOFF 交给入口接线者调用。
-  - 例外：源端存的是 AppCompatDelegate 的夜间模式整数时按含义对应、不照搬数值：MODE_NIGHT_YES（2）→ COLOR_MODE_DARK（0），MODE_NIGHT_NO（1）→ COLOR_MODE_LIGHT（1），MODE_NIGHT_FOLLOW_SYSTEM（-1）→ COLOR_MODE_NOT_SET（-1，跟随系统）；「跟随系统」不写成浅色；setColorMode 只承接深浅色；源端按偏好切换的是主题色、字号等其他 style 时，首帧前生效的要求照样成立，但目标的承接方式另定，不套用 setColorMode
+  - 情境：源入口 Activity 在 onCreate 首行（super.onCreate 之前）按 SharedPreferences 同步设置 DayNight 主题；目标 ApplicationContext.setColorMode 是进程态，偏好仓库只提供异步 init；功能规格只写“保存后即时生效”，没有冷启动恢复要求；恢复函数由一个任务写成 async，并以 HANDOFF 交给入口接线者调用。 也包括源端单 Activity 的启动门先 initialize 设置存储、再以已保存的 nightMode 调 applyNightMode 并持续观察变更；目标的偏好存储、主题服务与 EntryAbility 启动门分属不同单元，移交只写“追加初始化”，启动门只等存储初始化而不回放已保存值，或只把内存里的默认值写回 setColorMode。 也包括源列表 Activity 在 onCreate 先按已保存主题与系统深浅判定是否用暗色，暗色分支再读纯黑偏好选色板，之后才 setContentView；目标页面从共享的可观察主题状态取色，主题状态只在偏好异步读取完成后才应用，入口没有在列表 loadContent 之前可同步调用的应用入口。
+  - 例外：源端存的是 AppCompatDelegate 的夜间模式整数时按含义对应、不照搬数值：MODE_NIGHT_YES（2）→ COLOR_MODE_DARK（0），MODE_NIGHT_NO（1）→ COLOR_MODE_LIGHT（1），MODE_NIGHT_FOLLOW_SYSTEM（-1）→ COLOR_MODE_NOT_SET（-1，跟随系统）；「跟随系统」不写成浅色；setColorMode 只承接深浅色；源端按偏好切换的是主题色、字号等其他 style 时，首帧前生效的要求照样成立，但目标的承接方式另定，不套用 setColorMode：应用自有的色板（如纯黑深色）由页面从共享可观察主题状态读取时，在 EntryAbility 的同一同步路径上从同一偏好文件读出主题与色板相关的全部键，写进页面实际读取的那份主题状态，再 loadContent
 - [源端在设备或会话就绪回调（如相机打开）里读后即清的一次性入口请求，目标在同类就绪回调消费，不用页面显示时机代替](lesson-49ea8b0d74b224c316af.lesson.md)
   - 时机：规格提取与跨切片接线阶段，为桌面卡片、快捷方式等外部入口置位的一次性请求确定目标消费时点与挂载点时（源端在设备或会话就绪回调里读取并清除该请求；源端在页面创建、恢复时就消费的不在此列）
   - 情境：源端由小部件或快捷入口置位一次性标志，在设备或会话就绪回调（如相机打开后进入 setup）中读取并清除，再按就绪后的分支延时执行；目标把入口分发、页面生命周期（aboutToAppear/onPageShow/onShown）与引擎回调分给不同切片或文件。
@@ -60,9 +67,12 @@
 - [源端靠依赖注入或全局静态工具就绪的基础设施改成需显式 init 的封装后，在入口 onCreate 最早处调用，并确认启动期读写都晚于初始化](lesson-8a881c2e07f80f83447c.lesson.md)
   - 时机：网络、键值存储等基础设施实现与入口接线阶段：新建必须先 init 才能用的封装，或改写 EntryAbility.onCreate、宣告基础层完成时
   - 情境：源端网络 baseUrl 由 DI 模块在注入时带上、键值工具（SpUtils/MMKV 一类）全局静态可用，Application.onCreate 里看不到对应的初始化；目标端改为静态 HttpClient（baseUrl 默认空串）加 NetworkConfig.init()、偏好封装需先传入上下文；入口 Ability 由编排会话维护，Flutter 插件 onAttachedToEngine 等回调里也能拿到上下文。也包括网络层以静态运行期配置承接构建期注入值（configure 写入、未配置即 throw），基础模块不得改入口，启动接线者不知道这条调用义务。在入口补上 init 时，业务服务里原有的 init/configure 调用（如用户切换环境时按新环境重配）照留：它负责运行中改配置，不是重复调用，也不能替代入口那一次。也包括源端数据层每次读写都无条件调用的能力（加解密等），目标由基座在 DAO 留 setter 注入接缝并配恒等或空实现默认值，实现由后续切片注入。模块里还有别的 UIAbility 或 ExtensionAbility（服务卡片、后台服务等）可能不经入口 UIAbility 就被拉起并读写时，只写在入口 UIAbility.onCreate 的 init 在这些路径上不执行，要放到 AbilityStage.onCreate（模块内任何应用组件实例加载前执行）或在每个入口都调用。
-- [经桌面快捷方式或通知点击进入的页面：module.json5 快捷方式声明、EntryAbility 的 Want 分支与目标页参数都要有确定写者](lesson-c46f182cf1d01a97e05f.lesson.md)
-  - 时机：规格拆分、切片实现与入口接线阶段，迁移源端由外部 Intent（桌面快捷方式、本地通知点击）进入的页面时，包括这些页面在应用内另有菜单入口的情形
-  - 情境：源端页面由静态或动态 shortcut、通知 PendingIntent 携带 extras（如 shortId、通知渠道）进入；目标规格把入口配置定为 module.json5 静态声明；页面与切片 worker 的写域不含 module.json5 和 EntryAbility。EntryAbility 的 onCreate、onNewWant 对点桌面图标的普通启动和其他入口同样触发（某些系统场景下实例已存在时也会触发 onNewWant），加快捷方式、通知分支时只认带源端 extras 键的 Want；不带这些键的 Want 照原有启动流程（启动页分流、首页或留在当前页）走，已有的其他 Want 分支原样保留。 也包括源 AndroidManifest 的启动 Activity 用 android.app.shortcuts meta-data 引用 res/xml/shortcuts.xml，目标页同时可从应用内菜单进入，切片写者以“应用内入口可达”把快捷方式对接点记为完成。
+- [目标控制器改由页面注入宿主上下文（attachContext 一类）时，在每个取得控制器实例的页面入口注入，早于启动链首次使用](lesson-78ab10b0b4e4b64d0990.lesson.md)
+  - 时机：页面与控制器的生命周期接线阶段：页面在 aboutToAppear 或切换模式时取得按模式创建的控制器，控制器启动采集、编码或做权限检查要用宿主上下文时
+  - 情境：源端由 Service 等自带 Context 的宿主完成采集、权限检查与编码；目标的控制器工厂只接收模块句柄与实例标识，控制器另设 attachContext(ctx) 一类注入方法、上下文初值为空，启动链（编码器、帧源）直接使用它或判空报错；同一工程的外层页面已在 aboutToAppear 取 getUIContext().getHostContext() 注入 ViewModel。
+- [经桌面快捷方式、通知点击或通知动作按钮拉起入口 Ability 时：module.json5 快捷方式声明、EntryAbility 的 Want 分支与目标页参数或动作路由都要有确定写者](lesson-c46f182cf1d01a97e05f.lesson.md)
+  - 时机：规格拆分、切片实现与入口接线阶段，迁移源端由外部 Intent（桌面快捷方式、本地通知点击）进入的页面时，包括这些页面在应用内另有菜单入口的情形；把源端经 BroadcastReceiver 接收的通知动作 PendingIntent 改写为通知按钮 wantAgent、确定动作投递入口时
+  - 情境：源端页面由静态或动态 shortcut、通知 PendingIntent 携带 extras（如 shortId、通知渠道）进入；目标规格把入口配置定为 module.json5 静态声明；页面与切片 worker 的写域不含 module.json5 和 EntryAbility。EntryAbility 的 onCreate、onNewWant 对点桌面图标的普通启动和其他入口同样触发（某些系统场景下实例已存在时也会触发 onNewWant），加快捷方式、通知分支时只认带源端 extras 键的 Want；不带这些键的 Want 照原有启动流程（启动页分流、首页或留在当前页）走，已有的其他 Want 分支原样保留，但不再处理新分支认领的 Want（已有分支的判定可能宽到连通知深链也命中，如分享提取对任意非空 want.uri 都返回原串）。 也包括源 AndroidManifest 的启动 Activity 用 android.app.shortcuts meta-data 引用 res/xml/shortcuts.xml，目标页同时可从应用内菜单进入，切片写者以“应用内入口可达”把快捷方式对接点记为完成。 也包括源通知的停止、退出、恢复等按钮用 PendingIntent.getBroadcast 投给清单注册的 BroadcastReceiver，onReceive 按 action 解码 data URI 后调管理器；目标按钮的 wantAgent 以 START_ABILITY 指向入口 UIAbility 并携带动作与编码 URI，编码端、解码路由与入口 Ability 分属不同工作单元，入口不解析 want 时点按钮只会拉起应用。
 - [被第三方拉起并回传结果的入口：setResult+finish 映射为一次 terminateSelfWithResult，最终状态确定后从唯一出口回传](lesson-bd33d8bad29d8f6f5315.lesson.md)
   - 时机：功能实现与接线阶段，移植源 Activity 响应第三方带结果请求（如 ACTION_IMAGE_CAPTURE、ACTION_VIDEO_CAPTURE）的结果回传、输出位置与限制参数时；判定这类入口的平台缺口时
   - 情境：源端以 setResult(RESULT_OK/RESULT_CANCELED, data)+finish() 回传，可能在多处调用 setResult（后一次覆盖前一次，finish 幂等），并按 EXTRA_OUTPUT、时长/大小/质量限制或内联数据分支处理；目标由 Want 拉起，结果经 UIAbilityContext.terminateSelfWithResult 以 AbilityResult 一次性返回。

@@ -1,0 +1,243 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-01080cf55ba43951eff7",
+  "created_at": "2026-12-18T23:37:43.474372+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "共享抓取缓存写入磁盘后，冷启首抓未读取",
+  "when": "网络层实现阶段，设计持久缓存查找、条件请求及跨切片接线时",
+  "description": "Android 抓取客户端使用磁盘 HTTP 缓存，目标端用内存缓存、异步持久钩子和拦截器迁移新鲜度及校验器语义。",
+  "summary": "Base-3 网络层写前读到了共享抓取使用 200 MB 磁盘 HTTP 缓存、目标端自建条件请求缓存的约定，也读到了抓取调用方和条件 GET 的说明（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L12、L14、L55-L56）。Android 转录中的 DI 将持久目录传给 cachingHttpClient，该函数把 Cache 接入同一个执行请求的 OkHttpClient（s-12b4eb03-9217-42ad-a21e-cd09dd2da103/main-12b4eb03-9217-42ad-a21e-cd09dd2da103.jsonl:L4，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L69）。这些输入已足以要求已落盘的条目参与后续查找，具体读盘及回填时序由实现决定。\n同一写者先交付 ConditionalCache，声明了持久钩子的 load，但普通 lookup 只查内存，未命中就返回 miss。随后交付的 HttpClient 已有异步 intercept 和条件头逻辑，却直接用同步 lookup 的结果继续请求（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L91-L92、L101-L102）。占位交接把磁盘实现和钩子注入分给 Slice 2（同转录 L125-L126）。Slice 2 实际实现了 load 和写盘，并把 sharedHttpCacheHook 注入传给 createSharedFeederClient 的同一个缓存实例（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L127-L130）。返修前的文件读回确认，两处原有的查找与调用仍在，订阅抓取确实经该共享客户端执行（s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L2、L4、L10、L12）。\n进程冷启后，普通订阅首抓会跳过已有的磁盘缓存。内存为空时，即使磁盘已有新鲜响应也会访问网络。若磁盘存有待重验的响应，缓存层也不会为这次请求附上原校验器，服务器正常返回 200 时会重新下载整份内容。订阅仍可抓取，失去的是这一轮磁盘复用和条件 GET 所节省的流量。以上后果来自生产代码路径的静态核对。\n修复给 ConditionalCache 增加 lookupOrLoad，普通请求内存未命中时等待持久钩子读盘，回填后用同一个 decide 判定新鲜度或重验。HttpClient 的 CacheInterceptor 等待该结果，再沿原条件头逻辑发请求。修改回执和代码读回分别见 s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L25-L30，稍后的读盘调用见 s-97d3f988-07b3-478a-bc9b-22b83f57607c/main-97d3f988-07b3-478a-bc9b-22b83f57607c.jsonl:L8-L9。\n",
+  "recommendations": [
+    "实现网络基座的磁盘 HTTP 缓存时，从共享抓取入口核对同一个缓存实例的读写链。普通请求内存未命中时先按同一键等待持久层查询，再用所得条目统一判定新鲜度及是否附校验器。",
+    "交接磁盘缓存实现时，把互调条件写入验收。先写入带校验器的响应，再新建客户端清空内存、保留磁盘并用同一 URL 发起普通抓取，分别核对新鲜条目直接命中、过期条目带条件头及 304 复用响应体。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/network/ConditionalCache.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/feature-base.md",
+          "at": "2026-12-04T15:03:19.942948+08:00",
+          "reason": "实际 Read 返回共享 OkHttp 的磁盘缓存及目标端自建条件请求缓存，给出了持久条目要参与条件重验的依据（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L11-L12）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/api-inventory/api-inventory.md",
+          "at": "2026-12-04T15:03:20.694510+08:00",
+          "reason": "实际 Read 返回共享客户端的磁盘缓存、RSS 与全文抓取的消费路径及抓取条件 GET 约定（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L13-L14）。"
+        },
+        {
+          "key": "agent-a49e5568a0598418c.jsonl",
+          "at": "2026-12-04T15:11:41.876559+08:00",
+          "reason": "首次可核 Write 将普通 lookup 的候选限定为 memory.get，未命中直接返回 miss。此时已声明异步 load 和持久写入钩子，留给 Slice 2 的磁盘实现因此没有普通读盘调用点（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L91-L92）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/network/HttpClient.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/feature-base.md",
+          "at": "2026-12-04T15:03:19.942948+08:00",
+          "reason": "实际 Read 返回共享抓取的磁盘缓存和自建条件请求缓存要求（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L11-L12）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/api-inventory/api-inventory.md",
+          "at": "2026-12-04T15:03:20.694510+08:00",
+          "reason": "实际 Read 把抓取条件 GET 与共享磁盘缓存关联到同一抓取管线（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L13-L14）。"
+        },
+        {
+          "key": "agent-a49e5568a0598418c.jsonl",
+          "at": "2026-12-04T15:13:03.563105+08:00",
+          "reason": "写出的 CacheInterceptor 已可异步处理请求，但只同步调用同一写者先前写出的内存 lookup，仅在返回重验条目时才追加条件头。于是共享抓取即使随后注入磁盘钩子，内存未命中也会直接走网络（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L91-L92、L101-L102）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "进程冷启后，共享客户端的普通订阅抓取会跳过已有的本地缓存，即使内容没更新也可能重新下载整份响应。返修前的缓存和拦截器代码见 s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L2、L4、L12。",
+    "quote": "进程冷启后，普通订阅首抓会跳过已有的磁盘缓存。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "主会话派的是 Base-3 网络层实现（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L556），该写者的首写前回执没有经验注入，两个偏差均由它直接写入（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L1-L102）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "普通订阅抓取在服务器正常响应时仍能完成，但冷启首抓失去磁盘复用和条件重验，造成可避免的整份响应传输。"
+  },
+  "job": "issue-01080cf55ba43951eff7",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b80-daee-7e42-a452-8eb785a75a43"
+      ]
+    }
+  },
+  "revision": "99d54a8b4c737782c5e30edc19beb352026c4c7e8322ee8ee795e5610a1b095b"
+}

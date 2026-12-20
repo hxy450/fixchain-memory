@@ -1,0 +1,216 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-1323a2205f7a13e3fe2e",
+  "created_at": "2026-12-18T23:47:25.260019+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "后台 RSS 同步只发进程内事件，遗漏新文章通知",
+  "when": "后台任务实现阶段，为独立进程的 RSS 同步确定任务收尾和通知发布路径时",
+  "description": "源端的单次和周期 RSS 任务共用同一收尾逻辑，在 finally 中发布文章通知。目标端的 workScheduler 回调运行在独立进程，通知服务的常驻订阅随主界面前后台切换。",
+  "summary": "Android 的 FeederJobService 将 RSS_SYNC 和 RSS_SYNC_PERIODIC 都交给 RssSyncJob。执行者写前读到 doWork 的 finally 会调用 notify(context.applicationContext)，并读到 notify 的默认参数 updateSummaryOnly=false。F004 的 AC39 也要求收尾发布单条文章通知和摘要，规格把通知展示交给 F013。Android 的前台观察者仅负责撤销和更新摘要。依据为 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6、L64-L71。\n同一执行者先生成进程内 syncEvents、发出同步完成信号的 RssSyncService，以及只查候选条目并发出集合事件的 NotificationTrigger。JobRunner 在两个 RSS 分支的 finally 调用 notifyAfterSync。随后生成的 FeederWorkSchedulerExtension.onWorkStart 明确在独立进程初始化并分派 JobRunner，分派后只记完成或失败日志，没有在该进程安排全量通知发布。这一步把 Android 后台任务收尾应完成的发布留给了进程内信号。依据为 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164、L171-L172、L175-L176、L181-L182、L187-L190。\n后续接线增加了跨进程数据库变更广播。修复前读回的代码仍显示两个通知信号使用本进程的 emitter，主进程只在 EntryAbility 前台启动订阅。同步完成信号触发全量发布，条目集合的订阅只撤销已失效通知并刷新摘要。后台同步结束后，通知栏收不到本轮的单条新文章通知，即使通知已授权且订阅已开启通知。这里指由 workScheduler 执行的单次和周期 RSS 同步。依据为 s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a3b82151b6db8427d.jsonl:L75-L78 和 s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-a1b62029d337a2760.jsonl:L6-L9、L11-L15、L16-L19、L22-L23。\n返修在 onWorkStart 的 catch 后追加收尾，仅对 RSS_SYNC 和 RSS_SYNC_PERIODIC 在扩展进程调用 getNotificationService().notify(false)。服务检查通知授权和订阅开关，再逐条发布并发布摘要。新增调用由编辑回执及后续独立读取确认。依据为 s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-a1b62029d337a2760.jsonl:L8-L9、L66-L69 和 s-8c7dc6d4-cfd3-4602-838a-41c585ee9ec6/main-8c7dc6d4-cfd3-4602-838a-41c585ee9ec6.jsonl:L20-L21。\n",
+  "recommendations": [
+    "实现后台任务收尾时，沿两个 RSS workId 逐个追到实际系统通知发布，核对任务回调、事件发送者和订阅者所在进程。用前台观察者只更新摘要和撤销通知的职责校验这条路径。",
+    "让扩展进程在 RSS 任务成功和同步异常后的收尾都进入现有的全量通知发布接口，沿用授权与订阅过滤。以主界面未运行且有符合条件的新文章为例，检查单次和周期任务是否都能触达单条通知和摘要。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/extensionability/FeederWorkSchedulerExtension.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/background/RssSyncJob.kt",
+          "at": "2026-12-04T15:53:22.037420+08:00",
+          "reason": "写前 Bash 读取回执返回 doWork 的完整收尾，RSS 任务在同步异常也会进入 finally 调用 notify(context.applicationContext)。同一执行者另读到两类 RSS 任务均调用该任务体，且 notify 默认执行全量发布（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L64-L71）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/features/F004-rss-fetch-pipeline.md",
+          "at": "2026-12-04T15:51:12.829582+08:00",
+          "reason": "写前 Read 返回 AC39，明确 RSS 收尾应按订阅通知开关生成单条文章通知及摘要。规格也列出 F013 的展示职责及前台集合观察语义，足以对照后台收尾应达到的效果（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6）。"
+        },
+        {
+          "key": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl",
+          "at": "2026-12-04T16:09:22.875349+08:00",
+          "reason": "执行者已收到 Android 的 finally 发布行为和 F004 的单条加摘要要求，先实现进程内 emitter 和同进程的通知集合触发，再把 RSS 分派接入独立进程。目标首写只初始化、分派和记日志，未补该进程可达的通知发布路径。此处的缺口在参数类型调整后仍在（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164、L171-L172、L175-L176、L181-L182、L187-L190）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Bash 进入 Android 源码根目录，并用 cat 读取 RssSyncJob.kt。相配的成功回执在扩展文件首写之前返回了该类及其 finally 中的 notify(context.applicationContext)。",
+          "evidence": [
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl",
+              "line": 64
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl",
+              "line": 65
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "已授权且订阅开启通知时，单次或周期后台 RSS 同步结束后，通知栏收不到本轮的单条新文章通知（s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-a1b62029d337a2760.jsonl:L6-L9、L11-L15、L16-L19、L22-L23）。",
+    "quote": "后台同步结束后，通知栏收不到本轮的单条新文章通知",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "目标由 Slice 2 数据层执行者首次写入，其写前转录的回执中没有首写经验注入，实际写入记录属于该执行者（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L1-L188）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "两种后台同步入口丢失的是同一项功能，即同步结束后发布新文章通知。"
+  },
+  "job": "issue-1323a2205f7a13e3fe2e",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b89-04e5-7ca0-9abf-b762d1ac41b2"
+      ]
+    }
+  },
+  "revision": "b5efeeaf62ef509d775afa82dffc3e1c3c559e519efb5748469d0999ddf6b8d1"
+}

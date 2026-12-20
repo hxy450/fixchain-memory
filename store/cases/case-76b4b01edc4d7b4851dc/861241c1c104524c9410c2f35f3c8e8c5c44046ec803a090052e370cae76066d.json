@@ -1,0 +1,208 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-76b4b01edc4d7b4851dc",
+  "created_at": "2026-12-14T01:45:32.883061+00:00",
+  "migration_key": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+  "title": "旋转90/270时只交换输出尺寸，采样步长未换轴且旋转方向写反",
+  "when": "数据层实现阶段，手写带旋转的最近邻重采样循环、确定输出坐标到源坐标的映射时",
+  "description": "源端参数把 Rotation 定义为顺时针、90/270 交换 oriented 宽高，Mirror 作用于已旋转图像；目标端用 ArkTS 像素循环替代源端 GL 渲染器的输出点到源点映射。",
+  "summary": "slice-03-f003 执行者写前读到 F003 规格 AC28「Rotation 四值 0/90/180/270（顺时针），90/270 交换宽高」与 AC29「Mirror 作用于已旋转空间」，\n并读到 ScreenCaptureParameters.kt 的「clockwise rotation applied after crop」「exchanges oriented width and height」\n「Reflection applied in the coordinate space of the already-rotated image」（agent-a2b15d92b499c89c1.jsonl:L10、L24）。这些要求正确且足以确定采样映射。\n首次 Write CaptureEngineModels.ets 时（同转录 L124-L125），它已按 orientedW/orientedH 计算输出尺寸，注释也写「oriented 空间坐标 → 未旋转选区坐标」，\n但采样步长仍写 stepX = regionW / outW、stepY = regionH / outH，u/v 夹紧到 regionW-1/regionH-1；\n90° 分支写成 sx = regionW-1-v、sy = u（逆时针），270° 写成 sx = v、sy = regionH-1-u。\n偏差位于已给出的顺时针、换轴要求到采样循环实现这一环；同一 agent 之后的 Edit（L142 抽出 computePipelineOutputDims、L232 改 dst 缓冲）原样保留这段循环，生成结束时仍在。\nECAT 评审 R17 对照 Android GLRenderer.mapOutputPointToSource（main-8ef59533-ba91-4e63-8bbe-177ea5d116fd.jsonl:L66）做最小实验：\n4×8 源在 rot90/270 下各缺失 23/32 源像素、9 组重复、4 次越界读（同转录 L70），报为阻塞 #49：\n在 MJPEG 图片设置选 90°/270° 后，竖屏手机只见屏幕顶部约 45%，其余为黑带与行回绕错位，横屏只采右侧条带；0°/180° 与默认推流不受影响（同转录 L87）。\n修复（agent-a064637a054c732f3.jsonl:L7-L8）令步长分子与夹紧上界在 90/270 时换成 regionH/regionW，并把 90° 改为 sx = v、sy = regionH-1-u，\n270° 改为 sx = regionW-1-v、sy = u，与 Android 顺时针映射一致；R18 评审复验无镜像时 rot90/270 全覆盖且逐像素一致（main-7a12c766-0732-47fd-92a1-d4f73d296aec.jsonl:L39）。\n修复没有改镜像：代码仍在映射后的源坐标上翻转（mx = regionW-1-sx），与 AC29 及其自身注释不符。原逆时针映射恰好抵消了这一处，\nR17 对照旋转×镜像组合相等（main-8ef59533-ba91-4e63-8bbe-177ea5d116fd.jsonl:L87）；方向改正后 R18 实验证实 90/270 下水平/垂直镜像与 Android 轴互换（main-7a12c766-0732-47fd-92a1-d4f73d296aec.jsonl:L41），\n报为非阻塞 #51，R19 复查仍未修（main-744cba1f-2dd4-4345-af5a-404c391ef7cc.jsonl:L58）。末版因此不是完整正确做法；本卡只归因步长与旋转方向。\n",
+  "recommendations": [
+    "实现带旋转的重采样时，先确定循环遍历的是旋转后（oriented）坐标；步长分子与夹紧上界都取 oriented 轴对应的选区边长（90/270 时 x 轴用选区高、y 轴用选区宽），不能只在输出尺寸处交换宽高。",
+    "按源端声明的旋转方向推导映射：顺时针 90° 时输出 (u, v) 取源 (v, H-1-u)，270° 取 (W-1-v, u)；用非正方形小矩阵（如 4×8）跑 0/90/180/270 的覆盖与已知答案检查。",
+    "镜像在已旋转空间、映射之前翻转 oriented 坐标（如源端先 orientedX = orientedW - orientedX）；改旋转方向时同时复验旋转×镜像全部组合，避免两处错误互相抵消、修一处又露出另一处。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/entry/src/main/ets/models/CaptureEngineModels.ets",
+        "since": "2026-11-20T10:03:41.258267+08:00",
+        "at": "2026-11-21T10:05:34.040668+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/baseline/features/F003-screen-capture.md",
+          "at": "2026-11-20T00:38:13.186264+08:00",
+          "reason": "正常输入：生成者 Read 回执给出 AC28「Rotation 四值 0/90/180/270（顺时针），90/270 交换宽高」、AC29「Mirror 作用于已旋转空间」及管线顺序 sourceRegion→crop→rotation→mirror→outputSize；足以确定旋转方向与采样轴（agent-a2b15d92b499c89c1.jsonl:L9-L10）。"
+        },
+        {
+          "key": "/Users/viegozhang/ScreenStream/screen-capture-engine/src/main/kotlin/io/screenstream/capture/ScreenCaptureParameters.kt",
+          "at": "2026-11-20T00:38:30.581666+08:00",
+          "reason": "正常输入：源码 Read 回执写明 rotation 为 crop 之后的顺时针旋转，Degrees90/270 exchanges oriented width and height，Mirror 作用于已旋转图像坐标（agent-a2b15d92b499c89c1.jsonl:L23-L24）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:a2b15d92b499c89c1",
+          "at": "2026-11-20T00:50:24.166567+08:00",
+          "reason": "已收到上述要求，首次 Write 却只用 orientedW/H 算输出尺寸，采样步长仍为 regionW/outW、regionH/outH 并夹紧到未旋转轴，90° 写成 sx=regionW-1-v、sy=u 的逆时针映射，270° 对调；该循环在本 agent 后续 Edit 中保留到生成结束（同转录 L124-L125、L142、L232）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "生成者同次 Write 把镜像放在源坐标上翻转（与 AC29 不符），修复后 90/270 下水平/垂直镜像轴互换，观察截止前未修；该残留不在本 job 的已派发修改内，未单独归因。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在 MJPEG 图片设置选 90° 或 270° 旋转后，观看端画面错位：竖屏只见屏幕顶部约 45%，其余为黑带与行回绕错位，横屏只采右侧条带；默认 0° 推流不受影响（main-8ef59533…:L87）。",
+    "quote": "竖屏手机只见屏幕顶部约 45%，其余为黑带与行回绕错位",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "生成者写入前的转录（L1–L123）及整个生成会话中都没有可见的经验注入记录或经验 ID，偏离可由它已收到的规格与源码要求完整对照；宿主未提供注入账，仅按材料中可见记录判断。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "旋转设置在 90/270 两档下完全达不到用途（画面错位、缺失），默认推流照常，属某些输入下单项功能做不成。"
+  },
+  "job": "issue-76b4b01edc4d7b4851dc",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+      "project": "ScreenStream",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-eb659f2c6108d92612af",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.1",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.09.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "651bc23c-6d7a-4927-a4ca-190539f03571"
+      ]
+    }
+  },
+  "revision": "861241c1c104524c9410c2f35f3c8e8c5c44046ec803a090052e370cae76066d"
+}

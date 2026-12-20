@@ -1,0 +1,253 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-c7dc380dbbe79504bf11",
+  "created_at": "2026-12-18T23:42:03.149648+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "热启动深链已处理却在 MainPage 重挂载时重放",
+  "when": "实现与接线阶段，为实时推送和首帧拉取共用的导航决策确定消费与清理时机",
+  "description": "源端在新 Intent 回调中直接处理深链，目标端把冷启动交给页面首帧拉取，把热启动交给 EventHub，两个入口共用进程级深链服务。",
+  "summary": "F013 服务实现者写前读到 Android MainActivity 在新 Intent 回调中直接调用 navController.handleDeepLink，监听重新装配只注册监听；也读到 F013 为冷热入口指定同一导航消费语义。转成双通道时，DeepLinkService 首次写入将每个决策先存入进程单例的 pendingDecision，再向 EventHub 发送。清理只发生在首帧调用的 consumePendingDecision 中（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L1-L4、L33-L34、L231-L232）。\n接线者实际读到服务的暂存和发送顺序，并在 MainPage 首次接入时把 EventHub 回调写成只调用 handleDeepLinkDecision，同时让 aboutToAppear 拉取暂存后也调用该方法。这两次写入共同留下了可重复消费的同一决策（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a158a762f5ae9643a.jsonl:L26-L27、L38-L39、L112-L113、L120-L123）。\n返修前的实际读取仍给出进程单例先暂存再推送、热回调只导航、页面挂载时拉取三个环节。在同一进程中，热启动深链处理成功后，若此前的决策未被新决策覆盖，MainPage 重挂载就会拉到它并再次执行旧导航。页面重挂载会把用户带回旧深链目标。用户要重新导航才能回到原来要去的页面。影响限于已处理的热深链后发生重挂载的导航，由代码路径静态确认（s-49f8c8c9-4c0c-4bb6-9125-8a5e105faddf/agent-aa024e7349d369e36.jsonl:L4-L5；s-49f8c8c9-4c0c-4bb6-9125-8a5e105faddf/agent-abf36a439e9f82ca3.jsonl:L5-L8）。\n返修将 EventHub 订阅指向先处理决策、再调用 clearPendingDecision 的回调；服务新增的方法把暂存置空。发布仍先暂存，冷启动首帧仍通过 consumePendingDecision 取值并清空。这样已由热回调处理的决策在后续重挂载时不会再被取到（s-49f8c8c9-4c0c-4bb6-9125-8a5e105faddf/agent-abf36a439e9f82ca3.jsonl:L13-L14、L17-L22；s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ad78b9dc64b045e20.jsonl:L183-L184、L187-L188、L193-L194）。\n",
+  "recommendations": [
+    "接入实时推送与首帧拉取时，明确两条路径各自在何时完成消费。热回调成功处理后清空该决策的暂存，让未等到订阅的冷启动决策留给首帧。",
+    "核对同一决策的两条生命周期：热回调执行一次后，在同一进程内重挂载 MainPage，拉取结果应为空；冷启动在订阅前收到决策，首帧应拉到一次，第二次拉取应为空。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/DeepLinkService.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/ui/MainActivity.kt",
+          "at": "2026-12-04T16:43:52.226045+08:00",
+          "reason": "服务实现者写前读到 Android MainActivity 的 DisposableEffect：新 Intent 交给 navController.handleDeepLink， 监听装配与注销仅添加或移除监听。热路径已交付给导航的 Intent 不会因这段监听重新装配被再交付 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L33-L34）。"
+        },
+        {
+          "key": "agent-a6504af33068707cd.jsonl",
+          "at": "2026-12-04T16:58:56.733685+08:00",
+          "reason": "已读到 Android 热路径和 F013 的导航消费约定。Write 把冷热路径接入同一 publish， 每次先写入进程单例的 pendingDecision 再 emit，仅首帧拉取方法清理暂存。 热启动已送达后的决策因此仍可供下一次页面挂载拉取。首次可核的未闭合状态落在本次服务写入 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L3-L4、L33-L34、L231-L232）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/pages/MainPage.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/ui/MainActivity.kt",
+          "at": "2026-12-04T16:43:52.226045+08:00",
+          "reason": "服务实现者写前读到 Android MainActivity 的 DisposableEffect：新 Intent 交给 navController.handleDeepLink， 监听装配与注销仅添加或移除监听。热路径已交付给导航的 Intent 不会因这段监听重新装配被再交付 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L33-L34）。"
+        },
+        {
+          "key": "agent-a6504af33068707cd.jsonl",
+          "at": "2026-12-04T16:58:56.733685+08:00",
+          "reason": "已读到 Android 热路径和 F013 的导航消费约定。Write 把冷热路径接入同一 publish， 每次先写入进程单例的 pendingDecision 再 emit，仅首帧拉取方法清理暂存。 热启动已送达后的决策因此仍可供下一次页面挂载拉取。首次可核的未闭合状态落在本次服务写入 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L3-L4、L33-L34、L231-L232）。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/DeepLinkService.ets",
+          "at": "2026-12-04T17:12:51.473581+08:00",
+          "reason": "交接给页面接线者的 Read 回执实际返回 publish 先暂存再 emit， consumePendingDecision 读取后清空，且无热回调的清空出口 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a158a762f5ae9643a.jsonl:L38-L39）。该服务代码承接了上游的暂存语义。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/entryability/EntryAbility.ets",
+          "at": "2026-12-04T17:12:33.399563+08:00",
+          "reason": "接线者实际读到 onCreate 和 onNewWant 入口的分工： 冷启动为首帧暂存，热启动经事件推送给 MainPage，且有订阅与冷启动拉取的交接标记 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a158a762f5ae9643a.jsonl:L26-L27；派工见 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L628）。"
+        },
+        {
+          "key": "agent-a158a762f5ae9643a.jsonl",
+          "at": "2026-12-04T17:16:16.395036+08:00",
+          "reason": "已收到入口分工和服务实码，写出的 EventHub 回调只调用 handleDeepLinkDecision， 同次写入在 aboutToAppear 又拉取并处理暂存，遗漏热消费后的清理，令已处理决策可随重挂载重放 （s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a158a762f5ae9643a.jsonl:L112-L113）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "热启动深链成功打开后，如果 MainPage 在同一进程内重挂载且该决策仍在暂存，页面会跳回旧深链目标，用户得重新导航。返修前路径见 s-49f8c8c9-4c0c-4bb6-9125-8a5e105faddf/agent-abf36a439e9f82ca3.jsonl:L5-L8。",
+    "quote": "页面重挂载会把用户带回旧深链目标。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "两处偏差来自 F013 实现和接线派工（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L616、L628），两位写者的写前调用与回执（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a6504af33068707cd.jsonl:L1-L230、s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a158a762f5ae9643a.jsonl:L1-L111）均无首次写入经验提示或影子交接。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "热深链可以打开，旧决策在同进程重挂载时打断当前导航，用户需要再导航一次。"
+  },
+  "job": "issue-c7dc380dbbe79504bf11",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b84-f367-7e53-a266-bee163080caf"
+      ]
+    }
+  },
+  "revision": "12b549f71ed04b07f9cfb31d231386ed5536aee18013f0e7e2287a69b716d567"
+}

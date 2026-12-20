@@ -1,0 +1,265 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-ba512c7463e6266fcd53",
+  "created_at": "2026-12-14T01:32:10.515285+00:00",
+  "migration_key": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+  "title": "规格把源端两种单调时钟误判为鸿蒙无对等API，统一映射成墙钟Date.now",
+  "when": "规格提取阶段，为源端计时、超时与截止逻辑写实现映射（选择目标平台时钟API）时",
+  "description": "源端用SystemClock.elapsedRealtime（含深睡）与SystemClock.uptimeMillis（不含深睡）计算心跳龄、启动/关停截止等时长差，目标ArkTS实现需要选择对应的时钟来源。",
+  "summary": "规格作者写F002草稿前实际Read了StreamingModuleManagerImpl.kt：源码注释:47-50写明心跳龄用uptime、不计深睡，\n启动与关停截止用elapsed realtime、计入深睡；:227/:237/:280/:316/:684用SystemClock.elapsedRealtime，\n:619/:663/:677用SystemClock.uptimeMillis（agent-a87e7086a00f88d7a.jsonl:L21-L22）。同一转录读到的设计文档\n:482也写了这两个时钟域（L55-L56）。它读的feature-spec模板:66要求，实现映射中引用平台API的行须以SDK d.ts、\narkts-knowledge-verifier或hmos-references-collection为证据，“禁止凭模型记忆”；:70要求含“无对等”措辞的行走HARD-DIV\n决策协议（L1-L2）。源端语义和核实要求都已给出，且足够。\n草稿却在实现映射SystemClock行写“心跳龄与截止统一用epoch毫秒（Date.now()）”，以“鸿蒙侧无uptime对等API，深睡计入心跳龄”\n作风险备注，难度标“中”，没有引用证据、没有决策ID（L77-L78）。该转录里没有查SDK或调用知识核验的记录。实际上鸿蒙SDK\n@ohos.systemDateTime.d.ts提供getUptime(TimeType.STARTUP)（含深睡，对应elapsedRealtime）和getUptime(TimeType.ACTIVE)\n（不含深睡，对应uptimeMillis）。偏差出在规格作者对目标平台能力的判断。\n主会话随后用脚本把草稿原样落到spec/baseline/features/F002，只补frontmatter（main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl:L468-L469）；\n修lint的agent在mapping段又补写“心跳时戳域转换→统一epoch毫秒Date.now()（实现映射§SystemClock行）”\n（agent-a075243dca5a57699.jsonl:L148）。\n实现者在L13-L14读到baseline第99、126行；它虽然也读过源码（L21-L22），source-notes里却把Date.now()的依据记成\n“spec §实现映射 SystemClock 行”（L83-L84）。L90-L91 Write目标文件时，isAdmitted、acceptStatus、checkHeartbeat、\nscheduleHeartbeatCheck、awaitUntil、launchInstance、handleRunningReport和各处关停截止都改用Date.now()，\n文件头注释写“SystemClock 两钟 → 统一 Date.now()”。本链确认规格的错误映射被实现者沿用。\n按生成代码推导的后果：启动后3秒窗口内墙钟前跳，handleRunningReport的Date.now() > firstStatusDeadlineMs会直接failInstance，\n模块启动被判失败；墙钟回拨后，acceptStatus的单调门（heartbeatAtMs < previousHeartbeat）拒收后续报告，handleRunningReport\n提前return、不publishState，流管理器发布的模块状态会停在旧值，直到墙钟追回；深睡唤醒后心跳龄会计入睡眠时间。\n受影响的是经流管理器调度的MJPEG、RTSP两种推流方式。\nECAT修复者在2026-11-20 13:59-14:00的Edit中，old_string仍含这些Date.now()，说明偏差保留到返修。修复新增\nelapsedRealtimeNowMs()=getUptime(STARTUP)用于准入、关停与首状态截止，新增uptimeMillisNowMs()=getUptime(ACTIVE)用于心跳龄，\n然后逐点替换（agent-a60d9e9f42b7e9cb7.jsonl:L95-L122），grep确认无残留（L123-L124）；同轮也把MJPEG控制器的心跳时戳改成ACTIVE（L93-L94）。\n残留：这次派工明确禁止改RtspModuleService.ets（main-843d03b9-d232-40de-a1f8-feac9a046b71.jsonl:L56）。修复者在L17-L18已看到\nRtspModuleService.ets:909 reportRunning(status, Date.now())，但没有改。修复后，流管理器用ACTIVE uptime比较心跳，RTSP仍上报epoch毫秒，\nfresh恒为真，RTSP实例不会再转Unresponsive。memory_judge在2026-11-21 04:45记为#53（main-25f5610b-9639-43db-9916-f49bcae7f768.jsonl:L36），\n2026-11-21 09:15的写回执仍是Date.now()（agent-ac6eaebb2eaf7b33b.jsonl:L297）。所以末版流管理器只有在所有心跳生产方同域时才正确，\n不能把这次修复当成心跳时钟域的完整做法。\n",
+  "recommendations": [
+    "规格提取时，凡要写“目标平台无对等API”，先查项目SDK的d.ts（如@ohos.systemDateTime的getUptime与TimeType）或知识核验结论，并在映射行引用出处；查不到再按HARD-DIV协议登记决策，不凭记忆降级成墙钟。",
+    "源端区分多个时钟域时，映射表按调用点逐一写目标时钟：elapsedRealtime对应getUptime(STARTUP)（含深睡），uptimeMillis对应getUptime(ACTIVE)（不含深睡）；Date.now()只用于真正的墙钟语义。",
+    "时间戳跨模块传递（如心跳由模块控制器生成、由管理器比较）时，把时钟域写进接口契约，修改消费方时钟时同步改所有生产方；改后grep全部reportRunning调用点，确认同域。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/entry/src/main/ets/services/StreamingModuleManagerService.ets",
+        "since": "2026-11-20T10:03:41.258267+08:00",
+        "at": "2026-11-21T10:05:34.040668+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/ScreenStream/streaming/core/src/main/kotlin/io/screenstream/core/manager/StreamingModuleManagerImpl.kt",
+          "at": "2026-11-19T21:16:53.861685+08:00",
+          "reason": "正常输入：规格作者Read回执给出:47-50两种时钟域注释，以及elapsedRealtime（:227/:237/:280/:316/:684）与uptimeMillis（:619/:663/:677）的逐点用法，足以确定截止和心跳分别属于含深睡、不含深睡的单调时钟（agent-a87e7086a00f88d7a.jsonl:L21-L22）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/.claude/skills/a2h-spec/templates/feature-spec-template.md",
+          "at": "2026-11-19T21:16:17.685942+08:00",
+          "reason": "正常输入：模板:66规定平台API映射行的证据须来自SDK d.ts、知识核验或参考集，禁止凭模型记忆；:70规定含“无对等”措辞的行须走HARD-DIV决策协议（agent-a87e7086a00f88d7a.jsonl:L1-L2）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:a87e7086a00f88d7a",
+          "at": "2026-11-19T21:28:16.757664+08:00",
+          "reason": "已读到上述源码和模板，Write草稿时却把两种单调时钟统一映射为Date.now()，以“鸿蒙侧无uptime对等API”作备注，难度标“中”，没有证据引用和决策ID；转录中无SDK查证调用（同转录L77-L78）。源码到规格在此偏离。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/.a2h/features-draft/F002-module-manager.md",
+          "at": "2026-11-19T21:33:31.531687+08:00",
+          "reason": "交付桥梁：草稿含上述SystemClock映射行，主会话落地脚本以它为输入（main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl:L468）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:main",
+          "at": "2026-11-19T21:33:31.531687+08:00",
+          "reason": "交付桥梁：Bash内联Python逐个读取features-draft/F0*.md，只补generated_by frontmatter，写到spec/baseline/features/同名文件，回执列出landed F002（同转录L468-L469）。这一步未改映射内容。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/baseline/features/F002-module-manager.md",
+          "at": "2026-11-20T01:04:56.652519+08:00",
+          "reason": "交付桥梁：实现者Read回执的第99行仍是“心跳龄与截止统一用epoch毫秒（Date.now()）…鸿蒙侧无uptime对等API”，第126行是修lint时补的同义转换说明（agent-abfcf228293226e1d.jsonl:L13-L14）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:abfcf228293226e1d",
+          "at": "2026-11-20T01:24:33.719298+08:00",
+          "reason": "读到错误规格后，source-notes把Date.now()的依据记成spec §实现映射 SystemClock行（L83-L84）；Write目标文件时，准入、心跳龄、心跳定时、首状态与关停截止全部用Date.now()（同转录L90-L91）。本链确认规格被传递到目标，不另推定实现者独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "主会话Bash循环spec/.a2h/features-draft/F0*.md，把每个文件作为内联Python的src参数open().read()；回执逐行列出landed spec/baseline/features/F002-module-manager.md，说明草稿F002被该脚本读取。",
+          "evidence": [
+            {
+              "source": "s-54947ae4-0481-4b2b-847b-6df420b459aa/main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl",
+              "line": 468
+            },
+            {
+              "source": "s-54947ae4-0481-4b2b-847b-6df420b459aa/main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl",
+              "line": 469
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "同一脚本把读到的草稿内容只补generated_by frontmatter后open(dst,'w').write到spec/baseline/features/同名文件；回执打印landed spec/baseline/features/F002-module-manager.md，是baseline F002的写入。",
+          "evidence": [
+            {
+              "source": "s-54947ae4-0481-4b2b-847b-6df420b459aa/main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl",
+              "line": 468
+            },
+            {
+              "source": "s-54947ae4-0481-4b2b-847b-6df420b459aa/main-54947ae4-0481-4b2b-847b-6df420b459aa.jsonl",
+              "line": 469
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，若启动窗口内墙钟前跳，推流模块会被判启动失败；若墙钟回拨，模块状态会停在旧值直到墙钟追回（按生成代码推导，agent-abfcf228293226e1d.jsonl:L90-L91）。修复后，RTSP心跳因与管理器不同时钟域而失去无响应检测。",
+    "quote": "流管理器发布的模块状态会停在旧值，直到墙钟追回",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "规格作者的派工prompt（main L451）与转录（L1-L78）都没有经验注入；其首个Write直接create成功（L78），没有被拒写入或经验提示。实现者转录同样没有注入记录。记忆只出现在之后ECAT的memory_judge中。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "特定时钟变化下，单项功能做不成（模块启动被判失败），或显示状态与实际不一致；范围限于流管理器调度的推流模块，不是全局阻塞。"
+  },
+  "job": "issue-ba512c7463e6266fcd53",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+      "project": "ScreenStream",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-eb659f2c6108d92612af",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.1",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.09.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "651bc23c-6d7a-4927-a4ca-190539f03571"
+      ]
+    }
+  },
+  "revision": "0eec90c264a9ee47f55f99ceb23bd9cc161ed95a4df7ad3bc947a9f2458f3c94"
+}

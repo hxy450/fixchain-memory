@@ -17,9 +17,9 @@ Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工
 - [NavDestination 套用共享标题栏 AttributeModifier 时，修饰器管的 menus、title 只经其选项传入，页面不再调同名方法](lesson-1b28b7903777ede80b7a.lesson.md)
   - 时机：界面实现阶段，在已套用共享标题栏 AttributeModifier 的 NavDestination 上接入源工具栏菜单（含溢出菜单）或改标题时
   - 情境：共享 AttributeModifier 在 applyNormalAttribute 里统一设置 NavDestination 的 title、menus（未传菜单项时设为空数组）与返回键；源页面工具栏有多项 showAsAction 菜单与溢出菜单（如加入历史、复制、导出到文件、亮屏），页面准备另用 .menus(@Builder) 自绘按钮与 bindMenu。
-- [NavHost 的 enter/exit/popEnter/popExit 自定义转场迁到 Navigation：用 customNavContentTransition 驱动，各 NavDestination 把位移、透明度与缩放绑定到共享转场状态](lesson-9de3322165e533d6b790.lesson.md)
-  - 时机：规格提取、计划派工与界面实现阶段，把 Compose NavHost（或目的地）上的 enterTransition/exitTransition/popEnterTransition/popExitTransition 落到 ArkUI Navigation 时
-  - 情境：源端 NavHost 定义四向自定义转场（scaleIn/scaleOut、slideIn/slideOut、tween 时长与延迟等）；目标为 Navigation + NavDestination，在已观察的 API 中 customNavContentTransition 回调拿到的 NavContentInfo 不提供页面的 opacity、translate 属性；规格或派工可能写“customNavContentTransition 或默认转场”二选一，验收只核转场常量是否与源相等。
+- [NavHost 的 enter/exit/popEnter/popExit（或 NavDisplay 的 transitionSpec）自定义转场迁到 Navigation：用 customNavContentTransition 驱动，各页把位移、透明度与缩放绑到共享转场状态](lesson-9de3322165e533d6b790.lesson.md)
+  - 时机：规格提取、计划派工与界面实现阶段，把 Compose NavHost（或目的地）上的 enterTransition/exitTransition/popEnterTransition/popExitTransition 落到 ArkUI Navigation 时；把 Navigation 3 NavDisplay 的 transitionSpec/popTransitionSpec 落到 ArkUI Navigation、决定本次实现还是登记延期时
+  - 情境：源端 NavHost 定义四向自定义转场（scaleIn/scaleOut、slideIn/slideOut、tween 时长与延迟等）；目标为 Navigation + NavDestination，在已观察的 API 中 customNavContentTransition 回调拿到的 NavContentInfo 不提供页面的 opacity、translate 属性；规格或派工可能写“customNavContentTransition 或默认转场”二选一，验收只核转场常量是否与源相等。也包括 NavDisplay 对 push 与 pop 都用 fadeIn(tween(时长, delayMillis, 缓动)) togetherWith fadeOut(tween(...))，参数已写进 facts、规格或验收项；写者以“需要改各目的页文件”或“辅助文件尚不存在”为由先用默认转场，再登记 deferred-work。
   - 例外：决策记录以编号批准采用系统默认转场，并写明差异
 - [SideBarContainer 承接源端抽屉、源端无悬浮切换钮时显式写 showControlButton(false)：默认内置按钮会盖住左上角返回键](lesson-018324ca86305ee5c669.lesson.md)
   - 时机：界面实现阶段，把源端模态抽屉（Compose ModalNavigationDrawer、DrawerLayout）映射为 ArkUI SideBarContainer 并编写其属性链时；规格提取阶段写抽屉转换决策时

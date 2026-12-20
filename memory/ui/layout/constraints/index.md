@@ -1,6 +1,6 @@
 # ui/layout/constraints
 
-ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose Column/Row 的默认对齐），Compose Box 子项在 Stack 中的定位，基线对齐与逐行内距的 Row 组，及ArkUI容器中的子项定位。源端运行时按设置与朝向重排控件时，页面按控制器的逐控件摆位解算渲染。
+ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose Column/Row 的默认对齐），Compose Box 子项在 Stack 中的定位，基线对齐与逐行内距的 Row 组，及ArkUI容器中的子项定位。源端运行时按设置与朝向重排控件时，页面按控制器的逐控件摆位解算渲染。Material3 单行 TopAppBar 改自绘 Row 时导航、标题与操作按钮的纵向居中。
 
 [上一级](../index.md)
 
@@ -10,6 +10,9 @@ ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose C
   - 时机：界面实现阶段，把 ConstraintLayout 转成 Column/Row 顺序流或 Stack 层级，确定锚点边距与比例子项尺寸时
   - 情境：源 ConstraintLayout 中有多个子项 constraintBottom_toBottomOf=parent（含 invisible 仍占位的行）、按钮上方的文字以 constraintBottom_toTopOf 锚在兄弟上、0dp×0dp 加 dimensionRatio 的子项夹在上下锚点之间；目标用 Column 顺序流、layoutWeight、Visibility.Hidden 或父 Stack 的 BottomStart。
   - 例外：第 2 步的常数底距只适用于兄弟行高度固定的情形；兄弟是 wrap_content、高度随文字、padding 或角标变化时，改用 RelativeContainer，以兄弟的 id 作锚（底边锚到兄弟顶边），margin 照源端写，不把当下量到的高度写成常数。
+- [M3 单行 TopAppBar 改自绘 Row 时，导航、标题与操作按钮在内容区内纵向居中，状态栏避让单独算](lesson-427334c4324ecf0b24c0.lesson.md)
+  - 时机：界面实现阶段，把 Compose Material3 单行 TopAppBar 改写成 ArkUI 自绘顶栏 Row，设置行高、顶部避让与交叉轴对齐时
+  - 情境：源页用 androidx.compose.material3.TopAppBar（或只转一层的应用包装）放 navigationIcon 与 actions，源码没写对齐，槽位布局由组件内部决定；目标写固定高度的 Row，同时给前景加状态栏高度的顶部 padding；规格可能允许把滚动折叠简化成固定顶栏，但没规定行内对齐。
 - [RelativeLayout 中没有相对规则的子 View 叠放在同一区域：用 Stack 或同一坐标定位，不改成 Column 顺序排列](lesson-7dcf2d92c689c96c190b.lesson.md)
   - 时机：界面实现与视觉返修阶段，把 RelativeLayout 或 FrameLayout 内的多个子 View（如两条曲线、图层）翻译成 ArkUI 容器时
   - 情境：源 item 在固定高度的 RelativeLayout 中放置多个子 View，它们没有 below/above/toEndOf 等相对规则，只有相同的 margin 或对齐，实际重叠绘制在同一区域；目标沿用了上一版的 Column 顺序结构。

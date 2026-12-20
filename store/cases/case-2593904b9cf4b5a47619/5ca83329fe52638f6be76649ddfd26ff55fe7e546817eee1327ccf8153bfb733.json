@@ -1,0 +1,213 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-2593904b9cf4b5a47619",
+  "created_at": "2026-12-18T23:20:12.658286+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "将新订阅的未分配 ID 绑定成 SQLite 主键 0",
+  "when": "数据库实现阶段，把 Room 的实体插入转换为 RdbStore ValuesBucket 时",
+  "description": "源 Room 实体用整型哨兵表示尚未分配的自增主键，同一个插入方法也允许传入已有主键，并保留冲突处理策略。",
+  "summary": "Base-2 派工要求按数据库规格实现 FeedDao（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L552-L553）。写者实际读到了规格中的 feeds 自增主键，以及 RdbStore 参考中 Room 自增主键到 SQLite AUTOINCREMENT 的映射和省略主键的插入示例（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L3-L4、L14-L15）。Android 源码同时给出了 Feed 的自增主键、未置值 0 和 insertFeed 的 REPLACE 策略（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L16-L18、L21、L34-L35）。写者也已生成带 AUTOINCREMENT 的 feeds 表（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L101-L102）。\nFeedDao 首次 Write 的 bucket 省略了主键，而 insertFeed 传入 excludeId=false 并使用 ON_CONFLICT_REPLACE（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L124-L125）。同一写者随后在 feedBucket 中增加 if (!excludeId) 下的主键赋值，把 ID_UNSET 也作为真实主键传给 SQLite。这是新订阅显式绑定 0 的首次可核写入（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L128-L129）。\n后续编译修正只把这段 bucket 构造改成逐键赋值，主键分支继续保留（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5cc483229f3af3bf.jsonl:L31-L32、L73-L74），返修前实际读取仍看到该分支与 REPLACE 插入并存（s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2dfd886de9391477.jsonl:L25-L26）。\n新增订阅页以 ID_UNSET 创建 Feed，保存经 FeedManageService、Repository 和 FeedStore 进入 insertFeed（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5b9b98b414a6af98.jsonl:L103-L104、L123-L126、L137-L138）。OPML 导入保存未匹配 URL 时也用默认 ID 的新 Feed 进入该插入方法（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L181-L182）。在这些入口保存两个不同的新订阅时，第二个新订阅覆盖第一个订阅。第一个订阅的数据库行和该行保存的自定义标题等设置随之丢失，后续修正插入条件也无法从被替换的行找回旧值。\n修复把条件收窄为 !excludeId && feed.id > ID_UNSET。零值时省略主键，由 SQLite 分配新 ID；正 ID 在允许绑定主键时继续写入（s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2dfd886de9391477.jsonl:L21-L22、L25-L26、L58-L59）。之后同文件两次 Edit 的写前快照均含修复条件，实际编辑区段为导入和删除方法（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ad78b9dc64b045e20.jsonl:L125-L128）。用内存 SQLite 按记录中的主键和冲突策略独立校验：修复前两次新增都返回 0，只留下第二行；修复后两次新增获得不同正 ID、两行均保留，显式正 ID 的写入两版结果一致。\n",
+  "recommendations": [
+    "实现 DAO 插入时，把实体的未置主键哨兵转换成 bucket 缺列；需要按已有正主键写入时，再按调用契约保留该列。",
+    "保留 REPLACE 等源端冲突策略时，用两个不同 URL 的未置 ID 实体验证得到不同主键且两行均保留，同时用显式正 ID 验证既有写入行为。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/database/FeedDao.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/db/room/Feed.kt",
+          "at": "2026-12-04T14:43:43.014099+08:00",
+          "reason": "写者的 Read 返回 @PrimaryKey(autoGenerate = true) 和 id 默认 ID_UNSET，给出新订阅需自动分配主键的源端契约（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L17-L18）。"
+        },
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/db/room/AppDatabase.kt",
+          "at": "2026-12-04T14:43:43.239860+08:00",
+          "reason": "写者的 Read 返回 ID_UNSET: Long = 0，并给出 feeds 的整数自增主键声明，足以识别零是等待分配的哨兵（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L16、L21）。"
+        },
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/db/room/FeedDao.kt",
+          "at": "2026-12-04T14:43:55.813794+08:00",
+          "reason": "写者的 Read 返回 insertFeed 的 @Insert(onConflict = OnConflictStrategy.REPLACE)。转换时需同时兑现 Feed 的自动分配语义和这里的冲突策略（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L34-L35）。"
+        },
+        {
+          "key": "agent-aa7417ecc0368046d.jsonl",
+          "at": "2026-12-04T14:54:21.481455+08:00",
+          "reason": "写者收到上述输入后，首次 Write 已让新增走 feedBucket(feed, false) 与 REPLACE，随后 Edit 仅凭 !excludeId 绑定 feed.id，使新订阅的 0 占用实际主键。偏差发生在实体主键语义转换为 ValuesBucket 的实现（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L124-L125、L128-L129）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，从新增订阅页或 OPML 导入保存不同的新订阅时，第二个会覆盖第一个，第一个订阅及随行保存的设置丢失。新增路径与替换条件见 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5b9b98b414a6af98.jsonl:L123-L126、L137-L138 和 s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2dfd886de9391477.jsonl:L25-L26。",
+    "quote": "第二个新订阅覆盖第一个订阅",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "Base-2 派工及返回证实是生成期 DAO 写者，核对该写者偏差完成前的转录 L1-L129 未见首写经验注入或影子介入（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L552-L553；s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aa7417ecc0368046d.jsonl:L1-L129）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "有证据的新增路径会覆盖先前保存的整条订阅，导致旧行及其中的用户设置被破坏。"
+  },
+  "job": "issue-2593904b9cf4b5a47619",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b70-9bfc-70c0-b46a-82a3631b6e6b"
+      ]
+    }
+  },
+  "revision": "5ca83329fe52638f6be76649ddfd26ff55fe7e546817eee1327ccf8153bfb733"
+}

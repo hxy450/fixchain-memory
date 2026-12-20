@@ -1,0 +1,234 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-1e34d773c2861e17c5aa",
+  "created_at": "2026-12-14T01:33:27.864385+00:00",
+  "migration_key": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+  "title": "规格已给参数的导航淡入淡出转场被登记为延期占位，交付时仍是默认转场",
+  "when": "界面实现与切片实现阶段，为应用壳 Navigation 决定页面切换转场是本次实现还是登记延期时",
+  "description": "源端导航容器（如 NavDisplay 的 transitionSpec/popTransitionSpec）为 push 与 pop 指定固定时长、延迟和缓动的 fadeIn/fadeOut，规格、facts 或验收项已写明这些参数；目标用 ArkUI Navigation 加 navDestination 承载页面栈，流水线允许登记 registry-only 的 deferred-work 占位。",
+  "summary": "源端 AppNavigation.kt:189-196 的 NavDisplay 对 push 与 pop 都用 fadeIn(tween(300, delayMillis=90, EaseIn)) togetherWith fadeOut(tween(150, EaseOut))。\nui-page_0001 页面迁移者写前读到的 facts.md 第 16 行写明「转场 fadeIn 300ms(delay 90ms, EaseIn) / fadeOut 150ms(EaseOut)」，\npage_0001 规格第 40 行要求以 Navigation 转场动画对齐 300ms 进/150ms 出的淡入淡出，它还读了源码全文\n（agent-a2708923c692ab45b.jsonl:L4、L12、L19）。输入已正确、足够，它自己在转换报告里也写明需用 customNavContentTransition。\n但它 Write IndexPage.ets 时，contentArea 的 Navigation 只有 navDestination/hideTitleBar/mode/layoutWeight，没有任何转场；\n转换报告写「暂用 Navigation 默认转场」，并把 300/150ms 淡入淡出登记为 P-S1-010 deferred-work（resolve_by=Base sweep），\n指向尚不存在的 NavTransitions.ets（同转录 L70-L71、L82、L92）。偏差从这里开始：把规格已给全参数、且就在本次所写 Navigation 上可实现的行为改成了延期占位。\n随后 slice-01 执行者的 facts 把「300/150ms 转场」列入 IndexPage 的 Step 3a 范围，F001-AC07 写明目标为 Navigation.customNavContentTransition，\nwrite_scope 也包含 IndexPage.ets（agent-ab773257dbf0a8160.jsonl:L4、L8、L10）。它读回了无转场的 contentArea 并多次 Edit IndexPage.ets，\n却在 receipt 中保留 P-S1-010，理由是「文件未落地且不在本 unit 写域，保持 registry-only 占位」（同转录 L12、L35-L48、L51）。这是第二个独立的偏差起点。\ngroup-1 closer 之后检到 NavTransitions 不存在，也读了 SDK 与导航 skill 的 customNavContentTransition 示例；但 ledger 诊断 deferred_missing_artifact 为 0，\n它在 brief 中把 P-S1-010 记为「合法外部延迟非 GAP」，并称实现需跨目的页文件（agent-a00ea383d61ee8093.jsonl:L176-L195、L214）。之后没有单元兑现该占位；\n生成截止前最后一次写入的 IndexPage 写前全文里，contentArea 仍无转场（agent-aa4501375cb8a2e93.jsonl:L424）。\nECAT 的工作清单判定该项「规格明确的导航转场未实现」，页间切换按 ArkUI 默认滑动转场呈现，与安卓淡入淡出观感不同，纯视觉差异非阻塞\n（s-d4a5a291-1df2-472e-a870-d976255fcf4a/main-d4a5a291-1df2-472e-a870-d976255fcf4a.jsonl:L1）。\n修复者新建 NavTransitions.ets：NavFadeState 用 @Trace 存进入/退出两侧的透明度，navFadeDelegate 在 transition 回调内用 animateTo 让进入页 300ms、delay 90ms、EaseIn 由 0 到 1，\n退出页 150ms、EaseOut 由 1 到 0，进场结束时 finishTransition。IndexPage 的 Navigation 加 .customNavContentTransition，NavBar 内容和 pageMap 各目的地按路由名绑定 opacity\n（agent-abdbc09c615024553.jsonl:L57-L58、L65-L74、L85-L86）。这些修改都在 IndexPage 与新文件内完成，没有改各目的页文件，说明 closer 所说的跨文件阻碍并不成立。\n观察截止时，IndexPage 写前全文仍含 customNavContentTransition 与 navFadeDelegate（agent-ac6eaebb2eaf7b33b.jsonl:L419）。\n规格第 40 行的「PageTransitionFade 等价配置」写法不够准确，但 facts 与 AC07 已给出参数和正确 API，生成者也已点名 customNavContentTransition，这不是本次偏差的原因。\n",
+  "recommendations": [
+    "界面实现阶段：facts、规格或源码给出导航转场的类型、时长、延迟和缓动时，在写 Navigation 的同一次输出里接 customNavContentTransition，把这些值原样写进进入页和退出页的动画；不要先用默认转场，再登记 deferred-work。",
+    "Navigation 自定义淡入淡出需要共享透明度状态时，在壳页的 NavBar 内容和 navDestination 构建分支上绑定 opacity，可以不改各目的页文件；不要因为占位里写了一个尚不存在的辅助文件，就把整项判为超出写域。",
+    "切片实现阶段：本切片 scope 或 AC 已列出的行为如果被前序单元登记为延期，而所需修改落在本切片可写的目标文件上，就在本次实现并关闭占位；交付前对照 AC 逐项检查，不把仍为 registered 的占位当作已完成。",
+    "收口阶段：deferred-work 的产物文件不存在、resolve_by 指向的阶段也没有后续执行者时，按未兑现缺口处理并就地补实现；不要仅凭登记格式合法就判为合法外部延迟。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/entry/src/main/ets/pages/IndexPage.ets",
+        "since": "2026-11-20T10:03:41.258267+08:00",
+        "at": "2026-11-21T10:05:34.040668+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/execution/units/ui-page_0001/facts.md",
+          "at": "2026-11-19T22:56:10.998434+08:00",
+          "reason": "正常输入：页面迁移者 Read 回执第 16 行写明内容区 NavDisplay 转场为 fadeIn 300ms(delay 90ms, EaseIn) / fadeOut 150ms(EaseOut)，类型、时长、延迟和缓动都已给全（agent-a2708923c692ab45b.jsonl:L3-L4）。"
+        },
+        {
+          "key": "/Users/viegozhang/ScreenStream/app/src/main/java/info/dvkr/screenstream/ui/AppNavigation.kt",
+          "at": "2026-11-19T22:57:59.585832+08:00",
+          "reason": "正常输入：Read 回执给出源码第 189-196 行 transitionSpec 与 popTransitionSpec，二者同为 fadeIn(tween(300, delayMillis=90, EaseIn)) togetherWith fadeOut(tween(150, EaseOut))（agent-a2708923c692ab45b.jsonl:L18-L19）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:a2708923c692ab45b",
+          "at": "2026-11-19T23:15:44.473230+08:00",
+          "reason": "ui-page_0001 页面迁移者已收到上述参数，Write 创建 IndexPage.ets 时 contentArea 的 Navigation 没有任何转场（L70-L71）。随后它把 300/150ms 淡入淡出登记为 P-S1-010 deferred-work（resolve_by=Base sweep），转换报告写「暂用 Navigation 默认转场」（L82、L92）。偏差从这里开始。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/execution/units/slice-01-f001/facts.md",
+          "at": "2026-11-20T00:06:09.961524+08:00",
+          "reason": "正常输入：slice-01 执行者 Read 回执中，Step 3a 对 page_0001 IndexPage 的范围明列「300/150ms 转场」，页面结构段重复了 fadeIn 300ms(delay 90ms) / fadeOut 150ms 参数，占位段列出 P-S1-010（agent-ab773257dbf0a8160.jsonl:L3-L4）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/baseline/features/F001-app-shell.md",
+          "at": "2026-11-20T00:07:19.291692+08:00",
+          "reason": "正常输入：Read 回执中 F001-AC07 要求页面切换为淡入 300ms（延迟 90ms）/淡出 150ms，push 与 pop 同规格，目标写明 Navigation.customNavContentTransition 转场配置（agent-ab773257dbf0a8160.jsonl:L9-L10）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:ab773257dbf0a8160",
+          "at": "2026-11-20T00:18:30.655765+08:00",
+          "reason": "slice-01 执行者的 write_scope 含 IndexPage.ets（L8），它读回无转场的 contentArea（L12）后多次 Edit 该文件（L35-L48），却未实现 AC07。receipt 把 P-S1-010 列入 uncertain_regions_retained，理由是 NavTransitions.ets「文件未落地且不在本 unit 写域」（L51-L52）。这是第二个偏差起点。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        },
+        {
+          "from": 4,
+          "to": 6
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，主导航切换 Settings、About 和进出设置详情时，呈现的是 ArkUI 默认滑动转场，不是安卓的 300ms 淡入/150ms 淡出；导航功能照常（main-d4a5a291 L1 判为非阻塞视觉差异）。",
+    "quote": "页间切换按 ArkUI 默认滑动转场呈现，与安卓淡入淡出观感不同",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "两个偏差写者都在生成会话 54947ae4 内，转录中没有经验注入或 lesson ID 记录；页面迁移者首次 Write IndexPage.ets 直接得到 create 回执（L70-L71），延期理由是它自述的占位登记判断，与记忆无关。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "只影响主导航页面切换的动画观感，导航和页面功能照常，属观感差别 E 档。"
+  },
+  "job": "issue-1e34d773c2861e17c5aa",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+      "project": "ScreenStream",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-eb659f2c6108d92612af",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.1",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.09.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "651bc23c-6d7a-4927-a4ca-190539f03571"
+      ]
+    }
+  },
+  "revision": "258f3f03e3bbeca94b51cd1f015908e27d0b84bbb38686491b0fa2390b289519"
+}

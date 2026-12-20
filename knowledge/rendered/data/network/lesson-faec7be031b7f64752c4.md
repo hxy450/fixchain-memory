@@ -18,7 +18,7 @@ HarmonyOS 应用发起网络请求需要在 module.json5 声明 ohos.permission.
 2. 计划拆分时核对规格的权限映射段有任务引用：写进网络任务的 input/output（output 含 module.json5 的 requestPermissions），或单列一个工程配置任务。
 3. 网络层写域不含 module.json5 时，在返回信封里把权限声明列为跨文件改动草稿；接线任务首次创建 requestPermissions 时，对照规格的权限映射表与工程中的 http、Web 调用补齐网络权限。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因〕HttpRequest.request 需要 ohos.permission.INTERNET，缺这项权限时以 BusinessError 201（Permission denied）失败

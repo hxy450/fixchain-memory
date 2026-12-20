@@ -6,7 +6,7 @@
 
 ## 适用情境
 
-源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。
+源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。 也包括子菜单里带标题的可勾选 MenuItem（checkable，点整项切换），目标展开成 Text 加 Checkbox 的 Row，只有 Checkbox 挂了切换。
 
 ## 例外与边界
 
@@ -28,9 +28,11 @@
 
 - 改完点搜索栏中间的提示区，确认外层节点 clickable=true，且只进入一次目标页。
 
-来源支持：3 张卡 · 3 次迁移 · 3 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的源码与平台资源；androidx.appcompat:appcompat 1.1.0、1.8.0 的 aar 资源。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+- 〔适用情境〕安卓选项菜单和子菜单弹出列表里 checkable 的 MenuItem 显示成一整行（ListMenuItemView：标题加 CheckBox；用 setGroupCheckable(groupId, true, true) 或菜单 XML 的 group android:checkableBehavior="single" 设成互斥组时为 RadioButton）；行里的 CheckBox、RadioButton 布局为 focusable=false、clickable=false、duplicateParentState=true，只显示勾选状态、不单独接收点击，启用的项点这一行任何位置（标题或框）都是选中这一项，停用（enabled=false）的项点了不触发（AppCompat 1.1.0、1.8.0 的 abc_list_menu_item_checkbox、abc_list_menu_item_radio 相同）。选中时 MenuItemImpl.invoke 依次交给 OnMenuItemClickListener、菜单回调（Activity 的 onOptionsItemSelected 等），勾选状态不会自动切换，由回调里的 setChecked 改；不带子菜单、不带可折叠操作视图的项选中后整个菜单随即关闭
+- 〔适用情境〕ArkUI Checkbox（API 8 起）没有子组件、自身不带文字：select(value: boolean) 设是否选中，默认 false（API 10 起支持 $$、API 18 起支持 !! 双向绑定）；onChange(callback: (value: boolean) => void) 在选中状态变化时回调，value 为 true 表示已选中；用户点 Checkbox 本身时切换选中并触发 onChange。同一 Row 里放的 Text 是另一个组件，点它不会改 Checkbox 的选中、不触发 onChange。应用没另设 margin 时，Checkbox 四边各有 14px 的默认 margin
 - 〔原因 / 做法第 3 步〕View.setOnClickListener 只让被调用的那个 View 变为可点（原本不可点时 setClickable(true)），不改父布局或兄弟 View 的 clickable
 - 〔做法第 4 步〕HitTestMode.None：组件自身不响应触摸测试，也不阻塞子节点、兄弟节点和祖先节点的触摸测试，点击落到外层容器
 - 〔做法第 4 步〕width / height 传 LayoutPolicy.wrapContent（API 20 起）时，组件大小与子组件（内容）相等，并受父组件内容区大小约束

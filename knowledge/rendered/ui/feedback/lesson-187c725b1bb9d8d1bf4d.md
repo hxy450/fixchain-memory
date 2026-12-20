@@ -19,7 +19,7 @@
 3. 时长按源端调用推导：显式传 duration 时照用；未传时 Material3 showSnackbar 无 actionLabel 为 Short（4 秒），有 actionLabel 为 Indefinite，常驻到点动作、关闭或离页；源端用的是 Material（非 3）库的 showSnackbar 时，未传 duration 一律为 Short，带 actionLabel 也不常驻；与评审口径不同时在迁移报告登记差异。
 4. 状态接口列出的每个结果态都在 build 里找到渲染分支；确要留给接线阶段，在占位登记里写明“某态需渲染什么”，不只登记状态回填。每个 catch 写入的状态都要有消费它的分支，不同操作不借用同一个状态。
 
-来源支持：4 张卡 · 已知 3 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
+来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 androidx.compose.material3:material3-android 1.4.0（字节码）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕PromptAction.showToast 没有返回值；ShowToastOptions 只有 message、duration、bottom、showMode、alignment、offset、背景色、文字色、模糊、阴影和悬停相关几项，没有动作钮、关闭钮，也不回传用户操作结果

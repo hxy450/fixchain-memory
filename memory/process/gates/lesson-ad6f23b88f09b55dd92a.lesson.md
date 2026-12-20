@@ -1,6 +1,6 @@
 # 用共享组件替换页面已实现片段前（关闭孤儿组件检查或按计划收口），完整读取被替换片段并逐项比对源码视觉与层叠、事件关系；组件不符先修组件，不覆写参数保留旧外观
 
-ID：`lesson-ad6f23b88f09b55dd92a` · 版本：4
+ID：`lesson-ad6f23b88f09b55dd92a` · 版本：5
 
 [本主题](index.md)
 
@@ -23,7 +23,7 @@ ID：`lesson-ad6f23b88f09b55dd92a` · 版本：4
 3. 替换前完整读取将被删除的调用及其引用的 builder，并与共享组件的对应变体比较；局部实现更完整时，先把差异补进共享组件或报告缺口，再切换调用。
 4. 按“组件不符先修组件”改动组件内节点的几何或挂载方式（.overlay()、position、移出原容器）后，重核它与宿主保留的全尺寸层在重叠区的命中顺序，对面板项与面板外区域各点一次确认。
 
-来源支持：5 张卡 · 4 次迁移 · 4 个应用
+来源支持：6 张卡 · 5 次迁移 · 5 个应用
 
 ## 来源（按需复核）
 
@@ -35,5 +35,7 @@ ID：`lesson-ad6f23b88f09b55dd92a` · 版本：4
   卡片版本：`0d61bebbd3ec79bcd3f2766f5db0a9be1ce96e5c04dc7f48489820634b5d7b37`
 - [case-a3404675917f8a352eb9](../../../store/cases/case-a3404675917f8a352eb9/25b361286f937e93067bef605294dfc9a65bf96385c5137a3a0daefb2ba354f0.json) · 结论：recommendation:3
   卡片版本：`25b361286f937e93067bef605294dfc9a65bf96385c5137a3a0daefb2ba354f0`
+- [case-bcf69767a0219c7b396e](../../../store/cases/case-bcf69767a0219c7b396e/539f106003631190d58654872483053138b3a5550f6aaa26fa19891ff5357ed9.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`539f106003631190d58654872483053138b3a5550f6aaa26fa19891ff5357ed9`
 - [case-ed8b01a83bca9f70218f](../../../store/cases/case-ed8b01a83bca9f70218f/99e02338942f6582523dd59d5135f39e25aa48734c7e8a67c692ccb73df0a47c.json) · 结论：recommendation:3
   卡片版本：`99e02338942f6582523dd59d5135f39e25aa48734c7e8a67c692ccb73df0a47c`

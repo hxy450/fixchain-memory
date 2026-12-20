@@ -1,15 +1,21 @@
 # data/network
 
-网络层：服务地址与环境、运行配置的构建期注入、URL 拼接、拦截器注入的公共请求头、请求体字段与编码（表单或 JSON）、登录凭证来源与失效踢登，加解密工具的前置返回与异常回退、网关加密传输到 cryptoFramework 的移植，以及多路请求聚合结果的缓存写入与命中，拦截器读取的公共参数（设备标识、当前分组）的生产者，网络权限声明，请求通道内会话密钥前置门（ensureKey）的取舍与握手基址，按承载判定计费网络，链接 getter 追加的渠道等运行期参数，永不 reject 的信封客户端下源端 catch 失败语义的承接，rcp 拦截器读取请求属性（相对路径 url），OkHttp 缓存容量与 CacheControl 指令到 RCP ResponseCache 的映射
+网络层：服务地址与环境、运行配置的构建期注入、URL 拼接、拦截器注入的公共请求头、请求体字段与编码（表单或 JSON）、登录凭证来源与失效踢登，加解密工具的前置返回与异常回退、网关加密传输到 cryptoFramework 的移植，以及多路请求聚合结果的缓存写入与命中，拦截器读取的公共参数（设备标识、当前分组）的生产者，网络权限声明，请求通道内会话密钥前置门（ensureKey）的取舍与握手基址，按承载判定计费网络，链接 getter 追加的渠道等运行期参数，永不 reject 的信封客户端下源端 catch 失败语义的承接，rcp 拦截器读取请求属性（相对路径 url），OkHttp 缓存容量与 CacheControl 指令到 RCP ResponseCache 的映射；在已有链接上只换路径时保留原查询串，应用内置协议服务端请求方法的状态准入与拒绝应答码；响应原始字节的显式返回类型，自建缓存的请求级 max-age 新鲜期上限，分享前过滤跟踪参数时的查询与片段边界和表单编解码
 
 [上一级](../index.md)
 
 ## 本级经验
 
+- [DownloadManager 请求迁 request.agent 时显式写 metered：安卓缺省允许计费网络，目标缺省 false](lesson-a07f577a706d15a137a1.lesson.md)
+  - 时机：下载服务实现阶段，把 Android DownloadManager.Request 的网络策略映射到 request.agent 任务配置时
+  - 情境：源端下载请求显式调用 setAllowedOverMetered(true)，或没有调用（取 DownloadManager 的缺省）；也可能设了 setAllowedOverRoaming、setAllowedNetworkTypes。目标用 request.agent.create，配置只写了 network: Network.ANY。
 - [OkHttp 缓存映射到 RCP ResponseCache 时，maxSize 按实测单位传入并实写确认，缓存指令名逐项保留](lesson-17b7079006badd437bb1.lesson.md)
   - 时机：网络层与图片策略实现阶段，把 OkHttp Cache(dir, N MiB) 的容量与 CacheControl 指令映射到 RCP ResponseCache 或请求缓存头时
   - 情境：源端用 OkHttp Cache 提供自动 HTTP 缓存，并用 CacheControl.Builder().maxAge(...).maxStale(...) 控制图片缓存；目标用 @kit.RemoteCommunicationKit 的 rcp.ResponseCache / CacheConfiguration。
   - 例外：保留 max-age、max-stale 等指令名只决定请求里发出的缓存指令；ResponseCache 里记录多久过期由 CacheConfiguration.defaultExpirationPolicy 或记录自带的过期策略决定，两者都没设时隐式按 1 小时的滑动过期——源端靠 maxAge 定下的缓存时长要另配过期策略，不能当作指令名保留后自动生效。
+- [OkHttp 超时迁到 @ohos.net.http 时按源客户端 Builder 的显式值换算毫秒传给每次请求；源端没设的项写 OkHttp 缺省 10 秒](lesson-cd544c4dc9a3bf3952f2.lesson.md)
+  - 时机：网络基础层规格与实现阶段，确定共享 HTTP 封装的 connectTimeout、readTimeout 时
+  - 情境：源端在实际发请求的 OkHttpClient.Builder 上显式设 connectTimeout、readTimeout（如 60 秒、100 秒）；目标共享 HTTP 封装把超时常量传给 http.request 的选项，派工或规格可能只写“对齐超时”或转引专项规格。
 - [Service 只收不透明请求体时，从源端调用链追到 body 的构造处照抄字段与取值来源，不用空对象占位](lesson-0bc494e864b2d8ab1a34.lesson.md)
   - 时机：数据层实现与规格提取阶段，编写 Repository 调用网络 Service、确定 POST 请求体字段时
   - 情境：目标 Service 方法只接收 data: Object（对应源端 @Body RequestBody），规格 API 表没列这个端点或它的请求字段；源端由 ViewModel 调用某个 Repository 方法，在那里组装 body（如 device_id 取自设备 ID 工具）。
@@ -17,6 +23,9 @@
 - [rcp Session 以 baseAddress 加相对路径构造 Request 时，拦截器内不无保护地读取 context.request.url](lesson-20bc5640e0b8114e27b3.lesson.md)
   - 时机：网络层实现阶段，在 rcp Interceptor（含 401 刷新与重试链）中读取请求属性，例如为日志取请求地址时
   - 情境：rcp SessionConfiguration 设置 baseAddress，HTTP 封装以 'users/me' 一类相对路径构造 rcp.Request；拦截器在发送前拿到该 Request，并把源端仅用于调试的 url 日志迁到刷新主链上。
+- [协议服务端的请求方法按源端连接处理器逐个迁移状态准入与拒绝应答码：规格与实现不只写成功流程和报文构造](lesson-78a6a154a9e74caad0f0.lesson.md)
+  - 时机：规格提取阶段为应用内置的协议服务端（RTSP、自定义 TCP 协议等）编写各请求方法的验收条件时；实现或审阅这些请求分支时
+  - 情境：源端连接处理器按会话状态、媒体参数与轨道就绪情况决定每个请求能否成功（如 RTSP 服务端在 Playing 时以 455 拒绝 SETUP，缺少视频参数时以 503 拒绝 SETUP 与 PLAY，PLAY 要求 Ready 且视频轨已 SETUP，PAUSE 只在 Playing 时通过），独立的响应构造器只负责生成报文；流程与设计资料只画出成功流程。
 - [多路请求聚合写 TTL 缓存前先确认至少一路成功；缓存命中同时校验时效和载荷](lesson-c6379cfcbee86500f91f.lesson.md)
   - 时机：数据层实现阶段，为首页等多路并发请求（如首页数据与趋势）实现按键（城市）的 TTL 缓存写入与命中判定时
   - 情境：源端或规格按城市缓存多路并发结果（refreshTime + 4h 一类），每一路都可能失败；目标 Service 把各路结果聚合成一条缓存记录，命中条件只看保存时间。
@@ -43,9 +52,15 @@
 - [服务地址与环境沿地址键名追到源端常量与取址逻辑：分清各接口族的 host，环境枚举与默认环境按源端规则映射](lesson-246252824c631aa6eff5.lesson.md)
   - 时机：规格提取与网络基础设施实现阶段，确定服务地址、环境枚举与默认环境时
   - 情境：API 清单或规格只给出地址键名（如 SpKey.BASE_URL），没有实际 host；源端按接口族分设多套后端地址（如 Java 旧接口与 Go 新接口），由 DI 模块或环境工具类按构建类型选择环境。 也包括流程要求的 API 清单没有产出、计划只写“网络层（HTTP 请求封装）”，实现者按应用名拼出基址；源端 BuildConfig.BASE_URL 带上下文路径（如 /app/）。
+- [源端 OkHttp Cache 落在 cacheDir 时，目标响应缓存要能跨进程读回：进程内 Map 只算内存层，落盘并在首个请求前装配上下文](lesson-4a1fb12d15938a982075.lesson.md)
+  - 时机：网络规格提取与实现阶段，确定 HTTP 响应缓存的介质、有效期起点和启动装配时
+  - 情境：源端 OkHttpClient 设了 Cache(File(cacheDir, …), 容量)，网络拦截器改写响应的缓存有效期（如一周）；目标自写 HTTP 封装，规格只保留了有效期和响应头改写。
 - [源端从响应头取 token/refreshToken 时，HTTP 封装把响应头交给调用方，Repository 按源端成功回调取值](lesson-2a4e6af209308c08aaa6.lesson.md)
   - 时机：网络与登录数据层的规格提取和实现阶段，确定登录类接口凭证的取值来源与 HTTP 封装的返回结构时
   - 情境：源端 Retrofit 登录接口返回 Response&lt;BaseResponse&lt;T&gt;&gt;，Repository 在成功回调里用 headers()\["Authorization"\]、headers()\["RefreshToken"\] 写 TokenManager，body 的 data 只含用户信息；目标端 HTTP 封装统一返回解析后的响应体。
+- [源端在已有链接上只换路径（Uri.buildUpon().path()）时，目标只替换路径并保留原查询串与片段：不截到主机再拼新路径](lesson-5731e35aea68433461b3.lesson.md)
+  - 时机：功能实现与返修阶段，迁移按所选项改写链接路径的复制、分享或打开动作时（如地址菜单分别复制页面、流与单帧地址）
+  - 情境：源端以当前地址（可能带查询参数）为底，用 toUri().buildUpon().path(新路径).build() 一类写法生成各项链接，主动作直接用原地址；目标准备手写字符串截取，取到主机为止再拼新路径。
 - [源端声明 INTERNET（及 ACCESS_NETWORK_STATE）且目标有网络请求时，在 module.json5 声明 ohos.permission.INTERNET（及 GET_NETWORK_INFO），并让这项声明有确定的写者](lesson-faec7be031b7f64752c4.lesson.md)
   - 时机：迁移计划拆分、网络层实现与接线收尾阶段，确定由哪个任务、何时在 module.json5 声明网络权限时
   - 情境：源 AndroidManifest 声明 android.permission.INTERNET，可能还有 ACCESS_NETWORK_STATE；目标新建请求封装与页面调用，module.json5 尚无 requestPermissions，或只有其他功能的权限；计划模板按能力段给任务分配输入，网络层任务的写域可能不含 module.json5。
@@ -53,6 +68,10 @@
   - 时机：数据层与 ViewModel 实现阶段，把源端经同一个缓存优先方法取数据的多个入口（首次打开、手动切换、重试）拆成多个目标方法或分支，决定每个入口的读取路径时
   - 情境：源端首次打开、用户手动触发与重试等入口最终都调用同一个封装：先读本地缓存，命中即返回，未命中才发网络请求并写缓存；目标把这些入口拆成独立方法或分支，只在其中一个分支内联读缓存，其他分支直接调用只负责请求和写缓存的抓取函数。
   - 例外：源端某个入口本来就绕过缓存、直接调用请求或强制刷新方法时，该入口照源端只走网络
+- [源端把响应原始字节交给解析器时，目标请求显式选字节返回：共享 HTTP 封装缺省按字符串返回，只填所选模式的字段](lesson-81c16b34b329611f6629.lesson.md)
+  - 时机：网络与数据层实现阶段，经共享 HTTP 封装构造要把响应原始字节交给解析器的请求（订阅、文件抓取）时
+  - 情境：源端对成功响应读原始字节（body.bytes()、body.source().readAll(buffer) 一类）再交给解析器，规格或目标解析器要求 Uint8Array 或 ArrayBuffer；目标共享 HTTP 封装缺省按字符串返回，按所选模式只填字符串或字节其中一个响应字段，取字节要显式切换。
+  - 例外：源端用 body.string() 等直接读文本、解析器接收字符串的请求，保持字符串返回
 - [源端拦截器统一注入的请求头逐条迁到 HttpClient 默认头，头名与格式以源码为准，不照模板写 Bearer 前缀](lesson-217e93ef9097efc519f1.lesson.md)
   - 时机：网络基础层实现阶段，写 HttpClient 默认请求头与 Authorization 取值格式时
   - 情境：源端用 OkHttp 拦截器（如 TokenInterceptor）给每个请求加鉴权、语言、平台、地区等头，接口声明上看不到这些头；目标端用 @ohos.net.http 自建 HttpClient，skill 参考模板示范 `Authorization: Bearer ${token}`；API 清单可能只给出拦截器路径和 header_write 一类标签。
@@ -76,6 +95,12 @@
   - 时机：规格提取与网络层实现阶段，确定响应解密/解码步骤的失败语义，或把 Android 请求参数加密与响应解密工具（AESUtil、aesEncrypt/aesDecrypt 一类）移植为 cryptoFramework 封装时（源工具带空串直接返回、catch 返回原文一类分支）
   - 情境：Android 加密工具开头以 isEmpty 直接返回空串、不调用 Cipher，解密在 catch 中返回原文（明文响应也能通过）；目标用 cryptoFramework 对每个业务值做 AES-CBC，业务参数可能为空（如缺省城市没有经纬度），部分接口返回明文 JSON。也包括源端在响应转换钩子（如 beforeResponse）里于 release 下无条件调用 aesDecrypt，是否所有接口都返回密文没有抓包证据，规格或台账准备写“解密失败显式报错、不伪造成功”。
   - 例外：回退和前置返回都以源工具实际有的分支为准：源工具解密失败照常抛错、或空串也照样加密的，目标照源端写，不凭这条补上源端没有的回退。
+- [移植查询参数过滤与重建（如分享前清除跟踪参数）：查询止于 '#'、片段拼回，名称编解码与空值项写法照源端](lesson-c05c281d8986c7b52277.lesson.md)
+  - 时机：功能实现阶段，把源端按参数名过滤查询再重建链接的函数（分享、复制前清除 utm_ 一类跟踪参数等）移植成 ArkTS 字符串处理时；规格提取阶段为调用它的分享或复制验收写输出样例时
+  - 情境：源函数用 java.net.URI 取 rawQuery（没有查询就返回原链接），以 URLDecoder.decode 解出参数名并按前缀判定跟踪项，检出后用 URLEncoder.encode 编码保留的名称、按名称与值重建查询，过滤后为空就不带查询，片段经 fragment 拼回；目标准备用 indexOf('?')、split('&amp;')、decodeURIComponent 加保留原串手写。链接是合法的 http(s) 地址，片段多为简单 ASCII 锚点；读到的源码摘录可能止于重建表达式中间。
+- [自建 HTTP 缓存承接源端请求级 maxAge（如强制刷新）时，新鲜期取条目自身新鲜期与请求 max-age 的较小值](lesson-57a67ddfdb39c230d4fb.lesson.md)
+  - 时机：网络层实现阶段，编写自建 HTTP 缓存的命中判定，把源端请求级缓存指令（OkHttp CacheControl.Builder().maxAge）接入新鲜度计算时
+  - 情境：源端在强制刷新等入口给请求设 maxAge 来触发条件 GET、限制请求频率，其余请求走 OkHttp 磁盘缓存的默认判定；目标自建缓存层按条目寿命（响应 max-age、Expires 或 Last-Modified 启发式）决定是否直接交回缓存体，请求上的 max-age 只在条目寿命缺省时才用。
 - [迁移源端链接 getter 时按完整返回表达式构造 URL：配置里的基础地址加上 getter 追加的渠道等运行期参数，以“key=”空值结尾的 query 是待补值信号](lesson-da377615b178b2fe0c67.lesson.md)
   - 时机：功能切片实现阶段，把源端配置读取与链接 getter（协议、隐私、个人信息清单等）迁移成目标 Service 里的 URL 常量或构造方法时
   - 情境：Android 从 assets JSON 等配置读取基础地址（query 以 aliasCode= 一类空值结尾），由配置类的 getter 在返回时追加启动渠道等运行期参数；目标在 Service 层统一提供受控 WebView 链接，工程已有渠道常量或构建配置。

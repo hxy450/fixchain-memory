@@ -1,0 +1,215 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-e45e2de3c025e76746bb",
+  "created_at": "2026-12-18T22:55:21.917471+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "语音合成回调把播放完成也当成合成完成",
+  "when": "实现或升级平台语音合成接口时，确定分段 PCM 流何时交付完成",
+  "description": "源端按 utterance ID 等待分段合成，应用用合成得到的 PCM 写入 WAV 并自行播放。目标引擎通过同一个回调报告合成或播放完成。",
+  "summary": "Android 朗读通过 synthesizeToFile 发起单段合成，用同一 utterance ID 的 onDone 解除等待，然后计算本段时长和发布 WAV 数据。首写者实际读到这段源码，首稿也声明 Promise 在合成完成时兑现，却在旧式 complete 监听里忽略响应，只检查请求 ID 和是否已结算。写前查阅的 WebView 技能只给出 CoreSpeechKit 的引擎创建等用法，未返回足以确认完成事件类型的声明（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L7–L8、L54–L55、L78–L83、L95–L96）。\n生成期切换到 SDK 26 的 setListener 时，改写者实际读到首稿中按请求 ID 结算的片段，也读到 SDK 声明中 onComplete 同时报告合成和播放、其中 0 表示合成完成。新写入的 onComplete 仍忽略响应，只要请求 ID 相同就尝试兑现 Promise。现行监听接口的偏差在这次写入中得到确认（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L512–L515、L526–L529）。\n修复前，同一请求的播放完成通知也能兑现尚待结算的合成 Promise。文章朗读的平台语音路径在该 Promise 兑现后封存分段 WAV，监听器也停止接收该请求的后续音频块。若播放通知先进入这一仍待结算的分支，代码会提前结束收音。材料未显示真机出现这一事件顺序或实际听到的断句。纯视觉跟读使用独立的后备实现，本次批准范围内没有视觉差异（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L99；s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L3–L4）。\n返修前的 Read 仍见该守卫。返修所读 SDK 声明把 type 0 定义为合成完成，type 1 定义为播放完成。成功的 Edit 在完成分支同时检查请求 ID 与 type === 0，先冲刷剩余缓冲，再兑现 Promise。后续注释 Edit 的回执快照保留了该分支，随后独立的 Read 回执再次确认（s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L3–L4、L13–L14、L35–L36、L43–L44；s-92ff9745-c45c-4ff9-9621-d41e0d311e42/main-92ff9745-c45c-4ff9-9621-d41e0d311e42.jsonl:L12–L13）。\n",
+  "recommendations": [
+    "迁移合成接口时，先沿源端等待点确认分段 WAV 依赖哪个完成阶段，再核对目标 SDK 的回调声明及响应枚举。",
+    "在共享完成回调中同时校验请求 ID 与合成完成类型，先交付剩余 PCM，再兑现合成 Promise。用异请求、同请求播放完成和同请求合成完成三类回调核对结算行为。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/SpeechSynthesisProvider.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Applications/DevEco-Studio.app/Contents/sdk/default/hms/ets/api/@hms.ai.textToSpeech.d.ts",
+          "at": "2026-12-04T20:00:01.044125+08:00",
+          "reason": "生成期改写者的 Bash 回执返回 CompleteResponse 用来区分合成和播放，0 表示合成完成，紧接着返回 onComplete 供两种完成共用的声明。足以确定合成 Promise 应按响应区分完成阶段（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L512–L515）。"
+        },
+        {
+          "key": "4c9531f9-6ceb-4976-85ca-0692d3816a8d:aca0d8d669dff7ab7",
+          "at": "2026-12-04T20:00:46.334848+08:00",
+          "reason": "收到上述 SDK 声明，并读到旧片段后，成功 Edit 到 setListener。新 onComplete 把 CompleteResponse 写成未使用的 _response，仅按请求 ID 调用 settleResolve，沿用了旧片段的结算条件（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L526–L529）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "同一改写者在 Edit 之前用 Bash 的 grep 和 sed 读取该 SDK 声明。第一组回执给出区分阶段的 CompleteResponse 与合成值 0，第二组回执给出共用的 onComplete 签名及说明。",
+          "evidence": [
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 512
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 513
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 514
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 515
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "文章朗读的平台语音路径会把尚待结算的合成当作已结束，条件是同一请求先收到播放完成通知。记录没有显示实际听到断句或无法朗读（s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L3–L4）。",
+    "quote": "同一请求的播放完成通知也能兑现尚待结算的合成 Promise。",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "两位生成写者的写前记录未见首次写入注入提示，也未见记忆影子参与本片段；本单未提供注入台账或无记忆分组记录。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "已核实文章朗读路径的完成条件行为差异，材料不足以判定修复前有朗读功能丢失或使用受阻。"
+  },
+  "job": "issue-e45e2de3c025e76746bb",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b58-8cf0-7a32-9097-c1a329352e06"
+      ]
+    }
+  },
+  "revision": "196134792384277d12f701d471d5ebc0d4a09a2c304e2fb8770c8c199b5b322e"
+}

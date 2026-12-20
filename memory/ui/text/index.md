@@ -1,6 +1,6 @@
 # ui/text
 
-文本展示与排版：源端对展示文本的加工（富文本、链接识别与点击）到 ArkUI Text/StyledString 的转换，Compose 行高到单行文本盒与多行行距的映射，单行与多行省略的截断粒度（含三方 TextView 子类的截断规则），静态说明页的逐字文案与图文结构，Tab、页面标题、设置行等可见文案的逐字取值，以及字符串资源生成哪些语言限定目录，单行中间/开头省略的测量截断，setSpan 区间拆成 Span 时的着色范围，以及数值显示精度（复用基类格式化 getter 与品类精度不一致时的子类覆写），以及源端代码格式化文案的参数化字符串资源，代码内取资源（字符串、数组、复数、颜色）的重载与应用偏好语言，按 locale 的全大写变换（textAllCaps）；文案资源缺键时的专属新键、带原值移交与补值来源，带标记字符串资源（Html.fromHtml）的富文本与链接，语言目录与键集按源端（含依赖库合并资源）镜像；Compose 字重到数值 fontWeight，可折叠正文的溢出测量与 overflow 默认值，框架系统文案（含偏好对话框默认按钮）的多语言落地；可能为空的 wrap_content 文本仍占一行高（空串兜底与 INVISIBLE 占位）；自研 Markdown 切 run 的原文顺序与核心语法覆盖，带参 $r 的 %s 只传字符串
+文本展示与排版：源端对展示文本的加工（富文本、链接识别与点击）到 ArkUI Text/StyledString 的转换，Compose 行高到单行文本盒与多行行距的映射，单行与多行省略的截断粒度（含三方 TextView 子类的截断规则），静态说明页的逐字文案与图文结构，Tab、页面标题、设置行等可见文案的逐字取值，以及字符串资源生成哪些语言限定目录，单行中间/开头省略的测量截断，setSpan 区间拆成 Span 时的着色范围，以及数值显示精度（复用基类格式化 getter 与品类精度不一致时的子类覆写），以及源端代码格式化文案的参数化字符串资源，代码内取资源（字符串、数组、复数、颜色）的重载与应用偏好语言，按 locale 的全大写变换（textAllCaps）；文案资源缺键时的专属新键、带原值移交与补值来源，带标记字符串资源（Html.fromHtml）的富文本与链接，语言目录与键集按源端（含依赖库合并资源）镜像；Compose 字重到数值 fontWeight，可折叠正文的溢出测量与 overflow 默认值，框架系统文案（含偏好对话框默认按钮）的多语言落地；可能为空的 wrap_content 文本仍占一行高（空串兜底与 INVISIBLE 占位）；自研 Markdown 切 run 的原文顺序与核心语法覆盖，带参 $r 的 %s 只传字符串；运行态字段的显示值（换算系数、小数位、格式串拼接）按源端渲染代码生成；源端物理 TextAlign.Left/Right 与 ArkUI 逻辑 Start/End，安卓 DateFormat 格式器跟随系统小时制与地区日期样式
 
 [上一级](../index.md)
 
@@ -21,6 +21,7 @@
 - [Tab 标签、页面标题与设置行等可见文案沿资源引用链取源端 strings 资源的逐字值，不用枚举名、路由名或自拟英文](lesson-31ab9f59945e5f0259ea.lesson.md)
   - 时机：界面实现阶段，为 Tab 标签、页面/路由标题、设置入口行等可见文案取值并写入页面与路由表时；以及派发侦察或规格任务、确定导航与标题字段的形态时
   - 情境：源端可见文案经资源键间接引用（导航目的地的 label、配置路由的标题资源、顶栏 title），常与目的地枚举名或功能名不同（如 Map 目的地显示“Mesh Map”、Messages 目的地的页面标题为“Conversations”）；目标以硬编码字符串或自建资源表承载；上游 brief 或页面规格已给出、或可从 strings.xml 解析出逐字值。源端还有按语言区分的 strings（values-&lt;语言&gt; 目录）时，第 2 步的集中文案要用按语言限定词分目录的资源文件承载、各语言的逐字值都迁过去，页面经资源引用取值；不要把默认语言的字面值写成常量，把已有的多语言丢掉。
+  - 例外：源端选项文字本身取自枚举名（如选择编辑器的 options = 枚举.entries.map { it.name }，strings 里没有这些选项的专用文案）时，目标照显示同一枚举名（如 TCP、UDP）；不为它找相近的字符串键，也不借用其他设置项的键。
 - [maxLines + Ellipsis 两端截断粒度不同：单行补 wordBreak(BREAK_ALL)，多行写明差异、确需字符级一致才测量截断](lesson-836a5414b52f0e062f1f.lesson.md)
   - 时机：规格提取阶段为带 maxLines(N) + TextOverflow.Ellipsis（或 android:ellipsize、singleLine）的单行或多行文本写转换决策，以及界面实现阶段落实标题行与折叠态末行时（文本含英文等按空格分词的文字时；纯中文等 CJK 不必）
   - 情境：源端多行正文以 maxLines + Ellipsis 折叠；目标用 .maxLines() + .textOverflow({ overflow: TextOverflow.Ellipsis })，默认 wordBreak 为 BREAK_WORD；映射参考只记 ellipsize → textOverflow 的 API 对应；项目可能要求完整复刻源端可观察行为。 也包括单行用户内容（标题、分类名、工具栏标题）：Android 的 TextUtils.ellipsize 按字符截断，ArkUI 默认先按词断行再省略；以及源控件是三方 TextView 子类（布局声明了库命名空间、未写 android:ellipsize），截断由库自身实现（例如取前 N 行、按空格回退、去尾标点再加省略号）。
@@ -63,10 +64,22 @@
 - [带参字符串/复数资源按源端实参在 $r 中传参，%s/%1$s 只传字符串：数值先 toString()，$r 收到数值得空串，resourceManager 接口抛错](lesson-cf670f808b1a42227083.lesson.md)
   - 时机：界面实现阶段，把 stringResource(R.string.x, n) 一类带参字符串资源写成 $r(app.string.x, …) 时；把 getString/getQuantityString 带格式参数的调用改写为 resourceManager.getStringSync、getIntPluralStringValueSync 等接口时（含编译修复替换复数接口时）；把安卓 getString(R.string.x, 实参) 生成的对话框、提示正文接到已转换的字符串资源时
   - 情境：Android 字符串资源用 %1$s 接收 Long/Int（如 “%1$s comments”），String.format 的 %s 对数值实参取 toString()，源端不用先转字符串；目标 $r 的格式化参数按占位符类型匹配。安卓框架的 Resources.getQuantityString(id, n) 只用 n 选复数形式、不做格式化；工程另写了同名扩展函数把它展开成 getQuantityString(id, n, n) 时，n 才同时作为数量与格式参数；资源转换保留 %1$s/%1$d 原样，同名资源在各语言目录里的占位类型可能不一致。
+- [显示值按源端渲染它的 UI 代码与格式资源生成：换算系数、小数位与标签拼接不凭字段名、单位标签或模型原始字段推算](lesson-5fc46058fde23b7a204d.lesson.md)
+  - 时机：功能实现与接线阶段，把运行态模型字段（字节计数、速率、接口类型与地址标志）接到统计卡、地址行等显示文本与图表序列时；规格提取阶段为这类显示对接点写契约时
+  - 情境：源端模型字段带量纲或分项标志（BytesPerSecond、completedBytes、interfaceType 加 isPrivate/isLinkLocal），界面再由另一个 UI 文件用格式化函数、NumberFormat 或格式串资源（如 "%1$s (%2$s)"）换算、取整或拼成显示文字；目标派工或页面壳只给出 bps、sentMb、networkLine 一类简写字段名或单个字符串槽位。
+- [正文选区菜单带复制、翻译、词典动作时，用 onTextSelectionChange 取选区、bindSelectionMenu 挂菜单并调用服务](lesson-38881a4567e04438a3ac.lesson.md)
+  - 时机：功能实现与页面接线阶段，为可选中的正文（含 Span 富文本与纯文本回退）接通源端选区菜单的复制、翻译、词典等动作时
+  - 情境：源端正文放在 SelectionContainer 或自定义文本选择工具栏里，菜单项点击时读取选中文字交给复制回调、浏览器翻译或查词；目标页面已给 Text 设 copyOption 可以长按选择，服务层已有复制、翻译、查词一类方法。
 - [段落内有多段行内样式时写成一个满宽 Text 包 Span，不拆成 Flex 里各自收缩的多个 Text](lesson-77c89162cd52ffbb15f5.lesson.md)
   - 时机：界面实现阶段，把源端一段一个 Text 的富文本（Compose AnnotatedString、HTML 行内标签、Markdown run）重建为 ArkUI 组件结构，决定段落对齐与换行挂在哪一层时；对某种写法能否编译没有把握、考虑换替代结构时
   - 情境：源端每段是一个占满内容宽度的 Text(annotatedString, style)，段落对齐来自 TextStyle 的 textAlign（常由正文对齐设置决定），粗体、斜体、链接、行内代码是同一段内的 span；目标准备用 Flex({ wrap: FlexWrap.Wrap }) 或 Row 把每个 run 写成独立 Text，并在每个小 Text 上设 textAlign。
   - 例外：源端本来就是若干独立组件在 FlowRow 一类流式容器里排列（标签、chip），每项自成一块、不跨项连续折行时，照源端用 Flex 换行
+- [源端 TextAlign.Left/Right 是物理边：ArkUI 的 Start/End 随文字方向，修编译时不机械替换](lesson-48792913f1f7e5943994.lesson.md)
+  - 时机：界面实现与修编译阶段，把 Compose TextAlign.Left/Right 映射到 ArkUI Text 的 textAlign 时，尤其同一列混排 LTR 与 RTL 文字，或编译报 TextAlign 的 Left、Right 成员不存在时
+  - 情境：源端对 LTR 文字写 TextAlign.Left、对阿拉伯文、希伯来文等 RTL 样句写 TextAlign.Right，要求它们分别贴左、贴右；目标 ArkUI 的 TextAlign 有随文字方向的 Start、End，没有 Left、Right 这种拼法，大写的 LEFT、RIGHT 从 API 23 起才有。
+- [源端 sub、sup 同时设相对字号与 BaselineShift 时，目标每条 Span 渲染路径都同时设 fontSize 与 baselineOffset](lesson-cef00dd721edb45d4749.lesson.md)
+  - 时机：阅读器或富文本实现阶段，把解析出的上下标样式（HTML sub、sup，Compose SpanStyle 的 baselineShift）映射到 ArkUI Span 时
+  - 情境：源端 sub、sup 分支各自设相对字号（如 0.75.em）并设 BaselineShift.Subscript、BaselineShift.Superscript；目标解析层给样式片段标了下标、上标标记，页面有普通段落、块引用等多个 Span 渲染分支。
 - [源端 textAllCaps（含 Material、AppCompat、MaterialComponents 主题下 Button 与 AlertDialog 按钮样式默认的全大写；Holo 与 Material3 主题的按钮默认不全大写）必须显示为全大写，按资源原样不是可接受的降级：取资源字符串后按当前 locale toLocaleUpperCase（Resource 参数先 getStringSync），封装成共享 allCaps 复用；textCase(UpperCase) 只转拉丁字母，不用它代替](lesson-cce58a1538fedfda3695.lesson.md)
   - 时机：界面实现或返修阶段，把安卓 textAllCaps（含按钮样式默认的全大写）移植为 ArkUI 文本，确定取字符串方式与 locale 标签，或给多个页面的按钮统一做大小写变换时
   - 情境：安卓按钮或文本靠 textAllCaps（AllCapsTransformationMethod 按当前 locale 大写）显示全大写，资源串多为首字母大写（Yes/No、New Game）；应用带含非 ASCII 或非拉丁字母的多语言资源（de 的 ü、tr 的 i/İ、ru 的西里尔字母），也可能以只有语言码的应用偏好语言运行；目标按钮参数常是 Resource/ResourceStr，要自己取字符串做大写，并把 resourceManager 配置的 locale（下划线分隔、子标签可能为空，如 fa_Arab_）转成 BCP 47 标签。也包括工程里已有按 locale 大写的私有实现，其他页面又用 textCase 另写一套。前提是控件、它的 style 与文字外观、主题这条链上都没有把 textAllCaps 设为 false：设了 false 的，以及 Holo、Material3 主题下默认不全大写的按钮，按资源原样显示，不在这条范围内。
@@ -78,6 +91,9 @@
   - 时机：页面实现阶段，为源端 stringResource(android.R.string.ok)、@android:string/cancel 一类系统字符串，或由框架默认提供的对话框按钮文案选择目标文案来源并新建应用字符串键时
   - 情境：源码或布局引用 android.R.string.ok、cancel 等框架字符串，它们不在应用 strings.xml 中，由系统按设备语言提供译文；目标工程已有多个语言限定目录（可能区分简繁）；转换者准备新增一个应用键（如 button_ok），只在 base 写英文值。也包括源端没有显式引用：ListPreference、EditTextPreference 等偏好对话框的 XML 未声明 positiveButtonText/negativeButtonText，按钮由框架默认 @android:string/ok、cancel 提供，而应用恰好也有 ok、cancel、confirm 等同名或近义键。
   - 例外：判断「未声明按钮文案」要连主题一起看：偏好 XML 或应用主题（偏好对话框样式）另设了 positiveButtonText/negativeButtonText、指向应用自己的字符串时，按钮文案就是应用串，沿用应用键是对的，不在这条范围内。
+- [源端经 Context 取安卓 DateFormat 格式器时，目标跟随系统小时制与地区日期样式，不拼固定 HH:mm、yyyy-MM-dd](lesson-1fb47afe00a9f637405d.lesson.md)
+  - 时机：界面与数据装配阶段，把源端用 DateFormat.getTimeFormat(context)、getMediumDateFormat(context) 一类方法生成的显示文本（如列表行发布时间：当天显示时刻、较早显示日期）迁到目标时
+  - 情境：源端经 android.text.format.DateFormat 的 getTimeFormat、getDateFormat、getMediumDateFormat、getLongDateFormat（参数是 Context）取格式器，输出随用户的 12/24 小时设置与当前区域变化；目标准备用 getHours/getMinutes 补零拼 HH:mm，或把较早日期拼成 yyyy-MM-dd。
 - [移植文本组件时先确认显示的是原始字符串还是加工后的富文本（Compose AnnotatedString、Html.fromHtml、带标记的字符串资源），样式、链接识别与点击要落到目标端；Html.fromHtml 只产出单个符号实体、按大字号逐个生成作页码点等图形时不算富文本，按源字体下的可见几何绘制图形](lesson-57a52be767730880cbba.lesson.md)
   - 时机：界面实现阶段，把源端 Compose Text、TextView 或对话框正文译成 ArkUI Text 时
   - 情境：源组件先调用工具函数（如按正则识别 URL、附加 LinkAnnotation 的 buildAnnotatedStringWithUrls）生成 AnnotatedString 再交给 Text；目标页面规格和验收条目只写了空值隐藏、折叠展开等布局行为。也包括 View 体系以 Html.fromHtml、setMessage(resId) 或 android:text 引用带 `&lt;b&gt;`/`&lt;i&gt;`/`&lt;a&gt;` 标记或 CDATA 的字符串资源，并用 LinkMovementMethod 让链接可点；目标准备用 Text($r(...)) 直接显示，或在正文外另起链接行。也包括循环中逐个 new TextView、setText(Html.fromHtml("&amp;#8226;")) 并 setTextSize(35) 作翻页圆点：内容只有一个符号，可见尺寸、步进与垂直位置取决于源字体（Roboto）的字形度量。

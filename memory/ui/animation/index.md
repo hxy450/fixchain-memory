@@ -1,11 +1,14 @@
 # ui/animation
 
-动画：Compose 显隐、内容切换、容器尺寸与列表条目动画到 ArkUI animateTo、TransitionEffect 的落实，帧时钟动画改自驱帧循环时的进度计算、刷新节奏与前后台追平；View 体系 fade、startAnimation、动画辅助类与 Fragment setCustomAnimations 的显隐与切换过渡（含动画结束才切显隐的顺序）；条件块改常驻折叠容器时的节点归属，两层共享元素转场到 geometryTransition 的配对；动画矢量形变见 graphics，Activity 与 NavHost 页面转场见 navigation/hosts
+动画：Compose 显隐、内容切换、容器尺寸与列表条目动画到 ArkUI animateTo、TransitionEffect 的落实（含 Crossfade 新旧两支互补淡变），帧时钟动画改自驱帧循环时的进度计算、刷新节奏与前后台追平；View 体系 fade、startAnimation、动画辅助类与 Fragment setCustomAnimations 的显隐与切换过渡（含动画结束才切显隐的顺序）；条件块改常驻折叠容器时的节点归属，两层共享元素转场到 geometryTransition 的配对；动画矢量形变见 graphics，Activity 与 NavHost 页面转场见 navigation/hosts
 
 [上一级](../index.md)
 
 ## 本级经验
 
+- [Compose Crossfade 切换同一位置的图标或内容时，新旧两支同时互补淡变，不用 if/else 直切](lesson-96560a11e52523dff085.lesson.md)
+  - 时机：界面实现阶段，把 Compose Crossfade(targetState) 包住的状态分支（如播放与暂停图标）转成 ArkUI 时
+  - 情境：源端用 Crossfade(targetState = 状态) { state -&gt; if (state) A else B } 在同一位置切换两个图标或内容块，只做透明度过渡、没有位移或尺寸动画；目标准备按状态 if/else 二选一渲染，点击回调与按钮标签随状态取值。
 - [Compose 的显隐、内容切换、尺寸与条目位移动画（AnimatedVisibility expand/shrink、AnimatedContent + SizeTransform、animateContentSize、animateItem）逐项落为 ArkUI 动画，不以透明度渐变或直切代替](lesson-a4e6bcfb28597691c028.lesson.md)
   - 时机：规格提取与界面实现阶段，把 Compose 显隐、内容切换、容器尺寸与列表条目的动画翻译成 ArkUI 时；规格已写“animateTo 高度过渡 / expandVertically 等价”而准备换成其他转场时
   - 情境：源端用 AnimatedVisibility(enter = expandVertically, exit = shrinkVertically)、AnimatedContent(transitionSpec … using SizeTransform)、Modifier.animateContentSize，或 LazyColumn/LazyRow 条目上的 Modifier.animateItem()；目标用 if/else 条件渲染、TransitionEffect 与 animateTo 实现；流程允许把视觉差异登记为近似或留给后续核验。 源端 AnimatedVisibility 没写 enter/exit 时默认就是淡入加展开、收起加淡出（Column 内为 expandVertically / shrinkVertically，Row 内为 expandHorizontally / shrinkHorizontally，其余为 expandIn / shrinkOut），同样属于本条。

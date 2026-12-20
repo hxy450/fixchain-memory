@@ -1,6 +1,6 @@
 # 唯一页面被压在空的 Navigation 首页之上时，由栈底 NavDestination 自身的 onBackPressed 接管返回（不写在 @Entry 页，@Entry.onBackPress 收不到）：size()<=1 时 moveAbilityToBackground 退后台、不出栈露出空白宿主；源端未覆写返回时按 Activity finish() 同时执行 onDestroy 的释放并复位页面实例态，参照设备实测为 HOT 恢复时才保留实例
 
-ID：`lesson-efff93743d668b55b55a` · 版本：5
+ID：`lesson-efff93743d668b55b55a` · 版本：6
 
 [本主题](index.md)
 
@@ -27,12 +27,14 @@ ID：`lesson-efff93743d668b55b55a` · 版本：5
 
 - 冷启动后按一次返回：应用退到桌面且进程与静态局面保留，再次进入时页面实例态与参照设备一致（finish 时回到初值）；出现空白页或应用仍在前台，说明返回链路漏接。
 
-来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
+来源支持：6 张卡 · 已知 5 次迁移（部分未记录） · 已知 5 个应用（部分未记录）
 
 ## 来源（按需复核）
 
 - [case-16af2a52e0c933739747](../../../../store/cases/case-16af2a52e0c933739747/2a5a5bcaf0c0812c31c352d077fdaf3b6913f4571f19bb16d3d504653c42b430.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`2a5a5bcaf0c0812c31c352d077fdaf3b6913f4571f19bb16d3d504653c42b430`
+- [case-2dea2d3dfbb240dc6663](../../../../store/cases/case-2dea2d3dfbb240dc6663/f6e355a491ce4d165ac7c526370af80f6d241439574e6e69459df64f160be522.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`f6e355a491ce4d165ac7c526370af80f6d241439574e6e69459df64f160be522`
 - [case-4da27202d292222a1bb5](../../../../store/cases/case-4da27202d292222a1bb5/e82a37077450bd57911412b40790db6808175045df4248bd4866fe7339f08832.json) · 结论：diagnosis, recommendation:4
   卡片版本：`e82a37077450bd57911412b40790db6808175045df4248bd4866fe7339f08832`
 - [case-65b537ef55556598f2ee](../../../../store/cases/case-65b537ef55556598f2ee/772f49bfd5471f4be4d1fb7a712193bef0c1a54c47b09028031a48125aa956d1.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4

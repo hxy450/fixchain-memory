@@ -22,7 +22,7 @@
 
 - 生成后检索 Progress({ value: 常量、LoadingProgress 与无自定义 builder 的 Refresh(，逐处对照源端组件
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 androidx.compose.material3:material3-android 1.4.0（字节码）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 1 步〕Progress 按 ProgressOptions.value 显示当前进度：value 不写时为 0，取值范围 [0, total]，小于 0 按 0、大于 total 按 total、非法值按默认值处理；total 不写时为 100；value 写成常量时进度条是静止的

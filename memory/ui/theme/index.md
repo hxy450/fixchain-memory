@@ -1,22 +1,35 @@
 # ui/theme
 
-主题、语义色、排版样式、控件默认样式与 style 继承属性（圆角、高度、渐变、字号）的迁移：宿主、foundation 组件、依赖库与 Android 框架主题（Theme.Holo 等，值取本机 SDK 平台资源）隐式提供的外观，ArkUI 组件自带默认外观的显式覆盖，Material 库组件与框架主题组件（如 PreferenceActivity 偏好列表）的默认几何与内部留白，深浅主题状态的可观察与渲染期取色、应用内切换时命令式取色与系统栏的重解析，?attr 主题属性色按各主题导出颜色键、深色资源键的同步追加，字体文件的注册与按控件应用（多字重、三方 typeface 属性），被引用 drawable 的取值，同时设圆角与描边时 border() 对圆角的覆盖，Compose Brush 渐变背景，视觉属性逐项取自源布局与适配器，颜色约束的写法，以及按色值与字号选择资源键，DayNight 框架默认色按深浅两态成对建 token；颜色值按 ARGB 四通道插值与混合
+主题、语义色、排版样式、控件默认样式与 style 继承属性（圆角、高度、渐变、字号）的迁移：宿主、foundation 组件、依赖库与 Android 框架主题（Theme.Holo 等，值取本机 SDK 平台资源）隐式提供的外观，ArkUI 组件自带默认外观的显式覆盖，Material 库组件与框架主题组件（如 PreferenceActivity 偏好列表）的默认几何与内部留白，深浅主题状态的可观察与渲染期取色、应用内切换时命令式取色与系统栏的重解析，?attr 主题属性色按各主题导出颜色键、深色资源键的同步追加，字体文件的注册与按控件应用（多字重、三方 typeface 属性），被引用 drawable 的取值，同时设圆角与描边时 border() 对圆角的覆盖，Compose Brush 渐变背景，视觉属性逐项取自源布局与适配器，颜色约束的写法，以及按色值与字号选择资源键，DayNight 框架默认色按深浅两态成对建 token；颜色值按 ARGB 四通道插值与混合；Compose Material3 字阶令牌换成显式字号；Material3 按钮默认禁用色在目标显式设色时的两支写法；Compose Material3 按钮未传 shape 时的全圆角
 
 [上一级](../index.md)
 
 ## 本级经验
 
+- [Compose M3 按钮未传 shape 时是全圆角：ArkUI 写 ButtonType.Capsule，不写 Normal 或固定圆角](lesson-c51ac483699e480df544.lesson.md)
+  - 时机：规格提取阶段写按钮转换决策时；界面实现阶段把 Compose Material3 Button、OutlinedButton、TextButton 等映射为 ArkUI Button（含共享按钮组件），选定按钮类型与圆角时
+  - 情境：源端 Material3 按钮调用没有传 shape，轮廓来自 ButtonDefaults 的默认形状；规格转换表或映射参考把它写成 ButtonType.Normal，或实现者用 Normal 加固定 borderRadius 去近似全圆角；多个入口复用同一个目标按钮组件。
+  - 例外：源码传了 shape（如 RoundedCornerShape(8.dp)、RectangleShape）时按传入的形状写圆角，不套胶囊
 - [Compose 以 Brush 渐变着色的背景迁为 linearGradient：把调色板名解析成具体色序，透明 Surface 背景设透明，不压成单一品牌色](lesson-46805f8bf5da7b0c914b.lesson.md)
   - 时机：界面实现与共享组件实现阶段，把 Compose 按钮、卡片的 Brush.horizontalGradient(colors.xxx) 背景，或页面里已有的渐变字面色值落为 ArkUI linearGradient 与颜色资源时
   - 情境：源组件用主题中的渐变列表（如 JetsnackTheme.colors.interactivePrimary、gradient2_2）经 Brush 着色，常配 Surface(color = Transparent)；目标要求颜色走 color.json 资源引用，而 color.json 只收录了调色板的部分色阶。
   - 例外：GradientDirection.Right 只对应 Brush.horizontalGradient；源端是 Brush.verticalGradient 时用 GradientDirection.Bottom（自上而下，也是 linearGradient 不写方向时的默认值），带起止坐标的 Brush.linearGradient 按坐标换算方向或角度，不统一写成 Right。；linearGradient 的 colors 每项都要带位置：源端没给色标位置时颜色沿渐变线均匀分布，n 个颜色的第 i 个位置取 i/(n−1)；源端给了 colorStops 的按源端的位置写，不要改成等分。
+- [Material3 Button 未传 colors 而目标显式设色时，写启用与禁用两支：禁用底、字取源端 material3 版本的默认（1.4.0 起底 onSurface 10%、字 onSurfaceVariant 38%）](lesson-53bd3c9e781e74294d23.lesson.md)
+  - 时机：界面实现阶段，把源端按钮的 enabled 条件映射到目标组件的点击行为与配色时
+  - 情境：源端 Compose Material3 的 Button（填充按钮）只传 enabled 条件（如按选中数量启用）、不传 colors，禁用外观来自 ButtonDefaults 的默认禁用色；目标 ArkUI Button 显式写了 backgroundColor、fontColor（常取 primary/onPrimary），规格只列了可用条件与文案。
+  - 例外：源端传了 colors（ButtonDefaults.buttonColors(...) 覆写了 disabledContainerColor、disabledContentColor）时按传入值写两支；TextButton、OutlinedButton 禁用时底保持透明，字为 onSurfaceVariant 38%（material3 1.4.0 起；1.3.x 及更早为 onSurface 38%），不套用填充按钮的禁用底色；OutlinedButton 的边框禁用时也变淡（1.4.0 起为 outlineVariant 10%，1.3.x 为 outline 12%，1.2.x 及更早不随禁用变化）
+- [Material3 字阶令牌换 fontSize：Typography() 未自定义时按默认字阶取值（headlineSmall 24sp）](lesson-be32a5710b5cc91c8979.lesson.md)
+  - 时机：页面 UI 实现阶段，把源端 Text 的 style = MaterialTheme.typography.xxx 换成 ArkUI Text 的 fontSize、lineHeight 等显式值时
+  - 情境：源端 Text 用 headlineSmall、titleMedium、bodyLarge 等 Material3 字阶令牌取样式，源工程主题的 Typography 为默认 Typography()（未自定义）或只覆盖了部分字阶；目标没有同名令牌，需要写出数值。
+  - 例外：源工程自定义了某个字阶（Typography(headlineSmall = TextStyle(...)) 或 copy 覆盖）时，该字阶按源定义取值
 - [“页面零硬编码色值”只禁止字面色值，不禁止用 $r 引用语义色](lesson-2e4279c4b82f06af64fd.lesson.md)
   - 时机：规格提取阶段书写颜色约束，或页面实现阶段解读规格里的颜色约束时
   - 情境：规格或功能说明写有“页面代码零硬编码色值”“深浅色由资源限定词目录负责”等全局约束，而具体控件仍需要与源端一致的颜色。 也包括源端由应用内设置选择深浅档或多套调色板（经 MaterialTheme(colorScheme = …) 下发给所有页面），目标的色板令牌放在稍后建立的可观察主题对象里，而 color.json 只有一套 base/dark 资源色。
   - 例外：源端在多套调色板间切换，或应用内深浅档只保存在主题对象里、不经 ApplicationContext.setColorMode 应用时，页面主题色不以 $r 满足本条，改按第 1 步后半句读主题对象的色板令牌
 - [主题提供的颜色按各主题与深浅两态取值导出成对 base/dark 键：先把引用分成 ?attr 主题属性与 @color 写死两类，values-night 同名 style 未写的主题属性回落框架深色默认；取 Android 框架实际值，不以目标平台 sys token 代替](lesson-1856958fc6d369f0e2bb.lesson.md)
   - 时机：资源前置、规格提取或界面实现阶段，为引用 ?attr 的图标 fillColor、工具栏主题色、自绘组件前景色或文字色新建或选择颜色 token 时；把 AppCompat DayNight 应用（含日间覆写主题色、values-night 重新定义同名 AppTheme 的情况）映射为 base/dark 颜色资源与页面配色时
-  - 情境：源图标与控件颜色来自主题属性（应用自定义的图标色属性、colorControlNormal=colorOnSurface、colorOnSecondary 等），各主题取值不同；目标 SVG 只保留浅色值，color.json 可能缺对应键。也包括 AppTheme 只继承 Theme.AppCompat.DayNight、没有 values-night、没有 colorPrimary/colorAccent 覆写：窗口、对话框、ActionBar、状态栏、按钮、主次文字、提示、禁用、强调色与分隔线都来自框架默认并随深浅色变化。也包括日间 AppTheme 覆写了 colorPrimary/colorPrimaryDark/colorAccent，values-night 重新定义同名 AppTheme 却没写这些项：夜间回落 AppCompat 深色默认（#212121/#000000/#80CBC4），布局中 ?attr/colorPrimary 处随之变色，@color/colorPrimary 写死处保持不变。这组回落值只在夜间那份 AppTheme 声明的父主题属于 AppCompat 一系时成立；父主题属于 MaterialComponents 一系时默认值不同（如 colorPrimary 浅色 #6200EE、深色 #BA86FC），其他主题族同理，先按应用在 values 与 values-night 里实际声明的父主题和所依赖的库版本解析，不套用 AppCompat 的这组值。规格可能把业务调色板镜像到 dark 当作深色适配，各页转换器各自补键、按某一模式写死 white，或改用目标平台 sys.color 语义色。这里的「@color 写死」指只在 values 里定义、values-night（或 color-night）里没有同名颜色的资源；源端在夜间限定目录里给了同名颜色的，它本身随深浅色变化，按两态各自的取值写成 base/dark 成对键，不并成常量。
+  - 情境：源图标与控件颜色来自主题属性（应用自定义的图标色属性、colorControlNormal=colorOnSurface、colorOnSecondary 等），各主题取值不同；目标 SVG 只保留浅色值，color.json 可能缺对应键。也包括 AppTheme 只继承 Theme.AppCompat.DayNight、没有 values-night、没有 colorPrimary/colorAccent 覆写：窗口、对话框、ActionBar、状态栏、按钮、主次文字、提示、禁用、强调色与分隔线都来自框架默认并随深浅色变化。也包括日间 AppTheme 覆写了 colorPrimary/colorPrimaryDark/colorAccent，values-night 重新定义同名 AppTheme 却没写这些项：夜间回落 AppCompat 深色默认（#212121/#000000/#80CBC4），布局中 ?attr/colorPrimary 处随之变色，@color/colorPrimary 写死处保持不变。这组回落值只在夜间那份 AppTheme 声明的父主题属于 AppCompat 一系时成立；父主题属于 MaterialComponents 一系时默认值不同（如 colorPrimary：浅色 material 1.1.0 起为 #6200EE；深色 material 1.2.0 起为 #BA86FC、1.1.0 为 #BB86FC，到 1.14.0 未变；material 1.0.0 浅深两套都是 #3F51B5，也还没有 DayNight 主题），其他主题族同理，先按应用在 values 与 values-night 里实际声明的父主题和所依赖的库版本解析，不套用 AppCompat 的这组值。规格可能把业务调色板镜像到 dark 当作深色适配，各页转换器各自补键、按某一模式写死 white，或改用目标平台 sys.color 语义色。这里的「@color 写死」指只在 values 里定义、values-night（或 color-night）里没有同名颜色、取值也不经颜色状态列表引用 ?attr 主题属性的资源（@color 指向 res/color 下的颜色状态列表、列表项的 android:color 写成 ?attr 的，平台 API 23 起取值跟着主题走，按 ?attr 一类处理）；源端在夜间限定目录里给了同名颜色的，它本身随深浅色变化，按两态各自的取值写成 base/dark 成对键，不并成常量。
+  - 例外：源端按应用内偏好在多套主题之间选择（纯黑深色、不跟随系统的深浅档）时，base/dark 成对键只按应用当前生效的深浅色模式（没用 setColorMode 设定时即系统的，设成深色或浅色后为所设模式）在两态之间取值，表达不了这种选择里纯黑这类第三套色板，也跟不上没经 setColorMode 承接的应用内深浅档：这些 ?attr 颜色改从可观察主题对象的当前色板读取，成对键只留给只随系统深浅变化的颜色
 - [同时需要圆角与描边时把 radius 写进 .border()](lesson-8b7c4ece5e5bf7704a44.lesson.md)
   - 时机：界面实现阶段，为同一视图设置圆角与描边（按钮 cornerRadius 加 stroke、OutlinedBox、GradientDrawable setStroke）时
   - 情境：目标写成 .borderRadius(X) 后接不带 radius 的 .border({ width, color })；映射参考可能把圆角与描边分列成两个属性。
@@ -29,7 +42,7 @@
   - 例外：字体要在整个应用生效时，文档要求在 EntryAbility 的 onWindowStageCreate 里、windowStage.loadContent 的回调中注册；工程已在那里注册的，保留原调用点，不要挪到入口页 aboutToAppear，也不要在两处重复注册（registerFont 是异步接口，不支持并发调用）。“入口页 aboutToAppear 调用一次”只用于还没有任何真实调用点的情形。；familyName 文档建议只用字母、数字和下划线：“族-字重”指每个文件一个名字的命名结构，注册名写成 Family_Bold 这类形式即可，已按此注册的名字不必改成连字符。
 - [布局引用的 @drawable（progressDrawable、背景 shape、标签背景、光标 shape）先打开取数值：高度、圆角、轨道色、渐变、描边与光标宽色写进规格与实现](lesson-771d1ba1a032b769097a.lesson.md)
   - 时机：规格提取与界面实现阶段，为进度条、搜索框、分组标签等引用 drawable 的控件确定高度、圆角、颜色与描边时
-  - 情境：源布局以 progressDrawable=@drawable/xxx、background=@drawable/bg_xxx 引用 layer-list/shape 资源，尺寸、圆角、轨道色、渐变和描边写在被引用文件里；目标工程可能已有名称相近、含义不同的颜色资源。也包括 EditText 用 textCursorDrawable 引用 shape 定义光标宽度与颜色，且只设在部分字段上。
+  - 情境：源布局以 progressDrawable=@drawable/xxx、background=@drawable/bg_xxx 引用 layer-list/shape 资源，尺寸、圆角、轨道色、渐变和描边写在被引用文件里；目标工程可能已有名称相近、含义不同的颜色资源。也包括 EditText 用 textCursorDrawable 引用 shape 定义光标宽度与颜色，且只设在部分字段上。 也包括按钮的可见圆底是 oval（可能挂在 ImageButton 的 src/app:srcCompat 上，也可能挂在 background 上；可在 layer-list 里叠图标层），圆底尺寸来自另一个 dimen（如 56dp），按钮样式给的布局宽高（如 88dp）只是承载区，目标用同一个 Button 既承接点击又画圆底。
   - 例外：被引用的是位图或九宫格（png、9.png、&lt;bitmap&gt;、&lt;nine-patch&gt;）时用图片承接（Image 或 backgroundImage），不改成纯色加圆角；第 3 步只管 shape；被引用的是 &lt;selector&gt;，或随选中、按压态切换的几份 shape 时，逐个状态打开取值并按状态落实（stateStyles 或随选中态切换的属性），不只取默认态那一份
 - [应用内主题切换不只依赖 setColorMode：命令式取色、系统栏与画布要随主题重解析](lesson-f1069f514c0eb98702fb.lesson.md)
   - 时机：实现阶段，设计应用内深浅色切换，并为系统栏、Canvas、HTML 样式等非 $r 消费点取色时
@@ -46,7 +59,7 @@
   - 情境：源端颜色以 shapeSolidColor、background、textColor 等硬编码色值或色值资源给出；目标工程已有多组语义名相近但色值不同的颜色资源（如脚手架留下的 color_accent 与迁移出的 brand_accent）。也包括 Compose 源端以主题语义色（如 colors.textPrimary）或排版样式（如 MaterialTheme.typography.titleMedium）取值，而目标 color.json/float.json 只有部分令牌：有名称相近或其他页面前缀的键（text_secondary、feed_font_title），缺同值键，流程要求缺令牌时报告 design_tokens_missing。也包括用 text_size_large、text_size_small 一类名称暗示大小的命名资源承载源端数值（如 16sp 标题、12sp 信息条），或同一组件中语义不同的颜色（进度轨道与选中行底色）准备共用一个已有 token。也包括 Java 以 Color.GREEN、Color.RED 等框架颜色常量着色，规格映射成名称相近、色值不同的应用色（如 light_green #FF66FF66）。 ## 例外与边界 - 源端颜色随深浅色变化（values-night 资源、主题按深浅色切换调色板）时，浅色、深色两套值都要对上：目标键在基础目录与 dark 限定目录里的值分别等于源端两套值才算同值键；目标已有随深浅色变化、两套值都对的引用，不换成只在浅色下同值的键或字面色值。源端颜色固定、不随深浅色变时，不选在 dark 目录里另有取值的键。
 - [深浅主题与应用内色板状态放在可观察对象里并由入口同步，组件在渲染期从主题对象读取主题色：应用内切换色板时 build() 里的 $r 资源色不算](lesson-7b19b801e0f21481d1d6.lesson.md)
   - 时机：主题层实现深浅色切换，以及组件、页面读取主题色（含对主题色做插值等数值运算）时（源端有多套色板、应用内切换或对主题色做数值运算时）
-  - 情境：源端 Theme(darkTheme = isSystemInDarkTheme()) 经 CompositionLocal 下发两套颜色，组件在组合期读取；目标用模块级主题函数与 $r 颜色资源实现，由入口读取系统 colorMode。也包括源端对 MaterialTheme.colorScheme 的颜色做数值插值（如按折叠比例 lerp 顶栏容器色），而 $r 资源不能直接参与运算。 也包括源端 MaterialTheme.colorScheme/typography 随多套色板、明暗与字号缩放在运行时取值，而页面转换时目标还没有全局响应式主题状态，或主题运行时归另一切片负责。源端只跟随系统深浅、只有一套色板、也不对主题色做数值运算时，目标颜色全部经 base/dark 同名的 $r 资源取值就会随系统切换自动换值，不必为此改成主题对象；已是这种写法的代码不在本条改动范围内。
+  - 情境：源端 Theme(darkTheme = isSystemInDarkTheme()) 经 CompositionLocal 下发两套颜色，组件在组合期读取；目标用模块级主题函数与 $r 颜色资源实现，由入口读取系统 colorMode。也包括源端对 MaterialTheme.colorScheme 的颜色做数值插值（如按折叠比例 lerp 顶栏容器色），而 $r 资源不能直接参与运算。 也包括源端 MaterialTheme.colorScheme/typography 随多套色板、明暗与字号缩放在运行时取值，而页面转换时目标还没有全局响应式主题状态，或主题运行时归另一切片负责。源端只跟随系统深浅、只有一套色板、也不对主题色做数值运算时，目标颜色全部经 base/dark 同名的 $r 资源取值就会随系统切换自动换值，不必为此改成主题对象；已是这种写法的代码不在本条改动范围内。 也包括 View 体系源端：布局与样式经 ?attr 主题属性取色，应用按偏好在多套主题（浅色、深色、纯黑）之间 setTheme 切换；目标页面把这些颜色写成 $r 资源、页内私有色板常量或固定浅色值。
 - [源为 Ionic/Web 组件库时，先取组件 mode 样式与库默认 CSS，再合并应用 css 与 inline style；库控件不套应用 accent](lesson-ab14c9f0e0bf983385e9.lesson.md)
   - 时机：规格提取与界面实现阶段，把 Ionic 卡片、卡片头、工具栏、按钮等组件，或第三方 Web UI 库控件（如 Swiper 的 navigation/pagination）自建为 ArkUI 控件，确定渲染顺序、颜色、形状、尺寸与位置时
   - 情境：源为 Ionic React/Angular 或其他 Web 应用：以 setupIonicReact({mode:'ios'}) 一类配置固定组件模式，tsx 只写少量 inline style，其余视觉由 node_modules/@ionic/core 中各组件 &lt;组件&gt;.&lt;mode&gt;.css 的 :host 规则决定；或组件只引入第三方库默认 CSS（swiper/css/navigation、swiper/css/pagination），没有主题变量覆盖；组件的 color 属性只绑定在部分子元素上。目标用 Column/Text/Image 手写对等结构。

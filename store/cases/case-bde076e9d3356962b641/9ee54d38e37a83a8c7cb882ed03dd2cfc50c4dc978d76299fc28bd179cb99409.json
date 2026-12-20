@@ -1,0 +1,228 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-bde076e9d3356962b641",
+  "created_at": "2026-12-18T21:57:32.352322+00:00",
+  "migration_key": "hmbot-myne-2026-12-07-0x3de2e7b0",
+  "title": "网络迁移遗漏了 HTTP 响应缓存的跨进程复用",
+  "when": "网络规格提取与实现阶段，确定 HTTP 响应的缓存介质、有效期和启动装配时",
+  "description": "Android 用应用缓存目录中的 OkHttp Cache 保存书目 API 响应，并由网络拦截器设置响应有效期，HarmonyOS 侧需要用自己的 HTTP 客户端实现同一缓存行为。",
+  "summary": "Android 的 BookAPI 将响应交给 cacheDir 下的 OkHttp 磁盘缓存，CacheInterceptor 把响应有效期设为一周。API 清单作者读取两段源码后，在清单中同时保留了这两个事实（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl:L19-L22、L57-L58）。\n规格主会话读取该清单时，只打印候选功能、端点摘要和基础 URL，没有打印记载磁盘缓存的服务说明。随后写出的 feature-base.md 保留了一周和响应头改写，漏掉了跨进程保存与回读（s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L239-L240、L255-L256）。\n网络实现者实际读到这段规格，首次写入 HttpClient.ets 时用 URL 到响应的进程内 Map 实现七天有效期，并关闭平台缓存。缓存落盘这一要求未传到实现者的已核写前输入。首次输出中的 Map、有效期和 usingCache=false，在交接基线后首次读回与返修前读回都仍可见（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a3a507ab075cce339.jsonl:L9-L10、L47-L48；s-632144bf-a836-4492-aeca-ca50ab12669d/main-632144bf-a836-4492-aeca-ca50ab12669d.jsonl:L36-L37；s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L3-L4）。\n修复前，应用进程重启后无法复用仍未过期的书目响应。同一书目请求会重新走网络，影响经 BookApiService 发出的书目查询，例如首页书单。调用链可从 getBookFeed 和共享 getJson 路径核对（s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L15-L16）。\n返修后，HttpClient 将响应及写入时间异步保存到 cacheDir/http_cache.json，查询前回读有效条目并恢复到 Map，仍以写入时间计算七天有效期。启动服务和入口页均增加 HttpClient 上下文装配。后续 Read 可见磁盘路径与装配仍在（s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L29-L38；s-af72536d-6e76-43c4-ac23-1d697912e2bf/main-af72536d-6e76-43c4-ac23-1d697912e2bf.jsonl:L2-L7；s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a4af58166f2a74fc3.jsonl:L7-L14、L39-L44、L57-L62）。\n审查依据为静态代码，范围为未过期 HTTP 响应的跨进程保存和回读。视觉阶段涉及这两处启动文件的变更经相关片段复核，仍保有此次上下文装配。\n",
+  "recommendations": [
+    "提取网络规格时，同时核对客户端构建和拦截器，写清缓存介质、何时写入、进程重启后如何读回，以及有效期从哪个时间点起算。",
+    "实现时按同一 URL 对照成功响应入缓存、新进程首次读取和过期判断，并检查正常启动在缓存访问前是否提供缓存目录所需的上下文。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/network/HttpClient.ets",
+        "since": null,
+        "at": "2026-12-08T19:22:44.454959+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Myne/app/src/main/java/com/starry/myne/api/BookAPI.kt",
+          "at": "2026-12-07T00:51:58.576665+08:00",
+          "reason": "API 清单作者的 Read 回执中，BookAPI 在 OkHttp 构造时用 Cache(File(context.cacheDir, …))，足以确认响应缓存落在应用缓存目录（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl:L19、L21）。"
+        },
+        {
+          "key": "/Users/viegozhang/Myne/app/src/main/java/com/starry/myne/api/CacheInterceptor.kt",
+          "at": "2026-12-07T00:51:58.584613+08:00",
+          "reason": "同一作者的另一 Read 回执显示 CacheInterceptor 用 7 天构造 max-age 并改写响应头（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl:L20、L22）。"
+        },
+        {
+          "key": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl",
+          "at": "2026-12-07T00:56:37.484141+08:00",
+          "reason": "API 清单作者把一周响应有效期与配套的 OkHttp 磁盘缓存一起写入 api-inventory.json 的服务说明（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl:L57-L58）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/spec/baseline/api-inventory/api-inventory.json",
+          "at": "2026-12-07T01:21:12.401302+08:00",
+          "reason": "清单原文已记载磁盘缓存。规格主会话的 Bash 实际载入该 JSON，返回投影仅含候选、端点摘要和基础 URL，其中没有磁盘缓存字段（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a405dbbb4a790f99d.jsonl:L57-L58；s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L239-L240）。"
+        },
+        {
+          "key": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl",
+          "at": "2026-12-07T01:22:55.305693+08:00",
+          "problem": true,
+          "reason": "规格主会话从上述清单提取项目基线时，投影跳过了已记录的磁盘缓存，写出的 feature-base.md 仅明确一周和响应头改写，遗漏了跨进程缓存生命周期（s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L239-L240、L255-L256）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/spec/baseline/feature-base.md",
+          "at": "2026-12-07T04:24:10.267046+08:00",
+          "reason": "网络实现者实际 Read，回执第 76 行只保留一周 HTTP 缓存与响应头改写，第 129 行要求对齐缓存头，未交付磁盘保存与回读（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a3a507ab075cce339.jsonl:L9-L10）。"
+        },
+        {
+          "key": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a3a507ab075cce339.jsonl",
+          "at": "2026-12-07T04:30:47.236424+08:00",
+          "reason": "该实现者按读到的网络规格写出七天进程内 Map，在请求参数里设 usingCache=false，且没有磁盘写入或回读路径（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a3a507ab075cce339.jsonl:L9-L10、L47-L48）。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "规格主会话的 Bash 在项目根目录用 json.load(open(...)) 实际读取清单。回执返回候选功能、端点摘要和基础 URL，投影未读取记载磁盘缓存的 services[].auth_detail，说明规格写前收到的具体内容。",
+          "evidence": [
+            {
+              "source": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl",
+              "line": 239
+            },
+            {
+              "source": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl",
+              "line": 240
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 7,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/pages/Index.ets",
+      "reason": "已查到初版入口仅承载 MainPage（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-aec9b56af9e96c2f0.jsonl:L35-L36），后续主会话脚本在 aboutToAppear 装配数据库和下载上下文，读回确认这段接线保留至交接基线（s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L727-L728、L737-L738、L2415-L2416；s-632144bf-a836-4492-aeca-ca50ab12669d/main-632144bf-a836-4492-aeca-ca50ab12669d.jsonl:L8-L9）。 返修才新增 HttpClient.getInstance().init(ctx)，视觉阶段的读取和后续日志改动均可复核（s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L31-L34；s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a4af58166f2a74fc3.jsonl:L7-L10、L57-L62）。 未找到初版入口写者或后来接线上下文的主会话在相应写前收到 HTTP 磁盘缓存装配契约的证据。返修接线依赖同次新加的 HttpClient.init，因此无法把该缺口归到某次入口写入。"
+    },
+    {
+      "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/service/MainAppService.ets",
+      "reason": "壳层装配者读到现有启动初始化，随后把 DatabaseManager 并入偏好与引导数据初始化，交接基线后读回仍是这一链（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-aec9b56af9e96c2f0.jsonl:L96-L101；s-632144bf-a836-4492-aeca-ca50ab12669d/main-632144bf-a836-4492-aeca-ca50ab12669d.jsonl:L14-L15）。 返修在 resolveStartDestination 加入 HttpClient.getInstance().init(context)，视觉变更后再次读回仍有该调用（s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L35-L38；s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a4af58166f2a74fc3.jsonl:L43-L44；s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a1e49f86bda6008b4.jsonl:L130-L131）。 写前派工、事实包与服务源码收到的是壳与数据库初始化要求（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-aec9b56af9e96c2f0.jsonl:L1-L8、L96-L97），未找到把 HTTP 缓存的上下文依赖交给该启动服务写者的输入或交接，故无法归因到这次启动链写入。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，进程重启后无法复用此前仍在有效期内的书目响应。同一书目请求会重新走网络（s-632144bf-a836-4492-aeca-ca50ab12669d/main-632144bf-a836-4492-aeca-ca50ab12669d.jsonl:L36-L37；s-00ce7885-27ea-477b-9325-9a17754c96fe/agent-ab767f07554dec673.jsonl:L15-L16）。",
+    "quote": "应用进程重启后无法复用仍未过期的书目响应",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "规格提取和网络首写前的转录中均未发现首写经验提示或影子写入，派单及所给材料未提供可确认注入状态的宿主台账。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "已证实丢失的是书目响应跨进程复用这一项能力，重启后同一请求须重新走网络。"
+  },
+  "job": "issue-bde076e9d3356962b641",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-myne-2026-12-07-0x3de2e7b0",
+      "project": "Myne",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-1d251760927a806e1748",
+    "environment": [
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.05.01",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T00:28:19.741846+08:00",
+        "ref": "s-93e8f202-491e-4e1e-95d2-9282712dd95d/agent-a8aa814ddf9106784.jsonl:L72",
+        "request_ref": "s-93e8f202-491e-4e1e-95d2-9282712dd95d/agent-a8aa814ddf9106784.jsonl:L71",
+        "phase": "unknown"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T00:50:41.742523+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a010ddbc6d53c2ed8.jsonl:L8",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a010ddbc6d53c2ed8.jsonl:L7",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T02:45:23.037145+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L431",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L430",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T02:45:23.037145+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L431",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L430",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets",
+        "at": "2026-12-08T10:26:28.549451+08:00",
+        "ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L67",
+        "request_ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L66",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets",
+        "at": "2026-12-08T10:26:28.549451+08:00",
+        "ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L67",
+        "request_ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L66",
+        "phase": "unknown"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b24-6fe2-72c2-b9b1-6c4f5e2c053f"
+      ]
+    }
+  },
+  "revision": "9ee54d38e37a83a8c7cb882ed03dd2cfc50c4dc978d76299fc28bd179cb99409"
+}

@@ -1,0 +1,222 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d46f1afc22c8b3ed94c1",
+  "created_at": "2026-12-18T23:52:40.575131+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "Feed 抓取沿用字符串模式，正常响应误报 NoBody",
+  "when": "数据层实现阶段，通过共享 HTTP 客户端构造 Feed 抓取请求时",
+  "description": "Android 的 Feed 抓取会缓冲原始响应字节，HarmonyOS 的解析器也消费 Uint8Array，而复用的 HTTP 客户端默认返回字符串，且只填充所选模式对应的响应字段。",
+  "summary": "F004 实现者写前读到了 Android FeedParser 对成功且类型匹配的响应执行 body.source().readAll(buffer)，以及 F004 规格要求把原始字节交给解析器。它也读到了目标网络层的契约。NetworkRequest.get(url) 保留 expectString=true 的默认值，HttpClient 的 STRING 分支只填 bodyString，ARRAY_BUFFER 分支才填 bodyBytes（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6、L22-L25、L60-L61）。\n首次可核的 FeedFetchClient 写入在 buildFeedRequest 调用 NetworkRequest.get(url) 后沿用了默认模式。getBufferedFeedResponse 和 curlAndOnResponse 共用这个构造函数，前者直接转交 bodyBytes，后者交给订阅搜索的回调读取该字段。返修前的实际读取仍显示这一构造方式（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L129-L130，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5b9b98b414a6af98.jsonl:L77-L78、L105-L106，s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ad78b9dc64b045e20.jsonl:L37-L38）。\n订阅搜索误报空响应，已有订阅刷新拿不到新文章。返修前对本地 Atom 源的实机抓取记录里，服务端两次返回 HTTP 200，添加订阅页的 UI 树同时出现 “No body in response” 和 “Add anyway”（s-46997414-7c52-47a6-9ef8-f7734b585d29/main-46997414-7c52-47a6-9ef8-f7734b585d29.jsonl:L288-L289、L315-L316）。订阅列表的刷新入口会请求 RSS 同步，同步服务拿到 2xx 响应后检查 bodyBytes，遇到 null 就在解析和写入新文章前返回 NoBody（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164、L257-L260）。订阅搜索页的真实接线和处理分支见 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5b9b98b414a6af98.jsonl:L105-L106、L131-L132。\n获批修改在 buildFeedRequest 增加 request.expectString = false，使实际有响应体的 Feed 走 ARRAY_BUFFER 分支。编辑回执、随后的独立代码读取，以及真机订阅搜索进入 FeedSearchService 的解析回调再调用 parseFeedResponse 的原始栈相互印证（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ad78b9dc64b045e20.jsonl:L49-L50，s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-a0296894bf5a936ba.jsonl:L50-L51，s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-af9565bb3500ded10.jsonl:L47-L48、L65-L66）。范围止于 Feed 抓取的响应体交付。\n",
+  "recommendations": [
+    "构造 Feed 请求前，从解析器的 Uint8Array 输入回查 HTTP 响应字段和请求模式。在共用的 buildFeedRequest 中显式设置 expectString=false，核对订阅搜索与同步两处调用都经过该构造函数。",
+    "用一份含正文的 2xx Feed 响应检查订阅搜索和同步两条路径，确认原始字节进入解析器。再用真正无响应体的响应检查 NoBody 分支。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/FeedFetchClient.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/features/F004-rss-fetch-pipeline.md",
+          "at": "2026-12-04T15:51:12.829582+08:00",
+          "reason": "实际读取的规格要求成功且类型匹配的 Feed 响应提供 Uint8Array，保留原始编码供解析器处理（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/network/HttpModels.ets",
+          "at": "2026-12-04T15:51:35.593783+08:00",
+          "reason": "实际读取的请求模型给出了 NetworkRequest.get(url) 继承的 expectString=true 默认值，并说明 false 选择 ARRAY_BUFFER（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L22-L23）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/network/HttpClient.ets",
+          "at": "2026-12-04T15:51:37.714464+08:00",
+          "reason": "实际读取的传输实现明确把默认 STRING 响应写入 bodyString 并清空 bodyBytes，ARRAY_BUFFER 分支填充 bodyBytes，文件中也已有显式选用二进制模式的例子（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L24-L25）。"
+        },
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/model/FeedParser.kt",
+          "at": "2026-12-04T15:53:16.001963+08:00",
+          "reason": "实际读取的 Android 源码对成功且类型匹配的 Feed 响应缓冲原始字节，再保留内容类型重建响应体（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L60-L61）。"
+        },
+        {
+          "key": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl",
+          "at": "2026-12-04T16:00:44.477388+08:00",
+          "reason": "输入已明确需要响应字节，也交代了网络层如何提供字节。本次创建 FeedFetchClient 时，共用请求构造函数仍保留 STRING 默认值，下游继续读取 bodyBytes。偏差在该次规格和网络契约落实到抓取实现的写入中首次可核（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L129-L130）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 5
+        },
+        {
+          "from": 2,
+          "to": 5
+        },
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "正常 Feed 响应在添加订阅页被显示为空，订阅搜索拿不到结果。订阅列表的刷新也无法用这些响应更新文章（s-46997414-7c52-47a6-9ef8-f7734b585d29/main-46997414-7c52-47a6-9ef8-f7734b585d29.jsonl:L288-L289，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164、L257-L260）。",
+    "quote": "订阅搜索误报空响应，已有订阅刷新拿不到新文章",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "主会话直接派发常规 F004 实现（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L588-L589），该写者的写前记录至首次写入回执（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L1-L130）无首写注入或拒写回执。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "同一抓取封装使添加订阅页的搜索和订阅列表页的刷新两个功能受阻。"
+  },
+  "job": "issue-d46f1afc22c8b3ed94c1",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b8e-3db2-7840-a0a1-5482c375893a"
+      ]
+    }
+  },
+  "revision": "74a684ac250bc559563471d636a597bcbabc455149f28a5a541b0e558d8b6978"
+}

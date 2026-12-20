@@ -1,6 +1,6 @@
 # main_pages.json 只登记经 router 进入或由 loadContent 按路径加载的 @Entry 页：被 Tabs/父页导入的子组件与 @CustomDialog 不登记，10905402 与 @Entry+export 警告先判定角色
 
-ID：`lesson-c4a6eaaf6a22c0b8823f` · 版本：4
+ID：`lesson-c4a6eaaf6a22c0b8823f` · 版本：5
 
 [本主题](index.md)
 
@@ -22,10 +22,12 @@ main_pages 的每个登记项都被当成路由页，必须恰有一个 @Entry�
 2. 遇到 10905402 时，以 main_pages 实际 src 列表逐项检查：该文件被导入作子组件或是弹窗，就移除登记；确为路由页才补 @Entry，并去掉 export、确认没有导入方。若出于既有约束保留某弹窗的登记，就同时保证它恰有一个 @Entry，登记与装饰器一起改。
 3. 同一内容既做 Tab 又要单独路由时，抽出 export 的 @Component 供 Tab 使用，另写 @Entry 外壳页包装它；不要用占位 builder 顶替原页面内容。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-7c25c3a9da497ec19843](../../../../store/cases/case-7c25c3a9da497ec19843/31ef72a84e153934412deb80f0fc3da0f21d735d7ae1f031a542e76ab5765cf4.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`31ef72a84e153934412deb80f0fc3da0f21d735d7ae1f031a542e76ab5765cf4`
 - [case-8138261443f6e670dc52](../../../../store/cases/case-8138261443f6e670dc52/1ac73377defa823265d5499abbab5fac03e9cb136b0fcbf59a409b959fb8c0d8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`1ac73377defa823265d5499abbab5fac03e9cb136b0fcbf59a409b959fb8c0d8`
 - [case-f491afb8eb545306056b](../../../../store/cases/case-f491afb8eb545306056b/c22ed00f9da5d0eeb2834006f9e78dcec6d0f75dcd05f2cf0424e26d5a49baf2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3

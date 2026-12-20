@@ -1,6 +1,6 @@
 # 对话框几何由三方库或 Dialog 主题决定时，自绘窗口宽度按提供方公式计算并随窗口重算，不写容器 100%
 
-ID：`lesson-dcd9ca5a3ac384a1b6b7` · 版本：2
+ID：`lesson-dcd9ca5a3ac384a1b6b7` · 版本：3
 
 [本主题](index.md)
 
@@ -27,10 +27,12 @@ ID：`lesson-dcd9ca5a3ac384a1b6b7` · 版本：2
 3. Dialog 主题 Activity 改成卡片页时，逐项从其对话框主题解析窗口属性并写进规格：遮罩取 backgroundDimAmount，点外关闭取 windowCloseOnTouchOutside（可关闭时遮罩点击与返回走同一关闭），卡片底色与圆角取 windowBackground 指向的 drawable；不用工程里语义不同的半透明颜色资源充当 dim。
 4. 复用同族页面或共享弹窗组件的宽度写法前，先确认该写法已按源端窗口几何核对；已判断出源端是浮动窗口而非全屏时，不为对齐既有页面改回 100%。
 
-来源支持：3 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：4 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-4be7553199c9d11bd252](../../../../store/cases/case-4be7553199c9d11bd252/d0f5007718070f55d6d24efb63d6c4ee2fb39e0d945af580487120aea8281821.json) · 结论：diagnosis, recommendation:2, recommendation:3
+  卡片版本：`d0f5007718070f55d6d24efb63d6c4ee2fb39e0d945af580487120aea8281821`
 - [case-ac1b65b76f72e7be3fa6](../../../../store/cases/case-ac1b65b76f72e7be3fa6/4c18acdcf19bbc8a5beef7bd7001af73c5edfb7b01e78e4bfa551f37be250362.json) · 结论：diagnosis, recommendation:2, recommendation:6
   卡片版本：`4c18acdcf19bbc8a5beef7bd7001af73c5edfb7b01e78e4bfa551f37be250362`
 - [case-e91d2b9a9a156d1023ec](../../../../store/cases/case-e91d2b9a9a156d1023ec/905baa7efe68d0e28715efbd51c136b9dcfb4851cccd9d3570e0f81a23ee95d3.json) · 结论：recommendation:2

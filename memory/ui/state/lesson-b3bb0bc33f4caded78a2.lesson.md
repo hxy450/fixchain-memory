@@ -1,6 +1,6 @@
 # 源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear
 
-ID：`lesson-b3bb0bc33f4caded78a2` · 版本：8
+ID：`lesson-b3bb0bc33f4caded78a2` · 版本：10
 
 [本主题](index.md)
 
@@ -10,7 +10,7 @@ ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重�
 
 ## 适用情境
 
-源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。
+源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。
 
 ## 例外与边界
 
@@ -23,7 +23,7 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 
 ## 做法
 
-1. 把源页面所有重新加载的入口列成清单（生命周期回调、事件订阅、结果回调，以及对 DAO 返回的 Flow/LiveData 的持续观察），在目标 ViewModel 为每项写对应订阅（如会话状态订阅、应用事件总线订阅），并确认发布方存在：保存、删除等成功处发布刷新事件。
+1. 把源页面所有重新加载的入口列成清单（生命周期回调、事件订阅、结果回调，以及对 DAO 返回的 Flow/LiveData 的持续观察），在目标 ViewModel 为每项写对应订阅（如会话状态订阅、应用事件总线订阅），并确认发布方存在：保存、删除等成功处发布刷新事件。导入、恢复备份等批量写入在事务成功提交后发一次刷新通知（含绕过逐条 DAO 通知、直接写表的路径），回滚不发，不以事务中途单条 DAO 写入发出的通知代替；工程以 RdbStore 的 on('dataChange') 作刷新信号时，提交成功后另发一次工程自己的刷新事件（应用事件总线，或 RdbStore.emit 的自定义事件），不以 dataChange 代替：经 createTransaction 返回的事务对象写入的数据不会被 dataChange 监听到，beginTransaction 事务里的通知时机文档没写。
 2. 需要“返回后刷新”时用订阅或 NavDestination 的 onShown 等可见性回调，不依赖 aboutToAppear；页面是 Navigation 首页内容（不是 NavDestination）时没有 onShown，用订阅；订阅在销毁时注销，不因页面暂时不可见的标志而丢弃事件；经 router 返回的 @Entry 页用 onPageShow 重载，并区分首次加载与返回刷新的 loading 状态。重写占位页时不沿用占位版的生命周期写法。
 3. onStart/onResume 中的初始化按每次可见映射到 onWillShow/onShown，从后台回前台另由 onShown 的 APP_STATE 原因处理，用“进入子页再返回”“切后台再回前台”两条路径自查；只在可见时应接收的监听在 onShown 登记、onHidden 注销。
 
@@ -31,7 +31,7 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 
 - 登录后返回该页、保存或删除记录后返回该页，数据无需重进即更新。
 
-来源支持：9 张卡 · 7 次迁移 · 7 个应用
+来源支持：10 张卡 · 8 次迁移 · 8 个应用
 
 ## 来源（按需复核）
 
@@ -45,6 +45,8 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
   卡片版本：`2a9fda829b6b06297fdce6ae9bc5e6f53b97afdb88ea3e68425d92ffd589ee5d`
 - [case-46ac36102451125de693](../../../store/cases/case-46ac36102451125de693/a3c5b176f0e9a38537e62ae32a6f131d6cd2c6a5308645327b44659e5a2a503d.json) · 结论：diagnosis, recommendation:2
   卡片版本：`a3c5b176f0e9a38537e62ae32a6f131d6cd2c6a5308645327b44659e5a2a503d`
+- [case-5022ab1cf4491bd94c65](../../../store/cases/case-5022ab1cf4491bd94c65/b44d4d40c8a8c5e1aff06a55c9b0e81054247bd7c0033de0c512a91a43eff4d4.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`b44d4d40c8a8c5e1aff06a55c9b0e81054247bd7c0033de0c512a91a43eff4d4`
 - [case-6077d9f3d384e0cb140f](../../../store/cases/case-6077d9f3d384e0cb140f/3e87bef6dcb357155483981859fb809c1ea247f1360b4cf25f29afe6e003b014.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`3e87bef6dcb357155483981859fb809c1ea247f1360b4cf25f29afe6e003b014`
 - [case-7d097177e497ea9e202c](../../../store/cases/case-7d097177e497ea9e202c/4c1c58eb90b7bf0c34cf68a6cdb69183bce6aabe6439081b00f48268049bf4d1.json) · 结论：diagnosis, recommendation:2

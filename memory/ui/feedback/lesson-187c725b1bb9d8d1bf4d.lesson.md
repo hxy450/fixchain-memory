@@ -1,6 +1,6 @@
 # 源端单一提示宿主（SnackbarHost、三方提示条库的全局队列）用唯一宿主按源端排队与时长展示；每个结果态要有渲染分支，catch 写入的状态要有消费方
 
-ID：`lesson-187c725b1bb9d8d1bf4d` · 版本：5
+ID：`lesson-187c725b1bb9d8d1bf4d` · 版本：6
 
 [本主题](index.md)
 
@@ -23,7 +23,7 @@ ID：`lesson-187c725b1bb9d8d1bf4d` · 版本：5
 3. 时长按源端调用推导：显式传 duration 时照用；未传时 Material3 showSnackbar 无 actionLabel 为 Short（4 秒），有 actionLabel 为 Indefinite，常驻到点动作、关闭或离页；源端用的是 Material（非 3）库的 showSnackbar 时，未传 duration 一律为 Short，带 actionLabel 也不常驻；与评审口径不同时在迁移报告登记差异。
 4. 状态接口列出的每个结果态都在 build 里找到渲染分支；确要留给接线阶段，在占位登记里写明“某态需渲染什么”，不只登记状态回填。每个 catch 写入的状态都要有消费它的分支，不同操作不借用同一个状态。
 
-来源支持：4 张卡 · 已知 3 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
+来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -35,3 +35,5 @@ ID：`lesson-187c725b1bb9d8d1bf4d` · 版本：5
   卡片版本：`8ab92fe418decc2b58bae6af4a9a72707c4206ecb2225c9689e59635f3df932f`
 - [case-cfa31a0f8f73caf9c2ab](../../../store/cases/case-cfa31a0f8f73caf9c2ab/814c561836fc8299dd92d6bdc74909b92bf1817dbad4f3a59a4e7c5533491648.json) · 结论：diagnosis, recommendation:4
   卡片版本：`814c561836fc8299dd92d6bdc74909b92bf1817dbad4f3a59a4e7c5533491648`
+- [case-f558bd87782a5dbf674f](../../../store/cases/case-f558bd87782a5dbf674f/da8f67aaf6d1e308f5dbfa7560caf5a463ab62c1a6e7b09b8a674b5515ecc47d.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`da8f67aaf6d1e308f5dbfa7560caf5a463ab62c1a6e7b09b8a674b5515ecc47d`

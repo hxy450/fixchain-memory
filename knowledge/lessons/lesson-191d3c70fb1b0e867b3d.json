@@ -1,0 +1,96 @@
+{
+ "id": "lesson-191d3c70fb1b0e867b3d",
+ "sdk": {
+  "verified_on": "2026-12-19",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "源码 android-36.1（android.speech.tts）；API 级别取自安卓官方参考文档（与 Android SDK android-37.0 的 api-versions.xml 一致）；不涉及平台资源和依赖库"
+ },
+ "changes": [
+  {
+   "where": "原因",
+   "before": "（API 26 的 SDK 声明写明调用方要按 sequence 排序，API 23 的声明没有这句）",
+   "after": "（SDK 26.0.0 的声明写明调用方要按 sequence 排序，API 23 的声明没有这句）",
+   "basis": "卡里称切换监听接口时读的是 SDK 26 的声明，卡里环境记的 harmonyos target/compatible SDK 为 26.0.0，没有记 API 级别（case-e45e2de3c025e76746bb 诊断；case-9b1d0b6d362c42500647 诊断）；鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SpeakListener.onData、OnDataCallback、SynthesisResponse.sequence（API 23 的注释没有讲到达顺序和排序）",
+   "type": "改措辞"
+  },
+  {
+   "where": "做法第 1 步",
+   "before": "结算前先把缓冲里剩下的块写出",
+   "after": "结算前先把缓冲里剩下的块按 sequence 升序写出",
+   "basis": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SynthesisResponse.sequence（API 23：The value starts from 1 and increases by 1 each time，序号就是块在音频流里的次序）；结算时还留在缓冲里的块（中间缺号，或起点取错时整段）不按序号写，就会按到达次序进文件，第 2 步恢复的次序在这一段失效",
+   "type": "写成明确做法"
+  }
+ ],
+ "entries": [
+  {
+   "step": "适用情境",
+   "fact": "Android 的 UtteranceProgressListener.onDone(utteranceId) 在 utterance 处理成功完成时调用：speak 请求此时音频已经播完，synthesizeToFile 请求此时输出已经全部写到文件；它保证在 onStart 之后调用，同一个 utterance 不会既回 onDone 又回 onError；utterance 被 stop() 中途停下或被 QUEUE_FLUSH 清出队列时回的是 onStop(utteranceId, interrupted)（API 级别 23 起），synthesizeToFile 的请求被停下后不再回 onDone",
+   "source": "android.speech.tts.UtteranceProgressListener#onDone；android.speech.tts.UtteranceProgressListener#onError；android.speech.tts.UtteranceProgressListener#onStop；android.speech.tts.FileSynthesisCallback#stop；android.speech.tts.FileSynthesisCallback#done；https://developer.android.com/reference/android/speech/tts/UtteranceProgressListener，onStop",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境",
+   "fact": "Android 源码（android-36.1）里，synthesizeToFile 的文件由 FileSynthesisCallback 写：引擎调 start() 时先分发 onBeginSynthesis、onStart，再写 44 字节的占位文件头；每次 audioAvailable 先把这一块的副本分发给 onAudioAvailable、再按引擎交付的次序追加进文件；done() 时回到文件开头写入带数据长度的 WAV 头，然后分发 onDone（文件流由语音服务在这次合成返回之后关闭）；请求先前已出错时 done() 分发 onError、不写 WAV 头；请求被 stop() 停下时当即分发 onStop，之后的 audioAvailable 不再写入，done() 不写 WAV 头、也不分发 onDone",
+   "source": "android.speech.tts.FileSynthesisCallback#start；android.speech.tts.FileSynthesisCallback#audioAvailable；android.speech.tts.FileSynthesisCallback#done；android.speech.tts.FileSynthesisCallback#stop；android.speech.tts.TextToSpeechService.SynthesisToFileOutputStreamSpeechItem#playImpl",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境",
+   "fact": "Android 的 UtteranceProgressListener.onAudioAvailable(utteranceId, byte[] audio)（API 级别 24 起）给的是将要播出（speak）或写进文件（synthesizeToFile）的音频副本，分一块或多块交付，没有块序号参数；回了 onDone 或 onError 时全部块都已收到；块的格式（采样率、编码、声道数）由 onBeginSynthesis(utteranceId, sampleRateInHz, audioFormat, channelCount)（API 级别 24 起）给出",
+   "source": "android.speech.tts.UtteranceProgressListener#onAudioAvailable；android.speech.tts.UtteranceProgressListener#onBeginSynthesis；https://developer.android.com/reference/android/speech/tts/UtteranceProgressListener，onAudioAvailable、onBeginSynthesis",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 1 步",
+   "fact": "TextToSpeechEngine.setListener(listener: SpeakListener): void 要在 speak 之前调用，否则收不到这次朗读的回调；speak(text: string, speakParams: SpeakParams): void 在文本为空或长度超范围时报 BusinessError 1002300001，参数错报 401；SpeakParams.requestId: string 必须唯一，另有 extraParams?: Record<string, Object>（均 API 11 起，从 '@kit.CoreSpeechKit' 导入 textToSpeech）",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，TextToSpeechEngine.setListener、TextToSpeechEngine.speak、SpeakParams.requestId",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 做法第 1 步",
+   "fact": "SpeakListener.onComplete(requestId: string, response: CompleteResponse): void（API 11 起）的注释是 completing speech or completing synthesis：合成完成和播报完成都走这一个回调；CompleteResponse.type: number 为 0 表示合成完成、1 表示播报完成，另有 message: string",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SpeakListener.onComplete、CompleteResponse.type、CompleteResponse.message",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 2 步",
+   "fact": "SpeakListener.onData?: OnDataCallback，type OnDataCallback = (requestId: string, audio: ArrayBuffer, response: SynthesisResponse) => void（OnDataCallback 类型 API 19 起；onData 的首段声明 API 11 起，同为这三个参数）；注释写要接收合成的音频流就要设 onData；API 23 声明里 onData、OnDataCallback、SynthesisResponse 的注释都没有讲块的到达顺序",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SpeakListener.onData、OnDataCallback",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "API 23 的声明里 SynthesisResponse.sequence: number 是这块音频数据的序号，注释为 The value starts from 1 and increases by 1 each time（从 1 开始、每次加 1）；同一接口另有 audioType: string（均 API 11 起）",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SynthesisResponse.sequence、SynthesisResponse.audioType",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "适用情境",
+   "fact": "SpeakListener.onStart(requestId: string, response: StartResponse): void（API 11 起）带回 StartResponse（注释为 Return the relevant playback parameters）：audioType: string、sampleRate: number、sampleBit: number、audioChannel: number、compressRate: number",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SpeakListener.onStart、StartResponse.sampleRate、StartResponse.sampleBit、StartResponse.audioChannel、StartResponse.compressRate",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "同一 SpeakListener 里另有 onStop(requestId: string, response: StopResponse): void 和 onError(requestId: string, errorCode: number, errorMessage: string): void（API 11 起）；TextToSpeechEngine.stop() 的停止回调要先 setListener 才收得到，StopResponse.type 为 0 表示合成和播报同时停止、1 表示只停了播报",
+   "source": "鸿蒙 SDK 的 hms/ets/api/@hms.ai.textToSpeech.d.ts，SpeakListener.onStop、SpeakListener.onError、TextToSpeechEngine.stop、StopResponse.type",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "在 API 23 和 SDK 26.0.0 的设备上，对同一请求收 onData，记下首块 response.sequence 的值（0 还是 1）、之后是否每次加 1、块的到达次序是否出现过乱序。",
+  "在设备上只设 onData 收流、由应用自己播放时，记下 onComplete 是否还会回 type 1，以及 type 0 是否总在同一请求最后一块 onData 之后到达。"
+ ],
+ "dropped_notes": 1
+}

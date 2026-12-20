@@ -1,6 +1,6 @@
 # 源端声明 INTERNET（及 ACCESS_NETWORK_STATE）且目标有网络请求时，在 module.json5 声明 ohos.permission.INTERNET（及 GET_NETWORK_INFO），并让这项声明有确定的写者
 
-ID：`lesson-faec7be031b7f64752c4` · 版本：3
+ID：`lesson-faec7be031b7f64752c4` · 版本：5
 
 [本主题](index.md)
 
@@ -22,11 +22,15 @@ HarmonyOS 应用发起网络请求需要在 module.json5 声明 ohos.permission.
 2. 计划拆分时核对规格的权限映射段有任务引用：写进网络任务的 input/output（output 含 module.json5 的 requestPermissions），或单列一个工程配置任务。
 3. 网络层写域不含 module.json5 时，在返回信封里把权限声明列为跨文件改动草稿；接线任务首次创建 requestPermissions 时，对照规格的权限映射表与工程中的 http、Web 调用补齐网络权限。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
 ## 来源（按需复核）
 
+- [case-5885a1256c28e59e194b](../../../store/cases/case-5885a1256c28e59e194b/f9453ef3089669d069bee55cb18a732e4516e0593dd985b4ddb0571af1362194.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`f9453ef3089669d069bee55cb18a732e4516e0593dd985b4ddb0571af1362194`
 - [case-63a0f0066a7a0376735f](../../../store/cases/case-63a0f0066a7a0376735f/7738f2e91fadd48799a8b9860cb83b4049c06e89d5bfe94cc99e90b5d2e0534b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`7738f2e91fadd48799a8b9860cb83b4049c06e89d5bfe94cc99e90b5d2e0534b`
 - [case-6be1461999c00a7fe781](../../../store/cases/case-6be1461999c00a7fe781/9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97.json) · 结论：diagnosis, recommendation:3
   卡片版本：`9150f1991ef0fbd6378030fc66be16bf45c61a6d52e243e763968c6f19ae6c97`
+- [case-d48066654480994c08ad](../../../store/cases/case-d48066654480994c08ad/a3c15863560935bebb6c9f44b7bb1b84acec59cea0caca910e8594564fd31069.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`a3c15863560935bebb6c9f44b7bb1b84acec59cea0caca910e8594564fd31069`

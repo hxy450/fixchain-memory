@@ -40,4 +40,4 @@
 - [错误类型按源路径实际的 catch 与构造映射：sealed class 里有某类型不代表该路径产生它，错误字段逐个对照构造默认值](lesson-9362c9e06ddc3b9c5398.lesson.md)
   - 时机：服务实现阶段，把源端抓取、解析等路径的错误类型与错误数据字段翻译为目标错误模型时
   - 情境：源端用一层 Either.catching 或 try/catch 把多种格式或步骤的失败统一归为一种错误，sealed class 中另有更细的错误类型却不在该路径产生；错误数据类的 message、description 等字段各有构造来源与默认格式；派工里可能只有“某某失败错误类型”一类笼统措辞。
-  - 例外：目标端用 rcp 时，状态行原因短语对应 Response.reasonPhrase，它是可选字段、可能取不到：错误数据的 message 取它，取不到时按源端字段缺失时的取值回退，不用自造的「HTTP &lt;code&gt;」一类文案顶替；目标 SDK 确实没有对应字段时才自造文案，并写进差异清单。
+  - 例外：目标端用 rcp 时，状态行原因短语对应 Response.reasonPhrase，它是可选字段、可能取不到：错误数据的 message 取它，取不到时按源端字段缺失时的取值回退，不用自造的「HTTP &lt;code&gt;」一类文案顶替；目标 SDK 没有对应字段时（@ohos.net.http 的 HttpResponse 只有 result、resultType、responseCode、header、cookies 等字段，没有单独的原因短语字段；文档列出 header 里有 status-line 一项，但没写它的格式，不从中拆短语）同样按取不到处理：message 传空串，与源端没有短语时一致（源端 OkHttp 收到 HTTP/2 响应、:status 只带三位状态码时 message 为空串，收到 HTTP/1.x 响应、状态行在状态码后没有短语时也是空串）；源端收到的 HTTP/1.x 状态行带了短语时，源端 message 是这段短语，两端在 message 上不同；不用状态码字符串或自造文案填充，否则按 code 与 message 拼接的描述会把状态码显示两次。

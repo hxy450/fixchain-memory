@@ -1,6 +1,6 @@
 # Compose M3 不传 progress 的进度指示器与 PullToRefreshBox 指示器，不用 ArkUI 默认组件代替
 
-ID：`lesson-a7f81d00f3aefd7cc618` · 版本：2
+ID：`lesson-a7f81d00f3aefd7cc618` · 版本：3
 
 [本主题](index.md)
 
@@ -26,9 +26,11 @@ ID：`lesson-a7f81d00f3aefd7cc618` · 版本：2
 
 - 生成后检索 Progress({ value: 常量、LoadingProgress 与无自定义 builder 的 Refresh(，逐处对照源端组件
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-4adba3e0b99dc993a312](../../../store/cases/case-4adba3e0b99dc993a312/36cddc007f315729ee69c59871fe6c043eaf944eac2bdc6214605f4567462c28.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`36cddc007f315729ee69c59871fe6c043eaf944eac2bdc6214605f4567462c28`
 - [case-f0512caa793e1ad8016c](../../../store/cases/case-f0512caa793e1ad8016c/da718c3282427da5287f047da0e79e1c6fcd91da28060549e855bc75676b68af.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:5
   卡片版本：`da718c3282427da5287f047da0e79e1c6fcd91da28060549e855bc75676b68af`

@@ -1,11 +1,19 @@
 # ui/dialog/appearance
 
-弹窗外观与窗口几何：只靠平台默认外观的 AlertDialog 的可见契约与按钮角色槽位，MaterialAlertDialog 按主题代际的卡片外观与遮罩，三方库或 Dialog 主题决定的窗口宽度公式与遮罩、点外关闭、底色圆角，非全屏窗口下 openCustomDialog 的遮罩与状态栏，bindPopup 气泡的整体着色
+弹窗外观与窗口几何：只靠平台默认外观的 AlertDialog 的可见契约与按钮角色槽位，MaterialAlertDialog 按主题代际的卡片外观与遮罩，三方库或 Dialog 主题决定的窗口宽度公式与遮罩、点外关闭、底色圆角，非全屏窗口下 openCustomDialog 的遮罩与状态栏，bindPopup 气泡的整体着色；Compose AlertDialog 改自绘遮罩面板时的变暗量、面板宽度与操作区按钮
 
 [上一级](../index.md)
 
 ## 本级经验
 
+- [Compose AlertDialog 改自绘遮罩面板时，遮罩取 Activity 主题的窗口变暗量，面板限在平台默认对话框宽内](lesson-4f1badb72b1ff2cd3628.lesson.md)
+  - 时机：界面实现与视觉返修阶段，把 Compose Material3 AlertDialog 或 Compose Dialog 改成页内 Stack 遮罩加自绘面板（或 openCustomDialog），确定遮罩浓度、面板宽度和点外、返回关闭时；同一宿主页承载多个对话框、要共用遮罩与宽度写法时
+  - 情境：源端调用 Compose AlertDialog 或 Dialog，没传 DialogProperties 或只用默认值，调用处没有遮罩色和面板宽度：背景变暗由 Android 对话框窗口提供，面板宽度受平台默认对话框宽限制。页面规格只写对话框结构与显示条件；目标在同一宿主页用 Stack 叠遮罩与多个面板，首个弹窗写下的遮罩色和左右边距容易被其他弹窗照搬。
+  - 例外：源端 DialogProperties 设了 usePlatformDefaultWidth = false，或给对话框内容传了宽度修饰符时，面板宽按源端设置算，不套做法第 3 步。；源端 DialogProperties 设了 scrimAlpha（androidx.compose.ui 的 ui-android 1.13.0 版本起才有）时，变暗量取这个值。
+- [Compose AlertDialog 改自绘面板时按槽内组件还原操作区：Button 实心胶囊、TextButton 透明，按内容宽靠末端，不补取消钮](lesson-84d25014c6ee68a884a2.lesson.md)
+  - 时机：界面实现与视觉返修阶段，把 Compose Material3 AlertDialog 的 confirmButton、dismissButton 与 title 槽迁成 ArkUI 自绘面板的操作区和标题，确定按钮外观、宽度、排列与标题位置时；复用同页已有弹窗的底栏写法时
+  - 情境：源端 AlertDialog 的操作槽里放的是 Button（填充按钮）或 TextButton，也可能先包一层 fillMaxWidth 的 Box 再放按钮，或 confirmButton 放新增项输入框、整个调用没有 dismissButton，关闭只经 onDismissRequest；标题 Text 可能写了 textAlign = TextAlign.Center，宽度仍随内容。按钮行的排列、间距和标题槽的对齐由 AlertDialog 内部布局给出，源码里看不到。目标自绘面板，同页已有弹窗的透明文字底栏或等分按钮行可供照搬。
+  - 例外：源端在槽里给按钮写了 colors、shape、contentPadding 或宽度修饰符时，按源端写的值还原；没写的项仍按做法第 1、2 步取默认。
 - [MaterialAlertDialog 卡片外观按源主题代际取值，每个弹层显式设置取自源主题的遮罩](lesson-39077e6612d5f97b0731.lesson.md)
   - 时机：界面实现与规格提取阶段，把 MaterialAlertDialogBuilder 对话框转换为 ArkUI 自绘卡片或弹层，确定卡片宽度、圆角、底色与遮罩时
   - 情境：应用主题继承 Theme.Material3.*（或 MaterialComponents），对话框由 MaterialAlertDialogBuilder 构建；目标用 openCustomDialog、bindSheet 或页内遮罩自绘，工程中有被当作族先例的卡片，可能登记了按 M2 推断的近似值。 做法第 1 步的圆角与底色只对 Material3 基底成立；MaterialComponents 基底的底色取 colorSurface、圆角取 shapeAppearanceMediumComponent，按应用自己的主题解析。遮罩浓度要看应用依赖的 material 库版本：较新版本（如 1.14.0）的 MaterialAlertDialog 主题叠层在 MaterialComponents 基底下也设 0.32，较早版本（如 1.4.0）还没有这项、沿用 0.6。

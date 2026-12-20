@@ -22,5 +22,5 @@
   - 情境：目标预览由静态网络预览图（Image + Contain）或铺满的白色占位层展示组件；源端选中背景后把它设为组件自身的背景 Drawable 并重绘；目标另建一个独立背景层，放在现有预览内容之下。
 - [播放器面等运行时 addView 挂到根部的层，按运行时层级实现，不按 XML 里的占位区域定几何](lesson-c3dcc5a25a0ad59c53c1.lesson.md)
   - 时机：界面实现阶段，转换含运行时挂载子视图（播放器面等）的列表项或页面、确定视频层与浮层关系时
-  - 情境：源 Fragment/Adapter 在播放时通过 addView/LayoutParams 把视图挂到根容器（如 addView(videoView, 0) 无约束铺满），XML 里同名区域只是封面或控制视图；目标用 Stack/Column 重建层级。
+  - 情境：源 Fragment/Adapter 在播放时通过 addView/LayoutParams 把视图挂到根容器（如 addView(videoView, 0) 无约束铺满），XML 里同名区域只是封面或控制视图；目标用 Stack/Column 重建层级。 也包括页面根视图整体由代码构造（如把水平任务进度条 addBelow 挂在表头下），没有对应 XML，进度条按活动任务数在 GONE 与 VISIBLE 间切换，空闲时的快照看不到它。
   - 例外：放到最底层只对插在子视图列表开头（addView(view, 0)）的情形成立；不带 index 或 index 靠后的 addView 把视图画在已有子项之上，按插入位置放到 Stack 的对应层；addView 带了有尺寸或约束的 LayoutParams 时按那份参数定几何，不一律铺满。

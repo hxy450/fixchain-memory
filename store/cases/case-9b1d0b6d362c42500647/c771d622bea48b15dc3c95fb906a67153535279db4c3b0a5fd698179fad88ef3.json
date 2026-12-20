@@ -1,0 +1,215 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-9b1d0b6d362c42500647",
+  "created_at": "2026-12-18T22:54:17.363907+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "平台语音合成回调按到达顺序写入朗读音频",
+  "when": "平台语音合成实现阶段，将 SDK 的音频回调接入流式 WAV 写入时",
+  "description": "Android 朗读合成回调把 PCM 追加到 WAV。目标 SDK 的 onData 另带块序号，调用方要在逐块交给文件写入链前恢复顺序。适用范围为同一请求从 0 起、暂时乱序、缓冲最多 8 块且合成完成前补齐。",
+  "summary": "Android 源码按 utteranceId 过滤回调并把字节追加到 WAV。生成期首稿沿用了收到即转发的形状，写的是旧式 data 监听和 onAudio(audio.audio)。这说明直传的前身。本卡归因到接入 SDK 三参 onData 后仍忽略序号的写入。\n（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L7–L8、L95–L96）\n切换监听接口前，写者已从 SDK 声明收到 sequence 字段、回调可能乱序时调用方须排序的要求和 OnDataCallback 的三参签名。随后实际 Edit 将回调改为 onData，但把第三参记作 _response，同一请求未结束时直接 onAudio(audio)。排序要求在这次接口适配中漏实现。返修前的 Read 回执仍显示这段直传逻辑。\n（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L514–L521、L526–L529；s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L3–L4）\nTTSService 把回调收到的块逐块传给 SpeechWaveFile.append，后者按当前文件尾偏移写入，生成的 WAV 供播放器读取。静态对照时，若同一请求的块按 0、2、1 到达且随后完成，原实现写入的次序就是 0、2、1。平台通道朗读会把语音片段播乱。纯视觉跟读通道不产出 PCM，本项范围内未涉及界面显示偏差。\n（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L99–L100；s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L4–L6）\n返修增设阈值 8，把期望序号和待写块保存在每次合成的闭包内。同一请求的块按 response.sequence 缓存或交付，收到期待的块即交付并排出随后连续的待写块。上述 0、2、1 序列因此按 0、1、2 写入。合成完成前已补齐且缓存未超限时，连续排空已完成排序。编辑回执及后续读回均能定位到这段逻辑，结论限于派单批准的输入边界。\n（s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L31–L36、L39–L44；s-92ff9745-c45c-4ff9-9621-d41e0d311e42/main-92ff9745-c45c-4ff9-9621-d41e0d311e42.jsonl:L12–L13）\n",
+  "recommendations": [
+    "迁移 PCM 回调时，把 SDK 签名和文档中的顺序契约一起落到文件追加前的交付点。用同一请求的序号推进期望值，暂存提前到达的后续块，补齐后再连续写入。",
+    "给回调注入可区分的 0、2、1 三块，在合成完成前补齐。对照 onAudio 的输出和 WAV 数据段，确认都是 0、1、2。再用连续到达的输入核对逐块交付。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/SpeechSynthesisProvider.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Applications/DevEco-Studio.app/Contents/sdk/default/hms/ets/api/@hms.ai.textToSpeech.d.ts",
+          "at": "2026-12-04T20:00:07.800697+08:00",
+          "reason": "写者的 SDK 查询回执先给出 SynthesisResponse.sequence 的字段和含义，随后给出 onData 的数据须按序号排序的要求，明确写入前应恢复块序。（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L514–L515、L518–L519）"
+        },
+        {
+          "key": "agent-aca0d8d669dff7ab7.jsonl",
+          "at": "2026-12-04T20:00:46.334848+08:00",
+          "reason": "读到序号和排序要求后，又确认 OnDataCallback 的三参签名，实际 Edit 用 setListener 安装 onData，将第三参留作 _response，匹配请求便直接 onAudio(audio)。前置输入已经明确交付顺序要求，本次实际写入只落实了监听签名。（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L514–L521、L526–L529）",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "同一写者在 Edit 前用 Bash 的 sed 和 grep 读取该 SDK 声明。两次调用的成功回执分别返回 sequence 字段与 onData 调用方应排序的要求。",
+          "evidence": [
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 514
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 515
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 518
+            },
+            {
+              "source": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl",
+              "line": 519
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "走平台合成通道时，若同一请求的 PCM 短暂乱序到达，返修前生成的朗读音频会把片段播乱。可由返修前读取的回调及文件追加逻辑静态复核（s-25d9ca38-4b62-42cb-a135-95ec3f1ba66d/agent-a220fac729b36a5d8.jsonl:L3–L6；s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L99–L100）。",
+    "quote": "平台通道朗读会把语音片段播乱。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏差写者在本次 Edit 前的转录中没有经验注入回执，实际 Edit 的旧段与首稿直传方式对应，新段在同一生成会话继续直传（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-aca0d8d669dff7ab7.jsonl:L1–L529；s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L95–L96）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "遇到已批准范围内的短暂乱序时，文章朗读这项功能无法交付语音片段顺序正确的音频。"
+  },
+  "job": "issue-9b1d0b6d362c42500647",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b58-a6c8-78b3-a1b9-689f40783d2b"
+      ]
+    }
+  },
+  "revision": "c771d622bea48b15dc3c95fb906a67153535279db4c3b0a5fd698179fad88ef3"
+}

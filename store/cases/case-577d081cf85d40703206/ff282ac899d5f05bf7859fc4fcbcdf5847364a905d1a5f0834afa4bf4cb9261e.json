@@ -1,0 +1,195 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-577d081cf85d40703206",
+  "created_at": "2026-12-18T23:47:34.487173+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "Bergamot 文件校验丢失后台执行边界",
+  "when": "迁移实现阶段，为界面触发的模型和运行时文件校验选择执行线程时",
+  "description": "Android 将模型下载、复用和运行时检查包在 withContext(Dispatchers.IO) 中，内部用同步分块读取和流式摘要。HarmonyOS 调用方通过 Promise 等待校验结果。",
+  "summary": "F011 派工要求实现 Bergamot 管理器的等价校验，规格列出了缓存复用、临时文件验证和运行时验证的行为（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L657，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L9-L10）。生成者写前的 Read 回执给出 Android 源码。运行时检查和下载在 withContext(Dispatchers.IO) 内直接或间接调用 sha256，模型 prepare 也在该上下文中执行缓存和下载文件的匹配检查。摘要函数按块同步读文件（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L47-L48，返回源码第 54–142、395–491、523–538 行）。源码已经给出了实现所需的后台调度边界。\n首次可核写入将 sha256OfFile 声明为 async，直接在函数内调用 fileIo.statSync、openSync 和 readSync，再 await 摘要更新和结果。首块同步读取发生在函数第一次 await 前，后续同步读取也没有工作线程派发。迁移在源码调度语义到 ArkTS 实现这一环偏离（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L155-L156）。后续对该函数的日志编辑保留同步读取，返修前的 Read 回执仍给出同一段循环与调用点（s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-aa614863a68f5fddf.jsonl:L209-L210，s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-ad972ce30bbb40e62.jsonl:L5-L8）。\n从文章页确认 Bergamot 运行时下载时，按钮经视图模型调用 downloadRuntime。服务用 Promise 串行执行任务，在有本地运行时文件时直接校验，也会在运行时临时文件落盘前校验（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L119-L120、L263-L264，s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-ad972ce30bbb40e62.jsonl:L5-L8，返回源码第 599–631、662–670、968–981 行）。校验读块会推迟文章界面处理输入和刷新。模型准备时复用本地文件、验证下载产物也使用这个实现（s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-ad972ce30bbb40e62.jsonl:L8，返回源码第 877–895、968–981 行）。这些是从调用和执行顺序核实的界面响应影响。实际延迟时长没有度量。\n返修导入 taskpool，把同步读块、增量摘要和 hex 编码放入自包含的 @Concurrent 工作函数，sha256OfFile 改为 await taskpool.execute，异常仍返回空串。写入回执、读回和实际 diff 一致，五处校验调用仍等待结果，原有摘要比较和文件提交条件得以保留（s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-ad972ce30bbb40e62.jsonl:L35-L44）。获批差异集中在服务的执行线程。\n",
+  "recommendations": [
+    "迁移文件校验时沿调用链核对 Android 的 Dispatcher 范围。若源端把同步读块和摘要放在后台，ArkTS 端也显式派发整个过程到后台，调用方等待结果后再比较摘要或提交文件。",
+    "交付前从界面入口走读本地缓存和下载临时文件两个分支，确认同步读块都在工作函数里，并核对正常结果、哈希失配和读取异常仍走对应的处理分支。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/BergamotModelManager.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/localtranslation/BergamotModelManager.kt",
+          "at": "2026-12-04T18:10:45.083922+08:00",
+          "reason": "生成者的 Read 回执给出运行时检查、下载和 prepare 的 withContext(Dispatchers.IO)，以及下游同步读取和摘要循环。足以确定要随迁校验的后台执行边界（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L47-L48）。"
+        },
+        {
+          "key": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl",
+          "at": "2026-12-04T18:20:50.286935+08:00",
+          "reason": "收到明确的源端 I/O 调度后，首次可核 Write 在目标的 async sha256OfFile 内直接执行同步打开和分块读取，将每块同步 I/O 留在调用线程（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L47-L48、L155-L156）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "文章页校验本地或下载完成的 Bergamot 运行时文件时，分块读取会推迟界面处理输入和刷新。延迟时长没有实测（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L119-L120、L263-L264，s-7f24be9a-17a6-479c-9982-d3f172a314ae/agent-ad972ce30bbb40e62.jsonl:L8）。",
+    "quote": "校验读块会推迟文章界面处理输入和刷新。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏差由承接 Slice 13 的迁移实现者首次写入；派工和写前转录没有经验注入或被拒写入的回执，首次写入即带有该循环（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L657，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a0f0399294a17e709.jsonl:L1-L156）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "文章页的运行时下载仍可完成，校验读块期间的界面响应受影响。"
+  },
+  "job": "issue-577d081cf85d40703206",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b89-7eee-79a3-ab8e-67f9236e3ebe"
+      ]
+    }
+  },
+  "revision": "ff282ac899d5f05bf7859fc4fcbcdf5847364a905d1a5f0834afa4bf4cb9261e"
+}

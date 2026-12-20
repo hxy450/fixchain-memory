@@ -1,6 +1,6 @@
 # app/resources
 
-资源批量转换：Android values 转 element JSON（颜色值形态与 #AARRGGBB 字节序、数组项结构、引用写法）与 drawable 转 media（VectorDrawable 转 SVG 的 viewBox 与显示尺寸、反编译 APK 的内联片段、资源文件名合法性），以及宣布资源阶段完成前的产物校验，以及快捷方式等图标的画布尺寸与图形显示区（低分辨率源图的处理），以及自适应图标转分层图标的图层尺寸与可见区裁切，以及 strings.xml 转 string.json 的 aapt2 编译语义（转义、引号、空白）与内联样式标记的保留；Compose Material 库图标（Rounded 等变体）的矢量来源；语言限定目录只放源端有的文字资源类型（键集审计不复制非文字资源）
+资源批量转换：Android values 转 element JSON（颜色值形态与 #AARRGGBB 字节序、数组项结构、引用写法）与 drawable 转 media（VectorDrawable 转 SVG 的 viewBox 与显示尺寸、反编译 APK 的内联片段、资源文件名合法性），以及宣布资源阶段完成前的产物校验，以及快捷方式等图标的画布尺寸与图形显示区（低分辨率源图的处理），以及自适应图标转分层图标的图层尺寸与可见区裁切，以及 strings.xml 转 string.json 的 aapt2 编译语义（转义、引号、空白）与内联样式标记的保留；Compose Material 库图标（Rounded 等变体）的矢量来源；语言限定目录只放源端有的文字资源类型（键集审计不复制非文字资源）；语言地区限定目录的命名（values-<语言>-r<地区> 的地区码原样保留）
 
 [上一级](../index.md)
 
@@ -28,6 +28,9 @@
   - 时机：资源转换阶段，编写并运行把 Android values（colors.xml、arrays.xml 等）转成 HarmonyOS element JSON 的批量脚本，决定无法解析的值与数组项怎样输出时；宣布资源阶段完成、把产物镜像到其他限定目录之前
   - 情境：资源源为 Android res 或反编译 APK；颜色值含 @android:color/* 系统色或指向本次未转换条目的 @color/ 引用，string-array 含 @string/ 引用；转换规则文档已给出目标格式，但转换由自写脚本完成，运行后控制台只报 unresolved 计数。
   - 例外：源端值是指向本应用颜色的 @color/x 引用、且 x 已转换时，写 $color:x 保留引用，不为了“只写 hex”把它解析成字面值：x 在深色或其他限定目录里有不同取值时，引用会跟着当前的深浅色模式取值，字面 hex 不会。第 1 步的固定值映射只用于平台颜色和确实无法引用的值。
+- [values-&lt;语言&gt;-r&lt;地区&gt; 转鸿蒙限定目录时去掉 r、地区码原样保留（pt-rBR → pt_BR）：映射表由脚本从目录名生成](lesson-be2b91c9c5f4e8f6c078.lesson.md)
+  - 时机：资源迁移派工与转换阶段，为区域化的字符串等资源确定目标限定词目录名、编写目录映射表时
+  - 情境：Android 语言资源目录写成 values-&lt;语言&gt; 或 values-&lt;语言&gt;-r&lt;地区&gt;（如 values-pt-rBR、values-zh-rCN），也可能是 BCP 47 形式 values-b+&lt;语言&gt;+&lt;文字&gt;+&lt;地区&gt;；HarmonyOS 限定目录写成 &lt;语言&gt;、&lt;语言&gt;_&lt;文字&gt;、&lt;语言&gt;_&lt;地区&gt; 或 &lt;语言&gt;_&lt;文字&gt;_&lt;地区&gt;，语言、文字、地区之间用下划线连接；转换由派工给出的映射表或脚本批量建目录、写 string.json。
 - [从 apktool 反编译 APK 转资源时，把 $父名__N 内联片段单独分类；库前缀按父名匹配，写后校验输出文件名只含字母、数字与下划线](lesson-850dc758d337c4780ae9.lesson.md)
   - 时机：资源转换阶段，从反编译 APK 的 res/ 批量生成 media 文件并过滤库资源时
   - 情境：资源源是 apktool 反编译的 APK，drawable 目录里有 aapt 从 animated-vector、animation-list、selector 等拆出的内联子资源 $&lt;父名&gt;__N.xml；转换脚本按原文件名输出 SVG，并用锚定在名称开头的前缀正则跳过库资源。

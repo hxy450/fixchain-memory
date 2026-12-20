@@ -1,6 +1,6 @@
 # data/parsing
 
-JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器（如 Gson）的标量宽松转换与源数据实际类型，接口响应容器 Bean 的取值层级，自写 fromJson 的运行期类型收窄，以及 @ohos.xml 拉取解析的回调顺序与命名空间作用域，org.json 构造的宽松语法与取值类型校验；org.json 与 Gson 写侧（put(null) 删键、“/”转义；Gson 键序、省略 null 与 HTML 转义）与读侧取值强转
+JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器（如 Gson）的标量宽松转换与源数据实际类型，接口响应容器 Bean 的取值层级，自写 fromJson 的运行期类型收窄，以及 @ohos.xml 拉取解析的回调顺序与命名空间作用域，org.json 构造的宽松语法与取值类型校验；org.json 与 Gson 写侧（put(null) 删键、“/”转义；Gson 键序、省略 null 与 HTML 转义）与读侧取值强转；自写标签扫描器用不带 g/y 标志的正则从偏移查找时的 lastIndex 语义
 
 [上一级](../index.md)
 
@@ -38,7 +38,10 @@ JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器�
 - [翻译源端 JSON 解析时按源解析器与取值 API 的语义定规则：安卓自带 org.json 的 getString 对 JSON null 返回 "null"、缺键才抛，JSONObject 构造接受的语法比 JSON.parse 宽](lesson-5034b56be6fd828164c9.lesson.md)
   - 时机：实现阶段把源端 JSON 解析函数翻成 ArkTS 手写解析器、决定各字段必填与空值处理时；把 org.json 读取导入文件的逻辑映射为 JSON.parse 并写失败验收时
   - 情境：源端用 Android org.json 的 getString 等读取打包 JSON 资源；对应 Kotlin 数据类字段声明为非空 String；目标解析器任一字段校验失败就让整页进入加载失败。也包括源端用 new JSONObject(text) 与 getJSONObject、getString 读取导入文件，规格把它写成“JSON.parse 加显式 class、纯语言构造”，失败条目只列非法 JSON、缺键与空集合。也包括源端 toRecipe、fromJson 一类函数用 getString/getInt/getJSONArray 读备份或许可数据，数据中有 "description": null 一类值；目标准备用 as string 直取、把 null 或缺键的数组读成空数组，或写成“非字符串即抛”的取值函数。
-  - 例外：以上取值语义是安卓系统自带 org.json 的；源端是纯 JVM 模块、依赖的是 Maven 上的 org.json:json 时，getString 遇到不是字符串的值（含 JSON null 和数字）直接抛错、不转成字符串——先确认源端实际用的是哪一份实现，再定规则。源端用 optString、optInt、optJSONArray 等 opt 系列取值时不抛错：缺键或转换不了时返回给定的缺省值（optString 不给缺省值时为空串，optJSONArray、optJSONObject 返回 null），optString 遇 JSON null 同样得到 "null"；这类读取照 opt 的缺省规则写，目标里与之对应的缺省值兜底是对的，不套 get 系列的抛错规则改掉。
+  - 例外：以上取值语义是安卓系统自带 org.json 的；源端是纯 JVM 模块、依赖的是 Maven 上的 org.json:json 时，getString 遇到不是字符串的值（含 JSON null 和数字）直接抛错、不转成字符串——先确认源端实际用的是哪一份实现，再定规则。源端用 optString、optInt、optJSONArray 等 opt 系列取值时不抛错：缺键或转换不了时返回给定的缺省值（optString 不给缺省值时为空串，optJSONArray、optJSONObject 返回 null），optString 遇 JSON null 时，安卓自带实现同样得到 "null"，Maven 版 org.json:json 返回给定的缺省值（不给时为空串）；这类读取照 opt 的缺省规则写，目标里与之对应的缺省值兜底是对的，不套 get 系列的抛错规则改掉。
+- [自写 XML 扫描器从偏移起用正则查找时：不带 g/y 标志的 exec 忽略 lastIndex，改在后缀上匹配再加回偏移，并校验游标前进](lesson-d1f67b68bdc7ecc0e9f6.lesson.md)
+  - 时机：解析器实现阶段，用 ArkTS 自写 XML、RSS/Atom 等格式的标签扫描，查找函数接收起始偏移、调用方按返回位置循环收集条目时
+  - 情境：目标没有源端解析库的等价物，自写扫描器用 RegExp 查开始与结束标签；查找函数带起始偏移参数，实现里把偏移赋给正则的 lastIndex 再调用 exec，正则只带 i 等标志；调用方的收集循环按命中位置推进游标。
 - [自写 fromJson 从宽类型输入取值时用 typeof/instanceof 收窄：as 只是编译期断言，?? 只兜底缺失与 null](lesson-2622bc32995ac62389c3.lesson.md)
   - 时机：数据模型实现阶段，为迁移实体编写 fromJson 反序列化方法、确定字段取值与默认值时
   - 情境：ArkTS 模型的 fromJson 接收 Record&lt;string, Object&gt; 等宽类型输入，字段声明为 number/string/boolean 并带默认值；源端是强类型 data class（Int/Long/Boolean 字段），没有可照搬的序列化代码，由目标自行补写。

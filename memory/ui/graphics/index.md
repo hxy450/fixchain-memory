@@ -1,6 +1,6 @@
 # ui/graphics
 
-图标与图形资源：动画矢量的状态帧、Lottie 动画层的接入、被注释的自定义绘制绑定、系统符号替代、资源迁移中的静态化标注，图标固有尺寸与 scaleType（含 vector 转来的 SVG），整屏背景图的缩放方式，自定义图片组件的形状与裁剪（含被父级自定义 Layout 放置时），自绘图表的坐标原点，按使用场景区分的资源变体映射，自绘视图自适应尺寸公式的参照基数，按产品 flavor 覆盖的 layer-list 根背景逐层落地与位图暂缺时的引用保留，以及多个指标共用的绘制分支按源端通用参数（线宽、描边）统一实现，缺失原图时从 Android 复制且不以近名图标或着色替代，文字字符按钮的字形；自绘 View 移植到 Canvas 的单位、帧循环、位图缓存语义与文字度量见子主题 canvas；自绘角标与圆点按调用分支推导尺寸（半径与直径）；动画矢量（AVD）两态之间的形变过渡；Coil 全局 ImageLoader 的默认占位、错误图与解码器（动图是否播放）写进图片契约；Bitmap.recycle 迁成 PixelMap.release 的唯一所有者，降采样与 EXIF 方向迁到 ImageSource
+图标与图形资源：动画矢量的状态帧、Lottie 动画层的接入、被注释的自定义绘制绑定、系统符号替代、资源迁移中的静态化标注，图标固有尺寸与 scaleType（含 vector 转来的 SVG），整屏背景图的缩放方式，自定义图片组件的形状与裁剪（含被父级自定义 Layout 放置时），自绘图表的坐标原点，按使用场景区分的资源变体映射，自绘视图自适应尺寸公式的参照基数，按产品 flavor 覆盖的 layer-list 根背景逐层落地与位图暂缺时的引用保留，以及多个指标共用的绘制分支按源端通用参数（线宽、描边）统一实现，缺失原图时从 Android 复制且不以近名图标或着色替代，文字字符按钮的字形；自绘 View 移植到 Canvas 的单位、帧循环、位图缓存语义与文字度量见子主题 canvas；自绘角标与圆点按调用分支推导尺寸（半径与直径）；动画矢量（AVD）两态之间的形变过渡；Coil 全局 ImageLoader 的默认占位、错误图与解码器（动图是否播放）写进图片契约；Bitmap.recycle 迁成 PixelMap.release 的唯一所有者，降采样与 EXIF 方向迁到 ImageSource；手写带旋转与镜像的最近邻重采样的坐标映射
 
 [上一级](../index.md)
 
@@ -18,9 +18,9 @@
   - 时机：图像处理与保存实现阶段，把 Android Bitmap 的后处理、缩略图生成与 recycle 迁成 PixelMap 调用，或把同一张图同时交给多个消费方（画廊图标、Canvas 覆盖层）时
   - 情境：源端后处理函数返回新位图并释放输入，调用处把返回值赋回同一变量，缩略图与末尾 recycle 都针对成品；调用方另外再 recycle（Java 的 recycle 可重复调用，冗余调用无害）。目标 PixelMap.release 后对象不再可用，同一张图还可能经回调分发给多个组件。
   - 例外：PixelMap 的 cloneSync 与 clone 都从 API 18 起提供，对 YUV、ASTC 格式的 PixelMap 会抛错（62980103）；工程最低 API 低于 18，或要分发的图是这些格式时，改用“一方持有并负责释放、其余只借用不释放”的方式，不要硬写 cloneSync
-- [Coil 全局 ImageLoader 的占位、错误图与解码器写进图片契约：没装 GIF 解码器时只显示动图首帧](lesson-544f9fa8eff09aca5f52.lesson.md)
+- [Coil 全局 ImageLoader 的占位、错误图、解码器与网络拦截写进图片契约：没装 GIF 解码器时只显示动图首帧](lesson-544f9fa8eff09aca5f52.lesson.md)
   - 时机：规格提取阶段整理图片加载管线与设置位归属时；界面实现阶段把经应用自定义全局 ImageLoader 加载的 Coil AsyncImage 映射为 ArkUI Image 时
-  - 情境：Android 图片组件经应用的 ImageLoaderFactory 或 Coil.setImageLoader 加载，默认 loader 设 placeholder、error、crossfade 并只装部分解码器，autoPlayGifs 一类设置位切换到带 GIF 解码器的 loader；目标用 ArkUI Image（默认播放动图）与 alt 实现。
+  - 情境：Android 图片组件经应用的 ImageLoaderFactory 或 Coil.setImageLoader 加载，默认 loader 设 placeholder、error、crossfade 并只装部分解码器，autoPlayGifs 一类设置位切换到带 GIF 解码器的 loader；默认 loader 还可能装网络拦截器，按偏好与网络状态改写请求（如「仅 WiFi 加载图片」开启且当前网络计费时只读缓存）。目标用 ArkUI Image（默认播放动图）与 alt 实现。
   - 例外：只对动图源取首帧，静态图照常用 Image；设置位打开、或界面本来就用带 GIF 解码器的 loader 时，直接用 Image 播放，Image 会在节点不可见时自行停止动画，不需要另写暂停逻辑；用 ImageSource 取首帧时 DecodingOptions.index 不写就是第 0 帧，不需要另设
 - [android:background 的整屏背景位图按拉伸铺满映射，不默认用 ImageFit.Cover 裁切；被铺满且未置顶的 SurfaceView 盖住时不建背景层](lesson-7708f650eb4b55dce045.lesson.md)
   - 时机：界面实现阶段，把源根布局的 android:background 背景图转换为 ArkUI 背景 Image 或背景图属性时；规格提取阶段为承载自绘游戏视图的页面确定背景层与画布叠放关系时
@@ -44,6 +44,9 @@
 - [图片位的缺图兜底按源端图片请求工厂的规则与默认图实现，不沿用转换阶段的示例内容图](lesson-022f4666d12490a910ca.lesson.md)
   - 时机：页面转换阶段给图片位填展示数据，以及功能切片接入真实数据、为封面、头像等图片确定数据来源与缺图兜底时
   - 情境：源端图片经统一的请求工厂或扩展函数解析：按实体 ID 拼静态地址，子项无图时退回父项的图，本地文件与加载失败用应用自己的默认图；目标页面先由转换阶段放示例内容图占位，再由后续切片接真实数据。
+- [手写带旋转的最近邻重采样时在旋转后坐标上遍历：步长与夹紧按换轴后的选区边取，映射按源端旋转方向推导，镜像先在旋转后空间翻转](lesson-2d49d0e14d91fe1ca3d6.lesson.md)
+  - 时机：数据层或图像管线实现阶段，用 ArkTS 像素循环替代源端 GL 渲染器或 Matrix 的旋转、镜像与缩放，确定输出坐标到源坐标的映射时
+  - 情境：源端参数把 Rotation 定义为顺时针（或写明其他方向）、90/270 交换 oriented 宽高，Mirror 作用于已旋转的图像；目标按输出像素逐点取源像素（最近邻），先按 oriented 尺寸算出输出宽高。
 - [无来源、无数据的兜底预览不添加源端没有的装饰：边框、选中态等可选视觉属性在未选择时不由兜底层伪造](lesson-c8909c3cb5f925913407.lesson.md)
   - 时机：界面实现或返修阶段，为编辑页、详情页的预览补无预览源、无数据时的兜底态、且源端预览容器在没有内容时本身不带装饰时
   - 情境：源端预览容器本身是空容器，由运行时填入组件视图；可选视觉属性（如边框）默认未选择，选择后才绘制；目标要为没有预览源的状态写占位，并在其上叠加真实的选中层。
@@ -56,10 +59,9 @@
   - 时机：界面实现阶段，把图片服务下载或缓存到应用沙箱的文件交给 Image 组件显示时；编写图片服务交给界面的结果契约时
   - 情境：图片由应用自己下载、缓存在 context.cacheDir 或 filesDir 下，服务结果携带原始文件系统路径（/data/storage/… 形式，如 localPath 字段）；界面以 Image(字符串) 渲染并在 onError 回退占位图；同一文件可能另有 fileIo.open 或文件描述符消费者（如服务卡片的 formImages）。
   - 例外：src 已是 file:// URI、网络 URL、$r/$rawfile 资源或 PixelMap 时原样传入，不再转换
-- [源布局有按状态切换的 Lottie 动画层时接入 @ohos/lottie 并迁移动画 JSON，不以静态兜底图静默替代](lesson-ea55fe23fea47c1cfca3.lesson.md)
-  - 时机：界面实现阶段，转换含 LottieAnimationView 或 setAnimation("json/...") 的页面头图、背景等动画层时
-  - 情境：Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代码按天气、昼夜等状态选择 assets/json 中的动画文件；目标工程尚无 lottie 依赖，静态兜底图已迁移。
-  - 例外：接入动画时保留源端的播放方式和来源：布局里的 lottie_autoPlay、lottie_loop（以及代码里对播放、循环次数的设置）决定是否自动播放、是否循环，不要一律改成自动循环；动画文件按源端 lottie_fileName、lottie_rawRes、lottie_url 或 setAnimation 实际指向的那一份迁移；已迁移的静态背景图保留在动画层下面作为兜底，不因接入动画而删掉
+- [源 vector 图标转成 SVG 资源由 Image 加载并按源着色设 fillColor，不用 Path().commands 内嵌 pathData 缩放手绘](lesson-14333ce552ba39d456f2.lesson.md)
+  - 时机：界面实现阶段，把 ImageButton、Toolbar 导航图标或 layer-list 图层里的 vector drawable 落到 ArkUI 按钮或自定义工具栏时
+  - 情境：源图标是 vector drawable（viewport 24×24，路径常为黑色基础填充，由外层 vector 或控件的 tint 着成白色），可能作为 layer-list 上层按等量 inset 叠在 oval 圆底上，或由 AppCompat 主题提供为返回箭头；目标准备把 pathData 抄进 Path().commands，配 fill 与 scale 绘制，并在多个页面复用同一片段。
 - [源码调用项目自定义图片组件时先读组件定义（含被父级自定义 Layout 放置时）：CircleShape + Crop 译为 Cover + borderRadius(边长/2) 并确认裁剪生效，不以裸 Image + Contain 代替](lesson-9dcd69d2824702310959.lesson.md)
   - 时机：页面转换与巡检修复阶段，把 Compose 页面里的自定义图片组件调用翻译为 ArkUI Image，确定形状、裁剪与填充方式时；把 Compose 自定义 Layout（measurables、Constraints.fixed、placeRelative）转写为 ArkUI Stack/position，为被放置的子组件落定形状时
   - 情境：Compose 页面通过项目自定义组件（ui/components 下的 XxxImage 一类）渲染图片，shape = CircleShape、contentScale = Crop 写在组件定义里，调用点只传资源与 size/modifier；页面规格只写图片尺寸；目标端的共享组件可能尚未生成，或页面选择内联 Image。也包括父级自定义 Layout 以 Constraints.fixed 给共享图片组件指定尺寸和位置、容器再裁掉溢出，形状写在子组件定义里，同页另一处也调用同一组件。
@@ -72,6 +74,13 @@
   - 时机：界面实现与返修阶段，把源端“编码 → 资源”的映射函数（如天气编码到图标）迁移为 $r 资源映射、且源端同一编码按使用场景取不同资源变体时，为各使用处选择资源时
   - 情境：源端一个编码对应多种资源（白色图标、背景图、另一色系图标等），经 iconEx/bgEx/icon2Ex 一类字段分别取用，页面不同位置（顶部、小时卡、选中/非选中、列表）绑定不同字段。 也包括同一编辑选项在选择列表与主预览取自不同资源族：列表 Holder 用固定 drawable（setBackgroundResource），主预览按组件尺寸加载 cover/&lt;尺寸&gt;/&lt;id&gt;.webp。
   - 例外：源端各使用处实际绑定的是同一个取值字段、同一套资源的，单一映射就是对的，不要为了套用本条拆出源端没有的变体或改动已经按源端取对的资源
+- [源端用 Lottie 播放动画（View 动画层或 Compose 插画）时接入 @ohos/lottie 并迁移 JSON，按源端播放方式播放，不以静态图替代](lesson-ea55fe23fea47c1cfca3.lesson.md)
+  - 时机：界面实现阶段，转换含 LottieAnimationView、setAnimation("json/...") 或 Compose LottieAnimation 的页面头图、背景、空态与错误态插画时；规格提取与共享组件派工阶段描述这类插画时
+  - 情境：Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代码按天气、昼夜等状态选择 assets/json 中的动画文件；或 Compose 共享空态、错误态组件用 rememberLottieComposition 加载 res/raw 动画，以 isPlaying = true、iterations = IterateForever 自动循环播放。目标工程可能尚无 lottie 依赖，静态兜底图或同名静态图标已迁移，动画 JSON 可能已在目标资源里。
+  - 例外：接入动画时保留源端的播放方式和来源：布局里的 lottie_autoPlay、lottie_loop（以及代码里对播放、循环次数的设置）决定是否自动播放、是否循环，不要一律改成自动循环；动画文件按源端 lottie_fileName、lottie_rawRes、lottie_url 或 setAnimation 实际指向的那一份迁移；已迁移的静态背景图保留在动画层下面作为兜底，不因接入动画而删掉
+- [源端用图标字体（如 FontAwesome 字形配 Typeface）画单色、随主题着色的图标时，目标保持单色并接当前主题色，不写成彩色 emoji](lesson-0ea432edac8ae0836592.lesson.md)
+  - 时机：界面实现阶段，为文字旁的小图标（频率、提醒等副标题图标）选择目标承载方式与颜色时
+  - 情境：源端 TextView 设置图标字体 Typeface，文本是字体里的字形码点（如日历、铃铛），颜色取当前主题的对比色属性；规格可能已写“映射为系统符号或 SVG”。目标写者在 Text 里放了 📅、🔔 一类 emoji 并设 fontColor。
 - [移植自适应尺寸公式时把参照基数（如按 6 周计算的参考格高）写成独立常量，不用当前布局的实际值替换](lesson-f395cbdf6742a7f4c761.lesson.md)
   - 时机：界面实现阶段，把源端自绘视图的自适应行高、字号等公式移植到目标 Canvas 时
   - 情境：源端在自动行高模式下用固定参考值（如 6 周月份的格高）反推每格事件区高度并保证最少可见行数；目标按当月实际周数（5 或 6 周）平分格高，同一行高在 5 周月份应多显示行。

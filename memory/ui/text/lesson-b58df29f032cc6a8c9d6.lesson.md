@@ -1,6 +1,6 @@
 # 字符串语言目录与键集按源端实际存在的 values-<语言>（含依赖库合并资源）镜像：限定词粒度照源，不合成译文，缺键回落 base
 
-ID：`lesson-b58df29f032cc6a8c9d6` · 版本：6
+ID：`lesson-b58df29f032cc6a8c9d6` · 版本：7
 
 [本主题](index.md)
 
@@ -29,12 +29,13 @@ HarmonyOS 在中文系统语言下优先取 zh_CN，合成的中文译文让界�
 4. 按源 res 下全部 `values-<locale>` 登记迁移范围；没有用户或任务明确裁剪时不自设缩减默认值，项目约定与资源 skill 硬规则冲突时先核对约定的来源，无来源按源端全集执行或作为冲突上报。
 5. 源 locale 缺少的键保持缺失，让平台回落 base；不按键集一致规则补写机器翻译，除非任务明确要求补译。
 6. 目标限定词按源限定词的粒度映射：仅语言的 values-zh → zh/，带地区的 values-zh-rCN → zh_CN/、values-zh-rTW → zh_TW/；skill 的“最少生成 zh_CN”一类规则不用来改写源端已有的限定词；skill 正文与逐项映射表说法不一时以逐项表为准，并在映射报告写明。
+7. 为已有键补某种语言的值时写进该语言的限定目录，base 保持源端默认 values 的值；用脚本批量写入前核对脚本最终打开的输出路径，写后按键比较 base 与该语言文件，确认默认值未被覆盖。
 
 ## 可选检查
 
 - 对非 base 语言目录对账：取值与 base 不同的业务字符串，都应能追溯到源端对应的 `values-<locale>` 条目。
 
-来源支持：4 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
+来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -42,6 +43,8 @@ HarmonyOS 在中文系统语言下优先取 zh_CN，合成的中文译文让界�
   卡片版本：`9e691d6316a032d2d9d89e1eac61229e052eda74ff6f0bb2e4634df0af1fb0c3`
 - [case-4975883d1d11fd0cde40](../../../store/cases/case-4975883d1d11fd0cde40/4cb3fb9a935b5722ede5d0e04cea44f8ce4fbed808a735bd61e4d965f4ce10cf.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`4cb3fb9a935b5722ede5d0e04cea44f8ce4fbed808a735bd61e4d965f4ce10cf`
+- [case-6f465063054bb4d27a81](../../../store/cases/case-6f465063054bb4d27a81/942d1bb1bfcf6ea96649733f31499e35c0f53318b70af96957035fc2dc085bf5.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`942d1bb1bfcf6ea96649733f31499e35c0f53318b70af96957035fc2dc085bf5`
 - [case-8a522021d6d10fded125](../../../store/cases/case-8a522021d6d10fded125/aafb9ed3eff98a0e7fb2895f5a9746cefafd47ed4d207e81bf6d1d798ade8095.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`aafb9ed3eff98a0e7fb2895f5a9746cefafd47ed4d207e81bf6d1d798ade8095`
 - [case-bf53fdebb87671d9eba3](../../../store/cases/case-bf53fdebb87671d9eba3/f108d3acabed1075e1b1a3b8839e2023c5b21242a0e5016bb970f794d2b8260e.json) · 结论：diagnosis, recommendation:3

@@ -1,6 +1,6 @@
 # ui/navigation/parameters
 
-跳转契约：点击接导航、路由名与参数、默认值/有效性、多个来源入口，以及跳转前共享状态的交接。；pushPathByName 参数与目标页 instanceof 判型的名义匹配，子页 pop(result) 与来源页 onPop 的回传配套；本应用 Activity 自己处理的 MIME 在应用内路由
+跳转契约：点击接导航、路由名与参数、默认值/有效性、多个来源入口，以及跳转前共享状态的交接。；pushPathByName 参数与目标页 instanceof 判型的名义匹配，子页 pop(result) 与来源页 onPop 的回传配套；本应用 Activity 自己处理的 MIME 在应用内路由；带筛选参数回到栈里已挂载列表页（popToName）时状态的写入
 
 [上一级](../index.md)
 
@@ -33,6 +33,10 @@
 - [源端带结果回调的选择器（show(..., 当前值) { result -&gt; 写回 }）改为路由页或弹窗打开时，同一改动接通结果回传并写回当前编辑状态](lesson-14509c64bd43100ce443.lesson.md)
   - 时机：界面实现阶段，把源端带回调的选择弹层（文案库、素材库等）改成 ArkUI Navigation 跳转或弹窗，并接到编辑项时
   - 情境：Android 以 DialogFragment.show(..., 当前值) { result -&gt; 写回控件 } 打开选择器；迁移后调用页 pushPathByName 打开同名目的地，目标页参数类只带初始值，或其加载、选中仍是前向引用。
+- [源端经深链或带参导航回到列表并指定筛选、目标改为 popToName 回到已挂载的该页时，回退前经它读取的状态入口写入筛选](lesson-402ff95708649629d722.lesson.md)
+  - 时机：页面实现与接线阶段，把源端带筛选参数（ID、标签）回到列表的深链或 navigate，迁成 NavPathStack 回退到栈里已有页面时
+  - 情境：源端操作完成后（如导入确认）用带参数的深链或 navigate 回到列表目的地，接收端按参数调用状态 setter（如设当前筛选 ID 与标签）；目标列表页已作为 NavDestination 留在栈里，准备用 popToName、popToIndex 回退过去，并把参数对象作为它们的第二个参数传入；列表页的路由参数只在 onReady 里读。
+  - 例外：目标不回退到已有实例，而是压入新的页面实例（直接 push 栈里没有的页，或 clear 后用 pushPath(new NavPathInfo(同名, 参数), { launchMode: LaunchMode.NEW_INSTANCE })）时，新页照常在 onReady 从 param 读参数，不适用本条；同一次操作里先 pop、再用默认模式 push 同名页时，系统忽略中间过程、优先复用被弹出的那页而不新建，onReady 不再触发，仍按本条处理；clear 后用默认模式 push 同名页不保证新建（文档只对先 pop 再 push 写了复用），要新建就用 LaunchMode.NEW_INSTANCE
 - [源端跳转前写入的共享状态（如播放队列）是跳转契约的一部分，按原顺序迁移](lesson-dfcdbb19cd93d29159b2.lesson.md)
   - 时机：功能接线阶段，把列表项点击 → 启动目标页的链路迁成目标导航调用时；路由核验阶段比对跳转一致性时
   - 情境：源端点击处理在 startActivity 之前先把当前列表（过滤后）交给共享播放器或仓库（如 setPlaylist(list, position, true)），目标页只显示共享状态；目标跳转参数只带 id 一类字段。

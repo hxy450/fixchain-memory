@@ -1,6 +1,6 @@
 # ui/input
 
-输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange，受控勾选框接异步 ViewModel 时的本地控件值；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题；Spinner 转 Select 时选中索引与按钮文字分别绑定
+输入与选择控件：源端输入约束到 TextInput 等组件属性的转换（含小数输入），用户输入校验正则（Android 平台 Patterns 常量）的逐段移植与全串匹配，格子式密码输入层，自定义控件 XML 属性的初值，Compose Slider 的 steps 取值，选择列表行的选中标记（条件勾选与 Radio 的取舍），选择器回填的多级字段（省市区），密码显隐图标、清除按钮等 ArkUI 默认装饰的显式关闭，未定制光标外观的取证基准与 caretStyle；inputType 键盘与候选提示和内容约束的分开映射，单行输入框的键盘动作键与焦点链，可编辑分段着色文本（RichEditor），同页多组表单收集执行请求时的取值来源；源控件显式内容槽（Switch thumbContent）在原生控件缺槽时自绘，受控输入非长度类拒绝条件用 onWillChange，受控勾选框接异步 ViewModel 时的本地控件值；EditText.setError 的错误图标与聚焦气泡，菜单 SearchView 迁成自绘搜索栏时展开、焦点、提交与收起的分立；获焦时机与软键盘见子主题；Spinner 转 Select 时选中索引与按钮文字分别绑定；Compose M3 filled TextField 与 ExposedDropdownMenuBox 锚点的框内 label 用 TextInput/Select 组合实现；Compose OutlinedTextField 的描边外观、label 与 placeholder 的分工、KeyboardOptions 键盘类型与自定义 VisualTransformation 的显示文本，Material3 Switch、Checkbox 的默认选中色与方框
 
 [上一级](../index.md)
 
@@ -14,6 +14,18 @@
   - 时机：界面实现阶段，移植 Patterns.WEB_URL、Patterns.EMAIL_ADDRESS 等平台正则对用户输入的全串校验（String.matches 或 matcher().matches()）时
   - 情境：源以 String.matches(Patterns.X.pattern()) 做全串校验，目标没有同名 API，需要自行提供正则。
   - 例外：源端用 matcher(text).find() 或 Linkify 一类在文本里查找链接的，是子串查找语义，移植同一正则时不要加首尾锚定；不加源端没有的输入规范化：源端校验和后续传递的都是原始文本（未 trim、未改大小写）时，目标也校验并传递原始文本
+- [Compose KeyboardOptions 的 keyboardType 与 imeAction 分开迁：Uri 写 InputType.URL](lesson-5fb244473107c44c67ec.lesson.md)
+  - 时机：界面实现阶段（含接线时重写输入框），把 Compose TextField 的 KeyboardOptions 转成 ArkUI TextInput 的输入类型与回车键动作时
+  - 情境：源端 TextField/OutlinedTextField 传 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next) 一类参数；目标 TextInput 已写 enterKeyType 与 onChange；映射参考的 .type() 条目只列 Normal、Password 等，没有 URL；多个页面可能共用同一个源表单。
+  - 例外：keyboardType 对应的 InputType 会限制可输入字符或改变显示时（Number 只收数字、不收负数与小数；Decimal 对应的 NUMBER_DECIMAL 只收数字和一个小数点、不收负数；Phone 对应的 PhoneNumber 只收数字、空格和 + - * # ( )；Email 只收邮箱字符、@ 只能有一个；Password、NumberPassword 对应的 Password、NUMBER_PASSWORD 默认把输入的字短暂显示后变成圆点（API 12 起 PC/2in1 设备上直接显示为圆点），非 TV 设备上末尾默认带显隐切换图标），Compose 的 KeyboardType 只换键盘、不过滤内容、也不遮挡显示：按 EditText inputType 一条把键盘与内容约束分开处理，不直接套会过滤或遮挡的类型
+- [Compose M3 Switch、Checkbox 未传 colors 时，Toggle、Checkbox 选中色显式取源主题 primary，勾选框改方框](lesson-82638c664d30505d2b67.lesson.md)
+  - 时机：界面实现阶段，把 Compose Material3 Switch（含项目自己的包装组件）迁成 ArkUI Toggle（ToggleType.Switch）、把 Material3 Checkbox 迁成 ArkUI Checkbox，确定选中、未选两态的颜色与形状时；规格提取阶段为这类控件写转换行时
+  - 情境：源端开关、勾选框调用 Material3 Switch、Checkbox，没传 colors，颜色来自 SwitchDefaults.colors()、CheckboxDefaults.colors() 对 MaterialTheme.colorScheme 的引用；页面规格与原子组件映射只写状态和回调，或写成可直接映射。目标工程通常已有承接源主题 primary 等角色的颜色资源，同一文件的其他控件也在用。
+  - 例外：源端给 Switch、Checkbox 传了 colors（如 SwitchDefaults.colors(checkedTrackColor = …)）时按传入值写，没传的项仍取默认；决策记录明确要求目标采用系统控件默认外观时按决策；源端是 View 体系的 CheckBox、Switch、SwitchCompat（外观来自主题与平台或库的 drawable）时不在本条范围，按主题与 drawable 的提供方取外观
+- [Compose M3 TextField 的 label 画在容器内：转 TextInput/Select 时同框组合 label 与 filled 外观](lesson-199167534159eebe6a6a.lesson.md)
+  - 时机：界面实现阶段，把 Compose Material3 TextField，或以带 label 的 readOnly TextField 为锚点的 ExposedDropdownMenuBox，转成 ArkUI TextInput 或 Select，并确定 label 位置、容器外观与出错态取色时
+  - 情境：源端用 androidx.compose.material3.TextField（filled 形态，可带 label 与 isError，可用 colors/shape 改指示线与圆角），或以带 label 的 readOnly TextField 作 ExposedDropdownMenuBox 的锚点；目标 TextInput、Select 没有内嵌的浮动 label，默认外观也不是 filled 容器。
+  - 例外：源码是 OutlinedTextField 时 label 落在描边上沿、容器无底色，不套这条的 filled 外观；形态按源码类名定，不按工单或截图描述定
 - [Compose Slider 的 steps 是两端之间的离散值个数：steps&gt;0 时取值共 steps+2 个，步长为区间/(steps+1)](lesson-d715fa78ada2e79a5fd2.lesson.md)
   - 时机：规格提取或界面实现阶段，把 Compose Slider 的 valueRange 与 steps 翻成目标滑杆步长和验收条款时
   - 情境：源端 Slider(valueRange = a..b, steps = n) 做离散取值，n 可能由表达式算出（如 (区间 / 某个名为 step 的常量).roundToInt() + 1）；当前值标签可能以 Float.toString 输出；目标用 ArkUI Slider 的 min、max、step。steps 为 0 时源端没有刻度、连续取值，不套本条的步长公式；这时 ArkUI 的 step 不写就按 1 处理（最小可设 0.01），源端区间小（如 0..1）时要显式写小步长，否则只剩两端两个值。
@@ -22,11 +34,19 @@
   - 情境：源端 Switch 传了 thumbContent = { if (checked) Icon(Icons.Rounded.Check) } 一类显式子内容；目标准备用 Toggle({ type: ToggleType.Switch })，写者认为原生开关打开时会自带勾选图标，或计划中的图标在落盘时被省略。
 - [EditText 的 inputType 键盘与候选提示和内容约束分开映射：textCapCharacters → autoCapitalizationMode、textNoSuggestions → enablePreviewText(false)、带符号数字用含 +/- 的键盘；只有源端有 digits/InputFilter 才过滤，程序写入按 maxLength 截断](lesson-0457a04c31208e1fb916.lesson.md)
   - 时机：界面实现阶段（含公共输入组件设计、页面规格的控件映射与页面转换），把 Android EditText 的 inputType、digits、InputFilter、maxLength 与粘贴回填翻译成 ArkUI TextInput/TextArea 属性时；为多个单行输入框确定键盘动作键与焦点链时
-  - 情境：源布局用 textCapCharacters、textNoSuggestions、number、numberSigned 等 inputType 标志声明键盘与输入法行为，多数未配 android:digits 或 InputFilter，内容合法性在点击计算或保存时才校验；个别控件挂了 InputFilter.AllCaps；页面另有粘贴或扫描回填写入带 maxLength 的输入框。去掉目标端多出的输入期过滤或大写转换时，源端在点击、计算或保存时做的合法性校验与提示留在原处（目标只有过滤、没有这道校验的，按源端补回）；源端确实挂了 InputFilter 或 android:digits 的那几个控件保留对应约束，不随公共组件的默认过滤一起去掉。目标 ArkUI（SDK 6.x 可用 autoCapitalizationMode、enablePreviewText、InputType.Number/PhoneNumber）；映射参考只给 number → InputType.Number 与“capitalize 无直接对应，使用文本转换”。 也包括多个单行 EditText 未写 imeOptions，源端键盘动作键靠框架缺省形成“下一项”焦点链。
+  - 情境：源布局用 textCapCharacters、textNoSuggestions、number、numberSigned 等 inputType 标志声明键盘与输入法行为，多数未配 android:digits 或 InputFilter，内容合法性在点击计算或保存时才校验；个别控件挂了 InputFilter.AllCaps；页面另有粘贴或扫描回填写入带 maxLength 的输入框。去掉目标端多出的输入期过滤或大写转换时，源端在点击、计算或保存时做的合法性校验与提示留在原处（目标只有过滤、没有这道校验的，按源端补回）；源端确实挂了 InputFilter 或 android:digits 的那几个控件保留对应约束，不随公共组件的默认过滤一起去掉。目标 ArkUI（SDK 6.x 可用 autoCapitalizationMode、enablePreviewText、InputType.Number/PhoneNumber）；映射参考只给 number → InputType.Number 与“capitalize 无直接对应，使用文本转换”。 也包括多个单行 EditText 未写 imeOptions，源端键盘动作键靠框架缺省形成“下一项”焦点链。 也包括同一表单多个 EditText 共用 textCapSentences，其中部分组合 textMultiLine（目标为 TextArea）。
 - [EditText.setError 迁为尾部错误图标加仅聚焦时显示的气泡、输入即清，不用 errorMessage 常显红字或行内文字](lesson-5d1c2c78b5c27d9c5e97.lesson.md)
   - 时机：规格提取与界面实现阶段，为源端 EditText.setError（含 AppCompatEditText）写转换决策并落实校验失败提示时
   - 情境：源端校验失败时对输入框调用 setError(文案)，没有自定义错误视图；目标为 ArkUI TextInput，候选是 TextInput.errorMessage、输入框下方的行内红字或自绘气泡；规格可能写成“实时校验”或“HarmonyOS 自带错误提示”。
   - 例外：源端用 Material TextInputLayout.setError（框下常显错误文字）而不是 EditText.setError：按该控件的呈现实现；源端调两参的 setError(文案, 图标) 时，错误图标用源端给的 drawable，不换成平台 indicator_input_error；出错期间错误图标暂占该框末端的复合图位置，框原有的末端图标（drawableEnd/Right）在错误清除后恢复，目标叠错误图标时不删掉原末端图标；源端在文本变化回调（TextWatcher）里调用 setError 时，源端本来就是边输入边校验，照源端在输入时重设错误，不按「输入即清」处理
+- [Material3 RadioButton 迁 ArkUI Radio 时构造参数写 indicatorType: DOT，省略时选中标记是勾形](lesson-b097315fc554f4568f21.lesson.md)
+  - 时机：界面实现阶段，把 Compose Material3 RadioButton（或其他圆点式单选标记）迁成 ArkUI Radio、设置选中指示器时
+  - 情境：源端单选弹窗或选择列表用 Material3 RadioButton 显示圆点式的选中标记；目标用共享的 Radio 组件，构造只传 value、group，颜色写在 radioStyle 里。
+  - 例外：源端选中标记本来就是勾形，或当前决策要求自绘标记时，按源端或决策取 TICK 或 CUSTOM（配 indicatorBuilder）
+- [OutlinedTextField 转 TextInput 时显式写透明底与四角圆角描边，不沿用 filled 底色或默认灰底](lesson-4f5cd89fdbfff16fab49.lesson.md)
+  - 时机：界面实现阶段，把 Compose Material3 OutlinedTextField 转成 ArkUI TextInput，确定容器底色、圆角与描边时
+  - 情境：源端用 androidx.compose.material3.OutlinedTextField，源码没有另传 colors、shape，可带 label 与 placeholder；目标 TextInput 不设 backgroundColor、borderRadius 时显示为胶囊形灰色底框，写者可能沿用 filled TextField 的容器底色（material3 1.3.0 起 surfaceContainerHighest，基线浅色 #E6E0E9、深色 #36343B；1.2.1 及以前 surfaceVariant，基线 #E7E0EC、#49454F），或只留目标默认外观、不写描边。
+  - 例外：源码给 OutlinedTextField 传了 colors 或 shape 时按传入值写；源码类名是 TextField（filled）时不套本条，按 Compose M3 TextField 一条的 filled 外观实现
 - [SeekBar 进度条迁 ArkUI Slider：非拖动时跟随父组件传入的位置，点按轨道（Click）与拖动松手（End）都提交定位](lesson-e02cbf82d63d79ccedd1.lesson.md)
   - 时机：界面实现阶段，把源端由播放状态驱动的 SeekBar 或进度控件转换为 ArkUI Slider，确定滑块数值来源与提交定位的事件时
   - 情境：源端每次更新都把最新播放位置推给进度控件（只在拖动中忽略外部位置），onStopTrackingTouch 在点按轨道和拖动松手时都会提交定位；目标子组件用 @Param 接收位置，另设 @Local 保存拖动中的值。
@@ -40,6 +60,9 @@
   - 时机：界面实现与功能接线阶段，把源端受控勾选框或开关（Compose Checkbox(checked, onCheckedChange)、Switch）映射为 ArkUI Checkbox/Toggle，并把 select 与 onChange 接到异步 ViewModel 时
   - 情境：源端选中值完全由 VM 状态驱动，点击只上报意图；目标 Checkbox 自己持有选中态，select 读自一份每次发布都被整体替换的 VM 状态，VM 完成命令后先发布提示、loading 等中间态再异步重读数据，onChange 直接下发业务写命令。
   - 例外：控件位于以业务字段为键的列表项里（键含完成状态），只改提示的发布不会重建该项、也不重新下发 select 时，不会回放旧值；onChange 仍只把真实切换当命令
+- [同一数值框既接受键入又接受程序填值时，保存解析按源端解析器的接受范围实现，不按键入过滤收窄：快捷键写入的负哨兵值也要解析通过](lesson-19dd427a29019131b049.lesson.md)
+  - 时机：界面实现阶段，为数值输入弹窗写键入过滤与保存解析，且源端另有快捷键或按钮以程序方式向同一字段填值再提交时
+  - 情境：源端数值框的键入过滤只允许数字与小数分隔符，另有快捷键（或按钮）把带负号的哨兵值写进同一字段后直接保存；保存时用 Double.parseDouble 一类解析，负数可以通过。目标把键入过滤的字符规则也套在保存解析上。
 - [把同页多组表单收集为执行请求时，按源执行方法实际读取的控件为每个模式设独立字段，不因同名复用其他表单的槽位](lesson-dee3401b34b8fab1a0fb.lesson.md)
   - 时机：功能实现阶段，把 Android Activity 上多组输入表单的字段收集为服务层执行请求、接到写入或计算方法时
   - 情境：源 Activity 在同一页面持有多组语义相近的输入控件（写块的扇区/块与值块的扇区/块、值块数值与另一模式的数值），各执行方法分别读取自己表单的控件；目标由页面收集参数构造一个请求对象交给共享服务，页面已为各表单建了独立状态。
@@ -47,6 +70,10 @@
   - 时机：界面实现或 1:1 对齐修复阶段，把安卓 EditText（含密码框、数字掩码的验证码框）转换或核对为 ArkUI TextInput，决定要显式覆盖哪些默认外观时；为未声明 background 的 EditText 写 TextInput 外观修饰链时
   - 情境：源输入框是裸 EditText 或其子类，用 android:password、inputType=textPassword/numberPassword 掩码，没有 TextInputLayout passwordToggleEnabled 或自绘显隐按钮，也没有清除按钮；目标用 TextInput，type 为 InputType.Password 或 Normal。 也包括源 EditText 未声明 background、padding 与高度，外观来自框架主题的 editTextBackground 状态选择器（Holo 为 textfield_default/activated_holo_dark 两张 9-patch，含端头竖线与内容内边距；Material 系为 &lt;inset&gt; 包着随状态切换的 9-patch 选择器 edit_text_material）。应用主题属于 AppCompat 一系（含以 Theme.AppCompat 为祖先的 MaterialComponents 主题）时，editTextBackground 来自 appcompat 库的 abc_edit_text_material（同样是 &lt;inset&gt; 包着按 colorControlNormal 等着色的 9-patch 选择器），第 1 步的选择器、inset 和 9-patch 按应用依赖的 appcompat 版本的库资源取，不取平台资源。
   - 例外：源端确有可见性切换（passwordToggleEnabled 或自绘眼睛按钮）或清除按钮，此时保留并按源端对齐样式
+- [源 TextField/OutlinedTextField 的 label 用常显 Text，不放进 placeholder（有值即消失）](lesson-1f0be3e8c97818d2e2d1.lesson.md)
+  - 时机：界面实现阶段，把带 label 的 Compose TextField/OutlinedTextField 转成 ArkUI TextInput 时；修编译时处理目标 SDK 不存在的 TextInput label 接口（报 TextInputAttribute 没有 label）时
+  - 情境：源端输入框的 label 槽传字段名，value 绑定当前值，可能另传 placeholder；表单会回填已有值（编辑页）或由用户输入。ArkUI TextInput(TextInputOptions) 只有 placeholder、text、controller 三项，placeholder 只在没有输入时显示；写者可能先写出不存在的 .label() 引发编译错误。
+  - 例外：源端只传 placeholder、没有 label 时，文案放 TextInput 的 placeholder 就是对的
 - [源码用 selectable 行加条件尾部勾选表示选中时按同一结构实现，不按“单选”语义换成 Radio](lesson-d53223f43ad454261f26.lesson.md)
   - 时机：界面实现阶段，把 Compose 排序、筛选等选择列表行转换为 ArkUI 行组件并确定选中标记时
   - 情境：源端每行是 Row(Modifier.selectable(selected) { ... })，行首图标加文字，选中时才出现尾部 Icon(ic_check, tint = brand)，未选中行不显示任何标记；目标有 ArkUI Radio 等现成单选控件可用。
@@ -77,6 +104,10 @@
   - 时机：界面实现阶段，把源布局中自定义控件的 XML 属性转换为目标组件初始状态时；联调修复判断是否为复刻缺陷时
   - 情境：源布局在继承 View 的自定义控件（非 CheckBox/CompoundButton）上声明 android:checked 等框架属性，该类构造只读取自己的 styleable 属性；目标用状态变量表示勾选或开关的首显状态。
   - 例外：由 View 自己的构造读取的通用属性（android:background、padding、alpha、focusable、visibility 等）在任何继承 View 的自定义控件上都生效，layout_* 由父布局读取也生效，照常迁移；要逐个核是否被读取的，是定义在某个子类 styleable 里的属性（如 checked、enabled 这类由 CompoundButton、TextView 等读取的属性）
+- [自定义 VisualTransformation 按其 filter 迁移显示文本，不映射成 InputType.Password 整串遮挡](lesson-731adc27b52334044943.lesson.md)
+  - 时机：界面实现阶段，为源端带自定义 visualTransformation 的输入框（如部分遮挡的密钥）选定 ArkUI TextInput 的输入类型、显示文本与更新回调时
+  - 情境：源端 Compose TextField 以 value 绑定真实值、onValueChange 回传真实值，另传 visualTransformation = 某个自定义类（不是 PasswordVisualTransformation），显示规则写在该类的 filter 里（如长度不足阈值或为空白时原样显示，否则保留首尾若干字符、中段换成等长星号）；目标 ArkUI TextInput 没有显示转换参数。
+  - 例外：源端用的是 PasswordVisualTransformation（整串换成圆点）时用 InputType.Password，并按源端是否有显隐切换处理末尾图标：Password 末尾的显隐切换图标在非 TV 设备上默认显示、在 TV 设备上默认不显示，源端没有切换时设 showPasswordIcon(false)，有切换时设 showPasswordIcon(true)（显隐状态要跟应用自己的状态时另用 showPassword(visible)，API 12 起，并在 onSecurityStateChange 回调里同步）；末尾图标之外，Password 默认把输入的字短暂显示后再变成圆点（API 12 起 PC/2in1 设备上直接显示为圆点），PasswordVisualTransformation 则每个字都直接换成圆点
 - [色板、渐变方案、边框素材这类选项列表按源 Fragment/ViewModel 的数据源迁移，截图只核视觉；调色盘、相册、图库等动作项按源接到对应页面并写回编辑会话](lesson-60c1c37b0703e5d3b8d6.lesson.md)
   - 时机：界面实现阶段，为编辑页背景色、文字颜色、边框等选择区确定选项列表与点击行为时，尤其任务要求“根据截图转换”时
   - 情境：Android 选择区由各自 Fragment + ViewModel 以 RecyclerView 列表提供（背景含渐变方案与图片素材、文字为纯色列表、边框为位图素材且首项是调色盘），Fragment 泛型参数或布局 data-binding 指向对应 ViewModel；迁移任务同时给出设备截图作为视觉参考。

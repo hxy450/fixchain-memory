@@ -1,6 +1,6 @@
 # ui/safearea
 
-沉浸式安全区：全屏布局下前景避让与 expandSafeArea 的区别，避让区测量与 px/vp 换算（状态栏、导航指示条），系统栏图标深浅（按源端浅色状态栏标志推导），源根视图自设状态栏 padding 与底色时由页面容器承载（系统栏透明），路由页内容原点与顶部 inset 的消费位置，Compose Scaffold innerPadding 的顶部 inset 由宿主还是子页消费，向子页与页内浮层下发的状态栏高度参数，Tab 宿主按各 Tab 沉浸设置处理顶部安全区（含嵌入页状态栏占位的背景延伸与前景避让分层），全屏页底部按钮、按键区与贴底弹层的避让及承载层，逐页落实前景避让，状态栏实色避让带的承载层（Tabs 宿主包进外层 Column），自绘标题栏按源端避让来源接入 topInset（固定高度含内距、顶距与 inset 只取一份），页面级避让订阅取承载页面的主窗口；三键与手势导航的判定、按导航方式给导航栏着色、底部避让取两类避让区的较大值，以及页面级软键盘避让模式（adjustResize/imePadding）
+沉浸式安全区：全屏布局下前景避让与 expandSafeArea 的区别，避让区测量与 px/vp 换算（状态栏、导航指示条），系统栏图标深浅（按源端浅色状态栏标志推导），源根视图自设状态栏 padding 与底色时由页面容器承载（系统栏透明），路由页内容原点与顶部 inset 的消费位置，Compose Scaffold innerPadding 的顶部 inset 由宿主还是子页消费，向子页与页内浮层下发的状态栏高度参数，Tab 宿主按各 Tab 沉浸设置处理顶部安全区（含嵌入页状态栏占位的背景延伸与前景避让分层），全屏页底部按钮、按键区与贴底弹层的避让及承载层，逐页落实前景避让，状态栏实色避让带的承载层（Tabs 宿主包进外层 Column），自绘标题栏按源端避让来源接入 topInset（固定高度含内距、顶距与 inset 只取一份），页面级避让订阅取承载页面的主窗口；三键与手势导航的判定、按导航方式给导航栏着色、底部避让取两类避让区的较大值，以及页面级软键盘避让模式（adjustResize/imePadding）；宿主顶栏、底栏已在 Navigation 外承担系统栏避让时页签内容不再叠加
 
 [上一级](../index.md)
 
@@ -37,6 +37,10 @@
 - [源端只在三键导航时给导航栏着色：以 TYPE_SYSTEM 底部避让高度判定导航方式，非手势时用 navigationBarColor 着色并随避让区变化更新](lesson-8bc258c2833be65f4fcd.lesson.md)
   - 时机：规格提取与入口窗口实现阶段，把源 Activity 按导航方式设置导航栏颜色的分支映射到目标窗口系统栏属性时（源应用 targetSdkVersion 低于 35 时；35 起着色不生效）
   - 情境：源端在 Activity 中按是否手势导航决定导航栏底色（如非手势导航时 setNavigationBarColor(背景色带透明度)），判定依赖隐藏系统资源（config_navBarInteractionMode）或系统设置；目标为全屏沉浸窗口，入口用 getWindowAvoidArea 测避让区、用 setWindowSystemBarProperties 设置系统栏。前提是源端的着色调用真的生效：源应用 targetSdkVersion 为 35（Android 15）及以上时，setNavigationBarColor 的颜色固定为透明、改不了（窗口要求导航栏对比度时由系统自己决定是否加遮罩），这时源端导航栏实际是透明的（是否加遮罩由系统决定），目标也保持透明，不按代码里的调用着色。
+- [源端宿主 Scaffold 的顶栏、底栏已消费系统栏时，页签内容不再叠加窗口避让：同一边只由宿主栏承担一次](lesson-cf1c594788eee7d14b67.lesson.md)
+  - 时机：规格提取、界面转换与宿主接线阶段，确定页签（Tab）目的地内容区的各边由宿主顶栏、底栏还是页面自己避让系统栏时
+  - 情境：源端外层 Scaffold 传了 topBar、bottomBar（TopAppBar、NavigationBar 一类按自身默认 windowInsets 让出状态栏、导航栏），把 innerPadding 交给 NavHost；各目的地的内层 Scaffold 把 contentWindowInsets 设为 0，只消费自己顶栏的高度，页面根布局可能另加 displayCutout 一类只针对挖孔的 inset。目标宿主在同一 Column 里依次排顶栏（加 topInset）、layoutWeight(1) 的 Navigation 与窄屏底栏（加 bottomInset）；子页模板、页面类型标记或通用沉浸式 skill 要求 NavDestination（含 Tab 内容）自行加前景避让，页面也能读到窗口避让值。
+  - 例外：源端该分支没有底栏（宽屏改用侧栏等）时，底边不由底栏承担：外层 Scaffold 没有 bottomBar 时 innerPadding 底部取 contentWindowInsets 的底部（Material3 默认含导航栏），目标由伸到窗口底边的那一层承担一次
 - [源端给根视图设状态栏高度的顶部 padding 并自绘底色时：目标在页面容器上设 padding 与背景色、系统栏保持透明，子内容按扣除状态栏后的尺寸布局](lesson-baf0ca22a69e7b76f636.lesson.md)
   - 时机：规格提取与界面实现阶段，目标窗口为全屏沉浸布局时，把源端根视图（DecorView 或内容根）的状态栏 insets padding 与背景设色翻译为目标页面的避让方式和状态栏底色时
   - 情境：源 Activity（常见于 Android 15+ 边到边分支）给 DecorView 或根布局 setBackgroundColor，并 setPadding(top = 状态栏 inset)，内容 View 在 onSizeChanged 中按自身宽高布局；目标为全屏沉浸窗口，页面里可能有带遮罩的弹窗。

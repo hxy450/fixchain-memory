@@ -1,0 +1,330 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d88f419bd6476f08bc9a",
+  "created_at": "2026-12-18T20:52:33.297199+00:00",
+  "migration_key": "hmbot-mensinator-2026-12-09-0xac4f794",
+  "title": "通知未使能时重排丢失旧提醒，授权成功后遗漏补排",
+  "when": "规格提取和实现阶段，迁移受通知权限约束的提醒，并确定提醒替换顺序及授权成功后的动作时",
+  "description": "Android 由 AlarmManager 登记经期提醒，到点由接收器发通知。HarmonyOS 由提醒代理登记，通知未使能时代理会拒绝发布。设置页可请求授权。",
+  "summary": "Android 在排程有效时用同一 PendingIntent 登记或替换闹钟，通知权限异常发生在到点调用 notify 时。Slice 7 的实现者写前读到这两段源码，也查到 HarmonyOS 的 publishReminder 会在通知未使能时返回 1700001。生成时仍先撤销并清除已跟踪的旧提醒，再尝试发布。新发布因通知未使能失败时，用户原有的经期提醒可能被撤销，本次重排也没有挂上新提醒。修复把撤销移到发布成功之后，尝试撤销旧提醒后记录新提醒 ID。返修 Edit 和后续读回均显示该顺序（s-cc2ac46f-3c43-4636-a1cc-55b5869c7fb7/agent-ac5983312a43e7b7e.jsonl:L21–L24，s-2a3d428a-e905-45cd-9a1f-39e646a38e37/main-2a3d428a-e905-45cd-9a1f-39e646a38e37.jsonl:L50–L51）。\nF007 规格把授权结果接到提醒天数的显示，排程触发只列改天数和改经期标记。它引入了受通知权限约束的提醒代理，却遗漏了登记失败后的恢复路径。实现者直接读到这份规格，写出先尝试系统授权框、被拒绝或请求失败再引导设置的交互，授权成功分支没有触发补排。若之前的排程已因未授权失败，即使在应用设置页同意授权，本周期也可能收不到经期提醒。修复在授权请求成功返回后立即调用已有排程服务。后续页面读回确认补排位于成功分支，设置入口位于失败分支（s-a482c075-8343-4b2f-bb27-ea673e97ca17/agent-a075bca9fe01229f9.jsonl:L17–L22，s-cdaf76c3-f5cb-472d-beeb-55d5afaf15bc/agent-ad376b34642cb2935.jsonl:L94–L95）。\n",
+  "recommendations": [
+    "提取规格时分别写出登记提醒和到点展示的权限条件。若目标端会在登记时拒绝，明确授权成功后按当前设置和经期预测补排，并检查从首次拒绝到再次授权的状态转移。",
+    "实现排程替换时保留已跟踪的旧提醒，先等待新提醒发布成功，再撤销旧提醒并登记新 ID。验证发布被拒时旧提醒和其 ID 均保留，并单独验证排程条件失效时显式撤销。",
+    "实现设置页时核对三条分支：授权成功立即触发本周期排程，拒绝或请求失败后引导通知设置，已授权时由原有设置变更触发排程。用通知尚未使能、已有有效预测的场景检查授权框顺序和补排调用。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/service/NotificationScheduleService.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/business/notifications/AndroidNotificationScheduler.kt",
+          "at": "2026-12-09T23:23:02.516536+08:00",
+          "reason": "实现者实际读到有效排程使用 AlarmManager.set 和固定 PendingIntent 身份更新，显式 cancel 在独立方法（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L13–L14）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/NotificationReceiver.kt",
+          "at": "2026-12-09T23:23:02.695307+08:00",
+          "reason": "实现者读到闹钟触发后的接收器在 notify 处捕获 SecurityException，给出了 Android 登记与通知权限失败的先后关系（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L15–L16）。"
+        },
+        {
+          "key": "/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/ets/api/@ohos.reminderAgentManager.d.ts",
+          "at": "2026-12-09T23:29:46.015710+08:00",
+          "reason": "实现者用 Bash 查看本地 SDK 声明，Promise 版 publishReminder 说明通知未使能时返回 1700001。结合源端的替换语义，此输入足以要求在新登记成功前保留旧提醒（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L121–L122）。"
+        },
+        {
+          "key": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+          "at": "2026-12-09T23:31:05.406397+08:00",
+          "reason": "已知目标端会拒绝登记，仍在首次 Write 中将 scheduleAt 写成先 await this.cancel() 再 publishReminder。cancel 清除 lastReminderId 并撤销系统提醒，外层捕获发布异常只记日志。返修前 Read 确认该顺序仍在（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L125–L126，s-cc2ac46f-3c43-4636-a1cc-55b5869c7fb7/agent-ac5983312a43e7b7e.jsonl:L5–L6）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "同一实现者在目标写入前用 Bash 的 sed 从 SDK 变量指向的绝对目录读取 @ohos.reminderAgentManager.d.ts。配对回执返回 publishReminder 的 Promise 签名和未使能时的 1700001 错误。",
+          "evidence": [
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+              "line": 121
+            },
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+              "line": 122
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/pages/SettingsPage.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/business/notifications/AndroidNotificationScheduler.kt",
+          "at": "2026-12-09T21:09:27.106685+08:00",
+          "reason": "规格作者实际读到 Android 的 alarmManager.set 直接登记闹钟，函数内没有通知使能门槛（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ada3022939c91aedc.jsonl:L41–L42）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/NotificationReceiver.kt",
+          "at": "2026-12-09T21:09:29.298192+08:00",
+          "reason": "规格作者实际读到通知权限失败是在接收器到点调用 notify 时处理，源端可在授权前独立完成闹钟登记（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ada3022939c91aedc.jsonl:L43–L44）。"
+        },
+        {
+          "key": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ada3022939c91aedc.jsonl",
+          "at": "2026-12-09T21:18:12.823903+08:00",
+          "reason": "F007 首次写入用提醒代理代替闹钟和接收器，仍只保留改天数、改经期标记两个排程触发，将授权结果只连到行值显示。随后 AC13 补充未授权发布异常兜底，也未补充授权恢复登记的动作（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ada3022939c91aedc.jsonl:L127–L128、L145–L146）。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/features/F007-period-reminder-notifications.md",
+          "at": "2026-12-09T23:22:58.835114+08:00",
+          "reason": "Slice 7 实现者直接 Read 到 F007，回执包含上述两类触发、授权显示链和 AC13 异常兜底。授权确认后重排尚未进入交接契约（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L9–L10）。"
+        },
+        {
+          "key": "/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/ets/api/@ohos.reminderAgentManager.d.ts",
+          "at": "2026-12-09T23:29:46.015710+08:00",
+          "reason": "实现者另外收到发布接口拒绝未使能通知的 SDK 回执，确认了目标端需要恢复之前失败的提醒登记（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L121–L122）。"
+        },
+        {
+          "key": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+          "at": "2026-12-09T23:31:49.235762+08:00",
+          "reason": "实现者已读到规格和 SDK，并在同一切片把改提醒天数的重排接入 VM。随后 Edit SettingsPage，把授权框接在未使能分支，失败才跳设置，请求成功时直接走出方法，遗漏补排（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L137–L138、L145–L146）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 6
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "force": true,
+          "reason": "同一实现者在目标写入前用 Bash 的 sed 从 SDK 变量指向的绝对目录读取 @ohos.reminderAgentManager.d.ts。配对回执返回 publishReminder 的 Promise 签名和未使能时的 1700001 错误。",
+          "evidence": [
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+              "line": 121
+            },
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl",
+              "line": 122
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "证据覆盖应用设置页中 requestEnableNotification 成功的分支。经拒绝后从通知设置入口开启权限的场景，页面读回显示该分支调用 openNotificationSettings 或跳转系统设置，直接补排位于授权请求成功分支。该回流场景的补排未获核实（s-cdaf76c3-f5cb-472d-beeb-55d5afaf15bc/agent-ad376b34642cb2935.jsonl:L94–L95）。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "关闭通知时，重新排程可能撤掉已安排的经期提醒。若此前登记失败，用户在应用设置页同意授权后仍可能收不到本周期的经期提醒（s-cc2ac46f-3c43-4636-a1cc-55b5869c7fb7/agent-ac5983312a43e7b7e.jsonl:L21–L24，s-a482c075-8343-4b2f-bb27-ea673e97ca17/agent-a075bca9fe01229f9.jsonl:L21–L22）。",
+    "quote": "本周期也可能收不到经期提醒",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "归因写入由主会话直接派发的 F007 规格与 Slice 7 实现代理完成，派工和各自写前转录均无经验注入记录（s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L192、L197、L621、L624，s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ada3022939c91aedc.jsonl:L127–L128，s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a93777366d6355443.jsonl:L125–L126、L145–L146）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "偏差会使经期提醒这一项功能在通知关闭后重排或授权恢复的条件下失效。"
+  },
+  "job": "issue-d88f419bd6476f08bc9a",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-mensinator-2026-12-09-0xac4f794",
+      "project": "Mensinator",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-e3c2ec42b73fc70f35a5",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.1.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2025.12.01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28ae8-5ed1-7c03-9ce6-e72666075402"
+      ]
+    }
+  },
+  "revision": "4431238251bed7c1402f67534b05ade1eaec5d5558e364ad806abf00da20b93d"
+}

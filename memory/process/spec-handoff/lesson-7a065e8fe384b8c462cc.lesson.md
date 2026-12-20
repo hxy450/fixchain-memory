@@ -1,6 +1,6 @@
 # 规格或派工与写前读到的源码、主题或映射参考冲突或遗漏时，按源端可观察行为实现并回报规格分歧；只有决策台账中带决策 ID 的取舍才例外，source-notes 登记与转述不算批准
 
-ID：`lesson-7a065e8fe384b8c462cc` · 版本：19
+ID：`lesson-7a065e8fe384b8c462cc` · 版本：20
 
 [本主题](index.md)
 
@@ -31,7 +31,7 @@ ID：`lesson-7a065e8fe384b8c462cc` · 版本：19
 6. 上游审计或规格加入源码没有的属性（去重、条数上限、点击清空）或漏写源码分支时，同样以源码为准实现，在交接里写明冲突；确需目标侧保护的另列为适配策略，说明对可见结果的影响后交负责方确认。
 7. “标注差异”只记录规格与源码的分歧，实现仍按源端；目标相对源端少了可见行为（弹窗个数、回调次数、Toast）时不属于可标注的差异，要么按源端实现，要么作为待批决策写入台账或 handback 的 decision_gaps 等待裁决，source-notes 与注释里的登记不算批准。
 
-来源支持：35 张卡 · 已知 18 次迁移（部分未记录） · 已知 17 个应用（部分未记录）
+来源支持：36 张卡 · 已知 19 次迁移（部分未记录） · 已知 18 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -41,6 +41,8 @@ ID：`lesson-7a065e8fe384b8c462cc` · 版本：19
   卡片版本：`67d0ec01eee106b7acdd08b4fcb7cf68a0c43b5c4445667fcb0918d1c2f8f939`
 - [case-0a19acd6cfea1aafecbe](../../../store/cases/case-0a19acd6cfea1aafecbe/5ea260b14693efafbfa932f87983796724e9f3287717e3db0e987c4dab015341.json) · 结论：recommendation:3
   卡片版本：`5ea260b14693efafbfa932f87983796724e9f3287717e3db0e987c4dab015341`
+- [case-1674c354526c95ef6758](../../../store/cases/case-1674c354526c95ef6758/47705d6e30a1060ba67e60537016fd67dc71a28874f55c5bd9da9c92dfb23db6.json) · 结论：recommendation:2
+  卡片版本：`47705d6e30a1060ba67e60537016fd67dc71a28874f55c5bd9da9c92dfb23db6`
 - [case-1d6dca36cb9c3cec5d87](../../../store/cases/case-1d6dca36cb9c3cec5d87/5212fffae491f8c2c2e034084697c2d2b5e1ac984d86fda13c269ab21365a697.json) · 结论：diagnosis, recommendation:2
   卡片版本：`5212fffae491f8c2c2e034084697c2d2b5e1ac984d86fda13c269ab21365a697`
 - [case-29fdf1fe3faadb5933b9](../../../store/cases/case-29fdf1fe3faadb5933b9/c925a5dbedff7d8c688618259c5b5a062d3161ea25d04d61b51777b7b7f1dc10.json) · 结论：recommendation:2

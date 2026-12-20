@@ -1,0 +1,204 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-62bc0c15ed69575751f6",
+  "created_at": "2026-12-19T00:16:58.377593+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "XML 标签扫描忽略起始偏移，卡住订阅搜索和同步",
+  "when": "解析器实现阶段，用 ArkTS 扫描 XML 标签并推进条目游标时",
+  "description": "将 Android 的 RSS 或 Atom 解析迁移到自行实现的 ArkTS 扫描器，查找函数接收起始偏移，调用方按匹配位置循环收集条目。",
+  "summary": "实现者写前实际读到 F004-AC14，要求 RSS、Atom 和 JSON Feed 解析为含 items[] 的 ParsedFeed。Android FeedParser 将响应字节交给 GoFeedAdapter 解析并返回 ParsedFeed。这些输入确立了逐条读取并完整返回的功能要求，已经足以判断扫描必须消费当前位置之后的条目（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6、s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L60-L61）。\n实现者采用自研标签扫描，在首次可证的创建正文里，openTagPos 和 findCloseTag 都把 from 写进只有 i 标志的正则，再对全文 exec。该匹配忽略 lastIndex，所以从第二轮起，collectElements 仍能取到同一个开始和结束位置，cursor 重复停在同一处，解析无法返回。修复前读取的三个函数仍保留这段逻辑（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L137-L138、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-a0296894bf5a936ba.jsonl:L7-L8）。\n搜索订阅时页面卡住，应用被系统结束并退回桌面。真机布局有 Search 按钮，点击后前台进程被记录为 THREAD_BLOCK_6S 并终止。故障日志的主线程栈把 FeedSearchService、parseAtom、collectElements 和 findCloseTag 连在同一次搜索中（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-af9565bb3500ded10.jsonl:L45-L54、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-af9565bb3500ded10.jsonl:L63-L66）。文章列表的订阅同步同样依赖这套解析。RssSyncService 的 2xx 字节响应进入同一 parseFeedResponse，解析结束才会继续同步。遇到同样无法推进的条目扫描时，这条调用链也无法完成该源的文章更新（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164）。\n三次获准的 Edit 分别让两个查找函数在 text.substring(from) 上匹配，命中时返回 from + match.index，并让 collectElements 的配对标签分支先检查 newCursor 严格大于 cursor 再追加。自闭合分支从已定位的开标签末尾继续。后续读取确认这段修复已写入。真机复验的搜索页面布局出现 Feeder News 和 Latest entries 结果卡，复验的 All feeds 布局也读回订阅文章节点（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-a0296894bf5a936ba.jsonl:L9-L14、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-a427cdf9532029e8c.jsonl:L21-L22、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ab957ae084b0fd134.jsonl:L419-L428、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ab80436fdf4c377c9.jsonl:L103-L106）。\n",
+  "recommendations": [
+    "把标签查找的契约写成从 from 开始搜索、命中返回全文绝对位置、未命中返回 -1。实现时在后缀匹配的位置加回 from，并检查调用方以绝对位置切分原文。",
+    "对每条继续扫描的分支核对新游标严格前进。在解析契约测试中用含多个正常条目的订阅样例，检查返回条目的内容、顺序和数量，并覆盖非零起点和越过最后一个标签后的未命中。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/FeedParseService.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/features/F004-rss-fetch-pipeline.md",
+          "at": "2026-12-04T15:51:12.829582+08:00",
+          "reason": "实际 Read 回执的 F004-AC14 要求三个格式产出统一 ParsedFeed 和 items[]，并要求用标准样例断言解析字段。已经给出了条目扫描必须返回的功能契约（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L5-L6）。"
+        },
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/model/FeedParser.kt",
+          "at": "2026-12-04T15:53:16.001963+08:00",
+          "reason": "实际 Read 回执给出 parseFeedBytes 将响应字节交给 goFeedAdapter.parseBody，再转成 ParsedFeed。这是迁移前解析并交还结果的行为参照（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L60-L61）。"
+        },
+        {
+          "key": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl",
+          "at": "2026-12-04T16:02:45.437780+08:00",
+          "problem": true,
+          "reason": "收到规格和 Android 解析入口后，首次可证的目标 Write 把两个查找函数的 from 交给仅有 i 标志的 RegExp.lastIndex。exec 仍从全文起点查找。collectElements 反复取得同一个块，已给出的条目返回契约在这个实现选择上偏离（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L137-L138）。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "搜索含多个条目的 Atom 订阅时，搜索页失去响应，应用被系统结束并退回桌面（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-af9565bb3500ded10.jsonl:L45-L54、s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-af9565bb3500ded10.jsonl:L63-L66）。文章列表的订阅同步遇到同类 XML 扫描时也无法更新该源的文章（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L163-L164）。",
+    "quote": "搜索订阅时页面卡住，应用被系统结束并退回桌面。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏差是 F004 实现者受派后直接创建目标时写入的，派工及该写者截至创建回执的记录均无记忆注入（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L588-L589、s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L1-L138）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "订阅搜索和文章列表同步共用 XML 解析器，已核实的搜索冻结与同步调用链表明两个页面的相关功能均受影响。"
+  },
+  "job": "issue-62bc0c15ed69575751f6",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28ba3-ad87-7120-9531-0f3ce30e26e4"
+      ]
+    }
+  },
+  "revision": "26e49a43a381e9168888baad5dedd80bc198de3204aa0822367f9b17ab02bfcb"
+}

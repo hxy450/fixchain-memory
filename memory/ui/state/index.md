@@ -1,6 +1,6 @@
 # ui/state
 
-ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组与对象）、复用开关组件的事件值、页面与共享模型的绑定、共享状态 key 的命名、按状态显隐、只在回调执行后才成立的显示状态与控件自带的前置过滤、负责上抛自身可见性的组件须常建、事件驱动的重新加载、生命周期回调迁入 ViewModel 时的成对状态、单例 ViewModel 的取消语义与页面加载入口单飞、ForEach 键与子组件刷新、变更信号与 @Monitor 数组路径的配套、可观察字段的判定、监听的注册与释放、乐观更新与访问器兜底，多个 ViewModel 实例间的跨页面状态（拆单例、弹窗与宿主），稳定列表键与可观察实例原位更新，Repeat 条目的传参，离开组合即销毁的复位与框架会恢复的界面状态，Activity 实例会话态的作用域，每次可见时的初始化与只在可见时接收的监听；Compose remember 的求值与重建时机（无键、带 key、条件挂载、无 key 惰性项），以引用比较实现的未保存检测；只在断连等事件分支写入的占位不作状态初值；定时或帧回调中同步遍历可观察数组的代理开销（UIUtils.getTarget），@Monitor 改显式回调时的变化门控
+ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组与对象）、复用开关组件的事件值、页面与共享模型的绑定、共享状态 key 的命名、按状态显隐、只在回调执行后才成立的显示状态与控件自带的前置过滤、负责上抛自身可见性的组件须常建、事件驱动的重新加载、生命周期回调迁入 ViewModel 时的成对状态、单例 ViewModel 的取消语义与页面加载入口单飞、ForEach 键与子组件刷新、变更信号与 @Monitor 数组路径的配套、可观察字段的判定、监听的注册与释放、乐观更新与访问器兜底，多个 ViewModel 实例间的跨页面状态（拆单例、弹窗与宿主），稳定列表键与可观察实例原位更新，Repeat 条目的传参，离开组合即销毁的复位与框架会恢复的界面状态，Activity 实例会话态的作用域，每次可见时的初始化与只在可见时接收的监听；Compose remember 的求值与重建时机（无键、带 key、条件挂载、无 key 惰性项），以引用比较实现的未保存检测；只在断连等事件分支写入的占位不作状态初值；定时或帧回调中同步遍历可观察数组的代理开销（UIUtils.getTarget），@Monitor 改显式回调时的变化门控；StateFlow 订阅即得当前值改为服务变更回调时注册处先读快照
 
 [上一级](../index.md)
 
@@ -35,6 +35,9 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：界面接线阶段，把开关行接入带 @Param isOn 与 @Event onToggleChange(nextState) 的复用组件，并连到 ViewModel 的开关接口时
   - 情境：源端每个开关点击时翻转自身字段、写偏好并刷新自身图标；目标复用组件在事件里给出下一状态，ViewModel 提供 toggleX() 取反接口，页面本地 @Local 与 ViewModel 各持一份开关值。
   - 例外：ViewModel 里与源端逐开关取反一致的 toggleX() 接口不必删除，只是这类组件的接线不经它取反；开关的持久化键和各行各自的状态绑定照旧保留。
+- [子组件要观察父级随状态变化的入参（如由选中 Tab 派生的激活态）时用 @Param 不加 @Once，父级在创建处传入派生表达式](lesson-1ae7e630527153000753.lesson.md)
+  - 时机：界面实现与导航壳接线阶段，把源端按当前导航目的地或选中 Tab 触发的子页副作用（离开时关闭搜索、清空输入）接到 ArkUI V2 子组件时
+  - 情境：源 Compose 页面以当前导航目的地为 LaunchedEffect 的键，离开该页时发出关闭与清空动作；目标把这一页作为导航壳内的 @ComponentV2 子组件，壳持有选中 Tab 序号，子组件用 @Monitor 等待激活态入参由 true 变为 false。
 - [定时器或帧回调里同步遍历 V2 可观察数组时，用 UIUtils.getTarget 取原始数组计算，提交时再整体赋给可观察字段](lesson-c4b31755d45425bfc01d.lesson.md)
   - 时机：功能实现阶段，为 @ObservedV2 模型或 V2 组件编写由定时器、帧回调驱动、在 UI 线程同步执行的逐格或逐元素计算，并读取 @Trace、@Local 数组时
   - 情境：源端在 delay 循环或帧回调里对普通 List/数组逐元素计算（同步耗时可忽略，周期约等于设定间隔）；目标把数据放在 @Trace、@Local 等 V2 可观察字段上（含二维数组，嵌套的每一行也是代理），在 setTimeout、setInterval 或帧回调中同步计算后提交。
@@ -56,6 +59,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：界面转换与切片接线阶段，把 Compose 中以布尔状态为键的 LaunchedEffect（关闭时清查询、收键盘）迁成 ArkUI 事件处理，为关闭按钮、顶栏返回、切换模式、系统返回等入口写处理函数时
   - 情境：源端 LaunchedEffect(flag) { if (!flag) { … } } 统一承载关闭副作用，关闭按钮、顶栏返回（置 false 后立即离页）、切到批量操作、BackHandler(flag) 等多个入口都只把 flag 置 false；被清的状态（如全局筛选里的搜索词）存于单例或跨页面的 ViewModel，页面重进或组件常驻时仍保留；目标把 flag 写成组件 @Local，各入口各写一个点击处理。
   - 例外：被清的状态只存于本组件或页面、随其销毁一起消失时，离页入口可不清；不离页的入口（切换模式、系统返回关闭搜索）仍要调用关闭函数
+- [源端 StateFlow 订阅即得当前值、目标服务回调只推后续变化时，注册监听处立即读一次服务快照并走同一更新方法](lesson-fe033b9c7267003a8985.lesson.md)
+  - 时机：服务与 ViewModel 接线阶段，把页面 ViewModel 对应用级 StateFlow（播放器、朗读等跨页服务的状态）的收集迁成目标服务的当前值 getter 加变更回调（onStateChange 一类），决定新建或重建的 ViewModel 首次状态从哪来时
+  - 情境：源端 ViewModel 收集应用级状态持有者以 asStateFlow()、stateIn 暴露的流并合并进页面状态，新收集者先拿到当前值、再收后续变化；目标单例服务提供当前值 getter，注册监听只登记回调、不立即回放；服务在页面实例更替期间可保持播放、暂停或可见，ViewModel 的本地状态有默认初值（如停止、不可见），底栏等显隐由它派生。
+  - 例外：目标监听在注册时已立即以当前值回调一次（与 StateFlow 的订阅语义相同）时，不必再另读快照
 - [源端 data class copy/replaceAll 更新译为生成新实例替换并赋回 @Trace 状态；普通 DTO 不在下标元素或回调里原地改字段](lesson-3117bc9457610b1c2671.lesson.md)
   - 时机：功能实现阶段，把源端不可变更新函数（findAndUpdateXxx、copy、replaceAll）与 ViewModel 的局部替换写成 ArkTS 时
   - 情境：源端 Kotlin 用 toMutableList、replaceAll 与 data class copy 生成新元素再替换列表，Compose 任一字段变化即重组；目标 DTO 是未加 @ObservedV2/@Trace 的普通 class，列表经 V2 ForEach/@Param 渲染。
@@ -80,7 +87,7 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 情境：源端在某一分支调用带空值兜底的访问器（如已登录但昵称为空时返回“用户{id}”或默认昵称），另一分支才显示“未登录”等占位文案；登录判定来自 token/session。目标侧会话或仓库层保留原始字段（昵称可为空），可能已移植同名兜底方法，组件状态是普通字段，工程里有现成的未登录占位字符串资源。也包括源端经工具类把数值码映射为显示文案（天气码、空气质量、风向）的情形。
 - [源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear](lesson-b3bb0bc33f4caded78a2.lesson.md)
   - 时机：ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时
-  - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。
+  - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。
   - 例外：每次进入都重新 push 创建的页面（不是返回到栈里已有的实例），aboutToAppear 每次都会执行，首次加载放在里面即可，不在这条的改动范围内。；按 Ability 注册的能力（如 NFC 前台派发 registerForegroundDispatch）不随单个页面开关：注册放在 Ability 的前后台回调里，页面只在 onShown/onHidden 登记、注销自己的接收；不要让某个页面的 onHidden 注销整个应用的派发。
 - [用 @Monitor 监听数组路径代替 collect 时，生产方按源端以新数组重新赋值发出变更](lesson-0cc7ae4eec0a59086202.lesson.md)
   - 时机：状态模型与 ViewModel 实现阶段，把 StateFlow/Flow 的列表或消息队列迁成 @Trace 数组，并由消费方用 @Monitor 监听数组属性路径时（只管数组本身增删，且监听的是数组整体而非 length 路径）

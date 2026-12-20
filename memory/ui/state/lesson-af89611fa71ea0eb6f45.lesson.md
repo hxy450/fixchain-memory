@@ -1,6 +1,6 @@
 # 在回调中设置的状态连同时机移植，并补齐源控件自带的前置过滤
 
-ID：`lesson-af89611fa71ea0eb6f45` · 版本：3
+ID：`lesson-af89611fa71ea0eb6f45` · 版本：4
 
 [本主题](index.md)
 
@@ -25,10 +25,12 @@ ID：`lesson-af89611fa71ea0eb6f45` · 版本：3
 1. 用只在该回调执行后才置位的状态门控条件渲染。
 2. 映射控件监听前先核对 Android 控件的前置过滤（如空提交不回调）并在目标事件里补上；凡置了加载标志的路径，提前 return 时都复位。
 
-来源支持：2 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
+来源支持：3 张卡 · 已知 2 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-8045399beec95382a108](../../../store/cases/case-8045399beec95382a108/d2dc2f278b72762953fa4adae5e11e576d37b2176cd39ba607c21cf824aa53e5.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`d2dc2f278b72762953fa4adae5e11e576d37b2176cd39ba607c21cf824aa53e5`
 - [case-aa81c21ff3eaca257ba4](../../../store/cases/case-aa81c21ff3eaca257ba4/aeb1850b20b499e3030d96ae3f3443119493ccbc32aabab9c93bfff05d7d161c.json) · 结论：diagnosis
   卡片版本：`aeb1850b20b499e3030d96ae3f3443119493ccbc32aabab9c93bfff05d7d161c`
 - [case-f226842558d82e3f3ad9](../../../store/cases/case-f226842558d82e3f3ad9/408b43b3ae3bf845393b0d0f72b00008dd8f674607cca515bd16a6a6de08d56d.json) · 结论：recommendation:1, recommendation:2

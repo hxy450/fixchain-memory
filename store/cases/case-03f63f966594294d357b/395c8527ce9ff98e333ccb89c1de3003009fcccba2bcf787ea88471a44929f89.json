@@ -1,0 +1,283 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-03f63f966594294d357b",
+  "created_at": "2026-12-13T18:48:01.206003+00:00",
+  "migration_key": "hmbot-mensinator-2026-12-09-0xac4f794",
+  "title": "把通知点击的CLEAR_TASK清栈语义当成仅拉起入口UIAbility，热启不回日历页",
+  "when": "系统能力实现阶段，把安卓通知点击PendingIntent的启动flag映射为鸿蒙提醒wantAgent点击目标、并决定入口能力与宿主页需承接什么时",
+  "description": "源端通知点击用FLAG_ACTIVITY_NEW_TASK|FLAG_ACTIVITY_CLEAR_TASK回到入口Activity，总是落在起始页；目标端用reminderAgentManager/通知的wantAgent拉起默认singleton的EntryAbility，宿主页用Navigation/NavPathStack管理页签，应用可能仍在后台存活。",
+  "summary": "slice-07通知提醒worker（a93777366d6355443）写前实际收到：派工要求“通知点击→应用首页”（main-0e780bf7…jsonl:L621）；\nF007规格把源端机制记为AC09“点击 FLAG_NEW_TASK|CLEAR_TASK 回 MainActivity”，并以AC15要求“点击通知进入应用首页…点击后落在首页”\n（agent-a93777366d6355443.jsonl:L9-L10）；源码NotificationReceiver.kt:22-23明确flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TASK（同转录L15-L16）。\n这些输入已足以说明：无论应用是否在后台，点击后都要清掉现有页面、落在起始页（日历）。\n该worker在Write NotificationScheduleService.ets时（同转录L125-L126）只写request.wantAgent = { pkgName, abilityName: 'EntryAbility' }，\n并在常量注释里声称这与“NotificationReceiver.kt:22-24 FLAG_NEW_TASK|CLEAR_TASK 回 MainActivity 等价”；\n工程中EntryAbility为launchType singleton（agent-a5851dbf51e99634d.jsonl:L16），实例已存在时再次拉起只回调onNewWant、不重走onCreate/onWindowStageCreate，页面栈原样保留；\n该worker没有处理这一热启分支，\n源码笔记同样只记“wantAgent 回 EntryAbility 首页”（同转录L157），返回信封decision_gaps为空，交接只要求MainPage aboutToAppear调用init(hostContext)（main L624）。\n偏差位于“已给出的清栈/落首页要求 → 平台启动路径实现”这一环；生成期材料中没有任何onNewWant写入。\n主会话据此只向group-closer派发init装配（main L627），closer按HANDOFF在MainPage aboutToAppear写入ReminderNotificationService.getInstance().init(hostContext)\n（agent-ab9e4a00bf6c6576b.jsonl:L14、L21-L22），没有热启回调；EntryAbility在生成期的最后写入早于slice-07，全程无onNewWant。\nECAT判官据源端核出：进程存活时点提醒通知停在离开时的页签，需再点日历页签（main-a69e022f…jsonl:L1第19项）；\n同一清单第20项记录当时冷启动固定压入日历页，因此偏差只出现在应用仍在后台的热启路径，不涉及数据保存。\n返修为wantAgent增加parameters { 'tap_target': 'calendar' }，服务新增setWarmTapHandler/dispatchWarmTap（agent-a04fcb83be4f958f9.jsonl:L19-L24）；\nEntryAbility新增onNewWant，参数带tap_target时派发热启点击（同转录L25-L30），随后把hasOwnProperty改为ArkTS允许的Object.keys(...).indexOf判断（main-a69e022f…jsonl:L96-L97）；\nMainPage在init旁注册回调：navPathStack.clear()后switchTab(ROUTE_CALENDAR)（agent-a55eed0ec18d81fea.jsonl:L29-L30）。\n后续会话在此链上追加冷启标记消费，热启回调与onNewWant保留到观察截止（agent-a0f1ff73a47380ee7.jsonl:L27-L28）。\n",
+  "recommendations": [
+    "实现通知/提醒点击目标时，先把源端Intent flag拆成冷启和热启两种后果：源端带CLEAR_TASK意味着应用已在后台时也要清掉现有页面、回到起始页；鸿蒙singleton UIAbility已存在时只触发onNewWant，仅配置wantAgent的pkgName/abilityName不会重置页面。",
+    "在wantAgent的parameters里放可识别的点击来源标记，在EntryAbility.onNewWant中判断该标记，再经宿主页注册的回调清空NavPathStack并切到源端起始页签；判断参数键用ArkTS允许的Object.keys写法。",
+    "写盘边界不含EntryAbility或宿主页时，把热启承接写成明确HANDOFF或decision_gap，交给接线者落地；不要只交接init装配就把点击行为标为等价。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/service/NotificationScheduleService.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/features/F007-period-reminder-notifications.md",
+          "at": "2026-12-09T23:22:58.835114+08:00",
+          "reason": "正常输入：worker的Read回执给出AC09“点击 FLAG_NEW_TASK|CLEAR_TASK 回 MainActivity”作为提醒配置契约来源，以及AC15“点击通知进入应用首页…点击后落在首页”，足以要求任何应用状态下点击都落在首页（agent-a93777366d6355443.jsonl:L9-L10）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/NotificationReceiver.kt",
+          "at": "2026-12-09T23:23:02.695307+08:00",
+          "reason": "正常输入：Read回执第22-23行launchIntent指向MainActivity且flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TASK，表明点击总是清栈重建入口页（agent-a93777366d6355443.jsonl:L15-L16）。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:a93777366d6355443",
+          "at": "2026-12-09T23:31:05.406397+08:00",
+          "reason": "收到上述清栈与落首页要求后，Write只配置wantAgent { pkgName, abilityName: EntryAbility }，并注释为FLAG_NEW_TASK|CLEAR_TASK等价；未处理已驻留UIAbility走onNewWant、页面栈不重置的热启分支，也未把它列为交接或决策缺口（同转录L125-L126、L157；main L624）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/pages/MainPage.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:a93777366d6355443",
+          "at": "2026-12-09T23:32:09.160442+08:00",
+          "reason": "偏差起点：已把点击行为当作仅拉起EntryAbility，向占位登记表追加的交接只有P-S07-002“MainPage aboutToAppear 启动装配 init(hostContext)”，没有热启点击需回到日历页的承接（agent-a93777366d6355443.jsonl:L155-L156）；返回信封decision_gaps亦为空（main-0e780bf7…jsonl:L624）。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/placeholder-registry.md",
+          "at": "2026-12-09T23:34:44.741373+08:00",
+          "reason": "交付桥梁：worker追加的P-S07-002行把MainPage侧的通知接线限定为init装配（agent-a93777366d6355443.jsonl:L155-L156）；closer的grep回执读到的正是这一行（agent-ab9e4a00bf6c6576b.jsonl:L9-L10）。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:ab9e4a00bf6c6576b",
+          "at": "2026-12-09T23:37:41.979627+08:00",
+          "reason": "接收者：主会话派工只要求MainPage落地init装配（main-0e780bf7…jsonl:L627）；grep登记表回执给出同一P-S07-002 init交接（agent-ab9e4a00bf6c6576b.jsonl:L9-L10），随后Edit在MainPage aboutToAppear写入init(hostContext)（同转录L21-L22）；返修正是在这段通知装配块旁补注册热启回调。本链确认传递，不另推定closer独立失职。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "closer用Bash grep占位登记表的P-S07-002等行，回执返回worker追加的“MainPage aboutToAppear 启动装配 init(hostContext)”交接；这支持closer写MainPage前已读到该限定为init的交接。",
+          "evidence": [
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ab9e4a00bf6c6576b.jsonl",
+              "line": 9
+            },
+            {
+              "source": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-ab9e4a00bf6c6576b.jsonl",
+              "line": 10
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "已确认返修新增onNewWant并派发热启点击（agent-a04fcb83be4f958f9.jsonl:L25-L30、main-a69e022f…jsonl:L96-L97）。生成期EntryAbility的写者（a84bf6212a2e4cb68、abee8aa0203665a1d）都在slice-07之前完成，未收到通知点击输入；偏差worker与closer都未写过该文件，缺少从偏差起点到该文件的真实交接，故不画图。缺onNewWant与上面同一判断有关。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "应用在后台存活时点经期提醒通知，回到前台仍停在离开前的页签（如设置、统计），用户要再点一次日历页签；冷启动仍落在日历，不涉及数据保存。",
+    "quote": "进程存活时点提醒通知停在离开时的页签，需再点日历页签",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏差worker首次Write（agent-a93777366d6355443.jsonl:L125-L126）直接成功，写前转录里没有经验提示或lesson ID；相关导航经验最早出现在生成结束后的ECAT判官输入（main-6b51ded5…jsonl:L1），不属于生成期注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "通知点击仍能打开应用，只是热启时不落在日历页，用户需多点一次页签才能继续，属于能用但变差。"
+  },
+  "job": "issue-03f63f966594294d357b",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-mensinator-2026-12-09-0xac4f794",
+      "project": "Mensinator",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-e3c2ec42b73fc70f35a5",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.1.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2025.12.01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "d0973294-f395-4de6-bf9c-cc117980f82d"
+      ]
+    }
+  },
+  "revision": "395c8527ce9ff98e333ccb89c1de3003009fcccba2bcf787ea88471a44929f89"
+}

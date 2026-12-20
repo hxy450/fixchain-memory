@@ -1,6 +1,6 @@
 # ui/interaction
 
-点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工；文件列表行菜单与目录级入口的操作对象
+点击命中与手势：Stack/弹窗覆盖层对下层点击的影响（含按钮上叠的进度环）、hitTestBehavior与防穿透、事件绑定和点击副作用、侧滑行的手势归属与滑删方向，以及事件触发时的坐标与锚点取值；含状态按钮的内容分支；源端监听回调被注释（死按钮）时的迁移与审计；根级硬件键盘快捷键与聚焦输入框的事件归属，Activity 级按键回调的挂载节点；源端只跟随首指的触控分支对 ArkUI 逐指派发的过滤；带文字的勾选控件拆成勾选框加文字时的可点范围；Compose 点击修饰符默认按压指示的补齐，combinedClickable 长按自带的系统触感；源端 clickable 吞触摸时的 Block/BLOCK_HIERARCHY，组件实例通用属性生成的包装节点与窗口级 ComponentContent 的命中，拖拽柄 Image 的默认系统拖拽；源端自写触摸状态机与框架手势助手（ItemTouchHelper、ScaleGestureDetector）按阈值与取消逐事件移植；可复用行组件与外层 ListItem 的点击归属（子组件点击优先），键盘/遥控逐行导航的选择态放可观察模型；源端一个手势回调拆成多个通知回调时展示回调与动作回调的分工；文件列表行菜单与目录级入口的操作对象；源端控件 enabled 随运行态关闭时的真正禁用与回调守卫
 
 [上一级](../index.md)
 
@@ -61,7 +61,7 @@
   - 情境：源端在可滚动正文上挂 nestedScroll 一类修饰（如自定义的 pullToLoad），其 NestedScrollConnection 只在 onPostScroll、onPostFling 收到正文滚动消费后剩下的量（onPostScroll 给剩余位移，onPostFling 给剩余速度）时累计拉动，正文已滚到顶或底、继续拉才触发；目标正文是 Scroll、List 或 Web，准备用 PanGesture、触摸带或覆盖层实现。
   - 例外：源端手势本就绑定在固定区域（屏幕边缘条带、独立把手、按钮），不经正文的嵌套滚动时，按源端区域实现
 - [源端可点击容器自带的按压反馈（Compose clickable、Card(onClick)，View 体系主题 listSelector 的列表行）在 ArkUI onClick 上不会自动出现：用通用属性 stateStyles 补状态层并成对写 normal 写回静止值（stateEffect 只属于 Button），不可点击时不显示；View 体系列表选择器按压色作底色画在内容下，不用 opacity 代替；选择器是 &lt;ripple&gt; 时不按原色整块平铺](lesson-fde79829831c2269e925.lesson.md)
-  - 时机：界面实现阶段，为任何可点击元素（列表行、对话框文字按钮、ImageButton/图标按钮、标题栏动作钮）用 stateStyles 写按压态时；把带 Modifier.clickable/toggleable/selectable，或 Card、Surface(onClick) 的 Compose 容器转成挂 onClick 的 ArkUI 容器时；把 ListView、PreferenceActivity 中由主题 listSelector 提供按压态的可点击行转成 ArkUI 列表行时；把 GridView 条目转成 Grid/GridItem 时
+  - 时机：界面实现阶段，为任何可点击元素（列表行、对话框文字按钮、ImageButton/图标按钮、标题栏动作钮）用 stateStyles 写按压态时；把带 Modifier.clickable/toggleable/selectable，或 Card、Surface(onClick) 的 Compose 容器，以及 IconButton、DropdownMenuItem、SegmentedButton 这类自带按压反馈的 Material3 控件，转成挂 onClick 的 ArkUI 容器（含自绘图标按钮、bindMenu 里的自定义菜单行）时；把 ListView、PreferenceActivity 中由主题 listSelector 提供按压态的可点击行转成 ArkUI 列表行时；把 GridView 条目转成 Grid/GridItem 时；规格提取阶段，为 Compose Card(onClick)、Modifier.clickable、IconButton、DropdownMenuItem 一类可点击组件写转换决策时
   - 情境：源端容器经 clickable/toggleable（可带 role = Button、Switch）或 Card/Surface(onClick) 响应点击，没有把 indication 设为 null，按压时由主题提供涟漪或状态层；目标用 Column/Row/Stack 加 .onClick 实现，ArkUI 通用容器默认没有按压反馈（Button 自带的按压效果除外）。 也包括 View 体系的 ListView、PreferenceActivity 行没有把 background 或 listSelector 设为 null，按压态由主题选择器（如 Holo 暗色 list_selector_holo_dark）提供；写者在 d.ts 里找不到通用容器的 stateEffect，就放弃了按压态。 也包括 GridView 条目：GridView 未改写 listSelector 与 drawSelectorOnTop，Activity 主题分散在 res/values 与 values-v11/v14 等多个 styles.xml，低 minSdk 的旧工程在新设备上走 values-v11+ 的 Holo 父主题。 也包括 Material 主题（values-v21 的 android:Theme.Material*）下，列表选择器、标题栏按钮背景（?attr/actionBarItemBackground）与无边框按钮背景解析到 &lt;ripple&gt; drawable，规格或兄弟页只给出一个“按压色”。
   - 例外：源端显式 indication = null 或自定义 indication 时，按源端写法处理；列表或网格在布局、样式或代码里设了 drawSelectorOnTop=true 时，选择器画在条目内容之上，按压层按盖在内容上的叠层处理，不按底色；View 体系的条目根布局自己设了不透明背景（纯色或不带按压项的 drawable）时，画在内容下面的列表选择器被盖住，源端按下没有可见变化，目标也不加按压态；条目背景本身是带 pressed 项的 selector 时按该项取色；目标用自带按压效果的 Button 承载点击时，不再叠加；确需在 Button 上用 stateStyles 写按压态时，先把 stateEffect 设为 false，否则内置按压色会叠在状态样式的底色上
 - [源端在同一手势回调里切换模式又换按钮图标，目标拆成多个回调时，图标回调只投影展示，不调用撤销刚进入模式的复位方法](lesson-2b43830bbe313b3635ff.lesson.md)
@@ -71,6 +71,10 @@
   - 时机：界面实现与修复阶段，为从点击处发出的动效或气泡（完成彩纸、锚点提示）确定起点坐标与锚点元素时
   - 情境：源端在动效或弹窗被调用时用 getLocationInWindow 读取传入锚点 View 的当下窗口中心；目标列表项存在 translate 平移、LazyForEach/Repeat 节点复用或弹层内滚动，写者准备用 onAreaChange 缓存控件位置。
   - 例外：触发写在 onClick 上时，回调参数 ClickEvent 自带本次点击相对应用窗口左上角的 windowX、windowY，取它就是本次手势坐标，不必为了拿 fingerList 改成 TapGesture；代码里已经在点击回调中取事件坐标的写法保留。
+- [源端控件 enabled 随运行态关闭时，目标写 .enabled(条件) 并在回调入口守卫：只降透明度不算禁用](lesson-e5ef1c407ae16b15c3a8.lesson.md)
+  - 时机：界面实现阶段，把源端卡片里的单选、开关、滑杆、下拉或可点击行转成 ArkUI，并决定它们在运行中、加载中是否可操作时
+  - 情境：源端父级把 isStreaming 一类运行态传入子卡，子卡把 enabled = isStreaming.not() 传给 selectable/RadioButton、toggleable/Switch、Slider 或可点击行；服务端在该状态下忽略这些设置变更；目标准备用 ArkUI Radio、Toggle、Slider 或带 onClick 的行实现同一设置。
+  - 例外：源端禁用态只靠代码换背景、文字色固定（没有 state_enabled 选择器）时，不用 .enabled(false)，改用回调判态或 hitTestBehavior 拦截（HitTestMode.None 只让该组件自身不响应触摸，子组件照常响应；要连子组件一起拦用 HitTestMode.BLOCK_DESCENDANTS，API 20 起；这两种都不挡祖先节点，外层容器挂的点击照样会被触发；hitTestBehavior 影响的事件里没有按键和焦点事件，键盘操作仍要靠回调判态挡住）
 - [源端用键盘或遥控逐行逐项导航弹层与面板时，行/项选择与展开态放进可观察模型由按键处理层驱动，不存在组件 @Local](lesson-583f996e5a7bad4f5735.lesson.md)
   - 时机：规格提取与菜单、弹层、参数面板实现阶段，迁移源端遥控或键盘导航模式（方向键在行间移动、确认键选中、行与项高亮）并确定选择态归属时
   - 情境：源端以遥控模式一类状态在按键回调里调用 processRemoteUp/Down、commandMenu* 与 init*ForRemote 等方法，逐行、逐项高亮弹层与曝光面板并跳过不可见行；BLE 遥控与键盘共用这套导航。目标弹层把当前行索引、展开态写在组件 @Local 或不可观察的普通类里，按键分发与面板分属不同文件或 feature。
@@ -89,7 +93,7 @@
   - 例外：源端只用识别器式回调（setOnClickListener、setOnLongClickListener），没有附加阈值或取消逻辑；逐事件移植时保留源阈值的单位：onTouch 里 TouchObject 的 x、y 单位是 vp，源端按像素写的阈值（如位移 ≥30px）要先换成 vp 再比较；源端 ACTION_CANCEL 分支对应 TouchType.Cancel，同样复位按压状态、不触发点击
 - [点击事件挂在源端真正持有点击的节点上：源端只绑整栏就挂外层，只绑行内子 View 就只挂该子控件；带文字的 CheckBox/RadioButton 拆成勾选控件加 Text 时整体可点、命中区按源宽度](lesson-fd3add7128663eb9998f.lesson.md)
   - 时机：界面实现与返修阶段，为由多个子控件拼成的搜索栏、入口条或设置行决定 onClick 挂在哪一层，或清理、重写其中的点击绑定时；把带文字的 CheckBox/RadioButton 拆成 ArkUI 勾选控件加 Text 时
-  - 情境：源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。
+  - 情境：源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。 也包括子菜单里带标题的可勾选 MenuItem（checkable，点整项切换），目标展开成 Text 加 Checkbox 的 Row，只有 Checkbox 挂了切换。
   - 例外：删的只是子控件上和外层重复的同一动作：源端子 View 自己另有 setOnClickListener、做的是别的动作（如栏内的清除、语音图标）时，这个子控件的 onClick 保留；源端可点的子 View 先消费点击，目标端父子都挂点击时子组件优先触发，两边一致。
 - [行组件内挂了 onClick 时外层 ListItem 的 onClick 收不到点击：点击只设一个归属，动作经 @Event 传入或组件内不挂点击](lesson-f122d4c4d386c60fd8d5.lesson.md)
   - 时机：界面实现阶段，为可复用的列表行、设置行子组件定义点击接口，并在父页面为每行挂接动作时

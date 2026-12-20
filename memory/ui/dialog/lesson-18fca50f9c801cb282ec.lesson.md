@@ -1,6 +1,6 @@
 # 源对话框带目标系统弹窗没有的槽位（setView 注入的复选框等自定义布局、Compose AlertDialog 的 icon）时改用自定义弹窗承载，不写成 AlertDialog.show 的参数，也不自行省略
 
-ID：`lesson-18fca50f9c801cb282ec` · 版本：4
+ID：`lesson-18fca50f9c801cb282ec` · 版本：6
 
 [本主题](index.md)
 

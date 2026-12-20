@@ -1,0 +1,265 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-337a242c66fa9321fb66",
+  "created_at": "2026-12-18T21:19:46.497681+00:00",
+  "migration_key": "hmbot-uhabits-2026-11-24-0xd74d1c01",
+  "title": "习惯保存等待了队列排空，丢失了单条命令的异常",
+  "when": "迁移异步命令队列及其服务接口时，确定单条命令的完成结果如何交给创建和编辑的调用方",
+  "description": "源端把命令交给后台任务执行，随后通知监听器。目标端用 Promise 串接 FIFO，并让创建和编辑入口等待保存结果。",
+  "summary": "Base-4 派工要求迁移调度及完成回调。写者实际读到 Android 的 CommandRunner.run 将 command.run 放在 doInBackground、把通知放在 onPostExecute。事件规格也给出异步执行及完成回调。派工、规格和读到的 TaskRunner 接口只说明调度、排空与回调，没有约定目标端如何向等待者交付单条失败结果（s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L813，s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L5-L6、L9-L14）。\n生成期首次写入 CommandRunner.ets 时，run 与 enqueue 均返回 void，guarded 捕获并记录命令异常后正常结束。这个选择让 FIFO 继续，但 awaitIdle 只能等待归一化后的队尾，调用方无法取得本条异常（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L33-L34）。返修期独立核对 Android 实现，CoroutineTaskRunner 在受 SupervisorJob 管理的协程内执行 doInBackground，命令抛错会退出该协程的后续执行，跳过 onPostExecute。其 await 使用 joinAll，源接口不返回单条 Promise（s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L17-L20）。这里追到的是目标端引入异常吞没的写入位置。\nF003 写者在写前收到服务 Promise 契约及编辑命令的缺失实体异常，并实际读回上述 ArkTS 队列。首次写入让 runCommand 只等待 awaitIdle，创建和编辑又丢弃 runCommand 的返回值并各自等待 awaitIdle。入队前的缺失 ID 校验仍会拒绝。底层命令入队后抛错时，创建在尚未取得新 ID 的路径兑现为 -1，编辑在已通过前置校验的路径正常兑现，保存流程收不到底层命令的失败结果（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L5-L10、L19-L20、L102-L105）。同一写者随后等待创建或编辑的 Promise 来判定保存结果（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L106-L107）。\n生成期后续编辑只改了接口声明和导入，返修前读回仍见上述队列与服务等待方式（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-ad68c538bc3836e52.jsonl:L126-L127、L154-L157，s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L1-L4）。修复将单条执行 Promise 返回给等待者，将 catch 后的 Promise 存为队尾。创建和编辑直接 await runCommand，runCommand 先等本条命令，随后才在成功路径等待排空。静态可见底层抛错会使两个入口拒绝，同时独立的队尾可继续调度。后续读回确认两份改动都保留（s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L68-L75，s-ece9dbff-1ba2-4bb6-b7ee-67a80843d1b8/main-ece9dbff-1ba2-4bb6-b7ee-67a80843d1b8.jsonl:L22-L25）。核验范围为创建和编辑的等待结果及队列续链。\n",
+  "recommendations": [
+    "设计异步命令接口时，分别定义单条执行结果和队列排空信号。把保序及失败恢复留在队尾，向等待该命令的调用方返回保留拒绝状态的执行结果。",
+    "接线创建、编辑入口时，沿调用链核对每层都在等待本条命令。让底层命令在入队后抛错，分别检查创建和编辑收到拒绝，再检查后入队的正常命令仍能运行。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/entry/src/main/ets/events/CommandRunner.ets",
+        "since": "2026-11-25T10:17:38.266796+08:00",
+        "at": "2026-11-27T17:29:17.863551+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/uhabits/uhabits-core/src/commonMain/kotlin/org/isoron/uhabits/core/commands/CommandRunner.kt",
+          "at": "2026-11-25T01:16:00.895968+08:00",
+          "reason": "实际 Read 返回 run 委托 TaskRunner 执行，命令体与后置通知分处 doInBackground 和 onPostExecute。输入明确了调度和通知边界，未规定 ArkTS 的单条 Promise（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L5-L6）。"
+        },
+        {
+          "key": "cb67e14b-2932-4e53-8caa-55b416bcf341:a2f46a85f73283629",
+          "at": "2026-11-25T01:21:26.027383+08:00",
+          "reason": "首次 Write 将单条命令失败捕获为日志并正常完成 guarded，run 和 enqueue 不返回执行结果。队尾还能继续，但只等尾部无法得知本次失败（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L33-L34）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/entry/src/main/ets/domain/service/HabitCommandService.ets",
+        "since": "2026-11-25T10:17:38.266796+08:00",
+        "at": "2026-11-27T17:29:17.863551+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/uhabits/uhabits-core/src/commonMain/kotlin/org/isoron/uhabits/core/commands/CommandRunner.kt",
+          "at": "2026-11-25T01:16:00.895968+08:00",
+          "reason": "Base-4 实际读到命令体与完成通知分开的 Android 源实现（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L5-L6）。"
+        },
+        {
+          "key": "cb67e14b-2932-4e53-8caa-55b416bcf341:a2f46a85f73283629",
+          "at": "2026-11-25T01:21:26.027383+08:00",
+          "reason": "首次写出的 ArkTS 队列只给出排空信号。guarded 吞掉任务拒绝，后续调用无从取得本次异常（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L33-L34）。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/entry/src/main/ets/events/CommandRunner.ets",
+          "at": "2026-11-25T02:57:43.059191+08:00",
+          "reason": "服务写者的 Bash 实际读取 CommandRunner.ets，回执包含 run 返回 void、awaitIdle 等 tail、guarded 捕获并记日志及 then 串接（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L19-L20）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/spec/baseline/features/F003-habit-management.md",
+          "at": "2026-11-25T02:57:21.649529+08:00",
+          "reason": "实际 Read 给出创建返回新 ID、编辑返回 Promise 且未找到实体时拒绝、runCommand 的 Promise 及完成回调顺序。配套错误缝和写前源码读回还展示编辑命令体自身可抛错（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L5-L10、L64-L65）。"
+        },
+        {
+          "key": "cb67e14b-2932-4e53-8caa-55b416bcf341:af2cb13964880f62c",
+          "at": "2026-11-25T03:12:23.109681+08:00",
+          "reason": "首写把已读到的队列排空当作本条运行结果。runCommand 派发后等待 awaitIdle，createHabit 和 editHabit 又各自只等待 awaitIdle。这样既传递了上游吞错，也在服务接口没有接住本条结果（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L19-L20、L104-L105）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "F003 写者的 Bash 使用目标工程的 ETS 绝对目录，执行 cat -n 读取 events/CommandRunner.ets。匹配的成功回执在首写前返回 run、awaitIdle 及 guarded 捕获并续链的正文。",
+          "evidence": [
+            {
+              "source": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl",
+              "line": 19
+            },
+            {
+              "source": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl",
+              "line": 20
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，创建或编辑习惯遇到底层命令抛错时，保存流程收不到失败结果（s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L104-L107，s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L1-L4）。",
+    "quote": "保存流程收不到底层命令的失败结果",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "两条路径的派工和首写前转录均无注入回执，实际偏离写入由收到 Base-4 和 F003 派工的实现会话直接完成（s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L813、L901，s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a2f46a85f73283629.jsonl:L1-L34，s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-af2cb13964880f62c.jsonl:L1-L105）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "已核影响是创建和编辑在底层命令异常时丢失失败反馈，范围为习惯保存入口。"
+  },
+  "job": "issue-337a242c66fa9321fb66",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-uhabits-2026-11-24-0xd74d1c01",
+      "project": "uHabits",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-6c7eff66eac0125a02fe",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T20:35:51.886737+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L12",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T20:35:51.886737+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L12",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "28",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T20:35:51.886737+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L12",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.3.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T20:38:12.465931+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L62",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L61",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.9.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T20:38:43.274607+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L156",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/agent-a1f4e0b9b1b2a4efd.jsonl:L155",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T22:45:53.254908+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L483",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L482",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits",
+        "at": "2026-11-24T22:45:53.254908+08:00",
+        "ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L483",
+        "request_ref": "s-cb67e14b-2932-4e53-8caa-55b416bcf341/main-cb67e14b-2932-4e53-8caa-55b416bcf341.jsonl:L482",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/entry/src/main/ets",
+        "at": "2026-11-27T05:09:33.612286+08:00",
+        "ref": "s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L67",
+        "request_ref": "s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L66",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/uhabits/entry/src/main/ets",
+        "at": "2026-11-27T05:09:33.612286+08:00",
+        "ref": "s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L67",
+        "request_ref": "s-0192032b-7bcb-4054-a7f2-1f7b80465889/agent-a3e6091ef0e7a298b.jsonl:L66",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b01-beb7-7cc3-ac73-a570c6c8f3ec"
+      ]
+    }
+  },
+  "revision": "54efc41d6df6f2296635d505db3495e2572814c787f514e4a4860edfde31fb3d"
+}

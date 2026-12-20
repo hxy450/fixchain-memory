@@ -1,6 +1,6 @@
 # 追加主题颜色资源时同一次写深色限定目录的同名键，已存在的资源文件只追加不覆盖
 
-ID：`lesson-1e972af4bc7e27b23d9c` · 版本：3
+ID：`lesson-1e972af4bc7e27b23d9c` · 版本：4
 
 [本主题](index.md)
 
@@ -21,9 +21,11 @@ ID：`lesson-1e972af4bc7e27b23d9c` · 版本：3
 1. 为主题色追加 base 键时，同一次按源深色调色板写 dark 同名键。
 2. 写前列出目标目录，文件已存在就先读再只追加，不用整体写入覆盖。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-2c6857febfce92e5d5bc](../../../store/cases/case-2c6857febfce92e5d5bc/dde122d83b9e6c31f8934e710032439a702980bca59f13a8bbbeb33129db2f60.json) · 结论：diagnosis, recommendation:5
   卡片版本：`dde122d83b9e6c31f8934e710032439a702980bca59f13a8bbbeb33129db2f60`
+- [case-d76b14d315353cca21b9](../../../store/cases/case-d76b14d315353cca21b9/da9e1534126a013adf9226961e8b6d7f5159887b9187e3209a6c8b821a155cf7.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`da9e1534126a013adf9226961e8b6d7f5159887b9187e3209a6c8b821a155cf7`

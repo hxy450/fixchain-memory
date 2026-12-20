@@ -1,0 +1,306 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-fc010c42141943fb219e",
+  "created_at": "2026-12-13T18:26:07.365962+00:00",
+  "migration_key": "hmbot-mensinator-2026-12-09-0xac4f794",
+  "title": "把窗口级AlertDialog写成页面内Stack自绘浮层，遮罩盖不住宿主顶栏和底栏",
+  "when": "界面实现阶段，为宿主壳内的页签页面选择弹窗承载方式（页面内自绘浮层或窗口级模态）时",
+  "description": "Android页面是Scaffold页签内容，弹窗用Material3 AlertDialog等窗口级Dialog（遮罩盖住整窗，含顶栏、底部导航和FAB）；目标页面是挂在宿主Navigation里的NavDestination，宿主在页面容器之外提供顶栏、底栏或FAB。",
+  "summary": "三个页面的转换者在写前都读到了正确输入。源码里的弹窗都是Material3 AlertDialog，带onDismissRequest：\nSymptomDialogs.kt:38、ManageSymptomsDialogs.kt:23/67/108、ExportImportDialog.kt:57/121。\n页面spec的转换决策表把AlertDialog映射为“CustomDialogController / UIContext.showAlertDialog”；\n日历spec还写明“目标以宿主 CalendarScreen 页内 CustomDialog/AlertDialog 挂载”，并说明页面是page_0001宿主的页签、顶栏由宿主提供。\n三份spec的读取回执分别在agent-a50db492bea88c70b.jsonl:L6、agent-a9e131dca093ed42f.jsonl:L8、agent-a5238a8bd8c24cb05.jsonl:L10。\n转换者却都没有用spec指定的系统弹窗，改在NavDestination的根Stack里用if条件挂载自绘弹层，即一个100%遮罩Column加一个居中面板。\n症状页的转换报告写的理由是“Compose AlertDialog 本身即条件组合在页面 body 中 → 最忠实的映射是条件挂载自绘弹层”（agent-a9e131dca093ed42f.jsonl:L156）。\n设置页的理由是“V2 纯净（无 @CustomDialog V1 混栈）”，并把“遮罩 100%×100%”当成“源 dialog scrim 覆盖域”（agent-a5238a8bd8c24cb05.jsonl:L141）。\n偏差出在源端弹窗的覆盖范围到目标承载方式这一步：调用写在页面函数体里，不等于弹窗渲染在页面区域内。\nAlertDialog是窗口级弹窗，而宿主MainPage把MensinatorTopBar、Navigation（layoutWeight(1)）和HostBottomBar排在同一个Column里\n（agent-a84bf6212a2e4cb68.jsonl:L91）。所以页内遮罩只盖住Navigation内容区，弹层打开时宿主顶栏和底栏未被遮暗且仍可点击。\n日历页的派工（main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L498）写了“宿主页内条件渲染（AlertDialog→CustomDialog 或 @Builder 弹层）”，\n把自绘弹层列为备选，也没写遮罩范围。这次派工在材料中没有可核验的派发绑定（子代理转录没有起始消息），所以只写在这里，不作为图节点。症状页、设置页的派工没有这句（同文件L499、L501），两页仍作了相同选择，\n可见共同偏差在实现者的判断，派工措辞只是日历分支多了一个放宽条件。\n这套页内条件挂载一直保留到生成结束：后续slice写者沿用了原注释和if挂载块，例如设置页agent-a4d9858b7c0320f78.jsonl:L69整份重写时仍保留“弹层挂载点（页尾条件挂载 :184-217）”。\nECAT返修派工指出，遮罩只盖NavDestination内容区，宿主TopBar、BottomBar在弹层期间仍可点，而Android AlertDialog是整窗模态\n（main-13ef857f-3397-4b2c-b0e2-f05ef5bd325c.jsonl:L71；main-a69e022f-0335-47a4-83e9-14b0f1b7c26d.jsonl:L32、L34）。\n症状页的派工还提到弹窗期间宿主FAB可点、能再叠开新建弹层。\n修复把三页弹层都改挂到内容根上的bindContentCover全屏模态，使用ModalTransition.NONE，onWillDismiss接统一关闭链，原有弹层UI原样复用：\n日历见agent-a748dae4269f42042.jsonl:L51-L54，症状页见agent-aea338ff670b22a06.jsonl:L31-L36，设置页见agent-af0b2ac8bd4faaeee.jsonl:L21-L24。\n观察截止时三份文件仍保留bindContentCover。\n",
+  "recommendations": [
+    "实现弹窗前先按源端API判断遮罩覆盖范围：AlertDialog、Dialog、DialogFragment的遮罩覆盖整个窗口，不受调用写在哪个Composable里影响。再看目标页面的父容器：页面若是宿主Navigation里的NavDestination或页签内容，而宿主在页面之外放了顶栏、底栏或FAB，就不能用页面根Stack里的自绘遮罩冒充模态。",
+    "需要整窗模态时，用窗口级承载：spec指定的CustomDialogController、UIContext.showAlertDialog、openCustomDialog，或在内容根上挂bindContentCover（NONE转场、onWillDismiss走关闭链）。弹层UI可以复用自绘面板，但承载必须在页面容器之外。",
+    "spec已给出目标弹窗API时，实现若要换成别的承载方式，先核对遮罩范围、宿主栏可点性和返回键行为是否仍与源端一致，不一致就沿用spec的API。最小检查：打开每个弹层后点宿主顶栏、底栏和FAB，应被遮罩盖住且没有反应。",
+    "派工或规格写弹窗形态时，把“遮罩覆盖整窗（含宿主顶栏/底栏/FAB），模态期间宿主栏不可点”写成明确要求，不要把“页内条件渲染/@Builder弹层”和系统弹窗当作等价备选并列。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/pages/CalendarPage.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/ui/page_0002_CalendarScreen.md",
+          "at": "2026-12-09T22:00:21.006076+08:00",
+          "reason": "正常输入：转换者Read回执中的转换决策表把AlertDialog（EditSymptomsForDaysDialog）映射为CustomDialogController / UIContext.showAlertDialog；弹窗段写“目标以宿主 CalendarScreen 页内 CustomDialog/AlertDialog 挂载”，并说明本页是page_0001宿主的页签、顶栏由宿主提供（agent-a50db492bea88c70b.jsonl:L5-L6）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/calendar/SymptomDialogs.kt",
+          "at": "2026-12-09T22:00:25.135701+08:00",
+          "reason": "正常输入：Read回执显示EditSymptomsForDaysDialog是Material3 AlertDialog(onDismissRequest = { onCancel() })，这是窗口级模态（agent-a50db492bea88c70b.jsonl:L13-L14）。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:a50db492bea88c70b",
+          "at": "2026-12-09T22:13:19.049089+08:00",
+          "reason": "收到上述spec和源码后，首次Write CalendarPage.ets时没有用spec映射的系统弹窗，而在NavDestination的根Stack里写if (this.showSymptomsDialog && this.vm.selectedDays.size > 0)，挂载一个100%遮罩Column和一个居中面板。报告称其为“页内条件渲染弹层”，并以“弹层用完即关、不跨路由”为由不用页面级Dialog（同转录L113-L114、L137）。遮罩只覆盖Navigation内容区，宿主顶栏和底栏留在遮罩之外。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/pages/SymptomManagePage.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/ui/page_0003_ManageSymptomScreen.md",
+          "at": "2026-12-09T22:00:32.232637+08:00",
+          "reason": "正常输入：Read回执中的转换决策表把“AlertDialog ×3”映射为CustomDialogController / UIContext.showAlertDialog，并说明本页是page_0001宿主的页签，宿主提供MensinatorTopBar和FAB（agent-a9e131dca093ed42f.jsonl:L7-L8）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/symptoms/ManageSymptomsDialogs.kt",
+          "at": "2026-12-09T22:00:34.335012+08:00",
+          "reason": "正常输入：Read回执显示新建、重命名、删除三个弹窗都是AlertDialog(onDismissRequest = onCancel)（:23/:67/:108），是窗口级模态（agent-a9e131dca093ed42f.jsonl:L11-L12）。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:a9e131dca093ed42f",
+          "at": "2026-12-09T22:12:01.844688+08:00",
+          "reason": "收到上述输入后，首次Write SymptomManagePage.ets时把三个AlertDialog写成页面根Stack内if条件挂载的@Builder自绘弹层，每个都是Stack加dialog_scrim遮罩加面板（同转录L130-L131）。转换报告写“Compose AlertDialog 本身即条件组合在页面 body 中 → 最忠实的映射是条件挂载自绘弹层”（L156），把调用位置当成了渲染范围；遮罩只盖页面内容区，宿主顶栏、底栏和FAB都在遮罩之外。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/entry/src/main/ets/pages/SettingsPage.ets",
+        "since": "2026-12-10T00:16:51.947445+08:00",
+        "at": "2026-12-10T13:01:25.061060+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator/spec/baseline/ui/page_0005_SettingsScreen.md",
+          "at": "2026-12-09T22:00:40.790294+08:00",
+          "reason": "正常输入：Read回执中的转换决策表把“AlertDialog ×5”映射为CustomDialogController / UIContext.showAlertDialog，并说明本页是page_0001宿主的页签、顶栏由宿主Scaffold提供（agent-a5238a8bd8c24cb05.jsonl:L9-L10）。"
+        },
+        {
+          "key": "/Users/viegozhang/Mensinator/app/src/main/java/com/mensinator/app/settings/ExportImportDialog.kt",
+          "at": "2026-12-09T22:00:43.030090+08:00",
+          "reason": "正常输入：Read回执显示导入、导出两个弹窗都是AlertDialog(onDismissRequest = onDismissRequest)（:57/:121），是窗口级模态（agent-a5238a8bd8c24cb05.jsonl:L13-L14）；其余三个弹窗定义在同一时段读取（L17-L22）。"
+        },
+        {
+          "key": "0e780bf7-1a88-4da5-9a16-180be0e2fec2:a5238a8bd8c24cb05",
+          "at": "2026-12-09T22:13:12.392577+08:00",
+          "reason": "收到上述输入后，先把五个弹窗写成带100%遮罩的Stack自绘组件（SettingsDialogs.ets，L120），再在SettingsPage.ets页面根Stack里写“弹层挂载点（页尾条件挂载 :184-217）”，并用if挂载这五个组件（同转录L122-L123）。转换报告以“V2 纯净（无 @CustomDialog V1 混栈）”为由不用spec映射的系统弹窗，并把“遮罩 100%×100%”当成“源 dialog scrim 覆盖域”（L141）；实际遮罩只覆盖NavDestination内容区，宿主顶栏和底栏不在其中。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，日历症状弹层、症状页三个弹层和设置页五个弹层打开时，遮罩只盖页面内容区，宿主顶栏和底栏没有被遮暗，仍可点击；弹层本身的功能照常可用。依据是返修派工和静态代码核对，没有真机记录。",
+    "quote": "宿主顶栏和底栏未被遮暗且仍可点击",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "三位转换者的生成转录里没有经验注入记录：偏离写入前没有被拒写入的回执，也没有经验ID。但宿主未提供注入台账，材料又是规范化副本，不能排除有过注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "后果是模态期间宿主栏的遮罩范围和可点性与安卓不同，三页弹层本身的保存、取消等功能照常，属于行为不同但不妨碍使用，判E。"
+  },
+  "job": "issue-fc010c42141943fb219e",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-mensinator-2026-12-09-0xac4f794",
+      "project": "Mensinator",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-e3c2ec42b73fc70f35a5",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:13.966865+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L8",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a0e42cb88cfb78708.jsonl:L7",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.1.20",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "8.13.2",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2025.12.01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.4.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T20:41:43.280107+08:00",
+        "ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L16",
+        "request_ref": "s-f4c78451-e1e6-469e-865f-ecb170d6d5cb/agent-a54b93f1da21068db.jsonl:L15",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-09T21:53:50.122322+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L456",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/main-0e780bf7-1a88-4da5-9a16-180be0e2fec2.jsonl:L455",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "5.0.0(12)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Mensinator",
+        "at": "2026-12-10T00:00:18.340576+08:00",
+        "ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L156",
+        "request_ref": "s-0e780bf7-1a88-4da5-9a16-180be0e2fec2/agent-a7c015a96eff5db72.jsonl:L155",
+        "phase": "generation"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "d0973294-f395-4de6-bf9c-cc117980f82d"
+      ]
+    }
+  },
+  "revision": "aa9de214e8e597d5f9d78513346ad5fd7b43537862f481ec6e66c2c7aa575aad"
+}

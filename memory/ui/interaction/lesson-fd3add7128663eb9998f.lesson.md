@@ -1,6 +1,6 @@
 # 点击事件挂在源端真正持有点击的节点上：源端只绑整栏就挂外层，只绑行内子 View 就只挂该子控件；带文字的 CheckBox/RadioButton 拆成勾选控件加 Text 时整体可点、命中区按源宽度
 
-ID：`lesson-fd3add7128663eb9998f` · 版本：4
+ID：`lesson-fd3add7128663eb9998f` · 版本：5
 
 [本主题](index.md)
 
@@ -10,7 +10,7 @@ ID：`lesson-fd3add7128663eb9998f` · 版本：4
 
 ## 适用情境
 
-源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。
+源布局只在整条容器上绑定点击（如 LinearLayout 的 onClick 或 DataBinding 点击），内部图标、提示文字、“搜索”字样只负责展示；目标用 Row + Image + Text 模拟占位搜索框（不是 TextInput），点击后压栈进入目标页。也包括源端 Java 只对行内某个子 View（如右侧值文本）setOnClickListener，同页其他行绑定整行 layout；目标用 Row 承载这些设置行。也包括带文字的 CheckBox/RadioButton（XML 声明或代码动态创建，宽度来自 wrap_content、match_parent、alignParentLeft 加 toLeftOf 两端锚定或父容器默认 LayoutParams），目标 Checkbox/Radio 不带文字、需另配 Text；为折行给 Text 加 layoutWeight(1) 时连同点击挂在整行上。 也包括子菜单里带标题的可勾选 MenuItem（checkable，点整项切换），目标展开成 Text 加 Checkbox 的 Row，只有 Checkbox 挂了切换。
 
 ## 例外与边界
 
@@ -32,10 +32,12 @@ ID：`lesson-fd3add7128663eb9998f` · 版本：4
 
 - 改完点搜索栏中间的提示区，确认外层节点 clickable=true，且只进入一次目标页。
 
-来源支持：3 张卡 · 3 次迁移 · 3 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
 ## 来源（按需复核）
 
+- [case-062cc040aad62ec3ba0d](../../../store/cases/case-062cc040aad62ec3ba0d/60c0dd241368682d96d2f1555dca5671e1e09261d4333dbe17cca4f4f5f5fede.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`60c0dd241368682d96d2f1555dca5671e1e09261d4333dbe17cca4f4f5f5fede`
 - [case-6d1435e3e9257286cfbf](../../../store/cases/case-6d1435e3e9257286cfbf/d43b82c7f7a6f40d627ef527db857c2c312776dcf62b1932b4cdaa6e6f7d249d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`d43b82c7f7a6f40d627ef527db857c2c312776dcf62b1932b4cdaa6e6f7d249d`
 - [case-784ba4ab52f98f7156b6](../../../store/cases/case-784ba4ab52f98f7156b6/de4cbe05803cb16a24e9292f86fd2cb1e43e1103c7ab08cbb58b2f68c1e4da6f.json) · 结论：diagnosis, recommendation:3

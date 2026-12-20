@@ -1,6 +1,6 @@
 # 启动窗按源端实际启动画面映射：未自定义 SplashScreen 时图标取自适应图标前景层、底色取源主题背景，深色目录不留模板黑底
 
-ID：`lesson-c4af68b3ee1456525e8e` · 版本：4
+ID：`lesson-c4af68b3ee1456525e8e` · 版本：5
 
 [本主题](index.md)
 
@@ -14,7 +14,7 @@ ID：`lesson-c4af68b3ee1456525e8e` · 版本：4
 
 ## 例外与边界
 
-- 源端用 windowSplashScreen* 属性或 SplashScreen API 自定义了启动画面，按其声明映射
+- 源端用 windowSplashScreen* 属性或 SplashScreen API 自定义了启动画面，按其声明映射：windowSplashScreenBackground（含 values-night 里同名主题的取值，常写成 ?attr 主题色）在浅、深两套主题下各自解析出颜色，写进 module.json5 的 startWindowBackground 实际引用的那个资源名的 base 与 dark 同名键；从色板批量生成深色资源时这个键不在色板令牌里，要单独补上，缺了深色下回落 base 的模板白底
 
 ## 原因
 
@@ -26,7 +26,7 @@ ID：`lesson-c4af68b3ee1456525e8e` · 版本：4
 2. 主题底色来自 AppCompat 等库的默认值时，到库资源或构建产物（如 aapt2 dump）取确切色值；暂时取不到就在资源映射中登记待核项，不记为“模板保留”。
 3. 目标启动窗按图片像素居中显示（来源观察），按源端启动画面中图标的显示尺寸（Android 12 规范中无图标底板为 288dp 见方）乘目标屏密度准备像素，不直接拷贝低分辨率栅格图。
 
-来源支持：3 张卡 · 3 次迁移 · 3 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
 ## 来源（按需复核）
 
@@ -36,3 +36,5 @@ ID：`lesson-c4af68b3ee1456525e8e` · 版本：4
   卡片版本：`c1e251150770f4eee29b32d5cf779b3368d8a877e4f10bff68e8ff1dc6bfe1b6`
 - [case-4f7163b95249e9ede2ca](../../../store/cases/case-4f7163b95249e9ede2ca/b142eabf33ed68292a50639157304ff759f392b5bbe3a42386348fe39cef243f.json) · 结论：diagnosis, recommendation:3
   卡片版本：`b142eabf33ed68292a50639157304ff759f392b5bbe3a42386348fe39cef243f`
+- [case-705faaa9735ba4196ea9](../../../store/cases/case-705faaa9735ba4196ea9/5eba2685ab6590f45718b8d5b35b1513725e2dfa354855ef2cbf2b180a9adaac.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`5eba2685ab6590f45718b8d5b35b1513725e2dfa354855ef2cbf2b180a9adaac`

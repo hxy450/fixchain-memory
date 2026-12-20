@@ -1,0 +1,195 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5f05abbd0295ec3d88ba",
+  "created_at": "2026-12-18T23:36:22.106633+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "OPML 导入导出把文件 I/O 留在 UI 线程同步执行",
+  "when": "数据层实现阶段，为文档选择器返回的 URI 决定文件读取和写入的执行方式",
+  "description": "Android 在 I/O 调度器中读写文档流，HarmonyOS 从页面的文档选择器回调调用返回 Promise 的文件访问封装。",
+  "summary": "Slice 9 实现者写前实际读到了 Android 的 OpmlActions.kt。OPML 导入和导出分别在 withContext(Dispatchers.IO) 内打开并使用输入流、输出流，源端的文件 I/O 线程边界已经明确（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L41-L42）。它读到的 F007 规格声明读写封装返回 Promise，导入确认后在应用级后台作用域继续，但未明确规定两条 picker 文件 I/O 链的调度方式。工程 document-picker.md 的示例演示了用同步 API 访问 picker URI，生成注释明示以该参考为依据选择 openSync（同转录 L3-L4、L95-L96、L215）。\n首次可核的 FileAccessUtil.ets 写入将 readTextFromUri 声明为 async，函数体直接执行 openSync、statSync、readSync、closeSync。writeTextToUri 同样在 async 函数体直接执行 openSync、writeSync、closeSync。调用方等待返回的 Promise 时，这些同步调用已经在调用线程执行（同转录 L215-L216）。之后对该文件的 Edit 只改了 MIME 通配说明，生成截止后的实际读取及返修前的读取均仍显示同步链（同转录 L301-L302，s-00f2e71c-b68d-4239-8179-1c8d0539e3d5/agent-ad96bec7c6b11db58.jsonl:L59-L60，s-dd2ddf71-00c4-4741-a3f6-a467f7803495/agent-a7b5beb9cac6de02e.jsonl:L1-L2）。\nFeedPage 溢出菜单的 OPML 导入和导出从 picker 回调分别进入 OpmlParserService.importOpml 和 OpmlExporterService.exportOpml，再调用这两个封装（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L179-L180、L203-L204、L233-L234）。文件操作仍有完成路径，但同步等待占用了页面的 UI 线程。等待文件操作时，界面输入和依赖 UI 线程的刷新会延后。此影响由实际调用链静态核实，历史材料没有可据此量化的停顿时长。\n核准的读取 Edit 将 open、stat、read、close 改为 await 对应的 fileIo Promise 接口，并按实际返回的字节数解码。核准的写入 Edit 将 open、write、close 改为同样的 Promise 形态。两段在 finally 中等待关闭，后续独立 Read 读回了这些改动。两段 Edit 位于文件访问封装中，视觉相关后果是上文所述的刷新时机（s-dd2ddf71-00c4-4741-a3f6-a467f7803495/agent-a7b5beb9cac6de02e.jsonl:L25-L28，s-ee379c7f-f321-43bc-854b-e710f88fd2be/main-ee379c7f-f321-43bc-854b-e710f88fd2be.jsonl:L72-L73）。\n",
+  "recommendations": [
+    "实现 picker URI 读写前，从源端的流访问代码提取线程边界。从页面回调沿导入和导出各走一条调用链，核对文件打开、取大小、读取、写入和关闭使用的具体 API。",
+    "在保持 picker URI 使用时机的前提下，等待文件 API 自身的 Promise，在 finally 中等待关闭。读取解码使用 API 返回的实际字节数。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/opml/FileAccessUtil.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/model/opml/OpmlActions.kt",
+          "at": "2026-12-04T17:27:28.395019+08:00",
+          "reason": "生成者的 Read 回执显示 exportOpml 在 withContext(Dispatchers.IO) 中调用 openOutputStream 并写出，importOpml 在同一调度器中调用 openInputStream 并读取。两条 picker 文件流访问的源端执行约束在写前可见（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L41-L42）。"
+        },
+        {
+          "key": "agent-ad3be428f4b20e827.jsonl",
+          "at": "2026-12-04T17:41:30.284250+08:00",
+          "reason": "读到源端的 I/O 调度器后，该 Slice 9 实现者成功创建 FileAccessUtil.ets。读取和写入函数的外层均为 async，函数体却保留了完整的同步 fileIo 调用，未迁移文件操作离开 UI 调用线程的语义。Write 请求与创建回执定位到同一目标（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L215-L216）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "通过 FeedPage 的菜单选择 OPML 导入或导出后，同步等待文件操作会延后界面响应和刷新，操作仍可完成（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L179-L180、L203-L204、L215-L216、L233-L234）。",
+    "quote": "等待文件操作时，界面输入和依赖 UI 线程的刷新会延后。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "Slice 9 常规派工及写者在创建前的工具记录无经验派发、拒写注入或记忆影子写入，写入注释指向实际读取的 picker 工程参考（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L636，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-ad3be428f4b20e827.jsonl:L1-L216，参考为 L95-L96）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "OPML 菜单仍能完成导入导出，等待期间的界面响应变差。"
+  },
+  "job": "issue-5f05abbd0295ec3d88ba",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b7f-d378-7622-8027-505e0e8e8e2e"
+      ]
+    }
+  },
+  "revision": "37edf1335a739180c77656db690fd4883a6d196e29dd9a149e980ec3917f6cae"
+}

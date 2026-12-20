@@ -1,0 +1,180 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-1bf3c6b9828f4506c7b5",
+  "created_at": "2026-12-18T22:09:04.942208+00:00",
+  "migration_key": "hmbot-myne-2026-12-07-0x3de2e7b0",
+  "title": "书库接入 EPUB 解析时遗漏解析器上下文",
+  "when": "迁移实现与跨切片接线阶段，为书库本地导入接入 EPUB 解析服务时",
+  "description": "Android 的书库 ViewModel 在构造时获得 EPUB 解析器。ArkTS 书库改用需要先注入应用上下文的共享解析器，并从文件选择结果读取字节。",
+  "summary": "Android 书库通过 Hilt 构造注入 EpubParser，选中文件后先解析 EPUB，再用解析出的书名和作者入库（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a010ddbc6d53c2ed8.jsonl:L95-L96、L121-L122）。接线者收到 P-S2-006 的元数据要求，实际读取了 Android 导入逻辑，也看到同一个 ArkTS 解析器在 ReaderViewModel 中先 init(context) 再消费 EPUB 字节。写前读回的书库 init 已经拿到上下文，但只传给下载服务和数据库（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L5-L6、L80-L85、L102-L103）。\n最初的书库实现仍以文件名作为临时书名，尚未调用解析器（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a5831046de10120b6.jsonl:L106-L107）。接线者先引入 EpubParserService，再在 importSingleBook 中读取文件字节并调用 createEpubBookFromBuffer(bytes, false)，遗漏了书库 init 中的解析器初始化（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L104-L107）。按这三次成功写入重建的文件正文与 ECAT 改目标前的读回一致，其中 init 和导入调用同时可见。同期解析器的读回显示，它在写缓存文件之前通过 requireContext() 取上下文，未初始化时抛出异常，因而到不了入库操作（s-491720fa-de13-4652-9f24-e0dfa30b2db9/agent-acb5beef849d3c3eb.jsonl:L9-L10、L55-L60，s-491720fa-de13-4652-9f24-e0dfa30b2db9/agent-aac1f6222713cd11d.jsonl:L32-L33）。返修边界为 ECAT 开始前的 01e96e4 基线（s-62405e4f-b057-49f1-b05a-abe9fa2644ae/main-62405e4f-b057-49f1-b05a-abe9fa2644ae.jsonl:L24-L25、L40-L41）。\n解析器尚未初始化时，从书库选择 EPUB 后无法入库。返修中的一次上下文兜底改动让书库能补调自身 init，解析器在该阶段仍缺初始化。设备两次选择 the_idiot.epub 后均显示「啊！出错了」，书库仍无该书卡，日志只记录 importBooks failed: {}，未提供具体异常（s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a4af58166f2a74fc3.jsonl:L53-L56，s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-aaf35e308816db639.jsonl:L93-L110）。\n批准的修复在 LibraryViewModel.init 中用收到的同一个 context 调用 EpubParserService.getInstance().init(context)。实际编辑、成功回执和后续差异读回均有这行改动。页面出现时经 bootstrapData 调用该 ViewModel 的 init，文件选择回调再进入 importBooks。修复后设备选择同一 EPUB，界面树出现「成功导入！」以及 The Idiot 的书名和作者（s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a30152ac249ac2b55.jsonl:L71-L72、L197-L198，s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-acfb2ef11ded19387.jsonl:L8-L10，s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-a9ecd570141775522.jsonl:L45-L50）。\n",
+  "recommendations": [
+    "跨切片接入现有服务前，核对所调用方法使用的上下文及设置时机。从书库页面自己的初始化入口向下检查，确认在解析 EPUB 字节之前，服务已获得该入口的应用上下文。",
+    "验收书库导入时，从解析器尚未初始化的会话直接进入书库，选择一份有效的本地 EPUB，同时检查成功提示和使用解析元数据生成的书卡。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/viewmodels/LibraryViewModel.ets",
+        "since": null,
+        "at": "2026-12-08T19:22:44.454959+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/spec/execution/units/close-2/facts.md",
+          "at": "2026-12-07T05:43:18.822763+08:00",
+          "reason": "写前的派工事实表要求 P-S2-006 接入真实 EPUB 解析，并用解析结果填书名、作者。实际读取为 s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L5-L6。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/viewmodels/ReaderViewModel.ets",
+          "at": "2026-12-07T05:48:52.669642+08:00",
+          "reason": "同一写者的 grep 回执已显示 ReaderViewModel 对该单例调用 init(context)，随后 Read 回执显示该 ViewModel 使用同一个 createEpubBookFromBuffer。两项输入给出了现成的初始化和调用配对（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L82-L85）。"
+        },
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets/viewmodels/LibraryViewModel.ets",
+          "at": "2026-12-07T05:50:51.840469+08:00",
+          "reason": "写前 Read 回执展示了目标已有的 init(context)，它保存应用上下文并初始化下载服务和数据库，提供了接入新依赖所需的上下文和位置（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L102-L103）。"
+        },
+        {
+          "key": "agent-a141db4b3aa1c1322.jsonl",
+          "at": "2026-12-07T05:51:02.847684+08:00",
+          "reason": "两次成功 Edit 先引入解析器，再让书库导入依赖 createEpubBookFromBuffer；两次改动均未给该入口的 init 增加解析器上下文，形成可到达的未初始化调用（s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L104-L107）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前，若此前没有初始化解析器，从书库选择本地 EPUB 会报错，书不会加入书库。设备界面树记录见 s-6e2659e3-40de-4b05-aca5-b074c76b5188/agent-aaf35e308816db639.jsonl:L94-L110。",
+    "quote": "解析器尚未初始化时，从书库选择 EPUB 后无法入库。",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "实际派工和该接线者从首条记录至偏差写回的连续转录均无写前经验注入，该 Edit 由接线会话直接提交（s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L751，s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a141db4b3aa1c1322.jsonl:L1-L107）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "书库可打开并选择文件，但在解析器尚未初始化的会话中，本地 EPUB 导入这一项功能无法完成。"
+  },
+  "job": "issue-1bf3c6b9828f4506c7b5",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-myne-2026-12-07-0x3de2e7b0",
+      "project": "Myne",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-1d251760927a806e1748",
+    "environment": [
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.05.01",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T00:28:19.741846+08:00",
+        "ref": "s-93e8f202-491e-4e1e-95d2-9282712dd95d/agent-a8aa814ddf9106784.jsonl:L72",
+        "request_ref": "s-93e8f202-491e-4e1e-95d2-9282712dd95d/agent-a8aa814ddf9106784.jsonl:L71",
+        "phase": "unknown"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T00:50:41.742523+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a010ddbc6d53c2ed8.jsonl:L8",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/agent-a010ddbc6d53c2ed8.jsonl:L7",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T02:45:23.037145+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L431",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L430",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne",
+        "at": "2026-12-07T02:45:23.037145+08:00",
+        "ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L431",
+        "request_ref": "s-a49f3784-4c57-4b77-b7dd-2256917025fd/main-a49f3784-4c57-4b77-b7dd-2256917025fd.jsonl:L430",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets",
+        "at": "2026-12-08T10:26:28.549451+08:00",
+        "ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L67",
+        "request_ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L66",
+        "phase": "unknown"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Myne/entry/src/main/ets",
+        "at": "2026-12-08T10:26:28.549451+08:00",
+        "ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L67",
+        "request_ref": "s-b729d534-da31-4880-9377-d14577639f84/agent-a3c01caf57b54f33c.jsonl:L66",
+        "phase": "unknown"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b2f-79e9-7961-964e-0498622ab81c"
+      ]
+    }
+  },
+  "revision": "55fbf84edcd8762bbdfbe6af1bfcfa1b42476466d9b396d26cac5548ca2648c3"
+}

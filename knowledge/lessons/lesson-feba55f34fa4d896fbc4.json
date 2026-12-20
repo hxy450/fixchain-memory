@@ -1,0 +1,89 @@
+{
+ "id": "lesson-feba55f34fa4d896fbc4",
+ "sdk": {
+  "verified_on": "2026-12-19",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "源码 android-36.1（android.app.Instrumentation、android.app.Activity、android.widget.Toast、android.widget.ToastPresenter）；AOSP platform/frameworks/base main（NotificationManagerService）"
+ },
+ "changes": [
+  {
+   "where": "做法第 2 步",
+   "before": "startAbility 的拉起失败经 Promise 拒绝返回（显式 Want 指向的 Ability 不存在为 16000001，隐式找不到匹配应用为 16000019，该码 API 12 起）；openLink 另在缺必选参数或 link 不是标准 URL 时调用即抛异常，参数校验通过后的失败才经 Promise 拒绝。",
+   "after": "startAbility 的拉起失败经 Promise 拒绝返回（显式 Want 指向的 Ability 不存在为 16000001；应用 API 版本大于 11 时显式拉起其他三方应用为 16000018；隐式找不到匹配应用为 16000019；后两个码 API 12 起）；startAbility 的入参错误（401），以及 openLink 缺必选参数或 link 不是标准 URL 时，调用即抛异常，参数校验通过后的失败才经 Promise 拒绝。",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-uiAbilityContext.md，startAbility（错误码表与示例：外层 try/catch 处理入参错误异常，Promise 的 catch 处理业务逻辑错误）；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-uiAbilityContext.md，openLink；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/errorcode-ability.md，16000018 限制API 11以上版本三方应用跳转；鸿蒙 SDK 的 ets/api/application/UIAbilityContext.d.ts，UIAbilityContext.startAbility（@throws 401）",
+   "type": "加条件"
+  },
+  {
+   "where": "做法第 4 步",
+   "before": "隐式拉起（viewData Want、openLink）找不到应用时，系统默认先弹“暂无可用打开方式”提示框，拉起再以失败返回：源端只有应用自己的 Toast 时，startAbility 的 Want 在 flags 加 wantConstant.Flags.FLAG_START_WITHOUT_TIPS（API 11 起），openLink 设 OpenLinkOptions.hideFailureTipDialog 为 true（API 21 起），再由失败分支显示提示；这两项只关掉系统提示框，调用仍以失败返回。",
+   "after": "隐式拉起找不到应用时（startAbility 的隐式 Want，如 viewData Want；openLink 在 appLinkingOnly 为 false、走 Deep Linking 时），系统默认先弹“暂无可用打开方式”提示框，拉起再以失败返回：源端只有应用自己的 Toast 时，startAbility 的 Want 在 flags 加 wantConstant.Flags.FLAG_START_WITHOUT_TIPS（API 11 起），openLink 设 OpenLinkOptions.hideFailureTipDialog 为 true（API 21 起），再由失败分支显示提示；这两项只关掉系统提示框，调用仍以失败返回。openLink 打开 https 链接、appLinkingOnly 为 false 且没有 App Linking 匹配的应用时，跳转默认浏览器打开网页或应用市场，不弹这个框。",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-app-ability-wantConstant.md，Flags；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/app-startup-overview.md，应用链接分类；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-app-ability-openLinkOptions.md，OpenLinkOptions；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/uiability-startup-adjust.md，启动其他应用的UIAbility",
+   "type": "加条件"
+  }
+ ],
+ "entries": [
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "Android 的 Activity.startActivity 经 Instrumentation.execStartActivity 同步调用系统服务，再由 checkStartActivityResult 检查结果：START_INTENT_NOT_RESOLVED 或 START_CLASS_NOT_FOUND 时在调用线程同步抛 ActivityNotFoundException（Intent 带 component 的消息为 \"Unable to find explicit activity class …\"，否则为 \"No Activity found to handle …\"）；这条路径上框架只抛异常、不显示任何提示，提示由调用方 catch 后自己给；非 Activity 的 Context.startActivity（ContextImpl）同样经 execStartActivity 做这项检查，另在 Intent 没带 FLAG_ACTIVITY_NEW_TASK、也没指定启动任务 id，且 targetSdk 低于 N 或不低于 P 时先抛 AndroidRuntimeException",
+   "source": "android.app.Instrumentation#checkStartActivityResult；android.app.Instrumentation#execStartActivity；android.app.Activity#startActivityForResult；android.app.ContextImpl#startActivity",
+   "kind": "安卓平台",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "Android 的 Toast.LENGTH_SHORT = 0、Toast.LENGTH_LONG = 1 只是两个时长档位；显示时长常量在系统服务 NotificationManagerService 里：SHORT_DELAY = 2000ms（注释 2 seconds）、LONG_DELAY = 3500ms（注释 3.5 seconds）。它排程隐藏时，getDuration() 为 LENGTH_LONG 取 LONG_DELAY、其余取 SHORT_DELAY，再经 AccessibilityManager.getRecommendedTimeoutMillis 取它与用户无障碍超时设置中较长的一个；由系统绘制的文字 Toast（TextToastRecord）再加 333ms 入场动画，前一条是文字 Toast 时再加 250ms（AOSP main）。android.widget.ToastPresenter 里的 4000ms、7000ms 只是窗口兜底超时（注释 exclusively used to guarantee window timeouts），不是显示时长",
+   "source": "android.widget.Toast#LENGTH_SHORT；android.widget.Toast#LENGTH_LONG；android.widget.ToastPresenter#SHORT_DURATION_TIMEOUT；https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/notification/NotificationManagerService.java，SHORT_DELAY、LONG_DELAY；https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/notification/NotificationManagerService.java，scheduleDurationReachedLocked",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "UIContext.getPromptAction(): PromptAction（API 10 起）；PromptAction.showToast(options: promptAction.ShowToastOptions): void（API 10 起，参数错误抛 401，内部错误抛 100001）；ShowToastOptions.message: string | Resource，可直接传字符串资源；duration 单位 ms，不传时为 1500，取值范围 [1500, 10000]，小于 1500 取 1500、大于 10000 取 10000；promptAction 从 '@kit.ArkUI' 导入",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.arkui.UIContext.d.ts，UIContext.getPromptAction；鸿蒙 SDK 的 ets/api/@ohos.arkui.UIContext.d.ts，PromptAction.showToast；鸿蒙 SDK 的 ets/api/@ohos.promptAction.d.ts，ShowToastOptions.duration；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/js-apis-promptAction.md，ShowToastOptions",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 2 步",
+   "fact": "UIAbilityContext.startAbility(want: Want, options?: StartOptions): Promise<void>（API 9 起；common、Want 从 '@kit.AbilityKit' 导入）只能在主线程调用；拉起失败经 Promise 返回错误对象：16000001 指定的 Ability 不存在（显式 Want 的 bundleName、moduleName、abilityName 不对或应用未安装），16000018 应用 API 版本大于 11 时显式跳转到其他三方应用（适用版本 12+），16000019 隐式启动找不到匹配的 Ability（适用版本 12+）；声明对 401 参数错误写 @throws，文档示例把入参错误放在调用外层的同步 try/catch、把业务错误放在 Promise 的 catch",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-uiAbilityContext.md，startAbility；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/errorcode-ability.md，16000001 指定的Ability名称不存在；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/errorcode-ability.md，16000018 限制API 11以上版本三方应用跳转；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/errorcode-ability.md，16000019 隐式启动未查找到匹配Ability；鸿蒙 SDK 的 ets/api/application/UIAbilityContext.d.ts，UIAbilityContext.startAbility",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 2、4 步",
+   "fact": "UIAbilityContext.openLink(link: string, options?: OpenLinkOptions, callback?: AsyncCallback<AbilityResult>): Promise<void>（API 12 起）只能在主线程调用，按隐式 Want 规则以 App Linking 或 Deep Linking 拉起；未设必选参数或 link 不是标准格式 URL 时直接抛出异常，参数校验通过后拉起目标方时的错误经 Promise 返回（错误码含 16000001、16000019 等）；不传 callback 时不接收被拉起方的返回结果",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-uiAbilityContext.md，openLink；鸿蒙 SDK 的 ets/api/application/UIAbilityContext.d.ts，UIAbilityContext.openLink",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 4 步",
+   "fact": "wantConstant.Flags.FLAG_START_WITHOUT_TIPS = 0x40000000（API 11 起，wantConstant 从 '@kit.AbilityKit' 导入，写进 Want.flags）：通过隐式方式拉起应用、没有能匹配的应用时，系统默认弹出「暂无可用打开方式」提示框，设了这个标志不弹；文档只对隐式拉起写了这个提示框",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-app-ability-wantConstant.md，Flags；鸿蒙 SDK 的 ets/api/@ohos.app.ability.wantConstant.d.ts，Flags.FLAG_START_WITHOUT_TIPS",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 4 步",
+   "fact": "OpenLinkOptions（API 12 起，从 '@kit.AbilityKit' 导入）：appLinkingOnly?: boolean 默认 false，为 true 时没有与 App Linking 匹配的 UIAbility 就直接返回，为 false 时 App Linking 匹配不到就退化为 Deep Linking；hideFailureTipDialog?: boolean（API 21 起，默认 false）控制 Deep Linking 找不到应用时是否显示「暂无可用打开方式」弹窗，true 不显示，appLinkingOnly 为 true 时不生效",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-app-ability-openLinkOptions.md，OpenLinkOptions；鸿蒙 SDK 的 ets/api/@ohos.app.ability.OpenLinkOptions.d.ts，OpenLinkOptions.hideFailureTipDialog",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 4 步",
+   "fact": "openLink 只在 appLinkingOnly 为 false 的 Deep Linking 下拉起系统弹窗：只隐式匹配到一个应用时弹「想要打开」确认框，匹配到多个时弹应用选择框，目标应用未安装时弹「暂无可用打开方式」并返回失败；App Linking（scheme 为 https）在 appLinkingOnly 为 false 且目标应用未安装时跳转默认浏览器打开网页或应用市场；Deep Linking 的 scheme 为 https、http、file 时会拉起默认的系统浏览器；appLinkingOnly 为 true 时匹配不到一律静默返回失败、不弹窗",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/app-startup-overview.md，应用链接分类；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/application-models/uiability-startup-adjust.md，启动其他应用的UIAbility",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "显式 Want 指定浏览器包名、该应用不存在（或是 API 版本大于 11 时显式拉起三方浏览器）时，startAbility 是否弹「暂无可用打开方式」框、Promise 拒绝的错误码是 16000001 还是 16000018：在没装该浏览器的设备上各调一次看界面和 err.code",
+  "设备上没有任何浏览器时，openLink 打开 https 链接（appLinkingOnly 为 false）的表现：是否弹「暂无可用打开方式」、hideFailureTipDialog 为 true 能否关掉、Promise 拒绝的错误码"
+ ],
+ "dropped_notes": 1
+}

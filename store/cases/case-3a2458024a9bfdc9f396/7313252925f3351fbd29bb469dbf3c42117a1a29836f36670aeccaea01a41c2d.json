@@ -1,0 +1,195 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-3a2458024a9bfdc9f396",
+  "created_at": "2026-12-19T00:29:00.103084+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "朗读合成失败时将原始异常显示在播放条",
+  "when": "朗读功能实现阶段，为合成阶段的非取消异常设置播放状态与用户文案时",
+  "description": "源端将合成异常写入诊断日志，将失败文案从本地化资源写入进度状态，目标播放条直接渲染该状态的错误字段。",
+  "summary": "实现者在写入前读到了 Android 的 ReadAloudStateHolder.kt。当前请求的合成异常会进入 fail(e)，普通取消会继续抛出。fail(e) 把异常交给 Log.e，暂停播放，并把 audio_playback_failed 字符串资源写入进度的 error 字段。F009 规格的 AC06、AC08、AC37 也给出了超时用的文案资源、合成失败的状态更新以及底栏错误行（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L7-L10）。\n首次写入 TTSService.ets 时，runPrepare 的 catch 对非取消且仍有效的请求优先把非空的 Error.message 传给 fail()，资源文案成了兜底。fail() 把参数直接写入 progress.error 并通知订阅者。文章页朗读播放条订阅该状态，把非空的错误文本显示在时长下方的错误色行（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L99-L100、L113-L114、L182-L183）。\n播放条的错误行显示了原始异常文本。返修前从文章菜单点选朗读后，设备 UI dump 在播放条时长节点下记录到“Bad file descriptor”（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ab957ae084b0fd134.jsonl:L233-L234）。本项影响限于合成失败后文章页朗读播放条的提示文案。\n返修前读回的 catch 仍有同一个消息选择分支。返修保留取消提前返回与当前请求判断，将非取消异常的 String(error) 写入 hilog，并在原有判断内统一调用 fail(playbackFailedMessage())。该方法解析 app.string.audio_playback_failed，失败状态仍发布给播放条（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-a427cdf9532029e8c.jsonl:L186-L187、L200-L201）。\n",
+  "recommendations": [
+    "迁移朗读合成失败处理时，沿源端 catch 到 fail 分别核对日志参数和进度错误字段的来源。目标端将原始异常交给日志，当前请求的失败状态使用与源端对应的本地化资源。",
+    "在合成阶段模拟一次带非空技术消息的异常，核对日志包含该消息，且播放条错误行显示本地化失败提示。分别检查取消和过期请求，确认它们不会把当前播放状态置为失败。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/services/TTSService.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/Feeder/app/src/main/java/com/nononsenseapps/feeder/model/ReadAloudStateHolder.kt",
+          "at": "2026-12-04T18:09:24.908640+08:00",
+          "reason": "写者的 Read 回执同时返回了合成 catch 与 fail(e) 的实现。当前请求出现合成异常时调用 fail(e)，原始异常传给 Log.e，progress.error 来自 R.string.audio_playback_failed，足以确定日志和界面错误文案各自的数据来源（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L7-L8）。"
+        },
+        {
+          "key": "agent-a1b8e5cfed5424a96.jsonl",
+          "at": "2026-12-04T18:20:16.809437+08:00",
+          "reason": "实际收到 Android 的失败处理后，首次 Write 却用非空的 Error.message 作为合成失败时 fail() 的首选参数，覆盖了本地化文案路径。Write 正文的 fail() 直接把这个参数赋给 progress.error，成功回执确认创建了目标文件（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L99-L100）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "文章页朗读合成失败时，播放条错误行出现原始技术提示“Bad file descriptor”（s-46997414-7c52-47a6-9ef8-f7734b585d29/agent-ab957ae084b0fd134.jsonl:L233-L234）。",
+    "quote": "播放条的错误行显示了原始异常文本",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏差写入来自 Slice 11 的实现代理。该次派工和该代理首写前的工具往返均未发放经验提示（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L653，s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a1b8e5cfed5424a96.jsonl:L1-L100）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "已核对的偏差改变了合成失败后文章页朗读播放条所显示的提示文案，失败状态仍会发布。"
+  },
+  "job": "issue-3a2458024a9bfdc9f396",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28bb0-4590-7cf0-bda7-d300a5982d3f"
+      ]
+    }
+  },
+  "revision": "7313252925f3351fbd29bb469dbf3c42117a1a29836f36670aeccaea01a41c2d"
+}

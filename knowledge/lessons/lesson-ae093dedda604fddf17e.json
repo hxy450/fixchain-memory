@@ -1,11 +1,11 @@
 {
  "id": "lesson-ae093dedda604fddf17e",
  "sdk": {
-  "verified_on": "2026-11-22",
-  "docs_commit": "e42bd18a89ff75e48e3effdf3d58748376c2caec",
-  "docs_date": "2026-11-21",
+  "verified_on": "2026-12-18",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
   "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
-  "android": "android-36.1 的源码；org.jetbrains.kotlin:kotlin-stdlib 2.3.20（字节码）"
+  "android": "android-36.1 的源码（另把其中 jdk.internal.math 的 FloatingDecimal、DoubleToDecimal 在 JDK 21 上编译运行逐值比对）；org.jetbrains.kotlin:kotlin-stdlib 2.3.20（字节码、Maven Central 源码包）"
  },
  "changes": [
   {
@@ -23,18 +23,32 @@
    "type": "加条件"
   },
   {
-   "where": "标题",
-   "before": "DecimalFormat、BigDecimal 舍入与 Float 转字符串按源 API 语义复刻：HALF_EVEN，小数点与数字符号取应用偏好语言（Locale.getDefault 跟随应用语言，不是系统区域），Float.toString 的十进制串与“.0”；不用 Math.round、toFixed、无参 intl.NumberFormat 或模板串顶替",
-   "after": "DecimalFormat、BigDecimal 舍入与 Float 转字符串按源 API 语义复刻：HALF_EVEN，未传 Locale 时小数点与数字符号取应用偏好语言（Locale.getDefault 跟随应用语言，不是系统区域），Float.toString 的十进制串与“.0”；不用 Math.round、toFixed、无参 intl.NumberFormat 或模板串顶替",
-   "type": "加条件",
-   "basis": "本条前面已核实并写进正文的第 2 处改动（见本文件 changes 的对应项）：按应用偏好语言取符号只针对未传 Locale 的调用，标题加限定"
+   "where": "做法第 2 步",
+   "before": "源值是 Double 时按 Double.toString 输出：双精度的最短往返十进制，整数值同样保留“.0”，数量级在 [10^-3, 10^7) 之外为 E 记数；不直接用 String(v) 或模板串输出。",
+   "after": "源值是 Double 时按 Double.toString 输出：整数值同样保留“.0”，数量级在 [10^-3, 10^7) 之外为 E 记数（边界与写法同 Float）；数字串在绝对值处于 [10^-7, 10^16) 时按与 Float 相同的选法取双精度的最短往返十进制，这个范围之外 android-36.1 源码里的 Double.toString（String.valueOf(double) 同）用的旧 FloatingDecimal 算法有一部分值比最短多出位数或末位不同（如 1.0E23 输出 9.999999999999999E22、2^-24 输出 5.9604644775390625E-8、2×Double.MIN_VALUE 输出 1.0E-323），同一份源码里的 StringBuilder.append(double)（拼接编译成 StringBuilder 追加时走它）则不论数量级都按最短选法（这三个值依次输出 1.0E23、5.960464477539063E-8、9.9E-324；这是 AOSP android-15.0.0_r20 起等较新标签和 android-16 的实现，android-14 与 android-15 的部分标签里 append(double) 也用旧算法，输出与 Double.toString 相同），源值会落到这个范围之外时按源端实际经过的那个 API 照 Android 源码的对应算法实现；不直接用 String(v) 或模板串输出。",
+   "basis": "java.lang.Double#toString（调 FloatingDecimal.toJavaFormatString）；java.lang.AbstractStringBuilder#append（append(double) 调 DoubleToDecimal.appendTo）；jdk.internal.math.FloatingDecimal#getChars（定点、E 记数的边界）；java.lang.Float#toString（格式边界 [10^-3, 10^7)、1 位时再比 2 位的选法）；把 android-36.1 的 FloatingDecimal、DoubleToDecimal 源码在 JDK 21 上编译运行逐值比对（10^-30 到 10^30 每个十进制数量级各 20 万个随机值、全范围随机位型、各数量级的短十进制串、[10^-7, 10^16) 内有效二进制位不超过 20 位的值全测）：[10^-7, 10^16) 内没有差别，10^16 及以上、10^-7 以下（含次正规数）各有一部分值不同；https://android.googlesource.com/platform/libcore/+/refs/tags/android-15.0.0_r20/ojluni/src/main/java/java/lang/AbstractStringBuilder.java，AbstractStringBuilder#append（DoubleToDecimal）；https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r75/ojluni/src/main/java/java/lang/AbstractStringBuilder.java，AbstractStringBuilder#append（FloatingDecimal）",
+   "type": "加条件"
+  },
+  {
+   "where": "做法第 1 步",
+   "before": "DecimalFormat 用 HALF_EVEN（源端调用了 setRoundingMode 就照设置），",
+   "after": "DecimalFormat 用 HALF_EVEN（源端调用了 setRoundingMode 就照设置），是不是中点按源值 Double.toString 的十进制数字判断、不按二进制精确值（\"0.0\" 下 0.15 得 \"0.2\"、0.45 得 \"0.4\"）：目标对 String(v)（Float 源值用 String(Math.fround(v))）的数字串做十进制舍入，不按 v 乘 10 的幂后的二进制结果判断（绝对值在 [10^-7, 10^16) 内 String(v) 与 Double.toString 的数字相同），",
+   "basis": "java.text.DecimalFormat#format(double, StringBuffer, FieldPosition)（交给 ICU 的 DecimalFormat）；android.icu.impl.number.DecimalQuantity_AbstractBCD#roundToMagnitude（落在中点附近时改用精确十进制）；android.icu.impl.number.DecimalQuantity_AbstractBCD#convertToAccurateDouble（精确十进制取自 Double.toString）；本文件「Double.toString(double) 用旧的 FloatingDecimal 算法」一条（[10^-7, 10^16) 内与最短往返十进制逐值比对没有不同）",
+   "type": "写成明确做法"
+  },
+  {
+   "where": "做法第 2 步",
+   "before": "短写法：按 1..9 位依次 toPrecision，",
+   "after": "短写法：按 1..9 位依次 toPrecision，每个位数 p 把 toPrecision(p) 和它末位加 1、减 1 的两个 p 位邻值都当候选，留下往返的，取最接近原值的，一样近时取末位为偶数的（远近按精确十进制差比较，不用 double 相减）：toPrecision 遇到中点向绝对值大的一侧进位而 Java 取偶，如 1173722.25f 在 Java 上是 \"1173722.2\"，只用 toPrecision(8) 得 \"1173722.3\"；原值是 2 的整数次幂时下侧的往返区间只有上侧的一半宽，最接近的候选可能不往返而另一侧的往返；",
+   "basis": "java.lang.Float#toString（javadoc：在长度最短的那些里取最接近原值的，两个一样近取有效数字为偶数的）；ECMAScript 的 Number.prototype.toPrecision 定义（两个一样近时取较大的 n）；把 android-36.1 的 FloatToDecimal 源码在 JDK 21 上编译运行，与按原写法模拟的结果逐值比对：随机位型 300 万个 float 里 5921 个、[10^-3, 10^7) 内有效二进制位不超过 16 位的 1047790 个值里 16383 个、277 个 2 的整数次幂里 4 个不同（如 1173722.25f），按新写法模拟三组都没有不同",
+   "type": "改错"
   }
  ],
  "entries": [
   {
    "step": "原因 / 做法第 1 步",
-   "fact": "java.text.DecimalFormat 和 android.icu.text.DecimalFormat 在应用没有另调 setRoundingMode 时都按 HALF_EVEN（中点取偶）舍入",
-   "source": "java.text.DecimalFormat（类注释 Rounding 一节）；android.icu.text.DecimalFormat#setRoundingMode",
+   "fact": "java.text.DecimalFormat 和 android.icu.text.DecimalFormat 在应用没有另调 setRoundingMode 时都按 HALF_EVEN（中点取偶）舍入；安卓上 java.text.DecimalFormat 的 format 交给 ICU 的 DecimalFormat 做，ICU 格式化 double 时遇到可能正落在舍入中点上的值，改取 Double.toString 给出的十进制数字再舍入，所以是不是中点按这串十进制数字判断、不按二进制精确值：\"0.0\" 下 0.15 得 0.2、0.45 得 0.4（0.15 的二进制值略小于 0.15、0.45 的略大于 0.45，按二进制精确值舍入会得 0.1、0.5）；Float 参数先转成 double（Java 按 format(double) 拓宽，Kotlin 装箱后经 format(Object) 取 doubleValue()）再照此处理",
+   "source": "java.text.DecimalFormat（类注释 Rounding 一节）；android.icu.text.DecimalFormat#setRoundingMode；java.text.DecimalFormat#format(double, StringBuffer, FieldPosition)；java.text.DecimalFormat#format(Object, StringBuffer, FieldPosition)；android.icu.text.NumberFormat#format(Object, StringBuffer, FieldPosition)；android.icu.impl.number.DecimalQuantity_AbstractBCD#roundToMagnitude；android.icu.impl.number.DecimalQuantity_AbstractBCD#convertToAccurateDouble",
    "kind": "安卓平台",
    "origin": "沿用并复核"
   },
@@ -47,8 +61,8 @@
   },
   {
    "step": "原因",
-   "fact": "应用没有另设 Locale.setDefault 时，进程的默认 Locale 由框架设成应用 Context 资源配置里的首个 locale：ConfigurationController.updateLocaleListFromAppContext 调 LocaleList.setDefault，后者调 Locale.setDefault，同时设置 DISPLAY 和 FORMAT 两类默认值",
-   "source": "android.app.ConfigurationController#updateLocaleListFromAppContext；android.os.LocaleList#setDefault；java.util.Locale#setDefault",
+   "fact": "应用没有另设 Locale.setDefault 时，进程的默认 Locale 由框架设成应用 Context 资源配置里的首个 locale：进程绑定应用时和每次配置变化后，ConfigurationController.updateLocaleListFromAppContext 调 LocaleList.setDefault，后者调 Locale.setDefault，同时设置 DISPLAY 和 FORMAT 两类默认值；应用代码自己调了 Locale.setDefault 的，以应用设的为准，直到下一次配置变化时又被框架设回",
+   "source": "android.app.ActivityThread#handleBindApplication；android.app.ConfigurationController#handleConfigurationChanged；android.app.ConfigurationController#updateLocaleListFromAppContext；android.os.LocaleList#setDefault；java.util.Locale#setDefault",
    "kind": "安卓平台",
    "origin": "新查"
   },
@@ -82,10 +96,31 @@
   },
   {
    "step": "做法第 2 步",
-   "fact": "android-36.1 的 Float.toString 选能按 IEEE 754 就近舍入后等于原值的十进制数，几乎总是最短的那个（最短长度为 1 位时在 1、2 位里取最接近原值的，等距时取有效数字为偶数的）；格式：十进制指数 e 在 [-3, 0) 写成 0.0…，在 [0, 7) 写定点且至少一位小数（123×10^2 写成 12300.0），其余用科学计数（1.0E23、1.23E-19）；零写成 0.0 或 -0.0；更早版本的安卓源码没有核",
-   "source": "java.lang.Float#toString",
+   "fact": "android-36.1 的 Float.toString 选法：在按 IEEE 754 就近舍入后等于原值的十进制数里，先取长度最短（记为 p）的那些（p 为 1 时把 2 位的也算进来），再取其中最接近原值的一个，两个一样近时取有效数字为偶数的，所以结果几乎总是最短的；格式：十进制指数 e 在 [-3, 0) 写成 0.0…，在 [0, 7) 写定点且至少一位小数（123×10^2 写成 12300.0），其余用科学计数（1.0E23、1.23E-19）；零写成 0.0 或 -0.0；版本：AOSP 平台源码 android-15.0.0_r20、r30、r36 与 android-16.0.0_r1、r4 用这套 FloatToDecimal，android-14.0.0_r75（14 的最后一个标签）、android-15.0.0_r1、r5、r10、r15、r25 以及 ART 主线模块标签到 aml_art_351410020 为止用旧的 FloatingDecimal，更早的大版本没有逐个核；旧算法与 FloatToDecimal 在绝对值 [10^-3, 10^7) 内按位型抽样约 2140 万个没有找到不同，这个范围之外有一部分值输出不同",
+   "source": "java.lang.Float#toString；jdk.internal.math.FloatToDecimal#toString（android-36.1 源码与旧的 FloatingDecimal 在 JDK 21 上编译运行逐值比对）；https://android.googlesource.com/platform/libcore/+/refs/tags/android-15.0.0_r20/ojluni/src/main/java/java/lang/Float.java，Float#toString；https://android.googlesource.com/platform/libcore/+/refs/tags/android-15.0.0_r25/ojluni/src/main/java/java/lang/Float.java，Float#toString（仍用 FloatingDecimal）；https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r75/ojluni/src/main/java/java/lang/Float.java，Float#toString（用 FloatingDecimal）；https://android.googlesource.com/platform/libcore/+/refs/tags/aml_art_351410020/ojluni/src/main/java/java/lang/Float.java，Float#toString（用 FloatingDecimal）",
    "kind": "安卓平台",
    "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "android-36.1 的 Double.toString(double)（String.valueOf(double) 直接调它）用旧的 FloatingDecimal 算法，不是 Float.toString 用的 FloatToDecimal；格式与 Float.toString 相同：绝对值在 [10^-3, 10^7) 内写定点、小数部分至少一位（2.0、30.0、0.001），之外写科学计数（1.0E7、9.99E-4，尾数至少一位小数，指数不带加号），零写成 0.0 或 -0.0；数字串：javadoc 写小数部分至少一位、此外只写到能与相邻 double 区分为止；与同一份源码里的最短算法 DoubleToDecimal 逐值比对，绝对值在 [10^-7, 10^16) 内没有找到不同，之外有一部分值多出位数或末位不同：10^16 及以上如 1.0E23 得 9.999999999999999E22、2.0E23 得 1.9999999999999998E23、8.41E21 得 8.409999999999999E21，10^-7 以下如 2^-24 得 5.9604644775390625E-8（最短为 5.960464477539063E-8），次正规数里如 2×Double.MIN_VALUE 得 1.0E-323（最短选法首个是 1 位时再比 2 位，得 9.9E-324）；Double.MIN_VALUE 两者都得 4.9E-324；AOSP 平台源码 android-14.0.0_r75、android-15.0.0_r36、android-16.0.0_r1 与 r4 的 Double.toString 同样用 FloatingDecimal",
+   "source": "java.lang.Double#toString；java.lang.String#valueOf；jdk.internal.math.FloatingDecimal#toJavaFormatString；jdk.internal.math.FloatingDecimal#getChars；jdk.internal.math.DoubleToDecimal#toString（android-36.1 的 FloatingDecimal、DoubleToDecimal 源码在 JDK 21 上编译运行逐值比对）；https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r75/ojluni/src/main/java/java/lang/Double.java，Double#toString；https://android.googlesource.com/platform/libcore/+/refs/tags/android-16.0.0_r4/ojluni/src/main/java/java/lang/Double.java，Double#toString",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "android-36.1 的 StringBuilder.append(double)、StringBuffer.append(double)（都经 AbstractStringBuilder.append(double)）用从 Java 21 导入的 DoubleToDecimal，与 Float.toString 的 FloatToDecimal 是同一套 Schubfach 最短算法，格式与 Double.toString 相同；javadoc 写它的效果等同 String.valueOf(double)，实现上在绝对值 [10^-7, 10^16) 之外的一部分值与 Double.toString 输出不同（如 1.0E23、2×Double.MIN_VALUE 追加得 1.0E23、9.9E-324，Double.toString 依次得 9.999999999999999E22、1.0E-323）；版本：AOSP 平台源码 android-15.0.0_r20、r30、r36 与 android-16.0.0_r1、r4 的 append(double) 用 DoubleToDecimal，android-14.0.0_r1、r75 与 android-15.0.0_r1、r5、r10、r15、r25 用旧的 FloatingDecimal，与 Double.toString 输出相同",
+   "source": "java.lang.AbstractStringBuilder#append；java.lang.StringBuilder#append；java.lang.StringBuffer#append；jdk.internal.math.DoubleToDecimal#appendTo；https://android.googlesource.com/platform/libcore/+/refs/tags/android-15.0.0_r20/ojluni/src/main/java/java/lang/AbstractStringBuilder.java，AbstractStringBuilder#append；https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r75/ojluni/src/main/java/java/lang/AbstractStringBuilder.java，AbstractStringBuilder#append（用 FloatingDecimal.appendTo）",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "Kotlin 的 Double.toBigDecimal() 与 Float.toBigDecimal() 一样是 BigDecimal(this.toString())（InlineOnly，内联进调用处；带 MathContext 的重载同样先转字符串），即从 Double.toString 产生的十进制串构造",
+   "source": "org.jetbrains.kotlin:kotlin-stdlib 2.3.20，kotlin/util/BigDecimals.kt，Double.toBigDecimal（源码包 https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.3.20/kotlin-stdlib-2.3.20-sources.jar）",
+   "kind": "依赖库",
+   "origin": "新查"
   }
  ],
  "device_todo": [],

@@ -1,0 +1,237 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-0ba66064ab70ff84bd10",
+  "created_at": "2026-12-14T01:45:20.253727+00:00",
+  "migration_key": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+  "title": "推流中应锁定的模式单选与编码器Auto开关未禁用，只做了变暗或完全未门控",
+  "when": "界面实现阶段，把源端卡片里的单选、开关等交互控件转成ArkUI并确定它们在推流中是否可操作时",
+  "description": "源端Compose卡片接收isStreaming参数，并把enabled = isStreaming.not()传给selectable/RadioButton、toggleable/Switch等子控件；目标用ArkUI Radio、Toggle实现同一设置，而服务端在推流中不会应用这类设置变更。",
+  "summary": "分支一（模式单选，首迁生成）：生成者实际读到的F005规格只写了Mode卡SERVER/CLIENT切换和onModeCardConfirm→ModeChanged，\n没有写推流中锁定，android_source_anchors也未列ui/main/cards/ModeCard.kt；但同一规格AC44写了RetryBindings按钮enabled=isStreaming.not()，\n生成者读回的RtspMainScreenUI.kt显示ModeCard、VideoCard、AudioCard都传入isStreaming = state.captureAttempt != null，\n它自己先写出的RtspModuleService在currentAttempt非空时直接忽略ModeChanged。生成者没有打开ModeCard.kt核对isStreaming的用途，\nWrite出的modeOptionRow里Radio没有任何推流门控，onChange总是写回settings.mode并notifyModeChanged，同一文件的Retry按钮却加了enabled门控\n（agent-a8ab76caa9c6db36d.jsonl:L11、L76、L263、L289-L290）。规格作者曾ls过ui/main/cards/目录却未读卡片文件、未把它们列为锚点\n（agent-a8055f71fe5fba6e1.jsonl:L75、L121），这是上游输入缺口；本卡把偏差落在实现者：已有isStreaming传参和服务端忽略切换两条线索，仍未核源端。\n该Radio无门控一直保留到返修前（修复Edit的old_string仍无enabled）。修复前推流中可点选另一模式：设置被改写、模式卡随之切换，服务端却忽略该事件继续原模式推流。\n分支二（编码器Auto开关，返修中新引入）：生成结束时编码器行仍是提示条占位，没有Auto开关；ECAT返修者按派工依VideoCard.kt/AudioCard.kt补编辑器，\n写前读到VideoEncoder/AudioEncoder的Row .conditional(enabled){toggleable}与Switch(enabled = enabled)，且调用处传enabled = isStreaming.not()\n（agent-ad84580fa17c7f8b9.jsonl:L26、L28），接线时还注释了「推流中禁改」（L104-L107）。但它Edit出的encoderHeaderRow只给整行\n.opacity(isStreaming ? 0.5 : 1)，Toggle既无enabled也无onChange守卫；同一次Edit给编码器下拉行加了!isStreaming点击守卫、给滑杆加了.enabled(!isStreaming)（L120-L121）。\n于是推流中Auto开关只是变暗、仍可拨动并写回videoCodecAutoSelect/audioCodecAutoSelect。\n最终修复（agent-aa4a60b85afa852e8.jsonl:L77-L82）给encoderHeaderRow的Toggle加.enabled(!this.isStreaming)并在onChange里守卫，\n给模式Radio加.enabled(!this.isStreaming)、onChange中isStreaming直接返回，并给模式行加推流态opacity。\n观察截止前的读回仍保留Toggle的enabled门控，模式行改为RadioDotGlyph isEnabled:!isStreaming且selectMode在推流中返回（agent-ac6eaebb2eaf7b33b.jsonl:L617）。\n",
+  "recommendations": [
+    "实现阶段迁移卡片时，凡父级把isStreaming等状态传入子卡，先打开该子卡源码查它把状态用于哪些控件的enabled，逐个控件落实，不只凭规格的交互描述。",
+    "源端是enabled=false时，ArkUI控件用.enabled(!isStreaming)真正禁用，并在onChange/onClick入口再守卫一次；只设opacity只是变暗，不能代替禁用。",
+    "同一卡片补多项控件时，逐项列出源端enabled来源（滑杆、下拉、Auto开关、单选），提交前确认每个都有门控；服务端会忽略的设置变更，UI侧必须先锁住，避免界面显示与实际不一致。",
+    "规格提取阶段列UI锚点时，把父页面引用的子卡片（ModeCard、VideoCard、AudioCard等）一并列入，并写明推流中锁定的控件。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/entry/src/main/ets/components/rtsp/RtspModuleContent.ets",
+        "since": "2026-11-20T10:03:41.258267+08:00",
+        "at": "2026-11-21T10:05:34.040668+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream/spec/baseline/features/F005-rtsp-streaming.md",
+          "at": "2026-11-20T01:34:52.658045+08:00",
+          "reason": "生成者读回的F005规格：Mode卡只写SERVER/CLIENT切换与onModeCardConfirm→ModeChanged，无推流锁定，anchors不含cards/ModeCard.kt；AC44写RetryBindings按钮enabled=isStreaming.not()，说明推流门控在本功能里是明确要求（agent-a8ab76caa9c6db36d.jsonl:L11）。此输入对模式单选有缺口。"
+        },
+        {
+          "key": "/Users/viegozhang/ScreenStream/streaming/rtsp/src/main/java/info/dvkr/screenstream/rtsp/ui/RtspMainScreenUI.kt",
+          "at": "2026-11-20T01:36:32.010144+08:00",
+          "reason": "生成者读回源端主界面：ModeCard(..., isStreaming = state.captureAttempt != null)，VideoCard、AudioCard同样传isStreaming，指明模式卡行为依赖推流态，需打开ModeCard.kt核对（agent-a8ab76caa9c6db36d.jsonl:L76）。"
+        },
+        {
+          "key": "54947ae4-0481-4b2b-847b-6df420b459aa:a8ab76caa9c6db36d",
+          "at": "2026-11-20T02:01:58.908451+08:00",
+          "reason": "已看到isStreaming传入ModeCard，自己写的RtspModuleService在currentAttempt非空时忽略ModeChanged（L263），却未读ModeCard.kt；Write出的modeOptionRow中Radio无enabled、onChange无推流守卫，同文件Retry按钮反而加了enabled门控（L289-L290）。",
+          "problem": true
+        },
+        {
+          "key": "/Users/viegozhang/ScreenStream/streaming/rtsp/src/main/java/info/dvkr/screenstream/rtsp/ui/main/cards/VideoCard.kt",
+          "at": "2026-11-20T12:23:04.386979+08:00",
+          "reason": "返修者读回VideoCard.kt：VideoEncoder调用传enabled = isStreaming.not()（:105），Row .conditional(enabled){toggleable(...)}（:209）与Switch(enabled = enabled)（:217）足以确定Auto开关推流中禁用（agent-ad84580fa17c7f8b9.jsonl:L26）。"
+        },
+        {
+          "key": "/Users/viegozhang/ScreenStream/streaming/rtsp/src/main/java/info/dvkr/screenstream/rtsp/ui/main/cards/AudioCard.kt",
+          "at": "2026-11-20T12:23:04.826457+08:00",
+          "reason": "返修者读回AudioCard.kt：AudioEncoder传enabled = isStreaming.not()（:119），:226 toggleable受enabled控制、:234 Switch(enabled = enabled)（agent-ad84580fa17c7f8b9.jsonl:L28）。"
+        },
+        {
+          "key": "d4a5a291-1df2-472e-a870-d976255fcf4a:ad84580fa17c7f8b9",
+          "at": "2026-11-20T12:37:30.213861+08:00",
+          "reason": "读到上述enabled要求并在接线注释写「推流中禁改」（L104-L107），但Edit定义的encoderHeaderRow只给行加opacity，Toggle无enabled、onChange无守卫；同次Edit给下拉行和滑杆都做了推流门控（L120-L121）。偏差在返修中新引入。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        },
+        {
+          "from": 4,
+          "to": 6
+        },
+        {
+          "from": 5,
+          "to": 6
+        },
+        {
+          "from": 6,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "规格F005从features-draft到baseline的拷贝交接未逐步核对；本卡只把规格缺口记为上游输入缺口，不把规格作者列为偏差起点。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前推流中用户可切换SERVER/CLIENT：设置被改写、模式卡显示新模式，服务端却继续按原模式推流；编码器Auto开关推流中只变暗仍可拨动（推流中时）。",
+    "quote": "模式卡随之切换，服务端却忽略该事件继续原模式推流",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "两个偏差agent（a8ab76caa9c6db36d、ad84580fa17c7f8b9）的转录在偏差写入前都没有经验注入或召回记录，也没有影子会话；偏差来自未核源端子卡与只用opacity代替禁用。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "推流中界面显示的模式与实际推流模式不一致，属于看到的状态和实际不一致，判C。"
+  },
+  "job": "issue-0ba66064ab70ff84bd10",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-screenstream-2026-11-19-0x8fb230d4",
+      "project": "ScreenStream",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-eb659f2c6108d92612af",
+    "environment": [
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:23.950588+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L12",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L11",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.1",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.09.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T20:14:27.357387+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L14",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-a30be5e2c5abd2c0c.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/ScreenStream",
+        "at": "2026-11-19T21:19:29.145347+08:00",
+        "ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L78",
+        "request_ref": "s-54947ae4-0481-4b2b-847b-6df420b459aa/agent-aa612a60ccb8c7a5d.jsonl:L77",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/ScreenStream",
+        "at": "2026-11-20T15:04:22.841040+08:00",
+        "ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L4",
+        "request_ref": "s-6c66dc8b-8deb-4838-80ff-b621cb686692/agent-a56891f90cbd871a9.jsonl:L3",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "root_session_ids": [
+        "651bc23c-6d7a-4927-a4ca-190539f03571"
+      ]
+    }
+  },
+  "revision": "73979ff8cffb39ee2c41a84004db86e19aa8f931be484b0c84ceaa25963c4304"
+}

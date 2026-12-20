@@ -6,9 +6,9 @@
 
 ## 本级经验
 
-- [源端在应用启动时按标记首次播种、设置中可重置时，目标在启动路径落实际调用并保留门控，重置入口另接](lesson-dc3f2589254d02893b0e.lesson.md)
-  - 时机：计划与实现阶段，迁移 Application.onCreate 里的首次启动初始化（如演示数据播种）并确定目标调用点时；执行总结声称“首次运行自动初始化”前
-  - 情境：源端 Application.onCreate 调用 seedDemoDataOnFirstLaunch 一类方法，按偏好标记（如 has_seeded_demo_data）只播一次；同一数据集在设置页可手动重置；目标端用自建数据管理器（单例、KV 或数据库）替代 Room 等持久化。
+- [源端在应用启动或仓库、单例的 init 块里按标记首次播种时，目标在启动路径落实际调用并保留门控；设置中可重置的，重置入口另接](lesson-dc3f2589254d02893b0e.lesson.md)
+  - 时机：计划与实现阶段，迁移 Application.onCreate 或仓库、单例 init 块里的首次启动初始化（如演示数据、默认订阅播种）并确定目标调用点时；执行总结声称“首次运行自动初始化”前
+  - 情境：源端 Application.onCreate 调用 seedDemoDataOnFirstLaunch 一类方法，按偏好标记（如 has_seeded_demo_data）只播一次；同一数据集在设置页可手动重置；目标端用自建数据管理器（单例、KV 或数据库）替代 Room 等持久化。也包括源端仓库的 init 块读持久化标志，为全新安装保存默认数据、置位后再用保存返回的 ID 发起一次非用户触发的同步，目标仓库按骨架先行、方法体由后续任务回填的方式交付。
   - 例外：源端在数据库首次创建回调里播种：按建库分支与同一事务处理，见同主题的建库播种经验；源端放在 Application.onCreate 里，对进程内任何组件启动都先执行；目标除 EntryAbility 外还有卡片、ExtensionAbility 等入口会先读这份数据时，调用放在 AbilityStage.onCreate 或数据管理器的首次初始化里，只放在 EntryAbility.onCreate 会漏掉这些入口
 - [源端在首次建库回调里播种时，目标把播种放进建表分支的同一事务并写入种子主键；手动补充按不带 id 的新行插入](lesson-488a3bd782acef92f5cf.lesson.md)
   - 时机：数据层实现阶段，确定预置数据何时播种、种子主键如何写入，以及“添加默认项”这类补充入口如何插入与列出时

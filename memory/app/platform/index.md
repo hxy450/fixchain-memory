@@ -1,6 +1,6 @@
 # app/platform
 
-系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）；拉起系统联系人编辑器（addContactViaUI）的入参形状；全盘存储访问（MANAGE_EXTERNAL_STORAGE）替代时的授权入口与两种授权范围
+系统平台能力（后台任务与扩展能力承载类、module.json5 extensionAbilities 的 type 登记，通知与常驻通知的订阅归属、画中画回退、动态取色、地图承载，打开系统设置的显式 Want）的实现、替代与降级，激励广告等能力门禁在能力不可用时的入口放行，厂商 SDK 鸿蒙版本的查询与选型，以及后台计时的恢复和退出清理，读当前系统值再增量写回的手势（亮度）读写映射，OAID 采集的跟踪授权；权限清单按已映射 API 在 d.ts 中的 @permission 汇总；画中画到 PiPWindow、动态取色到 wallpaper 的映射，后台计时与进度通知的降级边界，通知按钮 WantAgent 的 requestCode 与正文非空；AlarmManager 到点通知改用代理提醒时的按钮路由、贪睡与失败回退，通知 builder 默认图标；拉起系统能力前的可用性预检、权限申请与无接收方回退（canOpenLink、querySchemes）；拉起系统联系人编辑器（addContactViaUI）的入参形状；全盘存储访问（MANAGE_EXTERNAL_STORAGE）替代时的授权入口与两种授权范围；打开本应用通知设置（openNotificationSettings）；ACTION_SEND 加 createChooser 的分享改用系统分享面板；代理提醒登记时因通知未使能被拒后的替换顺序与授权成功后的补排；外链启动封装找不到处理方时的失败提示（startAbility/openLink 的拒绝分支与系统提示框开关）
 
 [上一级](../index.md)
 
@@ -26,6 +26,10 @@
 - [代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递缺口变成保存前拒绝](lesson-d8355536bfc9e5d67059.lesson.md)
   - 时机：执行阶段遇到平台提醒能力缺口时：编排者写平台缺口决策、实现者安排提醒新增或编辑流程中保存与系统调度的先后和能力检查位置时
   - 情境：源端提醒先写库再调度，AlarmManager 到点后由应用自己算下一次；目标 reminderAgentManager 的 ReminderRequest 只能原生表达部分固定周期（如按星期的 daysOfWeek），应用被杀后不能自行重排任意间隔；功能规格要求各单位的自定义重复都能保存，调度失败时保留提醒并显示原因。
+- [代理提醒在登记时就因通知未使能被拒（1700001）：替换已登记的提醒先发布新提醒、成功后再撤旧提醒，授权成功的分支立即补排](lesson-3937e4d35e5eca9d0ff3.lesson.md)
+  - 时机：规格提取与提醒服务、设置页实现阶段，把 AlarmManager 登记的到点提醒迁到 reminderAgentManager，并确定重排时新旧提醒的替换顺序与通知授权成功后的动作时
+  - 情境：源端用同一 PendingIntent 调 AlarmManager 登记或替换闹钟，通知权限只在到点由接收器调 notify 时起作用，登记本身不受影响；目标用 reminderAgentManager.publishReminder 登记，通知未使能时登记即被拒（1700001），实现准备先 cancelReminder 已跟踪的旧提醒再发布新提醒；设置页用 requestEnableNotification 请求授权，授权结果只接到界面显示，排程触发只列改设置、改记录等变更。
+  - 例外：旧提醒是已经到点的单次提醒、撤销只为腾出提醒条数上限时，先撤后发不会丢掉待触发的提醒，可以先 cancelReminder 再发布下一次；到点后用户没点提醒上的关闭按钮的单次提醒仍算有效，点了关闭才过期，过期的提醒 cancelReminder 报 1700003；周期提醒不论是否点关闭都一直有效、之后还会触发，不适用本条；设了延时提醒（snoozeTimes 大于 0，默认 0）、提醒上放了延时按钮的单次提醒，到点后用户点了延时按钮还会按 timeInterval 再提醒，也不适用本条；源端排程条件失效（关闭提醒、预测不再有效）时直接撤销旧提醒，不必等新提醒发布
 - [写目标权限清单时按每个已映射系统 API 在 SDK d.ts 中的 @permission 汇总，不因 Android 端无需运行时权限就断言 requestPermissions 为空](lesson-652974ce64a9243faebc.lesson.md)
   - 时机：规格提取（权限契约）与实现阶段，确定 module.json5 的 requestPermissions 与运行期申请时
   - 情境：源端读剪贴板等操作在 Android 上无需声明或运行时授权；目标把 ClipboardManager 等映射到 @ohos.pasteboard 等 Kit API；规格的权限段只写了最显眼的能力（如“NFC Kit 免权限、requestPermissions 为空”），各页直接调用这些 API。也包括规格权限节只按 AndroidManifest 逐项映射（如把旧版存储权限写成“不需要，走媒体库”），而目标改用的传感器订阅、媒体资产写入与删除等 API 在 d.ts 中带 @permission；清单由规格权限节与各切片移交汇总生成。 也包括源端在 Android 侧无需权限的窗口标志（如 FLAG_SECURE）映射到带 @permission 的窗口 API（window.setWindowPrivacyMode），规格只凭源 Manifest 写“目标不声明任何权限”，并做成 requestPermissions 为空的静态验收或已批决策。按调用点汇总是为了补漏，不据此删清单里已有的声明：有些权限要求不写在 d.ts 方法的 @permission 上（如 Web 组件访问在线网页需要 ohos.permission.INTERNET，写在组件文档的“需要权限”里，组件声明没有 @permission），已声明却 grep 不到对应调用的权限，先查组件文档和依赖库再定去留。
@@ -44,8 +48,8 @@
   - 情境：源端在页面初始化时注册一次事件监听且不注销，回调在开关为真时用固定 ID 更新 ongoing 通知；二级页的监听随页面注销且不发通知。目标主壳以条件渲染承载 Tab，或页面在 NavDestination 中出栈，页面 ViewModel 在 aboutToAppear/aboutToDisappear 激活、释放订阅。
   - 例外：源端某个监听本就随页面注销、回调里也不发通知时（如二级页只刷新自己的列表、弹窗），它按页面周期激活、释放是对的，不搬到应用级服务，也不让它发通知；本条只管源端在开关为真时发布、更新常驻通知的那一路订阅。
 - [打开系统设置的显式 Want 包名随设备与系统版本变化：写前在目标设备核对，启动失败要可观察，不照抄参考里标“已验证”的值](lesson-4bea916d1ff67e51d455.lesson.md)
-  - 时机：系统能力实现阶段，为“打开系统设置/应用权限页”编写 startAbility 显式 Want（bundleName/abilityName）时；维护迁移 skill 参考中的系统应用包名时；只为重开被拒权限时改用 requestPermissionOnSetting
-  - 情境：源端经 Settings.ACTION_* 一类 Intent 跳转系统设置（全部文件访问、应用详情等）；目标为 HarmonyOS NEXT 应用，需要以显式 Want 指定系统设置应用，规格与源码都不给目标包名，可查到的参考文档给出硬编码的厂商设置包名并标注已验证。跳设置只是为了让用户重新打开已被拒绝的运行时权限时，目标可以用 abilityAccessCtrl 的 requestPermissionOnSetting（API 12 起）由系统弹出权限设置框，不需要设置应用的包名；代码已经这样写的照留，不改成显式 Want。
+  - 时机：系统能力实现阶段，为“打开系统设置/应用权限页”编写 startAbility 显式 Want（bundleName/abilityName）时；维护迁移 skill 参考中的系统应用包名时；只为重开被拒权限时改用 requestPermissionOnSetting；只为让用户打开本应用通知时改用 notificationManager.openNotificationSettings
+  - 情境：源端经 Settings.ACTION_* 一类 Intent 跳转系统设置（全部文件访问、应用详情等）；目标为 HarmonyOS NEXT 应用，需要以显式 Want 指定系统设置应用，规格与源码都不给目标包名，可查到的参考文档给出硬编码的厂商设置包名并标注已验证。跳设置只是为了让用户重新打开已被拒绝的运行时权限时，目标可以用 abilityAccessCtrl 的 requestPermissionOnSetting（API 12 起）由系统弹出权限设置框，不需要设置应用的包名；代码已经这样写的照留，不改成显式 Want。 跳设置是为了让用户打开本应用的通知（源端 Settings.ACTION_APP_NOTIFICATION_SETTINGS 加 EXTRA_APP_PACKAGE，或通知授权框被拒后 requestEnableNotification 不再弹框）时，目标用 notificationManager.openNotificationSettings（API 13 起）拉起本应用的通知设置，同样不需要设置应用的包名。
 - [接入 identifier.getOAID 时同批声明 APP_TRACKING_CONSENT 并在隐私同意后申请；全零串按未授权处理](lesson-2b00c4ffaeb442d87e5e.lesson.md)
   - 时机：服务层实现阶段，把源端 OAID（MSA 或厂商通道）采集迁到鸿蒙 identifier.getOAID 时
   - 情境：源端在隐私协议同意后静默采集 OAID，写缓存、上送归因接口并发布就绪事件；鸿蒙 getOAID 需要 user_grant 权限 ohos.permission.APP_TRACKING_CONSENT，未授权时返回全零串；Android 端没有对应的运行期授权。
@@ -54,6 +58,10 @@
   - 时机：应用外壳与存储服务实现阶段，把源端启动时的全部文件访问检查和共享存储浏览映射为鸿蒙首启流程、浏览器授权入口与文件读写方式时；规格提取阶段为这项替代写差异决策与验收时；功能切片实现与页面接线阶段，把书库或文件浏览页的未授权面板、授权结果回调后的重扫接到鸿蒙入口时
   - 情境：源应用（如文件管理器）启动时检查 MANAGE_EXTERNAL_STORAGE（全部文件访问），弹说明框、拒绝即退出，授权后按路径直接浏览共享存储；目标没有等价的全盘权限，规格改用系统文件选择器（DocumentViewPicker）授权，并把首启请求、选择器授权写成验收项，授权服务由切片新建。目标设备可能是 API 26 之前的手机。 也包括阅读器、媒体库一类：源端书库靠全部文件访问扫描共享存储里的用户文件，未授权时显示授权面板，授权回调后重扫；规格已有面板显隐、授权后重扫的验收，写者却以“目标不能读全盘”为由把浏览根默认成应用私有目录（filesDir），授权事件留空、面板显隐参数无人传值，或以“系统权限”“跨 feature”一类文字推给其他切片。
   - 例外：规格已批准应用只在自己的沙箱内工作、不访问共享存储，并登记了这项差异
+- [源端 ACTION_SEND 加 createChooser 分享改用 systemShare 拉起系统分享面板，不用 sendData 隐式 Want](lesson-083fc5371b28ddbd6b0a.lesson.md)
+  - 时机：功能实现阶段，把源端分享按钮或“系统分享面板”占位接成鸿蒙分享能力时
+  - 情境：源端用 Intent(ACTION_SEND) 设 type 为 text/plain、EXTRA_TEXT 为 URL 或文本，再经 Intent.createChooser 打开系统选择器；目标 ArkTS 页面的按钮回调需要拉起系统分享面板。
+  - 例外：源端是应用内自绘的分享面板（逐渠道按钮）时按应用内弹层迁移，不以系统分享面板替代
 - [源端 Activity 对自身 getWindow() 加的标志（FLAG_KEEP_SCREEN_ON、FLAG_SECURE 等）随该 Activity 窗口失效；映射到应用共享的 UIAbility 主窗口时按页面可见性成对开关（onShown 开、onHidden 关）](lesson-ea9a6cfecca9e091c7ea.lesson.md)
   - 时机：规格提取与页面实现阶段，把 Activity 的窗口标志映射为鸿蒙窗口 API 并写验收时
   - 情境：源端某个 Activity 在 onCreate 给 getWindow() 加标志且没有清除代码，靠该 Activity 不可见或 finish 时随窗口失效；目标各页以 Navigation/NavDestination 共用一个主窗口，经 window.getLastWindow 调 setWindowKeepScreenOn 等窗口级 API。页面是 router 管理的 @Entry 页而不是 NavDestination 时，成对的时机换成该页的 onPageShow / onPageHide；该页面对应独立的窗口（单独的 UIAbility 主窗口或子窗口）时，窗口标志随那个窗口失效，不在本条范围内。
@@ -65,7 +73,7 @@
 - [源端 Material You 动态取色迁到 HarmonyOS：用 wallpaper.getColors 探测并取种子生成明暗配色、订阅 colorChange，失败回退源端固定配色；该接口已弃用，决策写明风险](lesson-9769c8f754044944d3ad.lesson.md)
   - 时机：规格决策与主题层实现阶段，迁移源端 dynamicLightColorScheme/dynamicDarkColorScheme（Android 12+ 才启用、否则回退固定配色）与“动态配色”设置项时
   - 情境：源主题在 SDK_INT &gt;= S 且设置开启时使用壁纸取色配色，否则用固定的 light/dark scheme；设置页有动态配色开关。目标公开 SDK 的 @ohos.wallpaper（@kit.BasicServicesKit 导出）提供 getColors(WallpaperType) 与 on('colorChange')；getColors 自 API 9 标记弃用，替代接口不在公开 SDK 中。
-  - 例外：审批在“降级为固定配色”与“弃用接口 + 回退”之间选了前者，此时设置项按决策呈现并登记差异；取色只换色板的来源：源端固定的 light/dark 两套配色原样保留作回退，不删、不改值；用明色板还是暗色板仍按源端原来的深浅色判断（跟随系统或应用的深浅色设置），不因接入取色改掉
+  - 例外：审批在“降级为固定配色”与“弃用接口 + 回退”之间选了前者，此时设置项按决策呈现并登记差异；取色只换色板的来源：源端固定的 light/dark 两套配色原样保留作回退，不删、不改值；用明色板还是暗色板仍按源端原来的深浅色判断（跟随系统或应用的深浅色设置），不因接入取色改掉；选了“降级为固定配色”时，开关与偏好写入照留、配色保持源端固定色板；源端不支持时给用户的反馈（如提示不支持动态取色）不因降级省掉，按决策正文写进规格验收与实现分支（如开启时提示平台不支持），实现者接线前读到决策正文，不只看决策索引
 - [源端 await 分享结果再提示时，systemShare 的 show() 只代表面板已拉起：按 shareCompleted/dismiss 结算成功与取消](lesson-9abd54b8acda9f2b1983.lesson.md)
   - 时机：平台能力实现阶段，把源端会等待用户结果的分享调用映射为目标 API，并安排其后的成功/失败提示时
   - 情境：源代码先 await 插件的分享调用（如 Capacitor Share.share），之后弹成功提示、catch 中弹失败提示；目标用 HarmonyOS systemShare.ShareController，show() 返回 Promise&lt;void&gt;，另有 on('shareCompleted') 与 on('dismiss') 事件。
@@ -77,6 +85,10 @@
   - 时机：提醒与通知授权的规格提取和实现阶段，决定何时调用 requestEnableNotification、以及如何分类授权与提醒发布的拒绝结果时
   - 情境：Android 在新建任务保存成功并刷新列表后，仅当任务有提醒时间才调用通知或精确闹钟权限检查（checkForPermissions 一类），拒绝后任务保留；目标把权限业务划给提醒模块，任务模块只经保存后端口接线；HarmonyOS 用 notificationManager.requestEnableNotification 请求授权、reminderAgentManager.publishReminder 发布提醒。
   - 例外：源端在别的用户动作（如打开提醒设置、首次启动）请求权限时，按源端时点，不挪到保存后
+- [源端外链的启动封装找不到处理方就 Toast 时，目标 startAbility/openLink 拉起失败也给同一提示，不留空回调](lesson-feba55f34fa4d896fbc4.lesson.md)
+  - 时机：规格提取、页面实现与接线阶段，把源端经应用自己的启动封装打开外部网页或应用的入口（列表点击、长按菜单、设置项、捐赠或反馈链接）迁成 startAbility/openLink 并确定拉起失败时的用户反馈时；复用或更换工程里已有的浏览器打开函数时
+  - 情境：源端调用点只是一行对启动封装的委托，失败处理写在封装方法体里：startActivity 抛 ActivityNotFoundException 时 catch 中记日志并显示短 Toast（文案取源端字符串资源），规格往往只写成功目的地。目标用 UIAbilityContext.startAbility（viewData 隐式 Want 或显式指定浏览器）或 openLink 打开，失败经 Promise 拒绝到达；工程里已有的打开函数可能把拒绝留在空回调或只写 hilog、注释称“静默等同 Android 捕获异常”，或改成暴露 onLaunchFailure 一类回调、由调用页负责提示。
+  - 例外：源端拉起前先做可用性预检（resolveActivity、queryIntentActivities 一类）或无接收方时改走回退路径（换网页、换应用）的：按“预检、权限与无接收方回退逐段落成显式步骤”处理，失败提示只是其中一段；源端封装在 catch 里只记日志、不给用户提示的：目标同样只记日志，不新增提示
 - [源端拉起系统能力前的可用性预检、权限申请与无接收方回退逐段落成目标显式步骤，不用 pick/startAbility 的 catch 代替](lesson-4b5903a870344121e97e.lesson.md)
   - 时机：规格提取与服务层实现阶段，把源端拉起相机、外部应用或隐式 Intent 前的能力检查、权限申请与失败回退翻译为目标契约和代码时
   - 情境：源方法在 startActivity 或拍照前先用 IntentChecker.isAvailable、PackageManager.hasSystemFeature、resolveActivity 判可用，经权限工具申请运行时权限，无接收方时走回退（如 geo: 打不开改走网页地图）或提示；目标用 cameraPicker、startAbility/openLink 的隐式 Want 等实现，参考样例只给“调用 + catch”。目标改用 cameraPicker 这类由用户在系统界面确认的 picker 时，平台不要求应用申请相机权限；源端的权限申请与拒绝分支这时不是第 1 步的必做段，按第 4 步在规格里写明取舍，预检与回退两段仍要落成显式步骤。 也包括源端对任意未知文本先 startActivity 静默探测（捕获 ActivityNotFoundException、失败时没有任何界面），失败再弹应用自己的回退（如搜索引擎选择）；目标用 viewData 隐式 Want 加 startAbility 做同一探测，被探测文本可能没有 URI scheme。

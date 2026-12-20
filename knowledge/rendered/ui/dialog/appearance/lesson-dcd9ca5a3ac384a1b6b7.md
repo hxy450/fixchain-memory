@@ -23,7 +23,7 @@
 3. Dialog 主题 Activity 改成卡片页时，逐项从其对话框主题解析窗口属性并写进规格：遮罩取 backgroundDimAmount，点外关闭取 windowCloseOnTouchOutside（可关闭时遮罩点击与返回走同一关闭），卡片底色与圆角取 windowBackground 指向的 drawable；不用工程里语义不同的半透明颜色资源充当 dim。
 4. 复用同族页面或共享弹窗组件的宽度写法前，先确认该写法已按源端窗口几何核对；已判断出源端是浮动窗口而非全屏时，不为对齐既有页面改回 100%。
 
-来源支持：3 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：4 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-37.0 的平台资源；android-36.1 的源码；androidx.appcompat:appcompat 1.7.1；com.google.android.material:material 1.12.0。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕平台 config_prefDialogWidth 在默认 values 下为 320dp，values-large 下为 440dp，values-sw600dp 下为 580dp；ViewRootImpl.measureHierarchy 对宽度为 wrap_content 的窗口先按它试排

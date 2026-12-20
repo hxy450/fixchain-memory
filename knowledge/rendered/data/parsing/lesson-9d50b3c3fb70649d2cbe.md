@@ -17,7 +17,7 @@
 1. 逐项列出源码读取的库派生属性，查该库转换器源码或反编译结果，写明取值来源、优先级与缺失回退后再实现；ROME 2.1.0 的 RSS 0.94/2.0 item uri：有 guid 元素就取它的文本（文本为空也不回退），没有 guid 元素才取 item 的 link（与 item 同在 RSS 命名空间的 link 元素，通常无命名空间；不取 atom:link）；RSS 0.90–0.93 item 只取 link；RSS 1.0（RDF）item 取 rdf:about，没有时取 link；Atom 1.0 entry 取 id，没有 id 时取第一个 rel 缺省、为空或为 alternate 的 link 的 href；取的都是元素文本或属性值原样，不去首尾空白。
 2. 测试夹具覆盖“有 guid”“无 guid 有 link”“两者混合”的单集，预期取源库对同一字节的实际输出。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-28（提交 3ff2f720）；安卓 不涉及安卓平台；依赖库 com.rometools:rome 2.1.0（另比对 1.5.0）、org.jdom:jdom2 2.0.6.1（Maven Central 源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因〕ROME 的 SyndEntry.uri 没有同名 XML 元素，是各 feed 类型的转换器在 createSyndEntry 里派生的（SyndEntryImpl.setUri 的注释写明 entry URI 怎样对应到具体 feed 类型由该类型决定）

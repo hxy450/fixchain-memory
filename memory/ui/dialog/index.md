@@ -6,7 +6,7 @@
 
 ## 子主题
 
-- [appearance](appearance/index.md) — 弹窗外观与窗口几何：只靠平台默认外观的 AlertDialog 的可见契约与按钮角色槽位，MaterialAlertDialog 按主题代际的卡片外观与遮罩，三方库或 Dialog 主题决定的窗口宽度公式与遮罩、点外关闭、底色圆角，非全屏窗口下 openCustomDialog 的遮罩与状态栏，bindPopup 气泡的整体着色
+- [appearance](appearance/index.md) — 弹窗外观与窗口几何：只靠平台默认外观的 AlertDialog 的可见契约与按钮角色槽位，MaterialAlertDialog 按主题代际的卡片外观与遮罩，三方库或 Dialog 主题决定的窗口宽度公式与遮罩、点外关闭、底色圆角，非全屏窗口下 openCustomDialog 的遮罩与状态栏，bindPopup 气泡的整体着色；Compose AlertDialog 改自绘遮罩面板时的变暗量、面板宽度与操作区按钮
 - [sheets](sheets/index.md) — 半模态 bindSheet：BottomSheetDialogFragment 的高度档与外壳参数，一个页面挂多个弹层的绑定节点，从半模态内打开的二级弹窗（层级与高度上限）与压入页面（SheetMode、targetId），自绘底部弹窗改 bindSheet 时的手势门禁；Compose ModalBottomSheet（skipPartiallyExpanded）的高度档
 
 ## 本级经验
@@ -19,7 +19,7 @@
   - 情境：关闭回调需要构造后才得到的 content 句柄，只能在 new ComponentContent(...) 之后赋给 args；内容组件以 @Param 接收回调。 回调在 new ComponentContent(...) 之前就已赋好、之后不再改的，构造时取到的就是真值，直接以 xxx: args.xxx 传入没有问题，不在改写范围内。
 - [Compose DropdownMenu、cascade 级联菜单与居中 Popup 菜单按源形态还原：锚定或居中、无变暗遮罩、子菜单在同一菜单内原地切层](lesson-b1006cf9981e5ff9bb2d.lesson.md)
   - 时机：规格映射与界面实现阶段，为 Compose 下拉菜单、级联子菜单、居中操作菜单与偏好行的下拉菜单确定弹出形态时
-  - 情境：源端用 Material3 DropdownMenu、me.saket.cascade CascadeDropdownMenu、基于 Popup 的居中级联菜单或 compose-preference 的 DROPDOWN_MENU：菜单放在触发按钮所在 Box 内锚定弹出或屏幕居中弹出，不带变暗遮罩，点外与返回关闭，带 children 的项在同一菜单内切换到子层并有返回 Header；目标用 bindMenu 或自绘层。
+  - 情境：源端用 Material3 DropdownMenu、me.saket.cascade CascadeDropdownMenu、基于 Popup 的居中级联菜单或 compose-preference 的 DROPDOWN_MENU：菜单放在触发按钮所在 Box 内锚定弹出或屏幕居中弹出，不带变暗遮罩，点外与返回关闭，带 children 的项在同一菜单内切换到子层并有返回 Header；目标用 bindMenu 或自绘层。也包括菜单里有 enabled=false 的项（只展示当前状态，点了状态不变、菜单也不收起），可用项在点击处理里切换后显式收起菜单。
 - [openCustomDialog 的 builder 把正在编辑的对象作为参数或非响应式快照传入，关闭路径不同步清空它读取的 @Local 状态](lesson-e9f54ff976ee960e542d.lesson.md)
   - 时机：界面实现阶段，用 openCustomDialog 的 builder 实现带输入框或选项列表的设置/编辑弹窗，并编写保存、取消后的关闭与状态清理时
   - 情境：源端 PreferenceDialogFragmentCompat、DialogPreference 等含 EditText 或单选/多选列表的偏好弹窗迁到 ArkUI，用 promptAction.openCustomDialog 的 builder 渲染当前编辑项；保存或取消时调 closeCustomDialog，并把组件里记录当前项的状态重置为 undefined。
@@ -41,7 +41,7 @@
   - 情境：源端点选系统菜单项后菜单自动关闭，删除等危险项再弹 AlertDialog 确认，所选实体 ID 另存字段；目标用一个可空状态同时决定菜单浮层可见并携带所选 ID，确认面板以另一状态叠在菜单之上。
 - [按源弹层类型逐个选呈现形态：居中 CustomDialog/AlertDialog（含框架生成的 ListPreference 选项框：无确定钮、留 CANCEL）用居中卡片，底部面板才用 bindSheet，锚定菜单按锚点弹出；形态不同的面板不共用一个弹窗；定长密码框输满即校验](lesson-21db515a505be4845497.lesson.md)
   - 时机：页面接线与界面实现阶段，为源端 DialogHelper 一类函数弹出的确认或输入弹窗选择承载形态与校验触发方式时；对齐同页多个工具面板（如阅读页的设置、更多、发弹幕）的容器、锚点与交互步骤时
-  - 情境：源端经 CustomDialog/AlertDialog 加自定义布局弹出居中卡片，卡内可能有定长格子密码框（输满即比对、失败提示），根视图点击关闭；目标公共弹窗封装只有确认/提示类，带输入的弹窗需要在页面内自建。也包括源端同页多个工具面板容器各不相同（底部 PopupWindow 面板、锚定在标题栏右上角带箭头的弹出菜单、先编辑再在内容上拖动定位的多步弹层），目标现有实现用一个固定高度、带拖动条与关闭按钮的 bindSheet 承载全部面板。也包括源端 MaterialAlertDialogBuilder（含 setView 输入、下拉）对话框，工程惯例或规格并列给出 bindSheet/CustomDialog。也包括 AlertDialog.Builder…setView(ListView) 的列表选择框被规格写成 bindSheet 半模态加 List；按钮的上下文菜单被写成锚定 bindPopup 或 bindMenu，丢了长按入口与标题图标。也包括 android.preference.ListPreference 的选项对话框：由框架生成的居中 AlertDialog，代码中看不到 Builder，规格却写成 Select 或 bindSheet。 改换承载形态时保留源对话框的取消路径：源端没有 setCancelable(false) 时返回键能取消、点外是否关闭照源端；居中卡片用页内条件浮层承载时返回键不由系统代管，要在页面返回回调里先关最上层弹窗，打开弹窗时按返回只关弹窗、页面仍在。
+  - 情境：源端经 CustomDialog/AlertDialog 加自定义布局弹出居中卡片，卡内可能有定长格子密码框（输满即比对、失败提示），根视图点击关闭；目标公共弹窗封装只有确认/提示类，带输入的弹窗需要在页面内自建。也包括源端同页多个工具面板容器各不相同（底部 PopupWindow 面板、锚定在标题栏右上角带箭头的弹出菜单、先编辑再在内容上拖动定位的多步弹层），目标现有实现用一个固定高度、带拖动条与关闭按钮的 bindSheet 承载全部面板。也包括源端 MaterialAlertDialogBuilder（含 setView 输入、下拉）对话框，工程惯例或规格并列给出 bindSheet/CustomDialog。也包括 AlertDialog.Builder…setView(ListView) 的列表选择框被规格写成 bindSheet 半模态加 List；按钮的上下文菜单被写成锚定 bindPopup 或 bindMenu，丢了长按入口与标题图标。也包括 android.preference.ListPreference 的选项对话框：由框架生成的居中 AlertDialog，代码中看不到 Builder，规格却写成 Select 或 bindSheet。 改换承载形态时保留源对话框的取消路径：源端没有 setCancelable(false) 时返回键能取消、点外是否关闭照源端；居中卡片用页内条件浮层承载时返回键不由系统代管，要在页面返回回调里先关最上层弹窗，打开弹窗时按返回只关弹窗、页面仍在。 也包括 androidx PreferenceFragmentCompat 的 ListPreference：选项框同样由框架生成，运行快照只采到收起的设置行，规格或实现写成滑块或行内 Select。
 - [接线删除等不可逆操作时照源端处理函数保留确认步骤与可删除条件，不按“事件 → 服务”直连成直接删除](lesson-b7b20f4118fb5d93c6e7.lesson.md)
   - 时机：跨文件接线阶段，把控制栏或列表的删除、清空、覆盖事件接到页面处理函数与服务层时
   - 情境：源端点击删除先弹确认框，确认后才释放占用并删除文件，删除按钮还要求真实的可删除能力（如按 URI 判断能否删除）；目标页面持有删除事件，服务层提供不可逆的文件删除，接线者只按事件去向接线，没有打开规格的验收条款或源端方法。
@@ -51,7 +51,7 @@
   - 例外：源对话框只有标题、正文与按钮，没有自定义视图或图标：可以映射 AlertDialog.show，但正/负键按角色核对目标槽位位置；项目要求一比一还原平台默认外观时改用自定义弹窗复刻 - 改用自定义弹窗时保留源对话框的关闭方式：点遮罩、按返回键能不能关闭要和源端一致（源端 setCancelable(false) 等）；自定义弹窗的 autoCancel 默认为 true，点遮罩即关闭，返回键等交互关闭要拦时用 onWillDismiss
 - [源弹窗按它实际加载的布局 XML、函数全文或依赖库模板逐控件还原并接通配置回调，不以行为代码、相邻弹窗外壳、通用确认弹窗或现成文案代替](lesson-1f366fe4ccdc917ce0fc.lesson.md)
   - 时机：界面转换与接线阶段，为源端弹窗编写或补建 ArkUI 弹窗内容（包括解接线标记时顺带新建弹窗、补齐流程闭环时新建弹窗、考虑复用通用弹窗）时；用自绘弹层替代源端第三方 SDK 或 Helper 弹窗（隐私概要、协议弹窗），确定其内容分区、文案与操作区并接线交互回调时（含收口时重写弹窗正文或操作区）；规格提取阶段为这类库弹窗写验收条目与导航表时；无自定义布局的 AlertDialog.Builder 系统对话框不在此列
-  - 情境：源弹窗由 ViewBinding/inflate 或工具类加载独立布局（DialogXxxBinding.inflate、R.layout.xxx），含标题、关闭图标、专用图标、说明文字、输入框、单个或多个按钮及容器级 margin；目标工程已有“标题 + 确定/取消”的通用确认弹窗或相邻弹窗写法可参照，或只拿到“展示、复制、关闭”一类功能描述。也包括源确认区是带形状背景、可点击的复合容器（勾选控件＋主文案＋小字号次文案），目标准备复用只收单个文字 label 的主题按钮 builder，或用一个共享弹窗组件承载普通、严格等多个变体。也包括源页通过 PrivacyDialogHelper.showXxx(PrivacyConfig{…}) 一类库调用弹出隐私概要：标题、权限说明条目与图标、勾选两态图、链接色、服务协议与隐私政策链接回调、拒绝回调都在配置对象里，弹窗布局不在页面 XML，页面规格与合成快照没有弹窗节点；依赖库坐标可能只写在 app/build.gradle，工程源码只有 import 与调用，生成期没有实机截图；参考规格可能只在页面结构描述里提到“协议链接”，验收条目没有对应项；目标 WebView 页已存在，协议 URL 提供者可能由后续切片负责。 前提是源弹窗有自己的布局、模板或配置对象；源端只是用 AlertDialog.Builder 设标题、正文和按钮、没有 setView 或自定义布局的系统对话框时，不在本条范围，目标用系统弹窗或通用确认弹窗按按钮角色映射即可，不为此改写成自绘浮层。 也包括写者已读到源弹窗的结果承载控件（命中页列表及其点击跳页、搜索中与无结果状态）或聚合偏好面板的控件全集，却以“保持最小”“避免新增字符串”或依赖的引擎暂为占位为由，只写命中计数、只接其中一个已有子对话框，回执把该入口记为已接线。
+  - 情境：源弹窗由 ViewBinding/inflate 或工具类加载独立布局（DialogXxxBinding.inflate、R.layout.xxx），含标题、关闭图标、专用图标、说明文字、输入框、单个或多个按钮及容器级 margin；目标工程已有“标题 + 确定/取消”的通用确认弹窗或相邻弹窗写法可参照，或只拿到“展示、复制、关闭”一类功能描述。也包括源确认区是带形状背景、可点击的复合容器（勾选控件＋主文案＋小字号次文案），目标准备复用只收单个文字 label 的主题按钮 builder，或用一个共享弹窗组件承载普通、严格等多个变体。也包括源页通过 PrivacyDialogHelper.showXxx(PrivacyConfig{…}) 一类库调用弹出隐私概要：标题、权限说明条目与图标、勾选两态图、链接色、服务协议与隐私政策链接回调、拒绝回调都在配置对象里，弹窗布局不在页面 XML，页面规格与合成快照没有弹窗节点；依赖库坐标可能只写在 app/build.gradle，工程源码只有 import 与调用，生成期没有实机截图；参考规格可能只在页面结构描述里提到“协议链接”，验收条目没有对应项；目标 WebView 页已存在，协议 URL 提供者可能由后续切片负责。 前提是源弹窗有自己的布局、模板或配置对象；源端只是用 AlertDialog.Builder 设标题、正文和按钮、没有 setView 或自定义布局的系统对话框时，不在本条范围，目标用系统弹窗或通用确认弹窗按按钮角色映射即可，不为此改写成自绘浮层。 也包括写者已读到源弹窗的结果承载控件（命中页列表及其点击跳页、搜索中与无结果状态）或聚合偏好面板的控件全集，却以“保持最小”“避免新增字符串”或依赖的引擎暂为占位为由，只写命中计数、只接其中一个已有子对话框，回执把该入口记为已接线。 也包括应用自带、与平台同名的时间选择弹窗（自有 TimePickerDialog 加放射式钟面：12 小时制初始为小时盘、AM/PM 圆钮、点分钟标题切换分钟盘），目标有同名的 TimePicker 滚轮组件。
 - [源端 XPopup/DialogFragment 真弹窗（居中、锚点、底部）迁成可关闭的系统弹窗或半模态，不以页面可见性叠层充当](lesson-368c4592e4c7075c1871.lesson.md)
   - 时机：迁移实现、弹窗恢复与宿主接线阶段，为 Android 真弹窗（DialogFragment、XPopup Center/Attach/Bottom 类）确定 ArkUI 承载形态，或为已有弹窗补触发、宿主、去掉路由时
   - 情境：源端通过 DialogFragment、XPopup CenterPopupView/AttachPopupView 等在当前 Activity 上弹出提示、升级、菜单或锚点气泡，点击遮罩或返回即关闭（这条只管源端以独立窗口弹出的这几类；源端本身就是 Activity 布局里按 visibility 显隐的 View，如页内遮罩、加载层、展开面板，目标用条件渲染叠层承载是对的，保持原样）；目标工程里已有以 @Local visible/visibility 或 if 条件渲染的 Stack + 遮罩叠层，或派工只写“接到现有弹窗”“恢复可关闭的页面内弹层”。也包括源弹窗继承 BottomPopupView 一类底部弹窗基类，计划或决策已写明映射到 showBindSheet/系统半模态，而现有实现是 NavDestination 路由页或由 @Param 可见性驱动、内嵌在宿主页的全屏 Stack（自绘遮罩、PanGesture 下拉关闭、返回信号参数）。 也包括 BottomSheetDialogFragment 被写成标准模式的 NavDestination 路由页，在页内自绘蒙层与底板，调用方随之 pushPathByName。也包括源端 BottomSheetDialogFragment 的宿主页在目标中嵌在壳内容区（标题栏、底部导航由外层提供），写者为回避同节点第二个 bindSheet 改用页内浮层。也包括 AlertDialog.Builder 构造、默认可取消的对话框，为满足“每个组件 @ComponentV2 导出”被写成自带蒙层的共享页内浮层，注释称覆盖返回键而实现只接蒙层点击。
@@ -75,9 +75,13 @@
   - 时机：服务层或页面实现阶段，把源端封装的“请求输入/确认”类对话框方法（每次调用 new Builder()…show()）翻译成目标弹窗时
   - 情境：源端帮助方法每次调用都新建一个对话框并在其回调里交付结果；目标准备在服务单例里保存一个 ComponentContent 或弹窗控制器字段，新调用前先关闭旧弹窗再打开。
   - 例外：源端在弹出前自己查重、已有同一个框在显示就不再弹（如先判 Dialog.isShowing，或按 tag 用 findFragmentByTag 找到已有的 DialogFragment 就返回）时，目标保留这一“不重复弹出”的判断；这条经验只管源端每次调用都会新弹一个框的情形
+- [源端许可页用 AboutLibraries（15.0.0 以前）的 LibrariesContainer 且未传条目点击时，有正文的条目点开对话框而非行内展开](lesson-1fabec74e3e6a75a3a3a.lesson.md)
+  - 时机：规格提取与页面实现阶段，迁移基于 AboutLibraries 的开源许可列表、确定条目点击行为和许可正文数据来源时
+  - 情境：源页面调用 AboutLibraries Compose 的 LibrariesContainer，用 produceLibraries() 读取打包时生成的库元数据，没有传自定义的条目点击处理；库条目以许可标识（SPDX 键）关联元数据顶层 licenses 表里的许可正文与 URL。
+  - 例外：源端传了自定义的条目点击处理时，按它的实现迁移；源端 AboutLibraries 是 15.0.0 及以后时，LibrariesContainer 默认（detailMode 为 Inline）点条目是在该行下方展开、再点收起，默认样式下展开处是来源、网站、赞助、查看许可几个操作按钮，点查看许可时首个许可有 URL 就打开 URL、没有 URL 才打开许可正文对话框；这时按这套默认迁移，不套本条的对话框分流；源端显式传了 detailMode 的按它的取值迁移
 - [用页内覆层承载 Activity 级 Dialog 时挂在覆盖整窗的宿主根，按钮行先按源取值定高再让分隔线撑满（平台 AlertDialog 的按钮条取平台样式或实测，不默认 48vp）](lesson-0a26e0cfc44a183d3a02.lesson.md)
   - 时机：界面实现阶段，按项目已采用的页内覆层写法（条件渲染的全幅遮罩 + 卡片，或整屏浮层）改写 Android Dialog，确定覆层挂载层级与卡片、按钮行的高度约束时
-  - 情境：源弹窗由 Activity 创建（如 Fragment 中 new XxxDialog(getActivity(), ...)），样式继承 Theme.Dialog、windowIsFloating=true，布局是固定宽、wrap_content 高的卡片，按钮行内有 layout_height=match_parent 的竖分隔 View；触发按钮位于 Tabs 子页或嵌套组件内。 也包括按钮由 AlertDialog.Builder 的 setPositive/Negative/NeutralButton 生成、源布局里没有按钮行，按钮条外观来自主题的平台对话框样式。 也包括源端 Compose 全屏 Dialog（usePlatformDefaultWidth=false，如图片查看器）改成页面根 Stack 里条件挂载的整屏浮层，同一 Stack 中顶栏等兄弟设了 zIndex（源端 Modifier.zIndex）。
+  - 情境：源弹窗由 Activity 创建（如 Fragment 中 new XxxDialog(getActivity(), ...)），样式继承 Theme.Dialog、windowIsFloating=true，布局是固定宽、wrap_content 高的卡片，按钮行内有 layout_height=match_parent 的竖分隔 View；触发按钮位于 Tabs 子页或嵌套组件内。 也包括按钮由 AlertDialog.Builder 的 setPositive/Negative/NeutralButton 生成、源布局里没有按钮行，按钮条外观来自主题的平台对话框样式。 也包括源端 Compose 全屏 Dialog（usePlatformDefaultWidth=false，如图片查看器）改成页面根 Stack 里条件挂载的整屏浮层，同一 Stack 中顶栏等兄弟设了 zIndex（源端 Modifier.zIndex）。 也包括 Compose AlertDialog/Dialog 写在页签页的 Composable 函数体里：调用写在页面内，弹窗仍是 Activity 内容视图之外的独立窗口、遮罩盖住整窗；目标页面是宿主 Navigation 里的 NavDestination，宿主在页面容器之外放顶栏、底栏或 FAB。
   - 例外：改用 openCustomDialog、bindSheet 等系统弹窗 API 时，遮罩由框架负责（openCustomDialog 默认挂在应用窗口根节点、蒙层盖整窗；levelMode 设为 EMBEDDED 时挂在页面内、蒙层按父节点约束显示；isModal 为 false 或 bindSheet 为跟手样式时默认无蒙层），按真弹窗写法处理
 - [锚定弹出的下拉（PopupWindow showAsDropDown 自定义下拉、框架 ActionBar 的溢出面板）按源样式与源主题锚定方式还原（Material 溢出面板盖住标题栏），遮罩与面板放同一承载层：不换成原生 Select、系统 Menu 或整页筛选视图](lesson-666a746081ba1e447322.lesson.md)
   - 时机：界面实现阶段，为筛选栏、排序栏等下拉选项选择 ArkUI 弹出容器、呈现位置与菜单样式时；为工具栏溢出菜单（showAsAction=never 或未上栏的项）选择承载方式、锚定位置与外观时；把页内浮层（锚定面板与点外关闭层）搬进共享标题栏等组件时

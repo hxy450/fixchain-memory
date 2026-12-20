@@ -1,0 +1,195 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-ed07d870ecdcde35974c",
+  "created_at": "2026-12-18T23:37:31.566057+00:00",
+  "migration_key": "hmbot-feeder-2026-12-04-0x1f32e778",
+  "title": "RSS 下拉刷新未按请求 max-age 限制缓存新鲜度",
+  "when": "网络层实现阶段，将源端请求缓存指令接入命中条目的新鲜度判定时",
+  "description": "Android 的 RSS 强制刷新通过请求 max-age 触发条件 GET，目标端自行判定已有缓存条目是否可直接复用。",
+  "summary": "Base-3 实现者在首写前实际读到 API 清单中的 RSS 抓取使用 maxAge(1min) 做条件 GET 的约定。Android 源码的 forceNetwork 分支也确实设置了 1 分钟的请求 maxAge，并说明目的是发起条件请求并限制请求频率（s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L17-L18）。清单已给出时限及到期后的请求行为。生成者首次创建 ConditionalCache.ets 时，却在 freshnessOf 中先返回正数条目寿命，只在条目寿命缺省时才使用请求 max-age（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L91-L92）。\n下拉刷新调用当前订阅或标签的即时同步，调度器传递 forceNetwork=true，抓取客户端写入 maxAgeSeconds=60。入口与指令依据为 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a5108d820ed0c85ae.jsonl:L163，以及 s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a312dbc5b032919ee.jsonl:L129-L130、L163-L164、L181-L182、L241-L242、L257-L258。这里核实的是 RSS 列表下拉刷新时的取数行为。\n返修前读取的 ConditionalCache.ets 仍含同一个优先返回条目寿命的分支。若命中允许直接复用的条目，且缓存已存超过 60 秒、仍在条目自身寿命内，旧代码直接交回缓存体并省略联网。下拉刷新后仍看不到源站已发布的新条目。该后果来自刷新调用链、HttpClient 对 serveNow 的提前返回和返修前的实际缓存判定（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L101-L102；s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L1-L2、L11-L12）。\n修复将两个已给定的寿命取较小值，仅有一项时采用该项，两项都缺省时才使用 Last-Modified 启发式。修改回执和随后读取的代码一致。命中条目到达 60 秒时，带 ETag 或 Last-Modified 的请求进入条件验证，无校验器的普通刷新请求走网络（s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L21-L22、L29-L30；s-97d3f988-07b3-478a-bc9b-22b83f57607c/main-97d3f988-07b3-478a-bc9b-22b83f57607c.jsonl:L10-L13）。\n",
+  "recommendations": [
+    "实现缓存命中判定时，把请求 max-age 作为现有条目可复用寿命的上限，按当前输入定义缺省值。对照同一请求的构造逻辑和命中分支。",
+    "用允许缓存复用、寿命为 300 秒的条目和 max-age 为 60 秒的刷新请求核对判定。条目年龄为 59 秒时可直接复用，达到 60 秒时有校验器则发条件请求，无校验器则走网络。再用寿命短于请求上限的条目核对较短的寿命也会生效。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/entry/src/main/ets/network/ConditionalCache.ets",
+        "since": "2026-12-04T21:39:54.625384+08:00",
+        "at": "2026-12-05T19:52:45.172504+08:00"
+      },
+      "nodes": [
+        {
+          "key": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder/spec/baseline/api-inventory/api-inventory.md",
+          "at": "2026-12-04T15:03:20.694510+08:00",
+          "reason": "写前 Read 回执的公共请求管线和 Feed 抓取两处都载明 maxAge(1min) 条件 GET，足以要求缓存裁决服从一分钟的请求寿命（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L13-L14）。"
+        },
+        {
+          "key": "agent-a49e5568a0598418c.jsonl",
+          "at": "2026-12-04T15:11:41.876559+08:00",
+          "reason": "实际收到一分钟条件 GET 约定后，首个成功 Write 给 freshnessOf 写入正数条目寿命优先返回的分支，使请求 max-age 无法约束仍在自身寿命内的条目（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L13-L14、L91-L92）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "RSS 列表下拉刷新命中已存超过一分钟但仍在条目自身寿命内、允许直接复用的缓存时，源站已发布的新条目无法通过这次刷新获取。见返修前读取（s-1545cb80-0f93-4930-bebf-3859476d4c2e/agent-ab475534f70149bd3.jsonl:L1-L2、L11-L12）。",
+    "quote": "下拉刷新后仍看不到源站已发布的新条目。",
+    "memory_caused": "无法判断",
+    "memory_caused_lessons": [],
+    "memory_detail": "生成者首写之前的转录未发现首次写入经验提示或写入被拒回执，本次材料没有注入台账或无注入组标记，无法核实是否有其他注入（s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a49e5568a0598418c.jsonl:L1-L92）。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "满足该缓存条件时，一次用户主动刷新无法获取订阅的新内容，影响这一项刷新功能。"
+  },
+  "job": "issue-ed07d870ecdcde35974c",
+  "metadata": {
+    "migration": {
+      "id": "hmbot-feeder-2026-12-04-0x1f32e778",
+      "project": "Feeder",
+      "platforms": [
+        "HMBot"
+      ]
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "glm-5.3-flash"
+      ]
+    },
+    "source_set_id": "sources-90a12813cd5647021965",
+    "environment": [
+      {
+        "name": "android.min_sdk",
+        "value": "29",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:39:02.728652+08:00",
+        "ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L14",
+        "request_ref": "s-d742e62a-922f-41fc-aa5a-8b73d4706b37/agent-a60b91029d22b4b72.jsonl:L13",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.4.21",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.material3",
+        "value": "1.5.0-rc01",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T09:56:20.378656+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L74",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/agent-a617a369ea222423f.jsonl:L73",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "/Users/viegozhang/hmigbot-plus/a2h_work/Harmony_codes/Feeder",
+        "at": "2026-12-04T11:40:00.189831+08:00",
+        "ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L324",
+        "request_ref": "s-4c9531f9-6ceb-4976-85ca-0692d3816a8d/main-4c9531f9-6ceb-4976-85ca-0692d3816a8d.jsonl:L323",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "26.0.0",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "/Users/viegozhang/Feeder",
+        "at": "2026-12-04T23:17:07.177696+08:00",
+        "ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L55",
+        "request_ref": "s-e471110c-5992-4eef-83ce-f5e59bd82ec2/agent-a2d510b555b13684b.jsonl:L54",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "platforms": [
+        "codex"
+      ],
+      "root_session_ids": [
+        "01a28b80-4b93-7031-9b16-17be939e9c0f"
+      ]
+    }
+  },
+  "revision": "bb5f83b4970831264275db6cc0eb5331fbbd88a97dad73b9372780869466944a"
+}
