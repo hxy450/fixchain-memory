@@ -13,6 +13,9 @@
   - 时机：规格提取与界面实现阶段，把 Compose 显隐、内容切换、容器尺寸与列表条目的动画翻译成 ArkUI 时；规格已写“animateTo 高度过渡 / expandVertically 等价”而准备换成其他转场时
   - 情境：源端用 AnimatedVisibility(enter = expandVertically, exit = shrinkVertically)、AnimatedContent(transitionSpec … using SizeTransform)、Modifier.animateContentSize，或 LazyColumn/LazyRow 条目上的 Modifier.animateItem()；目标用 if/else 条件渲染、TransitionEffect 与 animateTo 实现；流程允许把视觉差异登记为近似或留给后续核验。 源端 AnimatedVisibility 没写 enter/exit 时默认就是淡入加展开、收起加淡出（Column 内为 expandVertically / shrinkVertically，Row 内为 expandHorizontally / shrinkHorizontally，其余为 expandIn / shrinkOut），同样属于本条。
   - 例外：决策记录以编号批准省略该动画，并写明差异验收；源端显式只写 fadeIn / fadeOut（没有 expand、shrink、slide，也没有 animateContentSize、SizeTransform）时，源端本就只做透明度变化、容器尺寸随之直接变化，目标端挂透明度转场就是对的，不额外加高度或位移动画
+- [MotionLayout 展开/收起迁成状态动画时按 end 约束重算每个控件位置，不沿用展开态顶距](lesson-0b91a5d577ae4ac1c7c1.lesson.md)
+  - 时机：规格提取写 end 状态几何时，以及界面实现阶段把两个 ConstraintSet 的展开/收起写成 ArkUI 状态动画时
+  - 情境：MotionScene 把顶部卡片收起为高 0、top 对父顶，end 的 Constraint 没有再写展开态的 layout_marginTop；跨卡片上沿的图标按钮收起态只约束 top，下方列表约束在卡片底边。
 - [View 动画调用（fade、startAnimation、setCustomAnimations）按行为迁移：取源动画资源与时长，动画结束才切显隐](lesson-284e67e299e71fc63095.lesson.md)
   - 时机：实现与接线阶段，为源端用 View 动画完成的行显隐、列表项进入详情、Fragment 切换等状态变化选择 ArkUI 过渡时；规格提取阶段为导航与显隐验收项登记转场契约时
   - 情境：源端在置 VISIBLE/GONE 或 replace Fragment 前后调用自有动画辅助类（淡入淡出、缩放进入详情）、View.startAnimation 或 FragmentTransaction.setCustomAnimations，动画取 res/anim 资源、config_mediumAnimTime 等平台时长或代码常量，常在动画结束回调里才切 visibility；目标用 if 条件渲染与 Navigation/NavDestination，未写 transition、animateTo 或 customTransition。
@@ -26,3 +29,13 @@
 - [把 AnimatedVisibility 等条件块改成常驻折叠容器时，只把源 lambda 内的节点放进容器，lambda 外的兄弟留在容器外常驻](lesson-fef54f39225a043ac692.lesson.md)
   - 时机：界面实现阶段，把源端条件显隐块（AnimatedVisibility、if 块）转写为显式宽/高 0↔内容加 clip(true) 的常驻折叠容器，决定哪些兄弟节点放进容器、展开尺寸怎样确定时
   - 情境：源端同一行里既有常驻节点，又有只包住其中一部分兄弟的 AnimatedVisibility 或条件块；目标用常驻容器配显式宽/高 0↔内容、clip(true) 实现显隐，展开尺寸按容器内节点手算成常量。
+- [源端 wrap_content 容器要做收起/展开高度动画：数值高度只在动画期间用，展开态保持 'auto'](lesson-2cac1a273e9a110be1e8.lesson.md)
+  - 时机：界面实现阶段，为需要收起/展开高度动画、而静止时按内容定高的卡片决定 height 写法时
+  - 情境：源容器 layout_height 是 wrap_content、内容行数随数据变化，另有 MotionLayout 等动画把高度收到 0；目标准备用 onAreaChange 量高度，再作为数值喂给同一组件的 .height()。
+- [源端用 facebook shimmer 默认透明度高光时：做内容透明度遮罩扫动，不叠白色亮带、扫完不停顿](lesson-3d2b96ee748d17c80292.lesson.md)
+  - 时机：规格提取与界面实现阶段，把 com.facebook.shimmer 的 ShimmerFrameLayout 翻成自绘动画时
+  - 情境：工程里只有 com.facebook.shimmer 依赖和 base_alpha、highlight_alpha、duration、repeat_delay、repeat_mode 等属性值，渲染方式与时间曲线在库内；目标需要自绘替代。
+  - 例外：布局写 shimmer_colored="true" 或代码用 Shimmer.ColorHighlightBuilder 时是颜色高光：库用 SRC_IN 合成，内容原来的颜色被渐变色替换，结果透明度是渐变 alpha 乘内容 alpha，不套本条的透明度遮罩
+- [自写 animated-vector 播放器、同一目标同一属性有多段 objectAnimator 时：按当前时刻取已开始中最晚的那段](lesson-44f69b70c0ec5f73391d.lesson.md)
+  - 时机：界面实现阶段，编写按时间对 animated-vector 关键帧求值的播放器、决定某时刻用哪一段动画器时
+  - 情境：源 animator set 里同一 target、同一 propertyName 有多个 startOffset 不同的 objectAnimator（书写顺序可能与时间顺序不一致），数值、颜色、pathData 各段带自己的 interpolator；目标没有等价组件，自写取值。

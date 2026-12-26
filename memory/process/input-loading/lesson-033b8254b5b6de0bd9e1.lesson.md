@@ -1,6 +1,6 @@
 # 页面、控件、算法或实体基类由二进制三方库承载时，按依赖坐标取库制品核对真值，不按调用面推断或以原生组件近似
 
-ID：`lesson-033b8254b5b6de0bd9e1` · 版本：7
+ID：`lesson-033b8254b5b6de0bd9e1` · 版本：8
 
 [本主题](index.md)
 
@@ -29,12 +29,14 @@ ID：`lesson-033b8254b5b6de0bd9e1` · 版本：7
 4. 把真值写进规格映射行或组件头注释，注明库内文件、资源名或类方法与版本；映射行的依据只是仓库内调用行、README、单元测试或分析产物里的“建议”时，不标 Auto、不进跨栈硬映射基线，实现也不凭样式常量类自定时长、角度或间距。
 5. 确实取不到时，在规格逐项列出缺失的库真值（队列时序、几何、手势、序列化格式、文案）及其影响，登记为阻塞或交用户改判；不写「默认样式即可对齐」，也不把这类占位的兑现交给视觉对齐步骤。派工给出 Android 源码路径时，一并给出库制品缓存路径与可解包提示。
 
-来源支持：24 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
+来源支持：28 张卡 · 已知 4 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
 
 ## 来源（按需复核）
 
 - [case-087050b57a3e1a6ac4ce](../../../store/cases/case-087050b57a3e1a6ac4ce/4ac2ddec103412bcd7eba907b420574b8e3dd6ef99076e670dcc7ba31042dcfd.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`4ac2ddec103412bcd7eba907b420574b8e3dd6ef99076e670dcc7ba31042dcfd`
+- [case-16345a6f8ef64cca22b8](../../../store/cases/case-16345a6f8ef64cca22b8/50e174ebdea4076cff1bbe32e3d1d5f63800746de7e981a684fc3f964ef22fd0.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`50e174ebdea4076cff1bbe32e3d1d5f63800746de7e981a684fc3f964ef22fd0`
 - [case-1a09dd649093f650a6fc](../../../store/cases/case-1a09dd649093f650a6fc/ddd5705bc220e5672cdc7f02892e70e49262f1b04f81185fa8c10ba5d5a86569.json) · 结论：recommendation:4
   卡片版本：`ddd5705bc220e5672cdc7f02892e70e49262f1b04f81185fa8c10ba5d5a86569`
 - [case-1bee3e42eae9e1092ceb](../../../store/cases/case-1bee3e42eae9e1092ceb/6e3eb273c798a7740d4b3b92e2116dc697ce3551c3d0c1ee9b975b9e1c2246f0.json) · 结论：recommendation:2
@@ -47,6 +49,8 @@ ID：`lesson-033b8254b5b6de0bd9e1` · 版本：7
   卡片版本：`ee55dabf73ac6b1cdf1932d32187b9ebff5331910d036bd42217ce206cd32f4a`
 - [case-5e7f81b1b1ef0753d249](../../../store/cases/case-5e7f81b1b1ef0753d249/e66347b842b7612229f8b8562c18e2eef93f6f906afe8be0acdad409bb94e726.json) · 结论：recommendation:1
   卡片版本：`e66347b842b7612229f8b8562c18e2eef93f6f906afe8be0acdad409bb94e726`
+- [case-64adf1469441a183edbf](../../../store/cases/case-64adf1469441a183edbf/e7a42e908785faaf4d9c3fc7950528cd847356fbf15727e8fc01d6ba546f5e16.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`e7a42e908785faaf4d9c3fc7950528cd847356fbf15727e8fc01d6ba546f5e16`
 - [case-65e0c79d46f36cb5abe7](../../../store/cases/case-65e0c79d46f36cb5abe7/aa16be441eebf9f3dc4c049f2d75e5a4626eb21109d338227e0b064c06e1acea.json) · 结论：diagnosis, recommendation:2
   卡片版本：`aa16be441eebf9f3dc4c049f2d75e5a4626eb21109d338227e0b064c06e1acea`
 - [case-67ee41a265150362c3e5](../../../store/cases/case-67ee41a265150362c3e5/66818d4d5fb6732738ac5223fa75ddf6f1cc0c9652486f28f92a511cfa4582da.json) · 结论：recommendation:2, recommendation:6
@@ -71,6 +75,10 @@ ID：`lesson-033b8254b5b6de0bd9e1` · 版本：7
   卡片版本：`0a058041e511dfe0eed65cd347c394f17dea116c5003c14f5bbd134582b67448`
 - [case-ac1b65b76f72e7be3fa6](../../../store/cases/case-ac1b65b76f72e7be3fa6/4c18acdcf19bbc8a5beef7bd7001af73c5edfb7b01e78e4bfa551f37be250362.json) · 结论：recommendation:2
   卡片版本：`4c18acdcf19bbc8a5beef7bd7001af73c5edfb7b01e78e4bfa551f37be250362`
+- [case-b1864f37c88de6c995a7](../../../store/cases/case-b1864f37c88de6c995a7/7fa83387732bc8b05e0e2516ee6aa091a4800c95b81b63a11b824e6e3d04dd7d.json) · 结论：diagnosis, recommendation:1, recommendation:3
+  卡片版本：`7fa83387732bc8b05e0e2516ee6aa091a4800c95b81b63a11b824e6e3d04dd7d`
+- [case-ba761b99822979cad81a](../../../store/cases/case-ba761b99822979cad81a/56beda661d169202584c95707b3dc42fb5e4ee8c5a8e3ebb1729afaa52cad187.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`56beda661d169202584c95707b3dc42fb5e4ee8c5a8e3ebb1729afaa52cad187`
 - [case-cfa31a0f8f73caf9c2ab](../../../store/cases/case-cfa31a0f8f73caf9c2ab/814c561836fc8299dd92d6bdc74909b92bf1817dbad4f3a59a4e7c5533491648.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`814c561836fc8299dd92d6bdc74909b92bf1817dbad4f3a59a4e7c5533491648`
 - [case-d23537ecc4c87801075a](../../../store/cases/case-d23537ecc4c87801075a/106a520d41fe5ade5716a95762d14efe9408afe630ca45b179912ecb9f57a01e.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4

@@ -22,7 +22,7 @@ Compose 动画的播放时间等于帧时间减起始时间：后台不出帧只
 
 - 对追平语义有疑问时，取一段 10s 的进度，运行 3s 后退后台 4s 再回前台：进度应约为 0.7，而不是停在 0.3 附近。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：4 张卡 · 3 次迁移 · 3 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境〕android-36.1 源码中，进程的窗口全部不可见后，AnimationHandler 延迟 Animator.getBackgroundPauseDelay()（应用没有调 setBackgroundPauseDelay 另设时为 1000 毫秒）把总时长为 DURATION_INFINITE 的 Animator 暂停，任一窗口重新可见时恢复；这一行为可由系统属性 framework.pause_bg_animations.enabled 关闭；有限时长的 Animator 不受影响

@@ -24,15 +24,15 @@
 3. 头图带透明边缘时，其下的底色取页面背景，不填品牌色。
 4. 源图在目标 media 缺失时，从 Android 仓库对应密度目录（如 drawable-xxhdpi）复制原图并引用（重名时加模块前缀；按密度放进限定词目录时按 dpi 对应，drawable-hdpi 放 ldpi、drawable-xhdpi 放 xldpi、drawable-xxhdpi 放 xxldpi，不按同名对应），或登记资源缺口；应用 res 里没有、由主题或框架控件提供的图标，从本机 SDK platforms/android-<api>/data/res 复制原图：Holo 主题的在 drawable-<密度> 下，是位图（返回箭头的位图名带 _am 后缀，drawable/ 下的同名 XML 只是包装）；Material 主题的返回箭头和溢出按钮（ic_ab_back_material、ic_menu_moreoverflow_material）在 drawable/ 下，是靠 android:tint="?attr/colorControlNormal" 着色的白色矢量，转 SVG 后按图标所在处生效的 colorControlNormal 设 fillColor（窗口动作栏里取 actionBarTheme 覆盖层的值）；其他控件图（如 CheckBox 勾选框）按各自矢量的 tint 取色。不拿其他模块同类、近名或带 1/2 后缀的图标顶替，不用 Polyline、Circle 或字形自绘平台图标，也不因缺图把“图标 + 文字”结构降成纯文字。 AppCompat/Material 库主题提供的图标（如 homeAsUp 的 abc_ic_ab_back_material）不在 SDK 平台目录，从对应版本库 AAR 的 res/drawable 取矢量转 SVG；矢量声明 autoMirrored=true 的加 matchTextDirection(true)（安卓应用 manifest 没声明 android:supportsRtl="true" 时 RTL 语言下也不镜像，这种情况不加）；路径填充为白色、靠 android:tint="?attr/colorControlNormal" 着色的（abc_ic_ab_back_material 即是），转 SVG 后按图标所在处生效的 colorControlNormal 设 fillColor（窗口动作栏里是 actionBarTheme 覆盖层的 textColorPrimary），这不属于第 5 步说的二次着色。系统符号只在库资源确实取不到时使用，并登记为替代。
 5. 原图自带颜色时不再 fillColor 二次着色；替代图颜色不对时先确认是否选错资源。现有代码里对应 Android 位图的 SymbolGlyph 或 Unicode 占位要换成原图，只改颜色或字号不算对齐；交付记录写明每个资源来自 Android 原图复制还是工程既有资源，不把近名资源称作原图。
-6. 源端用文字字符充当按钮图形或直接显示字符（粗体“-”“+”、Text 中的 emoji）时按原字符用 Text 实现（短横也可用 Divider/Rect 画同形），symbol 库没有同形名称时不选外形不同的近似 symbol（如 minus_circle）；“只用 symbol、不把 emoji 当图标”一类规则约束的是源端矢量图标资源的映射，与源端字面字符冲突时在规格中记录，不替换。
+6. 源端用文字字符充当按钮图形或直接显示字符（粗体“-”“+”、Text 中的 emoji）时按原字符用 Text 实现（短横也可用 Divider/Rect 画同形），symbol 库没有同形名称时不选外形不同的近似 symbol（如 minus_circle）；“只用 symbol、不把 emoji 当图标”一类规则约束的是源端矢量图标资源的映射，与源端字面字符冲突时在规格中记录，不替换；该码点有 emoji 呈现形式（如 U+25B6）而源端显示单色字形时除外，鸿蒙上可能画成彩色 emoji，换没有 emoji 形式的近形字符或图形资源。
 
 ## 可选检查
 
 - 怀疑资源被替换时，用文件大小或哈希比对工程资源与 Android 原图是否一致。
 
-来源支持：14 张卡 · 已知 7 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
+来源支持：15 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的平台资源；android-36.1 的源码；androidx.appcompat:appcompat 1.3.1、1.7.1。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 平台资源 android-36（旧出处只核仍在）；appcompat 1.3.1、1.7.1（沿用此前核实）；框架源码出处沿用此前按 android-36.1 源码的核实，本次无源码未重核。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境 / 做法第 1 步〕应用使用资源时，系统先在与设备状态匹配的限定词目录里找；没有匹配的限定词目录、或其中找不到该资源时，才去 base 目录找
 - 〔做法第 1 步〕含移动国家码和网络码、语言、文字、横竖屏、设备类型、颜色模式限定词的目录，取值必须与设备当前状态完全一致才参与匹配；屏幕密度不要求一致：有多个密度目录时先向上取最接近的，没有再向下取最接近的，所以只放在某一个密度目录里的资源在任何密度的设备上都能匹配到
 - 〔做法第 4 步〕鸿蒙的密度限定词按 dpi 区间划分：sdpi (0,120]、mdpi (120,160]、ldpi (160,240]、xldpi (240,320]、xxldpi (320,480]、xxxldpi (480,640]；安卓的 ldpi、mdpi、hdpi、xhdpi、xxhdpi、xxxhdpi 分别是 120、160、240、320、480、640 dpi，所以安卓 hdpi 对应鸿蒙 ldpi、安卓 ldpi 对应鸿蒙 sdpi，同名的 ldpi 不是同一档
@@ -47,3 +47,4 @@
 - 〔做法第 4 步〕Image 的 matchTextDirection 不设时为 false，图片不随语言方向翻转；设为 true 时在 RTL 语言环境下镜像显示
 - 〔做法第 4、5 步〕Image 的 fillColor 只对 SVG 图源生效，设置后替换 SVG 里所有可绘制元素的填充色；对 png 等位图不起作用（位图改色要用 colorFilter）；不设时不做填充
 - 〔做法第 6 步〕Divider 的 strokeWidth 不设时为 1px，数值的默认单位是 vp，不支持百分比；水平分割线时它决定线高，但优先级低于通用属性 height；color 不设时为 '#33182431'
+- 〔做法第 6 步〕HarmonyOS 6.1.0.115 模拟器（API 23，系统字体）上，ArkUI Text 里的 U+25B6 显示为彩色 emoji（蓝底白三角），后面追加 U+FE0E 仍显示为 emoji；没有 emoji 形式的 U+25BA 显示为单色三角；同一 U+25B6 在安卓上显示为单色小三角

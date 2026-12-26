@@ -33,6 +33,9 @@ ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定�
 - [横向滚动容器给交叉轴写数值高度，按内容算出，不写 'auto' 也不留空](lesson-2d7c6de68f604ae77caf.lesson.md)
   - 时机：界面实现阶段，把 Compose 可滚动 Tab 行、LazyRow、horizontalScroll 等按内容定高的横向滚动行翻译成 ArkUI 滚动容器时
   - 情境：源端横向滚动行的高度由子项固有高度决定；目标用 Scroll(ScrollDirection.Horizontal) 或横向 List/Grid 实现，所在父容器在纵向上还有剩余空间。
+- [源列表开了 fastScrollEnabled 时，用绑定列表 Scroller 的 ScrollBar 组件做可拖动快速滚动条](lesson-a9f1b2bb7e0742cf2c88.lesson.md)
+  - 时机：规格提取与界面实现阶段，为启用快速滚动（fastScrollEnabled 加自定义 thumb/track）的列表决定目标控件时
+  - 情境：源 RecyclerView 设 app:fastScrollEnabled=true 与 thumb、track drawable，常同时写 scrollbarSize=0dp 隐藏系统滚动条；目标是 ArkUI List/Scroll，规格准备写“无等价接口”、只关掉系统滚动条或自绘细条。
 - [源端 exitUntilCollapsed 连续折叠顶栏按滚动偏移算折叠比例插值，不用首个可见行索引做两态切换；enterAlways 不降级为固定](lesson-67ab02abe6ec76f4129e.lesson.md)
   - 时机：规格提取阶段为 LargeTopAppBar/LargeFlexibleTopAppBar 配合 exitUntilCollapsedScrollBehavior 的顶栏写转换决策时；界面转换阶段把这类顶栏落成 ArkUI 时；源 TopAppBar 配 enterAlwaysScrollBehavior 时同样适用
   - 情境：源端顶栏由 collapsedFraction 驱动高度、标题、背景色与阴影，滚动行为可能带 fling 衰减、中间态吸附，以及 collapse() 一类程序化折叠动画；目标页用 List 或 Scroll 承载内容，ArkUI 没有现成的连续折叠顶栏组件。 也包括 small TopAppBar 配 enterAlwaysScrollBehavior 与 nestedScroll（上滑先收起、下滑先展开、停止按半高吸附、内容离顶时切换容器色），页面规格的转换决策把它写成“可选”或“可降级为固定”。

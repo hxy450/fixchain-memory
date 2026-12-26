@@ -20,6 +20,9 @@
 - [contact.addContactViaUI 入参按官方示例写成 contact.Contact 对象字面量、只给有值字段赋数组；没有可预填字段时另行构造](lesson-811bc6f288184fe87f7a.lesson.md)
   - 时机：系统能力实现阶段，为 contact.addContactViaUI 这类拉起系统编辑器的接口构造入参对象时
   - 情境：源端用 ACTION_INSERT_OR_EDIT 一类 Intent 加 extras 把名片字段交给系统联系人编辑器；目标改用 contact.addContactViaUI，SDK d.ts 把 Contact、Name、PhoneNumber、Email 声明为 class，Contact 的字段全部可选，Name.fullName、PhoneNumber.phoneNumber、Email.email 为必填；输入既有带姓名、电话、邮箱的名片，也有没有可预填字段、源端只打开空白表单的名片（如空 MECARD）。
+- [module.json5 给 user_grant 权限填 reason 时：读出串内容选说明用途的串，不按键名借拒绝后的提示串](lesson-719c62637b4febd6a03e.lesson.md)
+  - 时机：实现或编译修复阶段，为 module.json5 里 user_grant 权限的 reason 选字符串资源时
+  - 情境：源端 Android 清单只用 uses-permission 声明危险权限、没有申请理由字段，字符串资源里有按权限命名的串（如 missing_permission_* 一类）；目标构建要求 user_grant 权限必填 reason 和 usedScene，常在报错后补填。
 - [workScheduler 的 WorkInfo 至少设一个触发条件：源端为过校验设的占位约束不能直接删，改用可满足的条件](lesson-0209c9301fab579b4f0d.lesson.md)
   - 时机：规格提取、平台 API 查证与实现阶段，把 Android JobScheduler/WorkManager 后台任务映射为 HarmonyOS workScheduler 的 WorkInfo 契约并调用 startWork 时
   - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。
@@ -37,6 +40,9 @@
   - 时机：实现平台服务（后台任务、进度通知、通知授权、画中画回退、动态取色、地图承载等）或解决指向平台切片的前向占位时
   - 情境：源端依赖系统后台 Worker、带动作的进度通知、通知权限、画中画、Material You 动态取色，或用第三方地图 SDK 的 MapView 显示当前位置与轨迹；决策账本已为这些能力批准“等价平台抽象”“可验证的平台承载”或“应用内回退”方案，而不是延期。也包括规格把地图、POI 与导航列为核心功能并要求经能力适配层隔离，台账只批准了认证、广告、微信等少数能力的不可用降级，厂商 SDK 的 Key 尚未提供，计划汇总行却写“地图执行已批准不可用 UX”。 也包括播放内核与字幕服务：规格已把音轨、内嵌字幕轨映射到 AVPlayer 的轨道接口，实现者凭文档措辞或派工条件句写成“平台不支持”。
   - 例外：决策账本对该能力明确批准的是延期或仅前台实现；第 2 步的长时任务只在后台业务属于平台列出的类型（数据传输、音视频播放、录制、定位导航、蓝牙、音视频通话等）并且确实在执行时成立；源端后台工作不属于这些类型（如单纯的后台计时）时，startBackgroundRunning 不是等价实现，申请了也会因业务不符被挂起或终止。这时前台照源端真实现、挂起后交代理提醒等系统通道接续，不算桩，也不要硬套长时任务。类型表里另有两类要 ACL 权限：计算任务（PC/2in1 不用申请；手机、平板从 API 21 起要申请 ohos.permission.KEEP_BACKGROUND_RUNNING_SYSTEM，更早不开放）和 API 22 起的特殊场景类型（仅 Phone、Tablet、PC/2in1，场景是后台导出媒体文件、用三方投播组件后台投播、后台室内运动；API 23 及之前要 ohos.permission.KEEP_BACKGROUND_RUNNING_SYSTEM，API 24 起要 ohos.permission.KEEP_BACKGROUND_RUNNING_SPECIAL_SCENARIO）；源端后台业务属于这两类、且应用能拿到对应 ACL 时才按第 2 步申请。交给代理提醒时要声明 ohos.permission.PUBLISH_AGENT_REMINDER，并先取得用户的通知授权；代理提醒只支持倒计时、日历、闹钟三类，到点由系统代应用发通知，应用退后台或进程终止后照常提醒，点提醒通知只能跳回本应用
+- [分享文件选择器保存出的文件时：先复制进应用沙箱，用应用自己的 URI 交给 systemShare，不直接传 file://docs](lesson-079fde1c7e55a598e014.lesson.md)
+  - 时机：规格提取与功能实现阶段，把源端“导出文件后分享该文件”映射为鸿蒙分享、决定分享记录里放哪个 uri 时
+  - 情境：源端把系统文件选择器（CreateDocument）返回的文档 uri 带临时读授权，经 ACTION_SEND 加 EXTRA_STREAM 交给分享面板；目标用 DocumentViewPicker 保存文件后，接 systemShare 分享同一个文件。
 - [后台 Worker 计时与带动作的进度通知迁到 HarmonyOS 时，降级只覆盖做不到的执行载体：保活窗口内保留逐拍刷新与静默按钮，挂起后交代理提醒，回前台按步骤表补算并持久化会话](lesson-30643cd3f209b896ffd1.lesson.md)
   - 时机：规格提取与决策阶段，为源端后台计时任务（WorkManager Worker、前台服务）及其进度通知、通知按钮制定替代路径、差异验收与平台差异决策时；实现阶段按这类决策写计时会话与通知时
   - 情境：源端 Worker 逐拍刷新进度通知，在后台跨步推进：计时步结束续下一步，需输入步停住，末步发完成通知。偏移以 elapsedRealtime 计，任务经 WorkManager 持久化，回前台读取进度。通知按钮经 PendingIntent.getBroadcast 交给后台处理，不拉起应用。目标为第三方应用，退后台后会被挂起；规格准备写成“退后台停摆 + 单条静态常驻通知 + 按钮拉起应用 + 回前台从剩余时长续跑”，会话只放进程内状态。代理提醒发布后由系统到点发出，不看应用是否还在运行：进程内已经处理了某步到期或完成（回前台补算、保活窗口内走到），或用户暂停、取消了会话时，要用 cancelReminder 撤掉对应的提醒，否则同一事件会出现进程内通知和代理提醒两条。

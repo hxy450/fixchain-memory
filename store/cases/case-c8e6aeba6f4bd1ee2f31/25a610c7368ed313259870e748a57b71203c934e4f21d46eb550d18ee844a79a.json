@@ -1,0 +1,265 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-c8e6aeba6f4bd1ee2f31",
+  "created_at": "2026-12-25T19:22:21.303735+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "照 d.ts 的 class 声明 new 出联系人查询条件，运行时直接抛异常；事件属性又因截行查枚举而漏请求",
+  "when": "数据层实现阶段，在禁止编译和上机的批次里为系统联系人查询构造参数对象、决定请求哪些属性时",
+  "description": "源端从系统联系人读取姓名、头像和事件日期；目标用 contact.queryContacts 加 contact.ContactAttributes；SDK 的 @ohos.contact.d.ts 把 ContactAttributes 声明为 class；规格里给出的属性常量名没有对照 SDK 核过。",
+  "summary": "实现者收到的数据规格（spec/discovery/data.md 第 12.4 节）要求用 ContactAttributes 查询姓名、头像和事件，但把事件属性写成了\nSDK 里不存在的 ATTR_EVENTS（规格作者只读安卓源码和经验库，没有查 SDK）。\n实现者查本机 d.ts 时先按 ATTR_EVENTS 搜索，没有命中；再用 sed -n '1780,1960p' 截行列枚举成员，只看到\nATTR_EMAIL=1 到 ATTR_WEBSITE=13。枚举从第 1761 行开始，ATTR_EMAIL 在第 1789 行，值为 0 的首个成员落在截取范围之前。\n随后实现者写出 const attrs = new contact.ContactAttributes()（d.ts 确实声明为 class ContactAttributes），\n属性只请求 ATTR_NAME 和 ATTR_PORTRAIT，没有请求事件。交付物编译通过，但模拟器（API 23）上 new 这一步抛\n\"Constructor is false\"，所有走 queryContactsSync 的调用都被 reject。返修记录为“联系人读取全部失败：导入、自动导入、姓名补全、打开联系人均无效”。\n调用方包括详情页联系人按钮、快捷应用面板的错过卡片、新增表单姓名补全、设置与首页的从联系人导入、引导导入面板、启动自动导入和每周导入。\n引导导入面板点 Import 后仍在转圈（返修截图时刻；按代码，onConfirmClick 没有 catch，面板不会关闭）。\n最终改为带类型标注的对象字面量 const attrs: contact.ContactAttributes = { attributes: [...] }，并加入\ncontact.Attribute.ATTR_CONTACT_EVENT；两端“从联系人导入”列表对照一致。\n",
+  "recommendations": [
+    "实现阶段构造系统查询条件时写成带类型标注的对象字面量：const attrs: contact.ContactAttributes = { attributes: [...] }，不要 new contact.ContactAttributes()。d.ts 把它声明为 class、编译也能过，但 API 23 模拟器上 new 会抛 \"Constructor is false\"。",
+    "按源端读取的每一类数据逐项列出要请求的属性；源端读联系人事件日期时包含 contact.Attribute.ATTR_CONTACT_EVENT。",
+    "在 d.ts 里查枚举成员时读完整个枚举体（从 enum 声明行到右花括号），不用固定行号窗口加 head 截取；按规格给的常量名查不到时，先当作名字写错、列出全部成员核对，再判断平台有没有这项能力。",
+    "规格提取阶段写平台映射时，没对照 SDK 的常量名、类型名标为待核，或只写要请求的能力（姓名、头像、事件），不把猜的标识符当事实写进映射。",
+    "能上设备时，对系统联系人读取入口打印一次查询结果或异常；调用方吞掉异常时，界面只表现为按钮不出现、列表为空或一直转圈。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/ContactsRepository.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "agent-a407a19fb0bed31fe.jsonl",
+          "at": "2026-12-24T17:51:38.544Z",
+          "reason": "规格作者的任务只允许读 android/ 和 memory/，离线。Write 写出 data.md 时要求请求事件是对的，但把属性名写成 SDK 中不存在的 ATTR_EVENTS，事件类型常量也写成 Contact_EventType/EVENT_TYPE_*，未列入待定问题（该转录 L273-L274）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/data.md",
+          "at": "2026-12-24T18:07:17.888Z",
+          "reason": "交付桥梁：实现者写前读到第 12.4 节，内容是用 ContactAttributes 查询姓名 ATTR_NAME、头像 ATTR_PORTRAIT、事件 ATTR_EVENTS（agent-a359a4fa9de15802f.jsonl L39-L40）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.contact.d.ts",
+          "at": "2026-12-24T18:43:38.418Z",
+          "reason": "实际收到的声明：按 ATTR_EVENTS 搜索无命中（L204-L205）；sed 从第 1780 行截取只返回 ATTR_EMAIL=1 到 ATTR_WEBSITE=13，看不到首个成员（L212-L213）；ContactAttributes 声明为 class、只有 attributes 字段（L708-L709）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:44:38.952Z",
+          "reason": "读到上述规格和声明后 Write 写出 new contact.ContactAttributes()，属性数组只有 ATTR_NAME、ATTR_PORTRAIT，文件头注释称事件是否填充取决于系统提供方（L741-L746）。规格要求请求事件没有落实，构造方式运行时抛异常。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "实现者用 Bash 经 $SDK 变量对 ets/api/@ohos.contact.d.ts 做 sed 截行读取和字段抽取，回执返回枚举成员 1-13（L212-L213）及 class ContactAttributes { attributes: Attribute[] }（L708-L709）。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 212
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 213
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 708
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 709
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "只请求 ATTR_NAME、ATTR_PORTRAIT 时系统是否真的不返回 events，没有做过对照：首迁版本在构造处就抛错，返修把构造方式和属性两处一起改了。",
+    "new 抛异常只在 API 23 模拟器上对 contact.ContactAttributes 观察到；contact 命名空间里其他声明为 class 的类型未验证。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前鸿蒙端联系人读取全部失败：从联系人导入、启动和每周自动导入、姓名补全、打开联系人均无效，引导导入面板点 Import 后停在转圈（返修转录 L11009-L11065、L11747-L11748，截图 L1117）。",
+    "quote": "联系人读取全部失败：导入、自动导入、姓名补全、打开联系人均无效",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "实现者写前读到的 memory-guide（L30-L31）没有联系人查询构造或属性名内容，读过的 lesson-0caaa4efc70dad90a15f（L249，Gson 解析）与此无关；本趟无注入。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "公共的联系人查询封装出错，详情页、快捷应用面板、新增表单、导入等多个页面的联系人功能一起失效。"
+  },
+  "job": "issue-c8e6aeba6f4bd1ee2f31",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-33ea9d1a123498716b15",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "ae0edfed-c55f-4a46-bbf4-9403df6851bf"
+      ]
+    }
+  },
+  "revision": "25a610c7368ed313259870e748a57b71203c934e4f21d46eb550d18ee844a79a"
+}

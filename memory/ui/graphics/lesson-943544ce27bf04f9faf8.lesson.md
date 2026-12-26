@@ -1,6 +1,6 @@
 # 图标按源端原始资源落实：缺失时从 Android 密度目录、SDK 平台或依赖库 AAR 复制原图，不用字形、近名图标、系统符号或二次着色替代
 
-ID：`lesson-943544ce27bf04f9faf8` · 版本：12
+ID：`lesson-943544ce27bf04f9faf8` · 版本：14
 
 [本主题](index.md)
 
@@ -28,13 +28,13 @@ ID：`lesson-943544ce27bf04f9faf8` · 版本：12
 3. 头图带透明边缘时，其下的底色取页面背景，不填品牌色。
 4. 源图在目标 media 缺失时，从 Android 仓库对应密度目录（如 drawable-xxhdpi）复制原图并引用（重名时加模块前缀；按密度放进限定词目录时按 dpi 对应，drawable-hdpi 放 ldpi、drawable-xhdpi 放 xldpi、drawable-xxhdpi 放 xxldpi，不按同名对应），或登记资源缺口；应用 res 里没有、由主题或框架控件提供的图标，从本机 SDK platforms/android-<api>/data/res 复制原图：Holo 主题的在 drawable-<密度> 下，是位图（返回箭头的位图名带 _am 后缀，drawable/ 下的同名 XML 只是包装）；Material 主题的返回箭头和溢出按钮（ic_ab_back_material、ic_menu_moreoverflow_material）在 drawable/ 下，是靠 android:tint="?attr/colorControlNormal" 着色的白色矢量，转 SVG 后按图标所在处生效的 colorControlNormal 设 fillColor（窗口动作栏里取 actionBarTheme 覆盖层的值）；其他控件图（如 CheckBox 勾选框）按各自矢量的 tint 取色。不拿其他模块同类、近名或带 1/2 后缀的图标顶替，不用 Polyline、Circle 或字形自绘平台图标，也不因缺图把“图标 + 文字”结构降成纯文字。 AppCompat/Material 库主题提供的图标（如 homeAsUp 的 abc_ic_ab_back_material）不在 SDK 平台目录，从对应版本库 AAR 的 res/drawable 取矢量转 SVG；矢量声明 autoMirrored=true 的加 matchTextDirection(true)（安卓应用 manifest 没声明 android:supportsRtl="true" 时 RTL 语言下也不镜像，这种情况不加）；路径填充为白色、靠 android:tint="?attr/colorControlNormal" 着色的（abc_ic_ab_back_material 即是），转 SVG 后按图标所在处生效的 colorControlNormal 设 fillColor（窗口动作栏里是 actionBarTheme 覆盖层的 textColorPrimary），这不属于第 5 步说的二次着色。系统符号只在库资源确实取不到时使用，并登记为替代。
 5. 原图自带颜色时不再 fillColor 二次着色；替代图颜色不对时先确认是否选错资源。现有代码里对应 Android 位图的 SymbolGlyph 或 Unicode 占位要换成原图，只改颜色或字号不算对齐；交付记录写明每个资源来自 Android 原图复制还是工程既有资源，不把近名资源称作原图。
-6. 源端用文字字符充当按钮图形或直接显示字符（粗体“-”“+”、Text 中的 emoji）时按原字符用 Text 实现（短横也可用 Divider/Rect 画同形），symbol 库没有同形名称时不选外形不同的近似 symbol（如 minus_circle）；“只用 symbol、不把 emoji 当图标”一类规则约束的是源端矢量图标资源的映射，与源端字面字符冲突时在规格中记录，不替换。
+6. 源端用文字字符充当按钮图形或直接显示字符（粗体“-”“+”、Text 中的 emoji）时按原字符用 Text 实现（短横也可用 Divider/Rect 画同形），symbol 库没有同形名称时不选外形不同的近似 symbol（如 minus_circle）；“只用 symbol、不把 emoji 当图标”一类规则约束的是源端矢量图标资源的映射，与源端字面字符冲突时在规格中记录，不替换；该码点有 emoji 呈现形式（如 U+25B6）而源端显示单色字形时除外，鸿蒙上可能画成彩色 emoji，换没有 emoji 形式的近形字符或图形资源。
 
 ## 可选检查
 
 - 怀疑资源被替换时，用文件大小或哈希比对工程资源与 Android 原图是否一致。
 
-来源支持：14 张卡 · 已知 7 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
+来源支持：15 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -64,5 +64,7 @@ ID：`lesson-943544ce27bf04f9faf8` · 版本：12
   卡片版本：`5a800125b6a9844f86a155580cd128bb20af2712cd47895b8a72031451085fb5`
 - [case-d827908975df4e90ae2b](../../../store/cases/case-d827908975df4e90ae2b/a694b1b9414c93bbba5f98d7b9b786bbc683c9355dc3b7e2b92515b169b03a9a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`a694b1b9414c93bbba5f98d7b9b786bbc683c9355dc3b7e2b92515b169b03a9a`
+- [case-d833b6d941a15307ec42](../../../store/cases/case-d833b6d941a15307ec42/d805c888388eb96ca5fa74f34610f7fa0cfe83c29c451941510b6d4ec47bfe9d.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`d805c888388eb96ca5fa74f34610f7fa0cfe83c29c451941510b6d4ec47bfe9d`
 - [case-f5762ad93679e1ddf6b5](../../../store/cases/case-f5762ad93679e1ddf6b5/ac91a7e58dbfd83835d68e2095f7fdb41bafd8639b189f67302deeea43f5375a.json) · 结论：diagnosis, recommendation:1
   卡片版本：`ac91a7e58dbfd83835d68e2095f7fdb41bafd8639b189f67302deeea43f5375a`

@@ -43,3 +43,6 @@
   - 时机：界面实现阶段，迁移折叠头部等使用图片模糊、LightingColorFilter 压暗和按折叠状态切换工具栏图标颜色的页面时
   - 情境：源背景图经模糊变换与 LightingColorFilter(mul, 0) 处理，工具栏图标由专门的着色管理类按折叠阈值切换颜色。
   - 例外：第 1 步的纯黑覆盖层只在 LightingColorFilter 的 mul 三个通道相等（灰色乘数）、add 为 0、且图片在覆盖范围内不透明时与源端等价：mul 各通道不同（带色相）或 add 不为 0 时要按通道算式另行实现；图片有透明区域时，黑色覆盖层会把透明处下方的内容也压暗，而源端滤镜不改 alpha，覆盖层要限定在图片不透明的区域
+- [用 linearGradient 自绘高光或遮罩、源端给的是透明度参数时：alpha 写进颜色串，色标第二项只放位置](lesson-5e97846bcf5f0d945be0.lesson.md)
+  - 时机：组件与界面实现阶段，为自绘高光、遮罩、淡出效果填写 ArkUI linearGradient 的 colors 色标时
+  - 情境：源端效果给出的是颜色的透明度参数（如 ShimmerFrameLayout 的 highlight_alpha、base_alpha），目标用 linearGradient 的 colors 数组自绘；数组每项是一对值。

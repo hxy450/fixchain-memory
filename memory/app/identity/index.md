@@ -21,6 +21,10 @@
   - 时机：资源前置阶段落地应用身份字段、执行编排为该步骤撰写派工、决定 bundleName 与 vendor 是否替换脚手架值时；规格/决策阶段登记模板身份技术项时；以及维护流水线里身份规则与验证门的口径时；功能实现阶段在代码或快捷方式配置里写指向本应用的 bundleName（通知、长时任务的 WantAgent，快捷方式 wants）时
   - 情境：AppScope/app.json5 仍是 com.example.* 包名与 example 厂商，源 build.gradle 给出真实 applicationId；执行规则或身份技能的受限范围（如只写显示名与版本的开发期身份）要求这一阶段把包名、厂商一并留到部署期决策，而验证门对 com.example.* 包名或 vendor=example 判失败。源 applicationId 本身也可能位于 com.example.* 下（教学或示例工程）。源工程有 productFlavors 时，applicationId 按派工或台账选定的那个变体解析（该 flavor 自己写的 applicationId 覆盖 defaultConfig 的值），不在各 flavor 之间混取。 也包括编排者自己写了“bundleName 对齐源 package”的台账技术项，执行规则或身份技能的开发期范围仍引用台账里不存在的部署期决策编号要求跳过，身份步骤只写了版本号。
   - 例外：工程已有签名配置，或决策台账里确有已批准的部署期身份决策；这只影响 bundleName，且即使延后也不保留通用脚手架名 com.example.myapplication，至少换成由源包名派生的唯一值；vendor 不参与签名，仍按源端落地
+- [源启动主题声明了 windowSplashScreen* 图标、底板色或字标图时：逐项给鸿蒙启动窗落点，不只填图标和底色](lesson-431176541efda7a63c55.lesson.md)
+  - 时机：规格提取、迁移契约与资源转换阶段，把源端自定义启动主题映射成鸿蒙启动窗配置与图片资源时
+  - 情境：启动 Activity 的主题（常在 values-v31）声明了 windowSplashScreenAnimatedIcon（可能是 animated-vector）、windowSplashScreenIconBackgroundColor、windowSplashScreenBrandingImage、windowSplashScreenBackground 中的若干项；目标准备只写 module.json5 的 startWindowIcon 与 startWindowBackground。
+  - 例外：源主题链和代码都没有 windowSplashScreen* 或 SplashScreen API 的自定义时，是系统默认启动画面，按自适应图标前景层和窗口背景色映射，不套本条
 - [源端应用版本（BuildConfig.VERSION_NAME/CODE 或注入的 getVersionName()）迁为运行时读取包信息，不写成字面量或复制 app.json5 的值](lesson-a6ed8a9c6017ddb73beb.lesson.md)
   - 时机：接线阶段闭合“显示版本号”“按版本码判断更新提示”这类占位时；实现阶段为 Server 头、User-Agent、设备信息版本等对外协议字段填写应用版本时
   - 情境：源页面用 BuildConfig.VERSION_NAME/VERSION_CODE 显示版本或比较更新提示；目标 app.json5 已写有 versionName/versionCode，页面留有“由服务提供版本”的前向占位。也包括源端协议栈以构造参数接收 appVersion，拼进 Server 头、User-Agent 或 ONVIF FirmwareVersion，上游服务用 getVersionName()（读 PackageManager 包信息）赋值。只处理源端取自 BuildConfig 或运行时包信息的版本值；源端本来就写死在代码里的版本数字（更新日志条目、数据迁移的版本阈值、和服务端比较的固定版本）照源端保留，不因和 app.json5 的值相同而改成运行时读取。

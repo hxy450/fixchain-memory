@@ -74,6 +74,10 @@
   - 时机：界面实现阶段，把带 label 的 Compose TextField/OutlinedTextField 转成 ArkUI TextInput 时；修编译时处理目标 SDK 不存在的 TextInput label 接口（报 TextInputAttribute 没有 label）时
   - 情境：源端输入框的 label 槽传字段名，value 绑定当前值，可能另传 placeholder；表单会回填已有值（编辑页）或由用户输入。ArkUI TextInput(TextInputOptions) 只有 placeholder、text、controller 三项，placeholder 只在没有输入时显示；写者可能先写出不存在的 .label() 引发编译错误。
   - 例外：源端只传 placeholder、没有 label 时，文案放 TextInput 的 placeholder 就是对的
+- [源字段是带 hint 的 Material TextInputLayout 描边框时，拼浮动标签字段组件，不用占位字代替 hint](lesson-8548806432f09fe22285.lesson.md)
+  - 时机：界面实现阶段，把源端 TextInputLayout（OutlinedBox 或 ExposedDropdownMenu 样式）的表单字段写成 ArkUI 组件时
+  - 情境：源布局用 TextInputLayout 的 OutlinedBox 或 ExposedDropdownMenu 样式并带 hint，部分字段写了 errorEnabled="true" 或起始图标；目标准备用带边框的 Row/Column 加 TextInput 占位字或 Text 拼输入框。
+  - 例外：源端设了 app:hintEnabled="false"（没有浮动标签），或用的是裸 EditText（按 EditText 的主题背景对齐）
 - [源码用 selectable 行加条件尾部勾选表示选中时按同一结构实现，不按“单选”语义换成 Radio](lesson-d53223f43ad454261f26.lesson.md)
   - 时机：界面实现阶段，把 Compose 排序、筛选等选择列表行转换为 ArkUI 行组件并确定选中标记时
   - 情境：源端每行是 Row(Modifier.selectable(selected) { ... })，行首图标加文字，选中时才出现尾部 Icon(ic_check, tint = brand)，未选中行不显示任何标记；目标有 ArkUI Radio 等现成单选控件可用。
@@ -88,6 +92,9 @@
 - [源端同一控件既可编辑又分段着色（EditText + Spannable、Compose TextField 的 visualTransformation）时用 RichEditor 承载，不拆成只读着色与单色编辑两态，也不降级成纯文本；整体重建与焦点恢复照源实现](lesson-ef93bb2086aef9604aa1.lesson.md)
   - 时机：规格提取与界面实现阶段，为源端常驻可编辑、带分段着色的输入框（EditText + Spannable 与输入过滤，或带 visualTransformation 的 Compose TextField，如十六进制数据编辑器、编辑态 URL 高亮的描述框）选择 ArkUI 编辑组件并迁移刷新语义时
   - 情境：源端每个数据单元是常驻可编辑的 EditText：文本以 setText(text, SPANNABLE) 分段着色、挂 InputFilter.AllCaps、宽度 wrap_content，着色刷新靠删除重建整个编辑器并按序号恢复焦点；规格可能写“TextArea + 分段 Span 着色”这类不可实现的组合；材料与映射参考里没有提到 RichEditor。也包括 Compose TextField/OutlinedTextField 以 visualTransformation（如按正则给 URL 着色的 buildAnnotatedStringWithUrls）在编辑态显示样式，规格写成“输入框内富文本高亮能力受限，编辑态降级为纯文本”。
+- [源端在编辑覆盖之后才派生选择器初值时，目标拆出预填方法后仍在覆盖之后派生，或打开控件时现取](lesson-fbe8ae70c3e8b1afa192.lesson.md)
+  - 时机：界面实现阶段，把新增、编辑共用表单的初始化（默认值、编辑预填、派生控件初值）拆写到 aboutToAppear 与辅助方法时
+  - 情境：源端在一个函数里先给字段设默认值，编辑模式用已有记录覆盖，之后才用该字段构造日期选择器等控件的初始选中值；目标把覆盖逻辑抽成单独的预填方法。
 - [源端未显式定制的光标外观以用户指定页面的真机取证为基准：不借其他页面代取样，用帧差分定位光标](lesson-fb5a092e750a3101b862.lesson.md)
   - 时机：界面还原修复阶段，为输入框光标这类源端未显式定制、取决于页面主题或系统渲染的外观选取安卓基准，并写入 caretStyle 时
   - 情境：源 EditText 没有 textCursorDrawable，外观取决于所在 Activity 的主题和系统渲染；同一应用其他页面已有不同的光标配置；需要真机像素取证；目标为 TextInput 的 caretStyle({ width, color })。
@@ -115,6 +122,9 @@
 - [菜单 SearchView 迁成自绘搜索栏时把展开、焦点、提交、收起与菜单重建分成独立状态和事件，焦点态取自 TextInput 焦点回调](lesson-edc9465d3902807c386b.lesson.md)
   - 时机：规格提取与界面实现阶段，把菜单 actionView 的 SearchView（collapseActionView）翻成自绘标题栏搜索框、决定工具栏菜单随搜索状态切换时
   - 情境：源端菜单项以 SearchView 为 actionView 且 showAsAction 含 collapseActionView，代码注册 OnActionExpandListener、OnQueryTextFocusChangeListener 与 OnQueryTextListener（onQueryTextSubmit 返回 false 才由 SearchView 投递 ACTION_SEARCH），收起时 invalidateOptionsMenu 重建菜单，提交后只收键盘不清焦点；目标为自绘标题栏加按条件构建的 TextInput。展开、收起回调只在菜单项带 collapseActionView 时存在：源端菜单项没有这个标志时 OnActionExpandListener 不回调，不给目标补展开态和收起时的清空、重载、菜单重建副作用，按源端实际注册的监听列状态。
+- [连接样式 MaterialButtonToggleGroup 迁自绘行时，外框画在组容器、各段只画分隔线，逐段逐态取色](lesson-db58fa498be90be3c384.lesson.md)
+  - 时机：界面实现阶段，把 MaterialButtonToggleGroup 写成 ArkUI 自定义行，确定段宽、描边、图标尺寸和选中/未选颜色时
+  - 情境：源布局是 spacing=0、组级 shapeAppearance 圆角的单选按钮组，段内为描边按钮（可能只有 app:icon），部分段按 layout_weight 均分、部分 wrap_content；样式没写 iconSize 和未选前景色。
 - [透明 TextInput 叠在掩码格上时，输入层铺满格区并显式获焦，多段输入各用独立节点](lesson-90a7888a65eefb3e94b3.lesson.md)
   - 时机：界面实现阶段，把格子式密码框等自定义输入控件转成“透明 TextInput + 掩码格”叠层、尤其由页内条件挂载的浮层承载时
   - 情境：源端弹窗内是固定尺寸的格子式输入控件（如 4 位数字密码），多段流程（设置、再次确认）各弹独立 Dialog 并各带新输入框；目标用页内条件挂载的浮层，透明 TextInput 与掩码 Row 叠放，外层卡片有吞点击的 onClick。

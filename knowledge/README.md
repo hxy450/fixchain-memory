@@ -8,7 +8,7 @@
    - 退役 4 条通用审查式经验（没有具体触发情景，要求把某一类东西全部核一遍或交付前做通用动作）：`lesson-6e558834938be19c04e2`、`lesson-25bc0b7518d335a947d6`、`lesson-42df1ac4d4030421da34`、`lesson-0c9e222422d81871b464`；理由写在 store 快照的 `retirement_reason` 里。
    - 2026-11-27 把这 4 条恢复成正常经验：用户要留档。照维护流程写一份 upsert 提案，内容取退役前最后那一版（store `e797fb15` 里的，和 main 一致），状态回 active，apply → `e363b002`，lint 的提示都在原文里、没改；它们仍不交给影子（`shadow/exclude.json` 最后 4 条）。知识文件按新格式整条重写（第 14 批）。
    - 491 条经验按本目录知识文件里核实过的 `changes` 改正文（各次的处数见「并入记录」；被换掉的知识文件的改句仍在正文里，不在现在的知识文件里），版本比 main 高 1–3（先后被两批知识改过正文的经验高不止 1）；恢复的 4 条里只恢复、正文没改的 3 条版本比 main 高 1；`evidence`、`requires`、`topic`、`status` 原样。
-   - 现在 active 827 条、retired 1 条（在 main 上就已退役）；比 main 多的 176 条是第 15 批（11 条）、第 16 批（7 条）、第 17 批（5 条）、第 18 批（7 条）、第 19 批（5 条）、第 20 批（12 条）、第 21 批（11 条）、第 22 批（11 条）、第 23 批（35 条）、第 24 批（6 条）、第 25 批（2 条）、第 27 批（1 条）、第 28 批（12 条）、第 29 批（4 条）、第 30 批（7 条）、第 31 批（11 条）、第 32 批（29 条）新增的经验。
+   - 现在 active 862 条、retired 1 条（在 main 上就已退役）；比 main 多的 211 条是第 15 批（11 条）、第 16 批（7 条）、第 17 批（5 条）、第 18 批（7 条）、第 19 批（5 条）、第 20 批（12 条）、第 21 批（11 条）、第 22 批（11 条）、第 23 批（35 条）、第 24 批（6 条）、第 25 批（2 条）、第 27 批（1 条）、第 28 批（12 条）、第 29 批（4 条）、第 30 批（7 条）、第 31 批（11 条）、第 32 批（29 条）、第 33 批（35 条）新增的经验。
 2. **memory/**：从新 store 用维护脚本重新导出（开发版，带卡片链接，`--link-cards`），通过发布脚本用的严格校验（manifest 的版本等于 store HEAD、每个文件 sha256 对得上、没有多余文件）；`MEMORY.md` 的发布版本行同步改了。和 main 比：484 个经验文件（481 条改了正文、3 条恢复的只有版本行不同）和 76 个索引 / manifest 文件变了，其余经验文件逐字节相同。
 3. **新增两个目录**：`knowledge/`（本目录）和 `shadow/`（定向核对版影子的提示词和用法）；`.gitignore` 放行这两个目录。仓库根 `README.md` 没改。
 
@@ -50,6 +50,7 @@
 | 30 | 2026-12-18 | 26 条：`0457a04c`、`08854573`、`0ea432ed`、`14333ce5`、`1856958f`、`19dd427a`、`1f366fe4`、`21db515a`、`237091b9`、`4d0f0176`、`7083c6ad`、`747c01fa`、`771d1ba1`、`7b19b801`、`7ba65256`、`804f7885`、`a6121cc7`、`ae093ded`、`b58df29f`、`c3dcc5a2`、`c46f182c`、`dcb3c5e6`、`ea35fd7f`、`f302f277`、`fc180f86`、`fd3add71`（其中新增 7 个：`0ea432ed`、`14333ce5`、`19dd427a`、`747c01fa`、`7ba65256`、`ea35fd7f`、`f302f277`；覆盖已有的新格式文件 19 个、按增量做：`0457a04c`、`08854573`、`1856958f`、`1f366fe4`、`21db515a`、`237091b9`、`4d0f0176`、`7083c6ad`、`771d1ba1`、`7b19b801`、`804f7885`、`a6121cc7`、`ae093ded`、`b58df29f`、`c3dcc5a2`、`c46f182c`、`dcb3c5e6`、`fc180f86`、`fd3add71`；同批只补来源的 5 条（`08b9064f`、`447ba581`、`4606ccc4`、`47785524`、`7a065e8f`）未动） | 325（本批新写或改写 158） | 26 处、12 条经验：`14333ce5` 2、`1856958f` 4、`19dd427a` 1、`21db515a` 2、`237091b9` 3、`4d0f0176` 1、`747c01fa` 1、`771d1ba1` 2、`804f7885` 1、`a6121cc7` 5、`ae093ded` 3、`fc180f86` 1（`dcb3c5e6` 旧改句的 after 与本批归并后的正文对齐、已在正文，不再发布） | `aee5c1fc` → `702dca9e` | 按入口①分 6 组写（每组 3–6 条），写完后四人分组专门复核（安卓平台与依赖库条目 29/22/49/40 条及全部已有改句，改条目 83 处、改句 7 处，新增改句 14 处）；`771d1ba1`（背景 drawable 自带 size/inset 的新句）判改错、`ae093ded`（Double.toString 最短往返）判加条件；独立抽查一次过线（40 条条目加 8 处改句，安卓平台加依赖库中等以上 1/22，没有判「错」的），剩余中 1、轻 4 记在归并报告；`a6121cc7`、`237091b9` 的排序文件留在归并产出目录（`merge/knowledge-work/out/rank/`），不并入；本机没有 Gradle 缓存，依赖库源码从公开仓库只读取用 |
 | 31 | 2026-12-19 | 16 条：`1ae7e630`、`1fabec74`、`3622a356`、`38881a45`、`42c550a8`、`4a1fb12d`、`8598e0af`、`9769c8f7`、`a07f577a`、`b097315f`、`c0a3063a`、`c4af68b3`、`cd544c4d`、`cef00dd7`、`cfbc08c2`、`ea55fe23`（其中新增 11 个：`1ae7e630`、`1fabec74`、`3622a356`、`38881a45`、`4a1fb12d`、`a07f577a`、`b097315f`、`c0a3063a`、`cd544c4d`、`cef00dd7`、`cfbc08c2`；覆盖已有的新格式文件 5 个、按增量做：`42c550a8`、`8598e0af`、`9769c8f7`、`c4af68b3`、`ea55fe23`（旧条目、旧改句原样保留）；同批只补来源的 9 条（`396d5447`、`7b19b801`、`8a881c2e`、`93214f5a`、`af89611f`、`b1991f63`、`c3a3797d`、`e9c6e8ef`、`faec7be0`）未动） | 128（本批新写或改写 109） | 21 处、11 条经验：`1ae7e630` 2、`1fabec74` 5、`3622a356` 1、`38881a45` 3、`4a1fb12d` 2、`a07f577a` 1、`b097315f` 1、`cd544c4d` 1、`cef00dd7` 1、`cfbc08c2` 3、`ea55fe23` 1 | `702dca9e` → `8f8cddce` | 按入口①分 3 组写（每组 5–6 条），写完后两人分组专门复核（安卓平台与依赖库条目 14/24 条及全部新改句 14/6 处，改条目 19 处、改句 10 处，新增改句 1 处）；`cef00dd7`（同一 SpanStyle 内基线位移按未缩小字号的 ascent 算）、`38881a45`（copyOption 长按仍有系统菜单、InApp 只在本应用内粘贴）判改错，`1fabec74`（15.0.0 起默认改为行内展开）判加条件；独立抽查一次过线（40 条条目加 8 处改句，安卓平台加依赖库中等以上 0/22，没有判「错」的），剩余中 1（`42c550a8` 沿用的卡里验证旧条目）、轻 7 记在归并报告（另 1 处轻即下面的换行，已修）；`1fabec74` 一处改句的新句带换行（U2），由原写的人只改接缝后发布；没有排序文件；本机没有 Gradle 缓存，依赖库源码从官方仓库只读取用 |
 | 32 | 2026-12-19 | 48 条（Feeder 一次迁移返修的 107 张卡）：新增 29 个：`01b38fee`、`15349dfc`、`191d3c70`、`1f0be3e8`、`1fb47afe`、`3e6eab35`、`402ff957`、`427334c4`、`48792913`、`4f1badb7`、`4f5cd89f`、`4f795d79`、`57a67ddf`、`5fb24447`、`731adc27`、`79fec7eb`、`81c16b34`、`82638c66`、`84d25014`、`8ec08046`、`96560a11`、`b34cf68a`、`c05c281d`、`c51ac483`、`d1f67b68`、`e11826a3`、`ef7b4631`、`fe033b9c`、`feba55f3`；覆盖已有的新格式文件 19 个、按增量做：`02b2fcd7`、`19916753`、`3b4a9614`、`4a1fb12d`、`4d0f0176`、`544f9fa8`、`5c101b4b`、`5caf7ead`、`9362c9e0`、`96c89001`、`9f2d3b8b`、`b1006cf9`、`c46f182c`、`cf670f80`、`dc3f2589`、`fb996956`、`fde79829`（正文改了的 17 条），以及只补来源、新卡与已有条目冲突或补出成立条件的 `53bd3c9e`（material3 1.5.0-rc01 的禁用底取值归属）、`716d06e7`（共用请求码、靠 Want 区分时的实例判定）；旧条目、旧改句原样保留，套不上的旧改句删 5 处（`02b2fcd7`、`5caf7ead`、`9362c9e0`、`c46f182c`、`cf670f80` 各 1，新句已被归并接长、原句仍在）；同批只补来源的另 26 条（`08b9064f`、`14b7f409`、`352b96f5`、`396d5447`、`42df1ac4`、`4606ccc4`、`4e9507a2`、`4f81eeea`、`5a82d62f`、`75f4743d`、`804f7885`、`83ce396a`、`943544ce`、`953309e0`、`9d50b3c3`、`a7f81d00`、`b714378f`、`be32a571`、`c4a6eaaf`、`dcd9ca5a`、`e5ef1c40`、`e9c6e8ef`、`eb4de4fd`、`efff9374`、`faec7be0`、`ff5e8fbf`）筛查后未动 | 522（本批新写或改写 372） | 52 处、32 条经验：`01b38fee` 1、`02b2fcd7` 1、`15349dfc` 1、`191d3c70` 2、`1f0be3e8` 1、`1fb47afe` 2、`402ff957` 3、`427334c4` 2、`48792913` 1、`4a1fb12d` 1、`4f1badb7` 2、`4f5cd89f` 4、`4f795d79` 1、`57a67ddf` 1、`5caf7ead` 1、`5fb24447` 2、`716d06e7` 1、`731adc27` 2、`81c16b34` 1、`82638c66` 3、`84d25014` 2、`8ec08046` 1、`9362c9e0` 1、`96560a11` 2、`96c89001` 1、`b34cf68a` 2、`c05c281d` 2、`cf670f80` 1、`e11826a3` 1、`ef7b4631` 3、`fde79829` 1、`feba55f3` 2 | `8f8cddce` → `7d1a1d69` | 按入口①分 12 组写（每组 3–5 条，K1–K8 新增、K9–K12 增量），只补来源 28 条另由一人按 `--new-cards-only` 筛查；写完后分 6 份专门复核（A 批 5 份：安卓平台与依赖库条目及全部改句共 145 项；B 批 1 份：新增或改动部分 38 项）；A 批独立抽查一次过线（40 条条目加 8 处改句，安卓平台加依赖库中等以上 0/22，没有「错」，轻 5）；B 批首次抽查不过线（中等以上 2/22，但有 1 条「错」：`19916753` 把 semantics error 的挂载位置改变写成从无到有），按毛病类型分两份返工（点名 10 处加同类扫查，另改 40 条条目、2 处改句），换人重抽过线（中等以上 0/22，没有「错」，轻 4）；剩余轻项记在归并报告；`fde79829` 条目 29 条，排序文件留在产出目录 `knowledge-work/out-B/rank/`；device_todo 53 条；本机没有 Gradle 缓存，依赖库源码从官方仓库只读取用 |
+| 33 | 2026-12-26 | 53 条（Birday 一次迁移返修的 74 张卡）：新增 35 个：`00c60d1c`、`079fde1c`、`0b91a5d5`、`1271c945`、`17fe266b`、`2cac1a27`、`3d2b96ee`、`43117654`、`44f69b70`、`4df46653`、`544fc305`、`5e97846b`、`719c6263`、`71d0bf15`、`749a95f1`、`7d2a0f24`、`85488064`、`85eec6c6`、`8c13a59a`、`9e7d7fd8`、`a40dd398`、`a9f1b2bb`、`ab44450f`、`b095111e`、`ba5bd5f7`、`bd275f23`、`bf7977d0`、`c21faaf9`、`c391c4c3`、`c48e8a4f`、`cb592602`、`cef14d52`、`db58fa49`、`f20c1899`、`fbe8ae70`；覆盖已有的新格式文件 17 个、按增量做（正文改了的）：`09a0bcea`、`0caaa4ef`、`14333ce5`、`29744eb6`、`2e636699`、`39077e66`、`3fe0026d`、`47785524`、`4e306a66`、`943544ce`、`94715d0d`、`9769c8f7`、`9af6de74`、`c45dcbba`、`df1f6917`、`ef7b4631`、`f1069f51`；另有只补来源、新卡补出成立条件的 `a58ebfe7`；旧改句删 1 处（`f1069f51`：和卡里模拟器实测不符，归并后的正文已改写原句）；同批只补来源的另 14 条（`033b8254`、`08b9064f`、`1856958f`、`1a66114f`、`42df1ac4`、`4e9507a2`、`5a82d62f`、`6d6ba721`、`75f4743d`、`7827e070`、`90560f64`、`956f14da`、`9c973e50`、`b853123d`）未动 | 640（本批新写或改写 434） | 39 处、27 条经验：`0b91a5d5` 1、`0caaa4ef` 1、`1271c945` 1、`14333ce5` 1、`17fe266b` 1、`2cac1a27` 1、`39077e66` 1、`3d2b96ee` 1、`3fe0026d` 1、`43117654` 1、`44f69b70` 3、`47785524` 2、`4e306a66` 1、`749a95f1` 1、`7d2a0f24` 2、`85488064` 1、`85eec6c6` 2、`a58ebfe7` 1、`a9f1b2bb` 1、`ab44450f` 1、`bd275f23` 2、`c391c4c3` 2、`cb592602` 2、`db58fa49` 3、`df1f6917` 1、`f1069f51` 2、`f20c1899` 2 | `645dda80` → `36f788fa` | 按入口①分 8 组写新增、3 组做增量、1 组核只补来源；6 人分组专门复核（安卓平台与依赖库条目及全部新改句，约 90 处就地改）；独立抽查一次过线（40 条条目加 8 处改句，安卓平台和依赖库两类中等以上 0/22，没有和出处相反的）。本机没有安卓框架源码，只能靠它核的 24 项记在 device_todo、未写成事实 |
 
 ## 是什么
 
@@ -81,17 +82,17 @@
 
 ## 格式
 
-已核实的新格式知识文件共 827 份，覆盖 827 条在用经验。分批记录与下方覆盖表列出来源。
+已核实的新格式知识文件共 862 份，覆盖 862 条在用经验。分批记录与下方覆盖表列出来源。
 
 共同：`sdk` 是核实时用的版本（`harmony`、`android` 两个键；新格式另有三个键）；`changes` 每项有 `where`（正文哪一部分）、`before`（原句）、`after`（新句）、`basis`（依据）、`type`（改动类别）；`entries` 是平台事实；`device_todo` 是要上机才能定的事项，只留给维护的人；`dropped_notes` 是配的人删掉的条数。交给模型的只有正文（已含改句）和条目的 `step`、`fact`、`scope`；`source`、`code`、`origin`、`basis`、`device_todo` 不交。
 
 - **第三版规则的格式（0 个文件；原有的 4 个 2026-11-27 换成新格式）**：顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`（个别有 `note`）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`，个别带 `code`；**没有 `scope`**，条数比第七版多（换掉之前共 35 条，一条经验最多 19 条）。
 - **第七版规则的格式（0 个文件）**：顶层 `lesson`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`、`note`。条目栏 `step`、`fact`、`scope`（成立范围：对什么成立、什么条件下成立、最常见的不成立情形）、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库）、`origin`，可选 `code`；每条经验最多 6 条（共 0 条）。规则见 `RULES.md`。
-- **新格式（2026-11-21 起，827 个文件）**：和第三版同一种结构（顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`，没有条目时有 `note`），`sdk` 另记 `verified_on`（核实日期）、`docs_commit`、`docs_date`（核实时用的 OpenHarmony 文档 master 的提交和日期）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`；没有 `scope`，条数不设上限（共 4503 条，一条经验最多 31 条）。渲染时段头在鸿蒙 SDK 版本后面多写文档 master 的日期和提交，条目不带成立范围。
+- **新格式（2026-11-21 起，862 个文件）**：和第三版同一种结构（顶层 `id`、`sdk`、`changes`、`entries`、`device_todo`、`dropped_notes`，没有条目时有 `note`），`sdk` 另记 `verified_on`（核实日期）、`docs_commit`、`docs_date`（核实时用的 OpenHarmony 文档 master 的提交和日期）。条目栏 `step`、`fact`、`source`、`kind`（鸿蒙接口 / 安卓平台 / 依赖库 / 卡里验证）、`origin`；没有 `scope`，条数不设上限（共 5303 条，一条经验最多 44 条）。渲染时段头在鸿蒙 SDK 版本后面多写文档 master 的日期和提交，条目不带成立范围。
 
 ## 覆盖
 
-共有 827 个知识文件，覆盖 **827 / 827 条在用经验**，其中 732 条有知识条目。
+共有 862 个知识文件，覆盖 **862 / 862 条在用经验**，其中 767 条有知识条目。
 
 | id | 主题 | 规则 | 条目（带成立范围） | 改句（已进正文） | 标题 |
 |---|---|---|---:|---:|---|
@@ -116,6 +117,9 @@
 | `lesson-1c5ea21b7b8c1c2615bd` | app/camera/session | 新格式 | 6（0） | 2（是） | CameraKit 会话先加齐输入与预览、拍照（录像时加视频）输出再… |
 | `lesson-2fd3f5f24a7571d3eded` | app/camera/session | 新格式 | 3（0） | 1（是） | 源端 getter 读打开期缓存或逐帧回调写入的相机元数据时，目标改… |
 | `lesson-e2fc9486bd683517bbb6` | app/camera/session | 新格式 | 3（0） | 0 | 选拍照 profile 时不把字节通路的格式假设写成打开相机的硬门槛… |
+| `lesson-4df4665357b70c76e08e` | app/contacts | 新格式 | 5（0） | 0 | 读系统联系人日期类型时：系统应用写入的 labelId 与 cont… |
+| `lesson-71d0bf152c931a386146` | app/contacts | 新格式 | 7（0） | 0 | 用 contact.queryContacts 读系统联系人时：查询… |
+| `lesson-bf7977d0069d78c5ee58` | app/contacts | 新格式 | 6（0） | 0 | 读系统联系人姓名时可能只有 fullName：缺 givenName… |
 | `lesson-04411c75e623ea82281d` | app/entry | 新格式 | 5（0） | 0 | 把入站解析结果转交给多个布尔取 OR 的模式开关时，每个实参取自解析… |
 | `lesson-0880ecd4fe9a29885ba7` | app/entry | 新格式 | 5（0） | 2（是） | System.exit/killProcess 式“重启”迁为 Ap… |
 | `lesson-093cd8135633a73be55c` | app/entry | 新格式 | 6（0） | 0 | 入口 Ability 按应用自定义的提醒标记（专用 URI 前缀或参… |
@@ -127,7 +131,7 @@
 | `lesson-78ab10b0b4e4b64d0990` | app/entry | 新格式 | 5（0） | 0 | 目标控制器改由页面注入宿主上下文（attachContext 一类）… |
 | `lesson-804f78850da3336f6216` | app/entry | 新格式 | 13（0） | 1（是） | onNewWant 收到的新 Want 交给已显示的页面时，用回调或… |
 | `lesson-8a881c2e07f80f83447c` | app/entry | 新格式 | 5（0） | 3（是） | 源端靠依赖注入或全局静态工具就绪的基础设施改成需显式 init 的封… |
-| `lesson-94715d0df4c03a8fb5a5` | app/entry | 新格式 | 14（0） | 1（是） | 源 Activity 未声明 configChanges 时，旋转（… |
+| `lesson-94715d0df4c03a8fb5a5` | app/entry | 新格式 | 17（0） | 1（是） | 源 Activity 的 configChanges 没列出的变化（… |
 | `lesson-97966205ebe707e2e535` | app/entry | 新格式 | 1（0） | 0 | onCreate 里 setContent 挂的 Compose 组… |
 | `lesson-a23ad0b53c75e49ca117` | app/entry | 新格式 | 11（0） | 2（是） | intent-filter 逐条映射为 module.json5 s… |
 | `lesson-b0405a29415547485ecb` | app/entry | 新格式 | 12（0） | 2（是） | 源端返回栈靠框架在进程回收后重建（rememberNavContro… |
@@ -147,6 +151,7 @@
 | `lesson-4b7012d4bdceef5e8c36` | app/hybrid/plugins | 新格式 | 8（0） | 1（是） | Flutter 插件标记可用前，按应用实际调用追到执行的原生实现，核… |
 | `lesson-e85bdb26fa6acc0cc9f7` | app/hybrid/plugins | 新格式 | 2（0） | 1（是） | 兼容层交给冻结业务的对象，按全部消费方保留尺寸等元数据语义，并按下游… |
 | `lesson-03786d9b08a145f0cc6e` | app/identity | 新格式 | 1（0） | 1（是） | productFlavors 工程按选定 flavor 一次解析身份… |
+| `lesson-431176541efda7a63c55` | app/identity | 新格式 | 14（0） | 1（是） | 源启动主题声明了 windowSplashScreen* 图标、底板… |
 | `lesson-55f44e2efdc1a49ac387` | app/identity | 新格式 | 7（0） | 1（是） | 落地应用显示名时同时改 AppScope 的 app_name 与入… |
 | `lesson-a6ed8a9c6017ddb73beb` | app/identity | 新格式 | 4（0） | 0 | 源端应用版本（BuildConfig.VERSION_NAME/CO… |
 | `lesson-c4af68b3ee1456525e8e` | app/identity | 新格式 | 10（0） | 1（是） | 启动窗按源端实际启动画面映射：未自定义 SplashScreen 时… |
@@ -184,6 +189,7 @@
 | `lesson-89368bd540176a43d4a2` | app/nfc | 新格式 | 6（0） | 2（是） | 清单声明的 NFC TECH_DISCOVERED 贴卡拉起入口映射… |
 | `lesson-a4ee90eabe3eef99ddbe` | app/nfc | 新格式 | 5（0） | 1（是） | Android Activity 级 NFC 前台派发迁到 Harm… |
 | `lesson-0209c9301fab579b4f0d` | app/platform | 新格式 | 12（0） | 1（是） | workScheduler 的 WorkInfo 至少设一个触发条件… |
+| `lesson-079fde1c7e55a598e014` | app/platform | 新格式 | 10（0） | 0 | 分享文件选择器保存出的文件时：先复制进应用沙箱，用应用自己的 URI… |
 | `lesson-083fc5371b28ddbd6b0a` | app/platform | 新格式 | 7（0） | 0 | 源端 ACTION_SEND 加 createChooser 分享改… |
 | `lesson-0f67121af7969203b76b` | app/platform | 新格式 | 0（0） | 0 | 激励广告等能力门禁挡在核心功能入口前时，区分“用户未获奖励”与“广告… |
 | `lesson-16c24b9a44153d703f04` | app/platform | 新格式 | 4（0） | 1（是） | Android 前台服务改用扩展能力承载时，先在项目 SDK 确认基… |
@@ -201,8 +207,9 @@
 | `lesson-5f02c507c86d3c307619` | app/platform | 新格式 | 9（0） | 2（是） | 源端每次打开前弹应用选择器（Intent.createChooser… |
 | `lesson-652974ce64a9243faebc` | app/platform | 新格式 | 17（0） | 3（是） | 写目标权限清单时按每个已映射系统 API 在 SDK d.ts 中的… |
 | `lesson-716d06e75b7c2102c36c` | app/platform | 新格式 | 7（0） | 4（是） | 源端通知迁到 NotificationRequest：按钮与每次构建… |
+| `lesson-719c62637b4febd6a03e` | app/platform | 新格式 | 8（0） | 0 | module.json5 给 user_grant 权限填 reas… |
 | `lesson-811bc6f288184fe87f7a` | app/platform | 新格式 | 7（0） | 1（是） | contact.addContactViaUI 入参按官方示例写成 … |
-| `lesson-9769c8f754044944d3ad` | app/platform | 新格式 | 3（0） | 1（是） | 源端 Material You 动态取色迁到 HarmonyOS：用… |
+| `lesson-9769c8f754044944d3ad` | app/platform | 新格式 | 5（0） | 1（是） | 源端 Material You 动态取色迁到 HarmonyOS：用… |
 | `lesson-9abd54b8acda9f2b1983` | app/platform | 新格式 | 2（0） | 1（是） | 源端 await 分享结果再提示时，systemShare 的 sh… |
 | `lesson-a45be20055d942e12052` | app/platform | 新格式 | 3（0） | 1（是） | 源端 Activity 画中画映射到 @ohos.PiPWindow… |
 | `lesson-d8355536bfc9e5d67059` | app/platform | 新格式 | 9（0） | 1（是） | 代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递… |
@@ -227,7 +234,7 @@
 | `lesson-cf077549fd5c1fa1a49a` | app/playback | 新格式 | 6（0） | 1（是） | 源端依赖缓冲态、缓冲位或多卡共享播放器时用 AVPlayer + X… |
 | `lesson-d0736ecd82af68edb87a` | app/playback | 新格式 | 5（0） | 1（是） | AVPlayer 错误只经一条通道上报，Promise 调用接 ca… |
 | `lesson-ee214ffe525b13431841` | app/playback | 新格式 | 16（0） | 2（是） | 源端音轨、内嵌字幕轨可选时，AVPlayer 用 getTrackD… |
-| `lesson-4e306a66aba5f1d76fdf` | app/resources | 新格式 | 5（0） | 2（是） | VectorDrawable 转 SVG 时 viewBox 取 v… |
+| `lesson-4e306a66aba5f1d76fdf` | app/resources | 新格式 | 9（0） | 3（是） | VectorDrawable 转 SVG 时 viewBox 取 v… |
 | `lesson-66e082374dc8992f48ae` | app/resources | 新格式 | 1（0） | 1（是） | 转换快捷方式等图标资源时同时落实画布尺寸与图形显示区；测量墨迹范围后… |
 | `lesson-74d535afb21b2270119e` | app/resources | 新格式 | 2（0） | 1（是） | Compose Material 图标（Icons.Rounded、… |
 | `lesson-783faf2767a952034514` | app/resources | 新格式 | 3（0） | 1（是） | 8 位颜色保持 #AARRGGBB 字节序，转换后与源逐项往返核对 |
@@ -260,8 +267,10 @@
 | `lesson-8c24f05ec8df45401482` | app/startup | 新格式 | 0（0） | 1（是） | 迁移启动链路时打开闪屏各去向页的初始化入口，列出冷启动请求与登录态组… |
 | `lesson-95aa64d6b0a5c041d326` | app/startup | 新格式 | 0（0） | 0 | 源端首启无已选项、需先选择才进主界面时，目标定义“无已选项”状态：不… |
 | `lesson-99a8d47085e4b1ae44de` | app/startup | 新格式 | 0（0） | 1（是） | 延后无对等 API 的采集通道时，单独移植源端与采集无关的超时兜底，… |
+| `lesson-a40dd398579ad70d66cd` | app/startup | 新格式 | 10（0） | 0 | 源入口首启打开全屏引导页并 finish 自己时，目标按首启标记选根… |
 | `lesson-bbb31db6c369047ee32c` | app/startup | 新格式 | 0（0） | 0 | 首页启动弹窗按源函数的接口与显示守卫实现，不以目标已有的同类列表接口… |
 | `lesson-ccbf0a7f5b1809ef5880` | app/startup | 新格式 | 2（0） | 1（是） | 首屏依赖异步装配的服务时，用可等待、失败可复位的就绪门，await … |
+| `lesson-f20c189918e43a6b9ed7` | app/startup | 新格式 | 8（0） | 2（是） | 源首屏用 postponeEnterTransition 等首批数据… |
 | `lesson-e04e26f1f98116275982` | arkts | 新格式 | 4（0） | 1（是） | 不能编译的生成或修复批次，写后把引用的常量、this 成员、跨文件导… |
 | `lesson-19cedec8ad1bc4b08b2c` | arkts/api-signatures | 新格式 | 7（0） | 2（是） | ArkTS intl.NumberFormat 用 style: '… |
 | `lesson-31b2022cb16eba3d9f1e` | arkts/api-signatures | 新格式 | 2（0） | 2（是） | MessageDigest 改用 cryptoFramework M… |
@@ -292,6 +301,7 @@
 | `lesson-ba0cb144aa48f9584060` | arkts/async | 新格式 | 2（0） | 1（是） | 源端连续的同步平台调用（先取消再振动、先停止再启动）映射到返回 Pr… |
 | `lesson-cdc6de4ebcdeeadc287c` | arkts/async | 新格式 | 3（0） | 2（是） | 单线程写执行器（已在执行线程时同步内联嵌套调用）改为 Promise… |
 | `lesson-f5183471e9c0e1189f6f` | arkts/async | 新格式 | 0（0） | 0 | 同键覆盖前先取消旧任务时，完成清理按句柄身份删除：运行表当前项仍是本… |
+| `lesson-17fe266bd86bed9b2589` | arkts/decorators | 新格式 | 6（0） | 1（是） | @Component 子组件收含 UIContext、Uint8Ar… |
 | `lesson-8b145360b447a10d52ef` | arkts/decorators | 新格式 | 1（0） | 0 | V2 组件成员装饰器裸写（@Local/@Param/@Once/@… |
 | `lesson-c1968bdf112ed3e6b259` | arkts/decorators | 新格式 | 0（0） | 1（是） | 自定义组件的成员不与组件通用属性方法同名（position、widt… |
 | `lesson-0deb51172ebdd2e056a9` | arkts/numeric | 新格式 | 4（0） | 1（是） | Kotlin/Java Float 的运算与比较迁到 ArkTS 时… |
@@ -325,8 +335,11 @@
 | `lesson-4c93cca5dde48080b008` | data/files | 新格式 | 4（0） | 0 | OutputStream 覆盖写改成 fileIo：打开加 TRUN… |
 | `lesson-698077e830e5461eb162` | data/files | 新格式 | 10（0） | 2（是） | 移植安卓按存储类型或设备路径前缀判定的受限目录、root 分支时，不… |
 | `lesson-8534b92df38e546092fe` | data/files | 新格式 | 13（0） | 1（是） | 文件导入导出按源端运行时与库默认语义实现：OOM 兜底不改成读前大小… |
+| `lesson-ab44450f9c4d7e2bfeaa` | data/files | 新格式 | 14（0） | 1（是） | 源端 takePersistableUriPermission 存下… |
 | `lesson-b8836938793765a90c23` | data/files | 新格式 | 7（0） | 0 | 源端交给原生后端的交换文件格式或同步协议，目标没有后端时不用自拟格式… |
 | `lesson-b8d83026cb8503c93fcd` | data/files | 新格式 | 9（0） | 2（是） | “不搬运设备旧数据”不覆盖应用自有的备份与原始库导入：源备份是普通 … |
+| `lesson-bd275f234cf367462a31` | data/files | 新格式 | 10（0） | 2（是） | 移植“所选文件 uri 含某子串才放行”的校验时：按源端实际放行范围… |
+| `lesson-cb592602925b343b0d02` | data/files | 新格式 | 12（0） | 2（是） | 对 relationalStore 库文件做备份、恢复、删除时：文件… |
 | `lesson-ff5e8fbfb9ed491d99ee` | data/files | 新格式 | 3（0） | 0 | 源端在后台线程执行的文件拷贝与导入改用异步 IO 或 taskpoo… |
 | `lesson-0ac4dfb5731bf1559e78` | data/model | 新格式 | 2（0） | 2（是） | 把源端判定函数改写成名称谓词时，大小写等归一放在谓词内部，不依赖调用… |
 | `lesson-22032aef44d6cd2bdb08` | data/model | 新格式 | 0（0） | 0 | “应用默认”一类排除式派生判定按源 ViewModel 谓词的完整取… |
@@ -374,7 +387,7 @@
 | `lesson-da377615b178b2fe0c67` | data/network | 新格式 | 0（0） | 1（是） | 迁移源端链接 getter 时按完整返回表达式构造 URL：配置里的… |
 | `lesson-e0ebd8017606782a65c7` | data/network | 新格式 | 2（0） | 0 | 源端多个入口共用「先读缓存、未命中再请求」的方法时，目标拆出的每个入… |
 | `lesson-faec7be031b7f64752c4` | data/network | 新格式 | 5（0） | 1（是） | 源端声明 INTERNET（及 ACCESS_NETWORK_STA… |
-| `lesson-0caaa4efc70dad90a15f` | data/parsing | 新格式 | 6（0） | 1（是） | 备份/导出 JSON 按 org.json 或 Gson 库语义序列… |
+| `lesson-0caaa4efc70dad90a15f` | data/parsing | 新格式 | 9（0） | 2（是） | 备份/导出 JSON 按 org.json 或 Gson 库语义序列… |
 | `lesson-2622bc32995ac62389c3` | data/parsing | 新格式 | 3（0） | 1（是） | 自写 fromJson 从宽类型输入取值时用 typeof/inst… |
 | `lesson-323138f5663ba2c476ba` | data/parsing | 新格式 | 9（0） | 1（是） | 为源模型自写持久化记录与 JSON 写读时，字段全集按源端序列化方式… |
 | `lesson-447985a4376146f6d9f2` | data/parsing | 新格式 | 13（0） | 0 | 用 @ohos.xml 重建 SAX 开始事件或按命名空间取 fee… |
@@ -417,7 +430,7 @@
 | `lesson-e11826a396caadff04db` | data/sync | 新格式 | 4（0） | 1（是） | 源端 Room Flow/PagingSource 按查询涉及的全部… |
 | `lesson-fee11b539d898f8a1de1` | data/sync | 新格式 | 1（0） | 0 | 源端调用经按账户类型选取的提供方（service.get().xxx… |
 | `lesson-25bc0b7518d335a947d6` | process/build | 新格式 | 8（0） | 0 | 交付前要编译：项目根没有 hvigorw 时改用 DevEco 或命… |
-| `lesson-29744eb694376e8acaca` | process/build | 新格式 | 9（0） | 3（是） | 编译修复只改报错定位的行与符号，不以删掉功能或语义不同的替代换取通过… |
+| `lesson-29744eb694376e8acaca` | process/build | 新格式 | 11（0） | 3（是） | 编译修复只改报错定位的行与符号，不以删掉功能或语义不同的替代换取通过… |
 | `lesson-6dae0bf2657b0e339742` | process/build | 新格式 | 2（0） | 0 | 用 shell 一行命令或脚本改写含 $ 或反斜杠转义的 ArkTS… |
 | `lesson-7426a20525e52e34c2e7` | process/build | 新格式 | 6（0） | 1（是） | 编译检查按完整构建结果判定：读全 ERROR 列表与 COMPILE… |
 | `lesson-776ed5eb216833c6b002` | process/gates | 新格式 | 2（0） | 1（是） | 写文件以真实执行回执为准：只有文本形式的工具调用即未写入；覆盖模板入… |
@@ -506,7 +519,11 @@
 | `lesson-cf92f65492e41a03ed8a` | process/visual-review | 新格式 | 3（0） | 0 | 修复阶段替换共享渲染公式时，分开已核部分与假设，并以当前已正确的场景… |
 | `lesson-5caf7eadb69e940926f9` | ui/accessibility | 新格式 | 10（0） | 1（是） | 转写 Compose 可点击行与卡片时一并落实无障碍语义：role … |
 | `lesson-d80ced7be82765244889` | ui/accessibility | 新格式 | 2（0） | 1（是） | 图标无障碍文本按源 contentDescription 转写：nu… |
+| `lesson-0b91a5d577ae4ac1c7c1` | ui/animation | 新格式 | 13（0） | 1（是） | MotionLayout 展开/收起迁成状态动画时按 end 约束重… |
 | `lesson-284e67e299e71fc63095` | ui/animation | 新格式 | 7（0） | 1（是） | View 动画调用（fade、startAnimation、setC… |
+| `lesson-2cac1a273e9a110be1e8` | ui/animation | 新格式 | 8（0） | 1（是） | 源端 wrap_content 容器要做收起/展开高度动画：数值高度… |
+| `lesson-3d2b96ee748d17c80292` | ui/animation | 新格式 | 14（0） | 1（是） | 源端用 facebook shimmer 默认透明度高光时：做内容透… |
+| `lesson-44f69b70c0ec5f73391d` | ui/animation | 新格式 | 10（0） | 3（是） | 自写 animated-vector 播放器、同一目标同一属性有多段… |
 | `lesson-6d6ba721c81206d45fbe` | ui/animation | 新格式 | 6（0） | 3（是） | 帧时钟动画（Animatable、ValueAnimator）改自驱… |
 | `lesson-96560a11e52523dff085` | ui/animation | 新格式 | 13（0） | 2（是） | Compose Crossfade 切换同一位置的图标或内容时，新旧… |
 | `lesson-a4e6bcfb28597691c028` | ui/animation | 新格式 | 6（0） | 2（是） | Compose 的显隐、内容切换、尺寸与条目位移动画（Animate… |
@@ -514,6 +531,7 @@
 | `lesson-fef54f39225a043ac692` | ui/animation | 新格式 | 2（0） | 0 | 把 AnimatedVisibility 等条件块改成常驻折叠容器时… |
 | `lesson-06a5c8e74fe121fd6b40` | ui/dialog | 新格式 | 8（0） | 0 | 把系统上下文菜单加二级确认改成自绘浮层时，菜单可见状态与待确认实体 … |
 | `lesson-0a26e0cfc44a183d3a02` | ui/dialog | 新格式 | 23（0） | 0 | 用页内覆层承载 Activity 级 Dialog 时挂在覆盖整窗的… |
+| `lesson-1271c945809a194f8bdc` | ui/dialog | 新格式 | 16（0） | 1（是） | 源端用 MaterialDatePicker 或 MaterialT… |
 | `lesson-18fca50f9c801cb282ec` | ui/dialog | 新格式 | 9（0） | 1（是） | 源对话框带目标系统弹窗没有的槽位（setView 注入的复选框等自定… |
 | `lesson-1c27b6c7cf05c05733d9` | ui/dialog | 新格式 | 2（0） | 1（是） | ComponentContent 构造即执行 builder：构造后… |
 | `lesson-1f366fe4ccdc917ce0fc` | ui/dialog | 新格式 | 24（0） | 2（是） | 源弹窗按它实际加载的布局 XML、函数全文或依赖库模板逐控件还原并接… |
@@ -527,6 +545,7 @@
 | `lesson-5f8833721d3c4a11c60a` | ui/dialog | 新格式 | 0（0） | 0 | 源端弹窗展开后才加载数据时，先打开弹层再在弹层内异步加载，带加载中与… |
 | `lesson-666a746081ba1e447322` | ui/dialog | 新格式 | 14（0） | 2（是） | 锚定弹出的下拉（PopupWindow showAsDropDown… |
 | `lesson-6d3ac9a5c0382377b91e` | ui/dialog | 新格式 | 0（0） | 1（是） | 源端把入口委托给跨页面共享组件（详情弹窗、公共分享弹层）时，目标检索… |
+| `lesson-749a95f1b969ac9da4a7` | ui/dialog | 新格式 | 23（0） | 1（是） | 源端是 ExposedDropdownMenu 或联想输入下拉时，用… |
 | `lesson-7ef02de8bbc10734c3d2` | ui/dialog | 新格式 | 4（0） | 2（是） | 源端在当前页 show 的底部弹窗保持叠在宿主页上：“路由统一用某框… |
 | `lesson-94481d856393e497172f` | ui/dialog | 新格式 | 10（0） | 1（是） | promptAction.showDialog 的按钮 color … |
 | `lesson-96eea0feeae116ef9262` | ui/dialog | 新格式 | 1（0） | 0 | 页内遮罩承载源端对话框时，显示期间把背景内容移出无障碍树：acces… |
@@ -537,7 +556,7 @@
 | `lesson-e9f54ff976ee960e542d` | ui/dialog | 新格式 | 9（0） | 2（是） | openCustomDialog 的 builder 把正在编辑的对… |
 | `lesson-f0d5a447e645bc253019` | ui/dialog | 新格式 | 0（0） | 1（是） | 页内对话框的可见性状态逐一落实打开触发点：卡片整体点击与卡内关闭按钮… |
 | `lesson-05dc4eb9548bf3fef6ae` | ui/dialog/appearance | 新格式 | 3（0） | 1（是） | 整体着色的气泡用 bindPopup 的 popupColor，而不… |
-| `lesson-39077e6612d5f97b0731` | ui/dialog/appearance | 新格式 | 8（0） | 2（是） | MaterialAlertDialog 卡片外观按源主题代际取值，每… |
+| `lesson-39077e6612d5f97b0731` | ui/dialog/appearance | 新格式 | 20（0） | 3（是） | MaterialAlertDialog 卡片按源主题代际取值、每个弹… |
 | `lesson-4f1badb72b1ff2cd3628` | ui/dialog/appearance | 新格式 | 24（0） | 2（是） | Compose AlertDialog 改自绘遮罩面板时，遮罩取 A… |
 | `lesson-4f60c8233a03d4676c92` | ui/dialog/appearance | 新格式 | 10（0） | 3（是） | 非全屏窗口用 openCustomDialog 承载源对话框窗口时，… |
 | `lesson-84d25014c6ee68a884a2` | ui/dialog/appearance | 新格式 | 23（0） | 2（是） | Compose AlertDialog 改自绘面板时按槽内组件还原操… |
@@ -546,7 +565,7 @@
 | `lesson-009212ca2c691b97d76c` | ui/dialog/sheets | 新格式 | 6（0） | 0 | 从 bindSheet 半模态里打开的弹窗必须叠在 sheet 之上… |
 | `lesson-97bf3cf56f55715f7e42` | ui/dialog/sheets | 新格式 | 6（0） | 1（是） | 会从半模态内压入 Navigation 页的弹层用 SheetMod… |
 | `lesson-b661a3a6a4c0a1e2a3c9` | ui/dialog/sheets | 新格式 | 1（0） | 0 | 多个相互独立的底部弹层不在同一组件上链式 bindSheet：分别挂… |
-| `lesson-df1f691759f84ba9e688` | ui/dialog/sheets | 新格式 | 8（0） | 1（是） | BottomSheetDialogFragment 或 Compos… |
+| `lesson-df1f691759f84ba9e688` | ui/dialog/sheets | 新格式 | 15（0） | 2（是） | BottomSheetDialogFragment 或 Compos… |
 | `lesson-f35f4912277e0c9a1b14` | ui/dialog/sheets | 新格式 | 3（0） | 2（是） | 自绘底部弹窗改成 bindSheet 时迁移原手势门禁：含列表的面板… |
 | `lesson-1a66114fb7523a1f9af1` | ui/effects | 新格式 | 14（0） | 2（是） | 位图着色（ColorFilter.tint、setColorFilt… |
 | `lesson-2f1af636a29b131071b3` | ui/effects | 新格式 | 3（0） | 2（是） | TextView 的 shadowColor/shadowRadiu… |
@@ -554,6 +573,7 @@
 | `lesson-4ce3a1c186651285f362` | ui/effects | 新格式 | 5（0） | 1（是） | Compose 渐变按端点几何换算成 ArkUI linearGra… |
 | `lesson-55cac970ada4ca8fd3f1` | ui/effects | 新格式 | 4（0） | 1（是） | 源端图像模糊、乘法压暗与折叠态着色按参数等价实现 |
 | `lesson-5d56afe5595bb26eaf2f` | ui/effects | 新格式 | 2（0） | 0 | Compose Brush 渐变描边用“外层渐变 + 边宽内衬 + … |
+| `lesson-5e97846bcf5f0d945be0` | ui/effects | 新格式 | 7（0） | 0 | 用 linearGradient 自绘高光或遮罩、源端给的是透明度参… |
 | `lesson-6be3938453498c25e9a5` | ui/effects | 新格式 | 2（0） | 4（是） | Modifier.blur(dp) 迁到 ArkUI blur 时先… |
 | `lesson-956f14dab0397768dc95` | ui/effects | 新格式 | 10（0） | 1（是） | linearGradient 遮罩条模拟边缘淡出：angle 按 C… |
 | `lesson-d0aad947e26220fb43fa` | ui/effects | 新格式 | 11（0） | 1（是） | elevation 投影写入 ShadowOptions 时按 px… |
@@ -573,14 +593,16 @@
 | `lesson-0da8733ee0a6c52924da` | ui/graphics | 新格式 | 6（0） | 4（是） | 根背景是按产品 flavor 覆盖的 layer-list 时按生效… |
 | `lesson-0ea432edac8ae0836592` | ui/graphics | 新格式 | 8（0） | 0 | 源端用图标字体（如 FontAwesome 字形配 Typeface… |
 | `lesson-108eabea8042e1daf064` | ui/graphics | 新格式 | 6（0） | 3（是） | 降采样与 EXIF 方向迁到 ImageSource：用 desir… |
-| `lesson-14333ce552ba39d456f2` | ui/graphics | 新格式 | 15（0） | 2（是） | 源 vector 图标转成 SVG 资源由 Image 加载并按源着… |
+| `lesson-14333ce552ba39d456f2` | ui/graphics | 新格式 | 20（0） | 3（是） | 源 vector 图标转成 SVG 资源由 Image 加载并按源着… |
 | `lesson-17d6e4c04764983be25a` | ui/graphics | 新格式 | 4（0） | 3（是） | 修共享绘制分支里某一指标的显示差异时，按源端通用规则统一实现，不写单… |
 | `lesson-2d49d0e14d91fe1ca3d6` | ui/graphics | 新格式 | 3（0） | 1（是） | 手写带旋转的最近邻重采样时在旋转后坐标上遍历：步长与夹紧按换轴后的选… |
 | `lesson-544f9fa8eff09aca5f52` | ui/graphics | 新格式 | 12（0） | 2（是） | Coil 全局 ImageLoader 的占位、错误图、解码器与网络… |
 | `lesson-7708f650eb4b55dce045` | ui/graphics | 新格式 | 11（0） | 1（是） | android:background 的整屏背景位图按拉伸铺满映射，… |
-| `lesson-943544ce27bf04f9faf8` | ui/graphics | 新格式 | 14（0） | 2（是） | 图标按源端原始资源落实：缺失时从 Android 密度目录、SDK … |
+| `lesson-85eec6c6928da8ad92aa` | ui/graphics | 新格式 | 12（0） | 2（是） | 自绘播放 animated-vector 时：数据结构按底图 vec… |
+| `lesson-943544ce27bf04f9faf8` | ui/graphics | 新格式 | 15（0） | 2（是） | 图标按源端原始资源落实：缺失时从 Android 密度目录、SDK … |
 | `lesson-99fe69fc59afa886750d` | ui/graphics | 新格式 | 4（0） | 0 | 从源端自绘角标、圆点控件推导目标固定尺寸时，按调用实际进入的分支取尺… |
 | `lesson-9dcd69d2824702310959` | ui/graphics | 新格式 | 4（0） | 1（是） | 源码调用项目自定义图片组件时先读组件定义（含被父级自定义 Layou… |
+| `lesson-9e7d7fd82b048d5ffe7b` | ui/graphics | 新格式 | 8（0） | 0 | 源端按目标宽高缩图（extractThumbnail 等）改用 Pi… |
 | `lesson-bdc493f5950835f9bfcc` | ui/graphics | 新格式 | 24（0） | 1（是） | 图标按资源固有 dp 显示、触摸盒放在外层：centerInside… |
 | `lesson-c65e8e59008a5e31bcad` | ui/graphics | 新格式 | 0（0） | 2（是） | 源端按使用场景返回不同资源变体时，按取值字段分别映射，不用一个映射覆… |
 | `lesson-c8909c3cb5f925913407` | ui/graphics | 新格式 | 0（0） | 2（是） | 无来源、无数据的兜底预览不添加源端没有的装饰：边框、选中态等可选视觉… |
@@ -599,6 +621,7 @@
 | `lesson-7083c6ad69ab19ad17dd` | ui/graphics/canvas | 新格式 | 22（0） | 1（是） | 按 Android px 公式移植自绘 View 时先定画布上下文单… |
 | `lesson-74295d12b4edc025569f` | ui/graphics/canvas | 新格式 | 5（0） | 2（是） | Canvas 字体串按注册字族名原样引用、不加源端没有的 bold；… |
 | `lesson-8b1a03e44c59e371ff57` | ui/graphics/canvas | 新格式 | 4（0） | 2（是） | 源端绘制函数从 Paint 读回字号或对齐时，目标在组件内自记字体与… |
+| `lesson-8c13a59a42e9b6aca815` | ui/graphics/canvas | 新格式 | 9（0） | 0 | 用 new Path2D(pathData 字符串) 在 ArkUI… |
 | `lesson-c3bd9c8b2f24c209a659` | ui/graphics/canvas | 新格式 | 11（0） | 0 | 源端位图按密度解码、createScaledBitmap 预缩放后原… |
 | `lesson-f876887b216b6caf9f39` | ui/graphics/canvas | 新格式 | 8（0） | 0 | 移植 Paint 文字度量前先按源 API 分层：getTextBo… |
 | `lesson-0457a04c31208e1fb916` | ui/input | 新格式 | 16（0） | 3（是） | EditText 的 inputType 键盘与候选提示和内容约束分… |
@@ -615,6 +638,7 @@
 | `lesson-636341d350fb02035c61` | ui/input | 新格式 | 9（0） | 0 | 受控勾选框接异步 ViewModel 时 Checkbox 用页面本… |
 | `lesson-731adc27b52334044943` | ui/input | 新格式 | 14（0） | 2（是） | 自定义 VisualTransformation 按其 filter… |
 | `lesson-82638c664d30505d2b67` | ui/input | 新格式 | 15（0） | 3（是） | Compose M3 Switch、Checkbox 未传 colo… |
+| `lesson-8548806432f09fe22285` | ui/input | 新格式 | 15（0） | 1（是） | 源字段是带 hint 的 Material TextInputLay… |
 | `lesson-8567484c04cbea8b8025` | ui/input | 新格式 | 15（0） | 3（是） | 源输入框按文本状态显示尾部粘贴或清除按钮时，用 TextInput … |
 | `lesson-90a7888a65eefb3e94b3` | ui/input | 新格式 | 3（0） | 2（是） | 透明 TextInput 叠在掩码格上时，输入层铺满格区并显式获焦，… |
 | `lesson-90e0f1db3e1e13a6fd6a` | ui/input | 新格式 | 5（0） | 2（是） | Android 平台公开正则常量按定义逐段移植并保持全串匹配语义 |
@@ -627,11 +651,13 @@
 | `lesson-cff1e3b7125999388232` | ui/input | 新格式 | 7（0） | 0 | 源端软键盘动作后仍保留焦点与键盘时，TextInput 的 onSu… |
 | `lesson-d53223f43ad454261f26` | ui/input | 新格式 | 1（0） | 1（是） | 源码用 selectable 行加条件尾部勾选表示选中时按同一结构实… |
 | `lesson-d715fa78ada2e79a5fd2` | ui/input | 新格式 | 3（0） | 2（是） | Compose Slider 的 steps 是两端之间的离散值个数… |
+| `lesson-db58fa498be90be3c384` | ui/input | 新格式 | 22（0） | 3（是） | 连接样式 MaterialButtonToggleGroup 迁自绘… |
 | `lesson-dee3401b34b8fab1a0fb` | ui/input | 新格式 | 0（0） | 0 | 把同页多组表单收集为执行请求时，按源执行方法实际读取的控件为每个模式… |
 | `lesson-e02cbf82d63d79ccedd1` | ui/input | 新格式 | 8（0） | 1（是） | SeekBar 进度条迁 ArkUI Slider：非拖动时跟随父组… |
 | `lesson-edc9465d3902807c386b` | ui/input | 新格式 | 10（0） | 2（是） | 菜单 SearchView 迁成自绘搜索栏时把展开、焦点、提交、收起… |
 | `lesson-ef93bb2086aef9604aa1` | ui/input | 新格式 | 4（0） | 0 | 源端同一控件既可编辑又分段着色（EditText + Spannab… |
 | `lesson-fb5a092e750a3101b862` | ui/input | 新格式 | 8（0） | 1（是） | 源端未显式定制的光标外观以用户指定页面的真机取证为基准：不借其他页面… |
+| `lesson-fbe8ae70c3e8b1afa192` | ui/input | 新格式 | 8（0） | 0 | 源端在编辑覆盖之后才派生选择器初值时，目标拆出预填方法后仍在覆盖之后… |
 | `lesson-4c12eaff7cee2d6d2c83` | ui/input/focus-ime | 新格式 | 8（0） | 1（是） | 插入行后聚焦新行：焦点目标落在尚未创建的行组件上时，在该行编辑器就绪… |
 | `lesson-4c476a62732697c56c22` | ui/input/focus-ime | 新格式 | 2（0） | 2（是） | 会被子页覆盖再返回的页面里，TextInput 的获焦回调先判别是否… |
 | `lesson-817186b67ccd18727a33` | ui/input/focus-ime | 新格式 | 7（0） | 1（是） | 占位搜索框接力到搜索页：不在 onChange 里换页，占位框 en… |
@@ -670,14 +696,16 @@
 | `lesson-7f56d221132ccbf09955` | ui/layout | 新格式 | 2（0） | 1（是） | 源端按另一控件的实际位置或尺寸计算的值（动画终点、按按钮宽缩放的缩略… |
 | `lesson-8119d8bf0b58e4daac24` | ui/layout | 新格式 | 8（0） | 0 | 视觉修复以源布局与源码分支为准：截图尺寸差先折算成 vp 对照，容器… |
 | `lesson-a6121cc7eaf207b702f7` | ui/layout | 新格式 | 27（0） | 8（是） | 导航图标与菜单分区按实际生效者实现：DrawerToggle 画汉堡… |
+| `lesson-c391c4c39aebea01e5b4` | ui/layout | 新格式 | 11（0） | 2（是） | BottomAppBar 带 FAB 时按库样式链定内嵌与对齐：em… |
 | `lesson-c8e645a542254d96997e` | ui/layout | 新格式 | 7（0） | 0 | 源布局（含 include 引入的布局）有 layout-land、… |
 | `lesson-f1a98587fe72ff68c5a8` | ui/layout | 新格式 | 2（0） | 1（是） | 页面转换逐项落实源 XML 的 gone 节点（代码只绑点击、没有设… |
 | `lesson-08b9064f678f1635e647` | ui/layout/constraints | 新格式 | 18（0） | 3（是） | 源端默认起始对齐和贴顶要显式写出：Android 与 Compose… |
 | `lesson-3166d9aa706cae5dbae1` | ui/layout/constraints | 新格式 | 2（0） | 1（是） | 源端代码按设置与朝向重排控件时，页面按控制器产出的逐控件摆位解算渲染… |
-| `lesson-3fe0026df9abc72ff788` | ui/layout/constraints | 新格式 | 9（0） | 1（是） | ConstraintLayout 改写成 Column 顺序流前先列… |
+| `lesson-3fe0026df9abc72ff788` | ui/layout/constraints | 新格式 | 15（0） | 2（是） | ConstraintLayout 改写成 Column 顺序流前先列… |
 | `lesson-427334c4324ecf0b24c0` | ui/layout/constraints | 新格式 | 10（0） | 2（是） | M3 单行 TopAppBar 改自绘 Row 时，导航、标题与操作… |
 | `lesson-7dcf2d92c689c96c190b` | ui/layout/constraints | 新格式 | 7（0） | 1（是） | RelativeLayout 中没有相对规则的子 View 叠放在同… |
 | `lesson-92aee54a305ea0bde363` | ui/layout/constraints | 新格式 | 18（0） | 0 | Stack 中内容尺寸的子项按 alignContent 定位：子项… |
+| `lesson-ba5bd5f704d593141911` | ui/layout/constraints | 新格式 | 5（0） | 0 | 用定宽高的 Column/Row 自拼源端图标按钮时，主轴居中显式写… |
 | `lesson-c4990fef246323ffda03` | ui/layout/constraints | 新格式 | 3（0） | 2（是） | 摘要行、价格行一类 Row 组：自定义组件不靠 Flex 基线对齐，… |
 | `lesson-c7eccff80bac02281029` | ui/layout/constraints | 新格式 | 4（0） | 2（是） | RelativeLayout 设了 android:gravity … |
 | `lesson-e607a28fcd91acd2b40f` | ui/layout/constraints | 新格式 | 6（0） | 0 | 单视图对父容器居中、兄弟单向悬挂时（ConstraintLayout… |
@@ -694,9 +722,11 @@
 | `lesson-67ab02abe6ec76f4129e` | ui/layout/scrolling | 新格式 | 3（0） | 0 | 源端 exitUntilCollapsed 连续折叠顶栏按滚动偏移算… |
 | `lesson-80dd4e626e1c207028e6` | ui/layout/scrolling | 新格式 | 14（0） | 2（是） | ScrollView 未写 overScrollMode、Compo… |
 | `lesson-8334433bea644f2a89ae` | ui/layout/scrolling | 新格式 | 3（0） | 1（是） | 源端“右列 match_parent 跟随左卡等高”在 Scroll… |
+| `lesson-a9f1b2bb7e0742cf2c88` | ui/layout/scrolling | 新格式 | 10（0） | 1（是） | 源列表开了 fastScrollEnabled 时，用绑定列表 Sc… |
 | `lesson-bea925c58a4981620edd` | ui/layout/scrolling | 新格式 | 7（0） | 1（是） | 工具栏、FAB 等叠层压在满高滚动列表底部时，给列表末尾留出叠层高度… |
 | `lesson-caa043fb95ff63e321e2` | ui/layout/scrolling | 新格式 | 4（0） | 1（是） | LazyRow 摘要行转成可横滑容器，不降成普通 Row：少量固定项… |
 | `lesson-f0a40d990c62738fc04e` | ui/layout/scrolling | 新格式 | 3（0） | 0 | LazyListState.scrollToItem/animate… |
+| `lesson-00c60d1c94c6763ea59c` | ui/layout/sizing | 新格式 | 7（0） | 0 | 源端代码用 setMargins、setPadding 写的裸整数是… |
 | `lesson-02b2fcd7d157d97f95c8` | ui/layout/sizing | 新格式 | 11（0） | 1（是） | LinearLayout 以 gravity=center 摆放的 … |
 | `lesson-0618cdf331560d389f0e` | ui/layout/sizing | 新格式 | 3（0） | 1（是） | 并排 wrap_content 图片列固有宽加边距接近或超过屏宽时，… |
 | `lesson-0ef2cd00e1a91491b350` | ui/layout/sizing | 新格式 | 11（0） | 1（是） | 源端在整数 px 上取整的布局公式：规格写明运算域，实现在 px 域… |
@@ -711,16 +741,17 @@
 | `lesson-75f4743dff663f50966b` | ui/layout/sizing | 新格式 | 20（0） | 5（是） | “父尺寸减边距”或“扣除兄弟后的剩余空间”不写成 '100%'：ma… |
 | `lesson-7a9f767c8c96bed97cfc` | ui/layout/sizing | 新格式 | 4（0） | 1（是） | ContentScale.FillWidth 无 ImageFit … |
 | `lesson-8566839cffc9e9e7fa30` | ui/layout/sizing | 新格式 | 3（0） | 1（是） | Row 中位于定宽兄弟之后的 wrap_content 多行文字要加… |
-| `lesson-a58ebfe7a4c55b041b14` | ui/layout/sizing | 新格式 | 24（0） | 2（是） | 由内容定尺寸的父级（列表行、wrap_content 头部、FIT_… |
+| `lesson-a58ebfe7a4c55b041b14` | ui/layout/sizing | 新格式 | 25（0） | 3（是） | 由内容定尺寸的父级（列表行、wrap_content 头部、FIT_… |
 | `lesson-adad817f2c3c8f1eaa09` | ui/layout/sizing | 新格式 | 11（0） | 2（是） | LinearLayout 的 weightSum 与子权重之和不等，… |
 | `lesson-b73a1ac8908f74856a02` | ui/layout/sizing | 新格式 | 2（0） | 0 | 区分 Material 按钮的布局占位、背景实绘与触控范围：不只凭调… |
+| `lesson-c21faaf9a6e0491a12a4` | ui/layout/sizing | 新格式 | 6（0） | 0 | TextView 只写了 drawablePadding、没有复合图… |
 | `lesson-c39245065cc26d8c9f64` | ui/layout/sizing | 新格式 | 4（0） | 1（是） | 随选中进度收放的图标与文本位置：源端为 0 的间距按同一选中条件归零 |
 | `lesson-c572346f0be19acf5579` | ui/layout/sizing | 新格式 | 4（0） | 1（是） | 把原由 Tabs、Grid 等容器分配槽位的子项搬进自绘 Row/C… |
 | `lesson-cb1a12afca61db08ed9a` | ui/layout/sizing | 新格式 | 2（0） | 2（是） | Row(height(IntrinsicSize.Min)) 先算出… |
 | `lesson-cfbc08c2b4f7db900830` | ui/layout/sizing | 新格式 | 10（0） | 3（是） | Row 子项同时有 weight 与 fillMaxHeight 时… |
 | `lesson-d1737d723b661d7282dd` | ui/layout/sizing | 新格式 | 15（0） | 0 | 网络图片的固定比例占位只管加载中或失败：成功后按 onComplet… |
 | `lesson-e3077bf60cfc3f34d0a2` | ui/layout/sizing | 新格式 | 3（0） | 1（是） | layout_marginStart/End 写成 margin 的… |
-| `lesson-09a0bceae55d05616ecc` | ui/list | 新格式 | 2（0） | 2（是） | 会换位或增删的列表，位置相关值（首尾标记、序号、上移/下移可用态、首… |
+| `lesson-09a0bceae55d05616ecc` | ui/list | 新格式 | 4（0） | 2（是） | 会换位或增删的列表，位置相关值（首尾标记、序号、上移/下移可用态、首… |
 | `lesson-0a398b212a8a80bd0c7f` | ui/list | 新格式 | 2（0） | 1（是） | SmartRefreshLayout 的加载更多转成 onReach… |
 | `lesson-0c2a39eb29e0ea76fb22` | ui/list | 新格式 | 2（0） | 1（是） | 滚动中计算条目可见比例或离顶最近的可见项时，用 onVisibleA… |
 | `lesson-150e48577e599f64ee23` | ui/list | 新格式 | 4（0） | 1（是） | 批量把 LazyForEach 改为 Repeat.virtualS… |
@@ -737,9 +768,10 @@
 | `lesson-7ba652560719fc543ac7` | ui/list | 新格式 | 2（0） | 0 | 日期列表的表头、格子与按列操作在源端共用带跨日偏移的应用日（getT… |
 | `lesson-92ced15126309dd90a1a` | ui/list | 新格式 | 3（0） | 1（是） | LazyForEach 整批替换或延迟填充数据时保持同一数据源实例并… |
 | `lesson-9975dd1d15f5c73758e8` | ui/list | 新格式 | 6（0） | 2（是） | 列表长按上下文菜单按源 onCreateContextMenu 契约… |
-| `lesson-9af6de745f4263d7e4f7` | ui/list | 新格式 | 8（0） | 1（是） | clipToPadding=false 不译成 .clip(fals… |
+| `lesson-9af6de745f4263d7e4f7` | ui/list | 新格式 | 13（0） | 1（是） | clipToPadding=false 的首尾留白写 content… |
 | `lesson-9de4c7648d23db5d7f86` | ui/list | 新格式 | 4（0） | 1（是） | 多 viewType 列表按每类 holder 的根布局与运行时挂入… |
 | `lesson-a3a77053326b3a3378ba` | ui/list | 新格式 | 9（0） | 1（是） | 源列表用 ItemTouchHelper 拖拽把手重排时，ArkUI… |
+| `lesson-b095111eb787333a5cbc` | ui/list | 新格式 | 11（0） | 0 | 源端列表或列表对话框装全量查询或导入结果（条数无上限）时，用 Lis… |
 | `lesson-b202de11960c156829b5` | ui/list | 新格式 | 2（0） | 1（是） | 列表项新增独立副行显示某字段时，主行的空值回退不再回退到同一字段 |
 | `lesson-b205831343c6663e5962` | ui/list | 新格式 | 6（0） | 1（是） | 源列表行的滑动动作由自定义滑动布局或动作工厂提供时，规格与转换逐方向… |
 | `lesson-b6146f290e871c82e61d` | ui/list | 新格式 | 0（0） | 1（是） | 按源端适配器绑定核对每个列表的数据源：不同分组不复用同一数组，级联选… |
@@ -749,7 +781,7 @@
 | `lesson-ea35fd7f432aa44e612c` | ui/list | 新格式 | 4（0） | 0 | 按稳定 ID 跨刷新保持多选时，每次成功应用新列表后先把选中 ID … |
 | `lesson-eb4cbbdf74126477f30d` | ui/list | 新格式 | 11（0） | 0 | 源端列表到底后“继续上拉超阈值并松手”才触发的动作，不挂在 onRe… |
 | `lesson-eb59181d6dfaeb014aef` | ui/list | 新格式 | 0（0） | 1（是） | 为新列表数据路径选排序时找到源端该列表自己的排序器，不复用同文件其他… |
-| `lesson-ef7b463166f889a3e9fa` | ui/list | 新格式 | 15（0） | 3（是） | 列表行文案由条目字段派生时不在 aboutToAppear 缓存一次… |
+| `lesson-ef7b463166f889a3e9fa` | ui/list | 新格式 | 15（0） | 3（是） | 列表行文案随条目字段变时不在 aboutToAppear 缓存、在 … |
 | `lesson-feaf8a4a916a022b13a1` | ui/list | 新格式 | 0（0） | 0 | 列表项滑动操作挂在 ListItem 上；把行内容抽成 @Build… |
 | `lesson-c7dbb283627f40cd065a` | ui/list/refresh | 新格式 | 14（0） | 1（是） | 源端下拉刷新只经子滚动节点的嵌套滚动起手时，ArkUI Refres… |
 | `lesson-f7193c256a5169f87ca9` | ui/list/refresh | 新格式 | 13（0） | 1（是） | 共享下拉刷新组件用 $$ 绑定的本地镜像承载 refreshing … |
@@ -803,7 +835,7 @@
 | `lesson-b714378f18d168bce81c` | ui/navigation/parameters | 新格式 | 6（0） | 1（是） | pushPathByName 传参用目标页 instanceof 的… |
 | `lesson-bd019a59d3ac23b2594e` | ui/navigation/parameters | 新格式 | 4（0） | 1（是） | 子页回传结果：来源页用 pushPathByName 的 onPop… |
 | `lesson-c433adebb9d20f273b22` | ui/navigation/parameters | 新格式 | 0（0） | 1（是） | 页面路由参数的缺失哨兵值与有效性判定保持一致，错误态下隐藏依赖该参数… |
-| `lesson-c45dcbba307e9998b13f` | ui/navigation/parameters | 新格式 | 10（0） | 2（是） | 源端 Fragment 在 onAttach 把宿主强转为 List… |
+| `lesson-c45dcbba307e9998b13f` | ui/navigation/parameters | 新格式 | 11（0） | 2（是） | 源端由宿主 Activity 承接子页或弹层的动作（onAttach… |
 | `lesson-dfcdbb19cd93d29159b2` | ui/navigation/parameters | 新格式 | 3（0） | 0 | 源端跳转前写入的共享状态（如播放队列）是跳转契约的一部分，按原顺序迁… |
 | `lesson-e202ff0d01ace7dee225` | ui/navigation/parameters | 新格式 | 0（0） | 1（是） | 同一路由参数被调用方与接收页当作不同语义（完整 JSON、实体 ID… |
 | `lesson-27aa2e80a3a4d7724450` | ui/pager | 新格式 | 2（0） | 0 | 自绘 tab 行加分页容器要分别接通“页→tab”和“tab→页”两… |
@@ -838,7 +870,7 @@
 | `lesson-1ae7e630527153000753` | ui/state | 新格式 | 6（0） | 2（是） | 子组件要观察父级随状态变化的入参（如由选中 Tab 派生的激活态）时… |
 | `lesson-1f6e36f8e8bf9df951da` | ui/state | 新格式 | 2（0） | 1（是） | 翻译“离开组合即销毁”的状态复位时，同时列出目标框架会替用户恢复的界… |
 | `lesson-1fa08bf929cfced0ff34` | ui/state | 新格式 | 0（0） | 0 | 源端用带兜底的访问器取显示值时，目标调用已移植的等价访问器，不改读原… |
-| `lesson-2e636699fa65aefd63f0` | ui/state | 新格式 | 22（0） | 3（是） | 列表条目以新对象替换或整表重建时，ForEach/Repeat 键要… |
+| `lesson-2e636699fa65aefd63f0` | ui/state | 新格式 | 23（0） | 3（是） | 列表条目以新对象替换或整表重建时，ForEach/Repeat 键要… |
 | `lesson-3117bc9457610b1c2671` | ui/state | 新格式 | 2（0） | 0 | 源端 data class copy/replaceAll 更新译为… |
 | `lesson-3a00fd66c5188f5cfdf4` | ui/state | 新格式 | 4（0） | 1（是） | 负责上抛自身可见性的组件必须常建，不被条件构建或 Visibilit… |
 | `lesson-3b4a96141329db62a6af` | ui/state | 新格式 | 13（0） | 1（是） | 迁移 Compose remember 状态时按源端的求值与重建时机… |
@@ -852,8 +884,10 @@
 | `lesson-8d2979542fa2cd65150c` | ui/state | 新格式 | 20（0） | 3（是） | 随状态变化的控件参数不作 @Builder 值参，改为内联读取状态或… |
 | `lesson-af89611fa71ea0eb6f45` | ui/state | 新格式 | 4（0） | 1（是） | 在回调中设置的状态连同时机移植，并补齐源控件自带的前置过滤 |
 | `lesson-b3bb0bc33f4caded78a2` | ui/state | 新格式 | 23（0） | 3（是） | 源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见… |
+| `lesson-c48e8a4f179846d389b0` | ui/state | 新格式 | 10（0） | 0 | 源端经 switchMap、flatMapLatest、collec… |
 | `lesson-c4b31755d45425bfc01d` | ui/state | 新格式 | 4（0） | 0 | 定时器或帧回调里同步遍历 V2 可观察数组时，用 UIUtils.g… |
 | `lesson-c883a0ff96c32dfbd9ba` | ui/state | 新格式 | 2（0） | 1（是） | 共享单例 ViewModel 按规格的键丢弃过期响应，页面各加载入口… |
+| `lesson-cef14d52815950169ff6` | ui/state | 新格式 | 8（0） | 0 | onConfigurationChanged 这类只在变化时触发的回… |
 | `lesson-d7c148c4a233c59ff151` | ui/state | 新格式 | 5（0） | 0 | 把源界面的生命周期回调迁入 ViewModel 刷新方法时逐条迁移全… |
 | `lesson-d9143de006714935afe2` | ui/state | 新格式 | 4（0） | 1（是） | 源端 Activity 实例字段承载的会话态映射为页面实例作用域：服… |
 | `lesson-ea759569c71526092f2b` | ui/state | 新格式 | 0（0） | 0 | 源端只在断连等事件分支写入的占位文本不作状态初值：初值按源端尚未收到… |
@@ -871,6 +905,7 @@
 | `lesson-4567f9f77f4280ec1747` | ui/text | 新格式 | 1（0） | 1（是） | 可见文案改为资源引用时值取自源端原文：目标字符串表缺键就新建专属键并… |
 | `lesson-48792913f1f7e5943994` | ui/text | 新格式 | 13（0） | 1（是） | 源端 TextAlign.Left/Right 是物理边：ArkUI… |
 | `lesson-4c494b9f89c7e9db2b55` | ui/text | 新格式 | 6（0） | 2（是） | 动态布局文本的字号、行距按源端 dp × 文字倍率落成 vp，只有 … |
+| `lesson-544fc305ee86cc70be00` | ui/text | 新格式 | 4（0） | 0 | 源文案含 ▶(U+25B6) 这类有 emoji 形式的符号、要写进… |
 | `lesson-57a52be767730880cbba` | ui/text | 新格式 | 5（0） | 1（是） | 移植文本组件时先确认显示的是原始字符串还是加工后的富文本（Compo… |
 | `lesson-5fc46058fde23b7a204d` | ui/text | 新格式 | 8（0） | 2（是） | 显示值按源端渲染它的 UI 代码与格式资源生成：换算系数、小数位与标… |
 | `lesson-605038b091e03c26c005` | ui/text | 新格式 | 3（0） | 1（是） | Compose FontWeight 按数值字重写入 ArkUI：S… |
@@ -895,12 +930,13 @@
 | `lesson-2dc88a09f6cfbbe3393c` | ui/theme | 新格式 | 3（0） | 1（是） | 源端一个背景选择对象同时表达图片、单色与渐变时，逐分支迁移到目标渲染… |
 | `lesson-2e4279c4b82f06af64fd` | ui/theme | 新格式 | 4（0） | 0 | “页面零硬编码色值”只禁止字面色值，不禁止用 $r 引用语义色 |
 | `lesson-46805f8bf5da7b0c914b` | ui/theme | 新格式 | 4（0） | 1（是） | Compose 以 Brush 渐变着色的背景迁为 linearGr… |
-| `lesson-47785524c7f132ea7efe` | ui/theme | 新格式 | 31（0） | 5（是） | 把主题、控件默认样式或依赖库隐式提供的外观写成目标显式样式：按“控件… |
+| `lesson-47785524c7f132ea7efe` | ui/theme | 新格式 | 44（0） | 7（是） | 把主题、控件默认样式或依赖库隐式提供的外观写成目标显式样式：按“控件… |
 | `lesson-4e9507a2a793c5583aa8` | ui/theme | 新格式 | 9（0） | 1（是） | 按源端实际色值与字号在资源里反查同值键：主题语义色、排版样式先解析到… |
 | `lesson-53bd3c9e781e74294d23` | ui/theme | 新格式 | 12（0） | 5（是） | Material3 Button 未传 colors 而目标显式设色… |
 | `lesson-5a82d62ff7e087616968` | ui/theme | 新格式 | 24（0） | 5（是） | 委托 Material/AppCompat 库或平台框架（Theme… |
 | `lesson-771d1ba1a032b769097a` | ui/theme | 新格式 | 22（0） | 6（是） | 布局引用的 @drawable（progressDrawable、背… |
 | `lesson-7b19b801e0f21481d1d6` | ui/theme | 新格式 | 8（0） | 2（是） | 深浅主题与应用内色板状态放在可观察对象里并由入口同步，组件在渲染期从… |
+| `lesson-7d2a0f24196115e670eb` | ui/theme | 新格式 | 15（0） | 2（是） | 纯黑主题把 colorSurface 与容器色覆盖成黑且用 Mate… |
 | `lesson-8b7c4ece5e5bf7704a44` | ui/theme | 新格式 | 2（0） | 0 | 同时需要圆角与描边时把 radius 写进 .border() |
 | `lesson-ab14c9f0e0bf983385e9` | ui/theme | 新格式 | 6（0） | 1（是） | 源为 Ionic/Web 组件库时，先取组件 mode 样式与库默认… |
 | `lesson-b742fb724345e4cfeb50` | ui/theme | 新格式 | 2（0） | 1（是） | 颜色插值或混合按 ARGB 四通道拆分并输出同一格式：#AARRGG… |
@@ -909,7 +945,7 @@
 | `lesson-c51ac483699e480df544` | ui/theme | 新格式 | 10（0） | 0 | Compose M3 按钮未传 shape 时是全圆角：ArkUI … |
 | `lesson-e4e65a99e545871f96ae` | ui/theme | 新格式 | 3（0） | 0 | 视觉属性逐项取自源布局、item 布局与适配器分支，缺项就补读，不以… |
 | `lesson-eafa5f24acae0a19559b` | ui/theme | 新格式 | 4（0） | 1（是） | 源主题以 CSS 变量加深色覆盖块提供中性色时，背景、正文、卡片、分… |
-| `lesson-f1069f514c0eb98702fb` | ui/theme | 新格式 | 4（0） | 2（是） | 应用内主题切换不只依赖 setColorMode：命令式取色、系统栏… |
+| `lesson-f1069f514c0eb98702fb` | ui/theme | 新格式 | 7（0） | 3（是） | 应用内主题切换不只依赖 setColorMode：命令式取色、系统栏… |
 | `lesson-051f8984f21058916bd9` | ui/web | 新格式 | 3（0） | 1（是） | Web 组件的 onErrorReceive 也报告子资源错误：只在… |
 | `lesson-1a5fbc237ad071a62aaa` | ui/web | 新格式 | 3（0） | 2（是） | 宿主原生标题栏与 H5 自带导航栏按 H5 当前状态双向决定显隐；单… |
 | `lesson-3475e8de799bede4e6c4` | ui/web | 新格式 | 6（0） | 0 | 规格把源端 assets 网页映射到 rawfile 时以源 HTM… |

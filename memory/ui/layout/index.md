@@ -13,6 +13,9 @@
 
 ## 本级经验
 
+- [BottomAppBar 带 FAB 时按库样式链定内嵌与对齐：embed 模式 FAB 放在导航行内、不自加阴影](lesson-c391c4c39aebea01e5b4.lesson.md)
+  - 时机：规格提取与界面实现阶段，确定 Material BottomAppBar 上 FAB 与底栏项的位置、阴影、内边距和标签排布时
+  - 情境：源布局用 Material 组件库的 BottomAppBar（内含导航控件），FAB 以 layout_anchor 指到底栏或其内部子控件；位置、内边距、阴影由组件库样式决定，应用 XML 里不写。
 - [values-sw&lt;N&gt;dp(-land) 覆盖按设备屏幕短边 min(宽,高) 判定再叠加方向，不译成 mediaquery min-width](lesson-51bf52bc666b921ef2e9.lesson.md)
   - 时机：规格提取与界面实现阶段，把源端 sw&lt;N&gt;dp 限定目录（可带 -land/-port）的覆盖值落成运行期分支时
   - 情境：源 res 有 values-sw720dp-land 一类最小宽度限定目录，覆盖尺寸、边距等取值，注释常写“for sw720dp devices (e.g. 10" tablets)”；目标没有对应资源限定词，要在运行期按屏幕配置取值，可用 mediaquery 或 display 查询；规格里写成“横屏 + 最小宽度≥N”。

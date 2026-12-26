@@ -8,7 +8,7 @@ ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose C
 
 - [ConstraintLayout 改写成 Column 顺序流前先列出各子项锚点：锚父底、锚兄弟与双 0dp 比例子项都要保留语义](lesson-3fe0026df9abc72ff788.lesson.md)
   - 时机：界面实现阶段，把 ConstraintLayout 转成 Column/Row 顺序流或 Stack 层级，确定锚点边距与比例子项尺寸时
-  - 情境：源 ConstraintLayout 中有多个子项 constraintBottom_toBottomOf=parent（含 invisible 仍占位的行）、按钮上方的文字以 constraintBottom_toTopOf 锚在兄弟上、0dp×0dp 加 dimensionRatio 的子项夹在上下锚点之间；目标用 Column 顺序流、layoutWeight、Visibility.Hidden 或父 Stack 的 BottomStart。
+  - 情境：源 ConstraintLayout 中有多个子项 constraintBottom_toBottomOf=parent（含 invisible 仍占位的行）、按钮上方的文字以 constraintBottom_toTopOf 锚在兄弟上、0dp×0dp 加 dimensionRatio 的子项夹在上下锚点之间；目标用 Column 顺序流、layoutWeight、Visibility.Hidden 或父 Stack 的 BottomStart。也包括列表行或标题行里 0dp×0dp、带 dimensionRatio 的图标或徽章上下约束到某行文字（可能另写 android:maxWidth/maxHeight），目标准备写固定 vp。
   - 例外：第 2 步的常数底距只适用于兄弟行高度固定的情形；兄弟是 wrap_content、高度随文字、padding 或角标变化时，改用 RelativeContainer，以兄弟的 id 作锚（底边锚到兄弟顶边），margin 照源端写，不把当下量到的高度写成常数。
 - [M3 单行 TopAppBar 改自绘 Row 时，导航、标题与操作按钮在内容区内纵向居中，状态栏避让单独算](lesson-427334c4324ecf0b24c0.lesson.md)
   - 时机：界面实现阶段，把 Compose Material3 单行 TopAppBar 改写成 ArkUI 自绘顶栏 Row，设置行高、顶部避让与交叉轴对齐时
@@ -39,3 +39,6 @@ ConstraintLayout/RelativeLayout的锚点、叠放与默认对齐（含 Compose C
 - [源端默认起始对齐和贴顶要显式写出：Android 与 Compose 的纵向容器默认贴起始边、Compose Row 默认贴顶，ArkUI Column/Row 交叉轴默认居中，Scroll 内不满一屏的内容默认居中](lesson-08b9064f678f1635e647.lesson.md)
   - 时机：界面实现阶段，把纵向 LinearLayout、带 constraintStart/Top 的 ConstraintLayout 或 ScrollView/NestedScrollView 转成 ArkUI Column 与 Scroll 时；以及把 Compose Column 中的文本块转成 ArkUI Column 子项时；把未写 verticalAlignment 的 Compose Row 转成 ArkUI Row 时；把 Compose LazyColumn 等从顶部排列的纵向列表落成 Scroll 包裹 Column 时
   - 情境：源纵向 LinearLayout 的布局、style 和代码都没设 gravity（子项默认贴起始边；子项自己写了 layout_gravity 的按子项的值摆放，不算默认起始对齐），或 wrap_content 子项以 constraintStart_toStartOf=parent 靠起始边、卡片以 constraintTop_toTopOf=parent 贴顶；目标 Column 宽度撑满，子项为固定或内容宽度；滚动页内容常不满一屏。或显示卡片用 layoutWeight 分高，源端卡内内容 wrap_content 自上而下排列并带上内边距。也包括 Compose Column 未声明 horizontalAlignment（默认 Start），文本只带水平 padding 而无 fillMaxWidth，仅个别项以 fillMaxWidth + TextAlign.Center 居中。给父 Column 补 alignItems(HorizontalAlign.Start) 时，源端单独居中的项要保住：满宽项保留 width('100%') 加 textAlign(TextAlign.Center)，内容宽项（如子项写了 layout_gravity=center_horizontal）给 alignSelf(ItemAlign.Center)，不随父容器一起贴到起始边。也包括 Compose Row 未写 verticalAlignment（默认 Top），子项高度不等。 也包括源端 LazyColumn(fillMaxSize)/RecyclerView 的条目从顶部排列，目标写成 Scroll { Column { ForEach } }.layoutWeight(1)，条目可能不足一屏。也包括 Stack 中应贴顶的块未设 alignContent（默认 Center），或修复缩短头部、内容后 Scroll 子项矮于视口。也包括列表页空态：空态容器是 wrap_content 的滚动容器、在父 RelativeLayout 中未声明居中，内层 LinearLayout 写 gravity=center；工程里已有全高居中的空态 Builder 可供参照，但照搬它的纵向位置会把本页空态错放成全高居中。
+- [用定宽高的 Column/Row 自拼源端图标按钮时，主轴居中显式写 justifyContent(FlexAlign.Center)](lesson-ba5bd5f704d593141911.lesson.md)
+  - 时机：界面实现阶段，用固定尺寸的自绘容器代替源端图标按钮时
+  - 情境：源端是只带图标、没有文字的按钮（如 Material 的 IconButton 样式，图标由控件居中）；目标用固定宽高、圆角和描边的 Column 或 Row 包一个更小的 Image。
