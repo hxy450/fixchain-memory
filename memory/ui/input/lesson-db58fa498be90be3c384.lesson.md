@@ -1,6 +1,6 @@
 # 连接样式 MaterialButtonToggleGroup 迁自绘行时，外框画在组容器、各段只画分隔线，逐段逐态取色
 
-ID：`lesson-db58fa498be90be3c384` · 版本：2
+ID：`lesson-db58fa498be90be3c384` · 版本：3
 
 [本主题](index.md)
 
@@ -19,7 +19,7 @@ ID：`lesson-db58fa498be90be3c384` · 版本：2
 ## 做法
 
 1. 外框连同组圆角画在容器上（border 带 radius），各段只画分隔侧的一条线。
-2. 无权重的 wrap_content 段宽从布局与按钮样式链的左右内边距、inset、图标尺寸与 iconPadding 推出（有文字再加文字宽；不小于样式链给的 minWidth；描边画在背景里、不另加宽）或对原版量，不填没有来源的数；图标尺寸先查布局与样式链的 iconSize：设了就用它、不照 drawable 固有尺寸；整条链和布局都没设时库按 drawable 固有尺寸画。
+2. 无权重的 wrap_content 段宽从布局与按钮样式链的左右内边距、inset、图标尺寸与 iconPadding 推出（有文字再加文字宽；不小于样式链给的 minWidth；描边画在背景里、不另加宽）或对原版量，不填没有来源的数；图标尺寸先查布局与样式链的 iconSize：设了就用它、不照 drawable 固有尺寸；整条链和布局都没设时库按 drawable 固有尺寸画，画出来仍对照原版画面量。
 3. 前景色逐段逐态定：某个按钮写的 app:iconTint 只作用于它，其余段按库的可勾选状态色或原版画面取。
 4. 主题没覆写的 Material 角色色（如 colorOnSecondaryContainer）在主题对象里补这一角色，按库默认分浅深与动态色取值（material 1.13.0 起，colorOnPrimaryContainer、colorOnSecondaryContainer、colorOnTertiaryContainer、colorOnErrorContainer 这四个角色的浅色静态默认值在 Android API 35 起与 API 34 及以下不同，按要对齐的系统版本取），不用 colorOnSecondary 一类名称相近的角色顶替。
 
