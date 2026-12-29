@@ -1,0 +1,542 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-163c479066a3c92738ef",
+  "created_at": "2026-12-28T21:09:18.856127+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "应用依赖库自带的磁偏角模型被派成系统异步地磁接口：数值与原版不同，首次算完前按 0 使用",
+  "when": "派工与实现阶段，决定源端由二进制依赖库同步计算的数值（地磁、天文等科学模型）在目标用哪个来源、按同步还是异步提供时",
+  "description": "应用代码同步调用版本固定的第三方算法库取得数值，仓内只有调用面、没有库源码；目标平台有用途相近但模型与调用形态不同的系统接口（只返回 Promise），凭记忆又写不出库里的系数表。",
+  "summary": "原版各处（真北方位、信标、三角定位、磁偏角工具、指南针校准等）同步调用依赖库 sol 19.4.3 的 Geophysics.getGeomagneticDeclination，该库自带 WMM2025 系数。\n首迁主会话读过版本目录里的 sol = \"19.4.3\"，也在派工稿里写明这些库源码不在 android/ 中；它既没有按坐标去找库制品，也没有把“缺库源码”作为阻塞问用户，\n而是因为没把握凭记忆复现 WMM2025 系数，决定改用系统传感器服务的地磁接口，并在派工里写明“磁偏角用 sensor 模块的地磁接口实现”。\n传感器代理照此用 sensor.getGeomagneticInfo 实现；接口只有异步形式，它让同步的 getDeclination() 返回上一次结果，首次算完前为 0；Geophysics.ets 里相应部分因此没有移植。\n首迁交付只把它记为已知差异 D06（首次按 0、数值可能略异），并在 spec/shared-api.md 告诉页面代理同步值首次为 0，没有写成缺库源码的阻塞。\n真机对照：40°N,116°E 鸿蒙 -7.8°、原版 -7.47°，按 1 英里距离和方位建信标落点差 12.8 米，磁北三角定位差约 10 米。\n返修从 jitpack 取到 sol 19.4.3 的 sources jar，移植球谐计算与 WMM2025 系数改为同步计算，NAV-007、NAV-081 复测与原版一致。\n",
+  "recommendations": [
+    "派工/编排阶段：源端调用的数值来自二进制依赖、仓内没有源码时，先按版本目录/构建脚本的坐标查本机依赖缓存或取库制品（优先 sources jar），把路径写进派工；环境禁止联网且缓存没有时，列出缺哪个制品、影响哪些功能，登记为阻塞向用户要，不以“记不准系数”为由自行改指派平台的同类接口。",
+    "实现阶段：确需暂用模型不同的平台接口时，先用同一坐标、高度、时间对照原版数值并把偏差和受影响功能写进差异说明；源端同步返回的值，目标不能在异步结果到达前把 0 当有效值交给调用方，要让调用方等待结果或在结果到达后推送刷新。",
+    "召回失败 lesson-033b8254b5b6de0bd9e1：未送到——起点库已有“二进制三方库承载的算法输出按依赖坐标取制品核对、取不到则登记阻塞或交用户改判”；做出改用系统接口决定的是主会话（不经影子复核），它读到过 process/index.md 里指向该主题的一行但没有打开子索引和经验卡；核对过传感器与 sol-earth 代理的两场复核也都没有拿到这条。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/declination/GeomagneticDeclination.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/gradle/libs.versions.toml",
+          "at": "2026-12-26T12:42:21.971Z",
+          "reason": "正常输入：主会话读版本目录得到 sol = \"19.4.3\"，库的版本坐标就在工程里（ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl:L226、L236）。"
+        },
+        {
+          "key": "ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+          "at": "2026-12-26T14:08:40.798Z",
+          "reason": "主会话在派工须知里限定子代理可读范围为本工程、android/、memory/ 与 SDK 声明，并写不联网（L369），全程没有按坐标查库制品、没有向用户提出缺库源码。L675 记下应用依赖 WMM2025、没把握凭记忆复现系数，转而打算用系统传感器服务；W3 派工写明“磁偏角用 sensor 模块的地磁接口实现 getGeomagneticDeclination(location, altitude?, time?)”（L1014）。应用自带模型被换成系统模型，偏差从这个决定开始。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/spec/migration-brief.md",
+          "at": "2026-12-26T14:39:54.368Z",
+          "reason": "交接：主会话写的派工须知被传感器代理读入（agent-af0f67e89e25e3151.jsonl:L18-L19）。须知只给出可读范围与离线限制，本身不提磁偏角；改用系统接口的指令在同一代理收到的派工消息里（同转录 L1）。"
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/shared/declination/GPSDeclinationStrategy.kt",
+          "at": "2026-12-26T14:40:08.039Z",
+          "reason": "正常输入：传感器代理读到源策略在移动超过 1000 米时同步调用 Geophysics.getGeomagneticDeclination(gps.location, gps.altitude) 并直接返回，首次调用就是真值（agent-af0f67e89e25e3151.jsonl:L41、L49）。"
+        },
+        {
+          "key": "agent-af0f67e89e25e3151.jsonl",
+          "at": "2026-12-26T15:02:31.196Z",
+          "reason": "收到派工“磁偏角用 sensor 模块的地磁接口实现”（L1）后用 sensor.getGeomagneticInfo 写 systemProvider。它查到接口只有异步形式、想过自写球谐模型但记不准系数（L191、L195、L573-L577），写出的同步 getDeclination() 在首次计算完成前返回初值 0（L582-L583），与源端首次即得真值不同。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "主会话用 PowerShell Get-Content 读 android/gradle/libs.versions.toml，回执含 sol = 19.4.3。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 226
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 236
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "传感器代理用 Bash cat 读 spec/migration-brief.md，回执包含派工须知全文。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 18
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "传感器代理用 Bash cat 读 shared 下 declination/*.kt，回执包含 GPSDeclinationStrategy.kt 的同步取值实现。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 41
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 49
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target",
+          "force": true,
+          "reason": "传感器代理在 shared/declination 目录用 Bash heredoc 写出 GeomagneticDeclination.ets，回执列出该文件。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 582
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 583
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/declination/GPSDeclinationStrategy.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/gradle/libs.versions.toml",
+          "at": "2026-12-26T12:42:21.971Z",
+          "reason": "正常输入：主会话读版本目录得到 sol = \"19.4.3\"，库的版本坐标就在工程里（ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl:L226、L236）。"
+        },
+        {
+          "key": "ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+          "at": "2026-12-26T14:08:40.798Z",
+          "reason": "主会话在派工须知里限定子代理可读范围为本工程、android/、memory/ 与 SDK 声明，并写不联网（L369），全程没有按坐标查库制品、没有向用户提出缺库源码。L675 记下应用依赖 WMM2025、没把握凭记忆复现系数，转而打算用系统传感器服务；W3 派工写明“磁偏角用 sensor 模块的地磁接口实现 getGeomagneticDeclination(location, altitude?, time?)”（L1014）。应用自带模型被换成系统模型，偏差从这个决定开始。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/spec/migration-brief.md",
+          "at": "2026-12-26T14:39:54.368Z",
+          "reason": "交接：主会话写的派工须知被传感器代理读入（agent-af0f67e89e25e3151.jsonl:L18-L19）。须知只给出可读范围与离线限制，本身不提磁偏角；改用系统接口的指令在同一代理收到的派工消息里（同转录 L1）。"
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/shared/declination/GPSDeclinationStrategy.kt",
+          "at": "2026-12-26T14:40:08.039Z",
+          "reason": "正常输入：传感器代理读到源策略在移动超过 1000 米时同步调用 Geophysics.getGeomagneticDeclination(gps.location, gps.altitude) 并直接返回，首次调用就是真值（agent-af0f67e89e25e3151.jsonl:L41、L49）。"
+        },
+        {
+          "key": "agent-af0f67e89e25e3151.jsonl",
+          "at": "2026-12-26T15:02:31.196Z",
+          "reason": "收到派工“磁偏角用 sensor 模块的地磁接口实现”（L1）后用 sensor.getGeomagneticInfo 写 systemProvider。它查到接口只有异步形式、想过自写球谐模型但记不准系数（L191、L195、L573-L577），写出的同步 getDeclination() 在首次计算完成前返回初值 0（L582-L583），与源端首次即得真值不同。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "主会话用 PowerShell Get-Content 读 android/gradle/libs.versions.toml，回执含 sol = 19.4.3。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 226
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 236
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 5,
+          "force": true,
+          "reason": "传感器代理用 Bash cat 读 spec/migration-brief.md，回执包含派工须知全文。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 18
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "传感器代理用 Bash cat 读 shared 下 declination/*.kt，回执包含 GPSDeclinationStrategy.kt 的同步取值实现。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 41
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 49
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target",
+          "force": true,
+          "reason": "传感器代理在 shared/declination 目录用 Bash heredoc 写出 GPSDeclinationStrategy.ets，回执列出该文件。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 582
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-af0f67e89e25e3151.jsonl",
+              "line": 583
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/sol/geophysics/Geophysics.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/gradle/libs.versions.toml",
+          "at": "2026-12-26T12:42:21.971Z",
+          "reason": "正常输入：主会话读版本目录得到 sol = \"19.4.3\"，库的版本坐标就在工程里（ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl:L226、L236）。"
+        },
+        {
+          "key": "ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+          "at": "2026-12-26T13:29:04.481Z",
+          "reason": "主会话 L675 打算用系统传感器服务代替应用依赖的 WMM2025，随即在 W2 派工里让科学库代理不做磁偏角：“Android 的 GeomagneticField（磁偏角）与传感器融合由传感器代理负责”（L695）；派工须知限定的可读范围里没有库制品（L369、L677）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/spec/migration-brief.md",
+          "at": "2026-12-26T13:29:11.317Z",
+          "reason": "交接：科学库代理开工先读主会话写的派工须知（agent-a342e493923949e44.jsonl:L18-L19）；磁偏角分工写在它收到的派工消息里（同转录 L1）。"
+        },
+        {
+          "key": "agent-a342e493923949e44.jsonl",
+          "at": "2026-12-26T13:39:46.000Z",
+          "reason": "照派工写 Geophysics.ets，只实现重力，注释写磁偏角归持有地磁模型的传感器模块（L255）。它遵从分工，本节点只说明传递。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "主会话用 PowerShell Get-Content 读 android/gradle/libs.versions.toml，回执含 sol = 19.4.3。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 226
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e.jsonl",
+              "line": 236
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "首迁进行时本机 Gradle 缓存里没有 sol 的 jar 可查：当前缓存文件 sol-19.4.3.jar 的文件时间为 2026-12-26T21:25Z，晚于首迁结束（21:11Z），返修于 21:31Z 另从 jitpack 下载源码包。用户首迁指令要求离线开发，因此能否在当时取得制品取决于是否向用户提出；材料里没有主会话查缓存或发问的记录。",
+    "“首次算完前按 0”在界面上持续多久、哪些页面能看见未做真机观测；依据是交付版代码（地图、照片地图、AR、太阳能板等处同步取值）和首迁自己列出的已知差异。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前磁偏角与原版不同（40°N,116°E 处 -7.8° 对 -7.47°），按距离和方位建的信标落点差 12.8 米、磁北三角定位差约 10 米；首次算完前部分页面的方位按磁偏角 0° 计算。",
+    "quote": "按 1 英里距离和方位建信标落点差 12.8 米",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "归类 3：起点库有 lesson-033b8254b5b6de0bd9e1（版本 8）但核对过相关代理的复核都没拿到。改用系统接口是主会话的决定（L675、L695、L1014），其前只读过 memory 索引，没有读到引导换系统接口的经验；传感器代理读过 app/arkts 索引，也无相关指引。复核 b5a19d27（核对 af0f67e8）看过 declination 目录，拿到的 11 条经验不含此条，未改磁偏角文件；复核 a370f53e（核对 a342e493）只拿到 float32 经验。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "功能都还能用，但多处真北方位与按方位存下的坐标和原版不一致，首次读数未加磁偏角，属显示和保存的数据偏差。"
+  },
+  "job": "issue-163c479066a3c92738ef",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "131d1f5c2d03e8fd2db7ecf07d05d2d0f1d6c3d26ee6615a308dd0c760635f35"
+}

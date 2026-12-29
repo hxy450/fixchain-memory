@@ -1,6 +1,6 @@
 # 自研 Markdown 或富文本把文本按多条规则切成 run 时，命中与间隔文本按原位置顺序输出、未闭合的分隔符按字面保留；契约同时覆盖解析库的核心语法
 
-ID：`lesson-25f9eea8c9ed9b361d4f` · 版本：3
+ID：`lesson-25f9eea8c9ed9b361d4f` · 版本：4
 
 [本主题](index.md)
 
@@ -27,10 +27,12 @@ ID：`lesson-25f9eea8c9ed9b361d4f` · 版本：3
 3. 规格迁移整套 Markdown 库时，契约同时覆盖库的 CommonMark 核心语法（嵌套、惰性续行、松紧列表、引用内的块、行内元素按原文顺序）与插件，并给核心语法可断言的样例。
 4. 验收写明平台匹配语义（如 Linkify WEB_URLS）时，移植源平台正则（含无协议域名与过滤规则），与其他规则重叠时按源端监听注册顺序处理，不缩窄匹配范围。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：3 张卡 · 3 次迁移 · 3 个应用
 
 ## 来源（按需复核）
 
+- [case-41f92bf2f8f6826ee881](../../../store/cases/case-41f92bf2f8f6826ee881/2aaa5b83edadb57335cde5dd46c5c8ddcd3be1333d7defda856524515f4092f1.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`2aaa5b83edadb57335cde5dd46c5c8ddcd3be1333d7defda856524515f4092f1`
 - [case-4c5f901f2b0bbfd26152](../../../store/cases/case-4c5f901f2b0bbfd26152/1633ee54eda1ef3e4b467222e884dceb9da51c299d0a4e9213fc9549b8df6190.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`1633ee54eda1ef3e4b467222e884dceb9da51c299d0a4e9213fc9549b8df6190`
 - [case-8b307e33adf3d2817a04](../../../store/cases/case-8b307e33adf3d2817a04/1c10bf51ba7fd3df718b25b0dff68cef3c25c4298a3f469cdb39b1f2f4a69342.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4

@@ -14,6 +14,10 @@
 - [@ComponentV2 页面的弹窗不用 CustomDialogController 承载 V2 组件，改用状态驱动浮层、半模态或 openCustomDialog](lesson-3f3e1ff0a4d0e0299bda.lesson.md)
   - 时机：界面实现阶段，为 @ComponentV2 页面选择弹窗承载方式、编写弹窗子组件时（含参照工程内已有弹窗写法时）
   - 情境：项目要求页面与子组件都用 @ComponentV2、不混用 V1；需要把 Android Dialog/DialogFragment 一类居中或底部弹窗迁成 ArkUI；规格可能写着 CustomDialog、@CustomDialog 或 bindSheet。 换载体只换承载方式，不换呈现形态：源端是居中对话框时选居中的条件浮层或 openCustomDialog，bindSheet / bindContentCover 只用于源端本就是底部面板或全屏覆盖的弹窗；源弹窗的按钮集合和取消路径照旧。页面是 V1 的 @Component 时不在本条范围，CustomDialogController 加 @CustomDialog 照常可用。
+- [ComponentContent 弹层宿主接收调用方内容 Builder 时，根 @Builder 只建承载组件，内容在组件内调用](lesson-0ef5fd04a91c71a7cd1c.lesson.md)
+  - 时机：界面实现阶段，用 wrapBuilder + ComponentContent 或 BuilderNode 封装通用弹层、半模态宿主，决定调用方传入的内容 Builder 在哪里被调用时
+  - 情境：源端多个页面复用同一弹层基类（BottomSheetDialogFragment 等）；目标做通用宿主：根是以宿主参数对象为入参的全局 @Builder，内容由调用方以 WrappedBuilder 加另一类型的参数传入，准备在根 Builder 里再经一层全局 @Builder 调用它。
+  - 例外：内外层 @Builder 的入参是同一个对象
 - [ComponentContent 构造即执行 builder：构造后才赋值的回调以延迟调用传入](lesson-1c27b6c7cf05c05733d9.lesson.md)
   - 时机：界面实现阶段，用 ComponentContent 加 wrapBuilder 加 openCustomDialog 封装弹窗并接线关闭、确认回调时
   - 情境：关闭回调需要构造后才得到的 content 句柄，只能在 new ComponentContent(...) 之后赋给 args；内容组件以 @Param 接收回调，或以 @Prop 接收整个参数对象。 回调在 new ComponentContent(...) 之前就已赋好、之后不再改的，构造时取到的就是真值，直接以 xxx: args.xxx 传入没有问题，不在改写范围内。
@@ -55,9 +59,9 @@
 - [源弹窗按它实际加载的布局 XML、函数全文或依赖库模板逐控件还原并接通配置回调，不以行为代码、相邻弹窗外壳、通用确认弹窗或现成文案代替](lesson-1f366fe4ccdc917ce0fc.lesson.md)
   - 时机：界面转换与接线阶段，为源端弹窗编写或补建 ArkUI 弹窗内容（包括解接线标记时顺带新建弹窗、补齐流程闭环时新建弹窗、考虑复用通用弹窗）时；用自绘弹层替代源端第三方 SDK 或 Helper 弹窗（隐私概要、协议弹窗），确定其内容分区、文案与操作区并接线交互回调时（含收口时重写弹窗正文或操作区）；规格提取阶段为这类库弹窗写验收条目与导航表时；无自定义布局的 AlertDialog.Builder 系统对话框不在此列
   - 情境：源弹窗由 ViewBinding/inflate 或工具类加载独立布局（DialogXxxBinding.inflate、R.layout.xxx），含标题、关闭图标、专用图标、说明文字、输入框、单个或多个按钮及容器级 margin；目标工程已有“标题 + 确定/取消”的通用确认弹窗或相邻弹窗写法可参照，或只拿到“展示、复制、关闭”一类功能描述。也包括源确认区是带形状背景、可点击的复合容器（勾选控件＋主文案＋小字号次文案），目标准备复用只收单个文字 label 的主题按钮 builder，或用一个共享弹窗组件承载普通、严格等多个变体。也包括源页通过 PrivacyDialogHelper.showXxx(PrivacyConfig{…}) 一类库调用弹出隐私概要：标题、权限说明条目与图标、勾选两态图、链接色、服务协议与隐私政策链接回调、拒绝回调都在配置对象里，弹窗布局不在页面 XML，页面规格与合成快照没有弹窗节点；依赖库坐标可能只写在 app/build.gradle，工程源码只有 import 与调用，生成期没有实机截图；参考规格可能只在页面结构描述里提到“协议链接”，验收条目没有对应项；目标 WebView 页已存在，协议 URL 提供者可能由后续切片负责。 前提是源弹窗有自己的布局、模板或配置对象；源端只是用 AlertDialog.Builder 设标题、正文和按钮、没有 setView 或自定义布局的系统对话框时，不在本条范围，目标用系统弹窗或通用确认弹窗按按钮角色映射即可，不为此改写成自绘浮层。 也包括写者已读到源弹窗的结果承载控件（命中页列表及其点击跳页、搜索中与无结果状态）或聚合偏好面板的控件全集，却以“保持最小”“避免新增字符串”或依赖的引擎暂为占位为由，只写命中计数、只接其中一个已有子对话框，回执把该入口记为已接线。 也包括应用自带、与平台同名的时间选择弹窗（自有 TimePickerDialog 加放射式钟面：12 小时制初始为小时盘、AM/PM 圆钮、点分钟标题切换分钟盘），目标有同名的 TimePicker 滚轮组件。 也包括依赖库经 Builder 弹出的日期、时间选择器（MaterialDatePicker、MaterialTimePicker），应用里没有它的布局文件，规格只写成时间或日期选择弹窗、或点名系统选择器。
-- [源弹窗正文只占剩余高度、按钮行常驻时，高度上限落到 Scroll 自身，不靠 Scroll.flexShrink(1)](lesson-c578233704031dddcbf3.lesson.md)
-  - 时机：界面实现阶段，自绘“标题＋可滚动内容＋按钮行”的弹窗卡片、决定内容区怎样限高时；仿照工程里已有的弹窗卡片另写一张时
-  - 情境：源端是 Material3 AlertDialog 一类结构：内容槽用 Modifier.weight(weight = 1f, fill = false) 或等价方式只占剩余高度，按钮行固定在下方；目标用高度随内容、只设 constraintSize maxHeight 的 Column 承载标题、Scroll 和按钮行。
+- [源弹窗随内容定高、超高只滚正文且按钮常驻时，不定固定高度，上限落到 Scroll 或列表自身，不靠 flexShrink(1)](lesson-c578233704031dddcbf3.lesson.md)
+  - 时机：界面实现阶段，自绘“标题＋可滚动内容＋按钮行”的弹窗卡片、或往公共弹窗外壳里放自带列表的内容，决定内容区高度与限高时；仿照工程里已有的弹窗卡片另写一张时
+  - 情境：源端是 AlertDialog 一类结构：内容超高时只有内容区让出高度、按钮行固定在下方（Material3 内容槽用 Modifier.weight(weight = 1f, fill = false) 或等价方式；View 体系把 wrap_content 的自定义视图、RecyclerView 放进 wrap_content 的对话框容器）；目标用高度随内容、只设 constraintSize maxHeight 的 Column 承载标题、内容和按钮行，或准备给内容区定一个窗口比例高度。
 - [源端 XPopup/DialogFragment 真弹窗（居中、锚点、底部）迁成可关闭的系统弹窗或半模态，不以页面可见性叠层充当](lesson-368c4592e4c7075c1871.lesson.md)
   - 时机：迁移实现、弹窗恢复与宿主接线阶段，为 Android 真弹窗（DialogFragment、XPopup Center/Attach/Bottom 类）确定 ArkUI 承载形态，或为已有弹窗补触发、宿主、去掉路由时
   - 情境：源端通过 DialogFragment、XPopup CenterPopupView/AttachPopupView 等在当前 Activity 上弹出提示、升级、菜单或锚点气泡，点击遮罩或返回即关闭（这条只管源端以独立窗口弹出的这几类；源端本身就是 Activity 布局里按 visibility 显隐的 View，如页内遮罩、加载层、展开面板，目标用条件渲染叠层承载是对的，保持原样）；目标工程里已有以 @Local visible/visibility 或 if 条件渲染的 Stack + 遮罩叠层，或派工只写“接到现有弹窗”“恢复可关闭的页面内弹层”。也包括源弹窗继承 BottomPopupView 一类底部弹窗基类，计划或决策已写明映射到 showBindSheet/系统半模态，而现有实现是 NavDestination 路由页或由 @Param 可见性驱动、内嵌在宿主页的全屏 Stack（自绘遮罩、PanGesture 下拉关闭、返回信号参数）。 也包括 BottomSheetDialogFragment 被写成标准模式的 NavDestination 路由页，在页内自绘蒙层与底板，调用方随之 pushPathByName。也包括源端 BottomSheetDialogFragment 的宿主页在目标中嵌在壳内容区（标题栏、底部导航由外层提供），写者为回避同节点第二个 bindSheet 改用页内浮层。也包括 AlertDialog.Builder 构造、默认可取消的对话框，为满足“每个组件 @ComponentV2 导出”被写成自带蒙层的共享页内浮层，注释称覆盖返回键而实现只接蒙层点击。

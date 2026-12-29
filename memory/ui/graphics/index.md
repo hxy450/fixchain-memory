@@ -39,14 +39,14 @@
   - 时机：界面绘制修复阶段，按用户对某一指标的视觉反馈，调整多个指标共用的 Canvas 绘制分支（线宽、描边、填充样式）、且源端该参数不按指标区分时
   - 情境：源端同类图形由通用 helper 按统一规则绘制（如 drawBars 中 STROKE/FILL_AND_STROKE 与 strokeWidth ?: 3f 像素），不区分指标 key；目标多个指标经分派落到同一绘制分支，用户只报告其中一个与源端粗细不一致。
   - 例外：源端对个别指标显式传了不同的线宽或样式（如构造绘制配置时单独给出 strokeWidth、isStroke）的，那份按指标的差异照源端保留，只把走默认值的指标统一到默认规则；源端线宽为 0（hairline，最细线）时，目标 lineWidth 不能写 0（0、负数按默认值处理），写成 1 个物理像素对应的值（vp 上下文用 px2vp(1)）
+- [图标按固有 dp 显示、触摸盒放外层：centerInside、wrap_content、未设尺寸及无 scaleType 的 ImageButton 不设成盒尺寸，后写宽高覆盖图标尺寸](lesson-bdc493f5950835f9bfcc.lesson.md)
+  - 时机：界面实现阶段，把 ImageButton/ImageView 的固定触摸盒与 scaleType、或 wrap_content/drawableLeft 图标翻译成 ArkUI Image 尺寸时；复用已完成页面的控件行时；为不设尺寸的 Compose Image(painterResource) 确定目标尺寸时；把工具栏的文字或系统符号按钮替换为位图 Image，确定图标显示尺寸与点击热区时；把 GridView/ListView 适配器条目或 LinearLayout 权重行里的 wrap_content 位图确定盒尺寸时；为公共组件里由调用方代码设置尺寸的图标确定尺寸与参数面时
+  - 情境：源图标按钮是固定 dp 盒加 scaleType=centerInside，或图标以 wrap_content、TextView drawableLeft/Start 显示，渲染尺寸取决于资源像素与密度目录；映射参考把 centerInside 对到 ImageFit.Contain。也包括 Compose Image(painterResource(vector drawable)) 不设尺寸、按 drawable 声明的 dp 固有尺寸与 ContentScale.Fit 显示，目标 SVG 由 vector drawable 转来。 也包括工具栏按钮原本在组件上链式设置点击区宽高（如 .width(40).height(48)），替换成位图后又在同一 Image 前面写图标宽高；源图标在 drawable-xxhdpi，目标资源放在不分密度的 base/media。 也包括多个列表页共用的推广卡片里，角标 ImageView 为 wrap_content 加 centerInside，位图在 drawable-xxhdpi，媒体留给后续批次拷贝。也包括 ImageView 用 padding 缩小可见图形（如圆形垫底），目标准备换成纯色形状。也包括轮播标题图一类 wrap_content ImageView，位图只在 drawable-xhdpi，目标 Image 只设 objectFit、未设宽高，映射参考写“wrap_content → 无需设置，自动适应”。 也包括 GridView/ListView 适配器条目里 wrap_content 的 ImageView，或纵向 LinearLayout 里 wrap_content 加 layout_weight 的 ImageView：未设 adjustViewBounds，位图只在低密度目录（如 drawable-ldpi），按设备密度放大后宽于列宽或父宽。 也包括公共视图布局只声明 TextView 与 drawablePadding、图标尺寸由各页面代码指定，目标由共享组件内的 Image 承载。
+  - 例外：图片位于权重行或定尺寸父格中、固有尺寸大于父级可给的空间时：只在父级给出上限的那一轴夹紧图片盒，位图在盒内等比缩小（FIT_CENTER/Contain），不按固有尺寸溢出，也不填经验值；写后与源端截图核对盒位置。ImageView 未设 adjustViewBounds（默认 false）时 onMeasure 对宽、高分别 resolveSize，未超限的轴仍是密度缩放后的固有尺寸，盒子不等比收缩，这个尺寸也是 LinearLayout 量子项、分余量所用的自然尺寸；GridView/ListView 只把条目宽定为列宽，条目高按 UNSPECIFIED 测得（固有高加条目 padding），不为套用本例外给格子补宽高比（如 aspectRatio(1)）。只有 adjustViewBounds=true 时盒子才按位图比例收缩。固有像素按 Bitmap.scaleFromDensity 取整：(px×设备dpi+目录dpi/2)/目录dpi（本机 android-36.1 源码 Bitmap.java）；源 ImageView 在定尺寸的盒子里用 fitCenter（ImageView 在布局与样式都没写 scaleType 时的默认；ImageButton 没写时默认样式给的是 center，不属于本项）、fitXY 或 centerCrop 时，图片本来就按盒子缩放（小图也放大）：目标 Image 设成盒子尺寸并对应写 Contain、Fill、Cover 是对的，不按本条改成固有尺寸；本条只管 centerInside、center、wrap_content 与未设尺寸的情形
 - [图标按源端原始资源落实：缺失时从 Android 密度目录、SDK 平台或依赖库 AAR 复制原图，不用字形、近名图标、系统符号或二次着色替代](lesson-943544ce27bf04f9faf8.lesson.md)
   - 时机：页面转换与截图对齐修复阶段，把源布局中的 @drawable 引用（头像、图标、装饰图、带透明边缘的头图、行尾箭头）落成 $r('app.media.X') 并确认资源是否已迁移时；为工具栏、菜单行、操作栏与悬浮入口选定图标资源，或在已有页面上把占位符号换成源端图标时；规格提取阶段为源端图标与界面字符写转换决策时
   - 情境：资源迁移把 drawable-xhdpi 等位图直接复制到 resources/xldpi/media 一类限定词目录，不在 base/media；构建日志对这些图只报“does not have a base resource”警告；工程里还有外观相近的通用图标（如生活指数图标）。 也包括规格或布局已给出原始 drawable 名，目标 media 却只有其他模块的同类近名图标（如带 1/2 后缀的阅读器图标），现有代码用 SymbolGlyph 或 Unicode 字形占位，或工程 skill 要求图标优先用已验证的系统 symbol；以及源端用粗体文字字符（“-”“+”）充当按钮图形。也包括源端 Text 直接显示 emoji 字符（如 ⭐、☕️），规格或写者按“不把 emoji 塞进 Text 当图标”一类 symbol 规则改成 SymbolGlyph。 也包括图标由平台主题或框架控件提供（ActionBar 的 Up 与溢出按钮、CheckBox 勾选图），应用 res 里没有同名资源，写者以“平台 chrome、应用无源图”为由用 Polyline、Circle 或字形自绘。 也包括 AppCompat Activity 调 setDisplayHomeAsUpEnabled(true)，返回箭头由 appcompat 库主题提供，已迁移的 media 目录里找不到，目标准备改用系统符号。
   - 例外：源端在布局或代码里给图标设了着色（ImageView 的 android:tint / app:tint、setColorFilter，Compose Icon 的 tint，或矢量自带的 android:tint 主题属性）时，目标按同一颜色给 SVG 设 fillColor、给位图设 colorFilter，这是还原源端着色，不属于第 5 步的二次着色；把占位符号或近似图标换成原图时只换图源：原有的按钮或可点击容器、点击回调、无障碍文字保留，图标显示尺寸、点击区与间距按源布局取，不随换图改动
-- [图标按资源固有 dp 显示、触摸盒放在外层：centerInside、wrap_content 或未设尺寸的图片不设成盒子尺寸再 Contain，同一 Image 上后写的槽位宽高会覆盖图标尺寸](lesson-bdc493f5950835f9bfcc.lesson.md)
-  - 时机：界面实现阶段，把 ImageButton/ImageView 的固定触摸盒与 scaleType、或 wrap_content/drawableLeft 图标翻译成 ArkUI Image 尺寸时；复用已完成页面的控件行时；为不设尺寸的 Compose Image(painterResource) 确定目标尺寸时；把工具栏的文字或系统符号按钮替换为位图 Image，确定图标显示尺寸与点击热区时；把 GridView/ListView 适配器条目或 LinearLayout 权重行里的 wrap_content 位图确定盒尺寸时
-  - 情境：源图标按钮是固定 dp 盒加 scaleType=centerInside，或图标以 wrap_content、TextView drawableLeft/Start 显示，渲染尺寸取决于资源像素与密度目录；映射参考把 centerInside 对到 ImageFit.Contain。也包括 Compose Image(painterResource(vector drawable)) 不设尺寸、按 drawable 声明的 dp 固有尺寸与 ContentScale.Fit 显示，目标 SVG 由 vector drawable 转来。 也包括工具栏按钮原本在组件上链式设置点击区宽高（如 .width(40).height(48)），替换成位图后又在同一 Image 前面写图标宽高；源图标在 drawable-xxhdpi，目标资源放在不分密度的 base/media。 也包括多个列表页共用的推广卡片里，角标 ImageView 为 wrap_content 加 centerInside，位图在 drawable-xxhdpi，媒体留给后续批次拷贝。也包括 ImageView 用 padding 缩小可见图形（如圆形垫底），目标准备换成纯色形状。也包括轮播标题图一类 wrap_content ImageView，位图只在 drawable-xhdpi，目标 Image 只设 objectFit、未设宽高，映射参考写“wrap_content → 无需设置，自动适应”。 也包括 GridView/ListView 适配器条目里 wrap_content 的 ImageView，或纵向 LinearLayout 里 wrap_content 加 layout_weight 的 ImageView：未设 adjustViewBounds，位图只在低密度目录（如 drawable-ldpi），按设备密度放大后宽于列宽或父宽。
-  - 例外：图片位于权重行或定尺寸父格中、固有尺寸大于父级可给的空间时：只在父级给出上限的那一轴夹紧图片盒，位图在盒内等比缩小（FIT_CENTER/Contain），不按固有尺寸溢出，也不填经验值；写后与源端截图核对盒位置。ImageView 未设 adjustViewBounds（默认 false）时 onMeasure 对宽、高分别 resolveSize，未超限的轴仍是密度缩放后的固有尺寸，盒子不等比收缩，这个尺寸也是 LinearLayout 量子项、分余量所用的自然尺寸；GridView/ListView 只把条目宽定为列宽，条目高按 UNSPECIFIED 测得（固有高加条目 padding），不为套用本例外给格子补宽高比（如 aspectRatio(1)）。只有 adjustViewBounds=true 时盒子才按位图比例收缩。固有像素按 Bitmap.scaleFromDensity 取整：(px×设备dpi+目录dpi/2)/目录dpi（本机 android-36.1 源码 Bitmap.java） - 源 ImageView 在定尺寸的盒子里用 fitCenter（布局与样式都没写 scaleType 时的默认）、fitXY 或 centerCrop 时，图片本来就按盒子缩放（小图也放大）：目标 Image 设成盒子尺寸并对应写 Contain、Fill、Cover 是对的，不按本条改成固有尺寸；本条只管 centerInside、center、wrap_content 与未设尺寸的情形
 - [图片位的缺图兜底按源端图片请求工厂的规则与默认图实现，不沿用转换阶段的示例内容图](lesson-022f4666d12490a910ca.lesson.md)
   - 时机：页面转换阶段给图片位填展示数据，以及功能切片接入真实数据、为封面、头像等图片确定数据来源与缺图兜底时
   - 情境：源端图片经统一的请求工厂或扩展函数解析：按实体 ID 拼静态地址，子项无图时退回父项的图，本地文件与加载失败用应用自己的默认图；目标页面先由转换阶段放示例内容图占位，再由后续切片接真实数据。
@@ -80,9 +80,9 @@
   - 时机：界面实现与返修阶段，把源端“编码 → 资源”的映射函数（如天气编码到图标）迁移为 $r 资源映射、且源端同一编码按使用场景取不同资源变体时，为各使用处选择资源时
   - 情境：源端一个编码对应多种资源（白色图标、背景图、另一色系图标等），经 iconEx/bgEx/icon2Ex 一类字段分别取用，页面不同位置（顶部、小时卡、选中/非选中、列表）绑定不同字段。 也包括同一编辑选项在选择列表与主预览取自不同资源族：列表 Holder 用固定 drawable（setBackgroundResource），主预览按组件尺寸加载 cover/&lt;尺寸&gt;/&lt;id&gt;.webp。
   - 例外：源端各使用处实际绑定的是同一个取值字段、同一套资源的，单一映射就是对的，不要为了套用本条拆出源端没有的变体或改动已经按源端取对的资源
-- [源端按目标像素尺寸缩放位图时，PixelMap.scale 传倍数而不是像素边长](lesson-a98ee07d9abfb205165b.lesson.md)
+- [源端按目标像素尺寸缩放位图时 PixelMap.scale 传倍数而非像素边长；缩小含细线小字的图显式给抗锯齿级别](lesson-a98ee07d9abfb205165b.lesson.md)
   - 时机：图像处理实现阶段，把按目标像素尺寸缩放位图的调用迁成 PixelMap.scale / scaleSync 时
-  - 情境：源端用 ThumbnailUtils.extractThumbnail(bitmap, 宽px, 高px)、Bitmap.createScaledBitmap 等给出目标像素尺寸；目标准备用 PixelMap.scale / scaleSync。
+  - 情境：源端用 ThumbnailUtils.extractThumbnail(bitmap, 宽px, 高px)、Bitmap.createScaledBitmap 等给出目标像素尺寸；目标准备用 PixelMap.scale / scaleSync。也包括源端把含细线、小字的大位图（地图、图表）直接交给 ImageView，目标为服务卡片图片内存上限先缩小再经 formImages 交给卡片页。
 - [源端用 Lottie 播放动画（View 动画层或 Compose 插画）时接入 @ohos/lottie 并迁移 JSON，按源端播放方式播放，不以静态图替代](lesson-ea55fe23fea47c1cfca3.lesson.md)
   - 时机：界面实现阶段，转换含 LottieAnimationView、setAnimation("json/...") 或 Compose LottieAnimation 的页面头图、背景、空态与错误态插画时；规格提取与共享组件派工阶段描述这类插画时
   - 情境：Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代码按天气、昼夜等状态选择 assets/json 中的动画文件；或 Compose 共享空态、错误态组件用 rememberLottieComposition 加载 res/raw 动画，以 isPlaying = true、iterations = IterateForever 自动循环播放。目标工程可能尚无 lottie 依赖，静态兜底图或同名静态图标已迁移，动画 JSON 可能已在目标资源里。
@@ -90,6 +90,10 @@
 - [源端用图标字体（如 FontAwesome 字形配 Typeface）画单色、随主题着色的图标时，目标保持单色并接当前主题色，不写成彩色 emoji](lesson-0ea432edac8ae0836592.lesson.md)
   - 时机：界面实现阶段，为文字旁的小图标（频率、提醒等副标题图标）选择目标承载方式与颜色时
   - 情境：源端 TextView 设置图标字体 Typeface，文本是字体里的字形码点（如日历、铃铛），颜色取当前主题的对比色属性；规格可能已写“映射为系统符号或 SVG”。目标写者在 Text 里放了 📅、🔔 一类 emoji 并设 fontColor。
+- [源端用随包编码库本机算二维码时移植编码器画出，不只靠 Scan Kit 生成：模拟器上直接拒绝](lesson-c854876425512a5b8a76.lesson.md)
+  - 时机：功能派工与界面实现阶段，为应用内生成二维码决定用系统码图服务还是移植源端编码器时
+  - 情境：源应用用随包代码库（zxing 一类纯 Java/Kotlin 编码器）在本机算出码图并显示；目标打算改用依赖设备支持的 Scan Kit generateBarcode.createBarcode，验收环境含模拟器或设备范围未核实。
+  - 例外：决策已批准只用系统生成服务，且失败时有用户可见的提示或回退
 - [界面里画应用自身图标时，不把 layered_image 名字交给 Image：它是分层图标描述文件，不是图片](lesson-79459b567aa0cfe5be46.lesson.md)
   - 时机：界面/主题实现阶段，为应用内界面要显示的应用自身图标（源端 applicationInfo.loadIcon 或 @mipmap/ic_launcher）选定目标资源、把资源名交给 Image 时
   - 情境：源端在应用内界面（如图标包/提供方列表、关于页）把应用启动图标当图片画出来；目标工程 resources/base/media 下同时有 app.json5 应用图标用的 layered_image.json（内容为 layered-image 前景/背景引用的 JSON 描述文件）和普通图标图片文件，界面按资源名经 $r('app.media.&lt;名&gt;') 交给 Image。
@@ -104,7 +108,7 @@
   - 时机：界面实现阶段，为带图标的下拉或菜单行选定承载组件时
   - 情境：源端菜单或下拉行的图标（drawableStart 或 item 图标）在矢量自身或布局上引用主题色，转换后的 SVG 只有占位色；目标准备用 bindMenu 的 MenuElement 数组或 MenuItem 的 startIcon。
   - 例外：图标资源自带的颜色就是源端显示色（没有主题着色）时，可直接传给系统菜单
-- [降采样与 EXIF 方向迁到 ImageSource：用 desiredSize 而非 sampleSize，ORIENTATION 的描述字符串映射成角度](lesson-108eabea8042e1daf064.lesson.md)
-  - 时机：图片解码与缩略图实现阶段，把 Android inSampleSize 降采样与 ExifInterface 整数方向读取翻译为 image.ImageSource 的 createPixelMap 与 getImageProperty 时
-  - 情境：源端按 inSampleSize 算法降采样解码，并以整数读取 EXIF 方向后旋转；目标准备把 sampleSize 直接填进 DecodingOptions，把 getImageProperty(ORIENTATION) 的返回值 Number() 成角度。
+- [降采样与 EXIF 方向迁 ImageSource：用 desiredSize 不用 sampleSize，细线图区域缩小先解原尺寸再 scale，方向串转角度](lesson-108eabea8042e1daf064.lesson.md)
+  - 时机：图片解码与缩略图实现阶段，把 Android inSampleSize 降采样与 ExifInterface 整数方向读取翻译为 image.ImageSource 的 createPixelMap 与 getImageProperty 时；把 BitmapRegionDecoder 配 inSampleSize 的区域缩小解码映射到解码参数时
+  - 情境：源端按 inSampleSize 算法降采样解码，并以整数读取 EXIF 方向后旋转；目标准备把 sampleSize 直接填进 DecodingOptions，把 getImageProperty(ORIENTATION) 的返回值 Number() 成角度。也包括源端用 BitmapRegionDecoder.decodeRegion 配 inSampleSize 大于 1 取大图局部（地图瓦片、缩放查看），源图是带细线或小字的 WebP。
   - 例外：源端算出的 inSampleSize 小于等于 1 时安卓按原图解码，目标这时不填 desiredSize（不写即按原图尺寸），不要为了统一写法硬算一个尺寸；方向映射以源端实际处理的取值为准：源端只处理 1、3、6、8 四个整数、其余按不旋转的，目标对带镜像的 "Left-top" 等描述值和 "Unknown Value &lt;number&gt;" 也按 0 处理；源端还处理镜像方向的，把镜像值一并映射，不要只留四个旋转角

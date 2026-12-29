@@ -1,6 +1,6 @@
 # Fragment 事务与生命周期迁到 Navigation：按调用点与覆盖类型逐条映射，不压成同步 pop 与 onShown/onHidden
 
-ID：`lesson-dedd435cae5c3c976be2` · 版本：2
+ID：`lesson-dedd435cae5c3c976be2` · 版本：3
 
 [本主题](index.md)
 
@@ -33,9 +33,11 @@ FragmentManager 的各事务语义不同：replace 每次新建实例；popBackS
 
 - 同名页面二次进入时确认新实例的 onReady 触发；检索目标页的 pop() 与 pushPathByName() 调用，与源端 finish、popBackStack、replace 调用点一一对照。
 
-来源支持：1 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：2 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-7c052560691489fc39ba](../../../../store/cases/case-7c052560691489fc39ba/6004acb5394125005f7ed5b036f8f3663edcad6b3050b87f87af29a308670922.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`6004acb5394125005f7ed5b036f8f3663edcad6b3050b87f87af29a308670922`
 - [case-aebac48fa7acdb86e57e](../../../../store/cases/case-aebac48fa7acdb86e57e/fa0830d8fbca926c330b6f4612bec2b1919e4c7aea16aee24429d69662312798.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`fa0830d8fbca926c330b6f4612bec2b1919e4c7aea16aee24429d69662312798`

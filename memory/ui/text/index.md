@@ -57,6 +57,9 @@
   - 时机：规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时；页面实现或修改时为依赖库默认文案新建应用键或写字面量时
   - 情境：Android 源只有默认 res/values/strings.xml（常为英文），没有 values-zh 等语言限定目录；规格要求与源应用逐屏对齐或写明“不擅自翻译”；资源转换 skill 带有“至少生成两套语言、默认英文则补 zh_CN”一类通用规则；设备可能使用中文系统语言。也包括源端有多个 values-xx（如 es/fr/it/pt/ru/zh/zh-rTW）并提供应用内语言切换，规格或主会话却自定“默认只迁 values + values-zh”，并以“项目决策优先”覆盖资源 skill 的“全部转换”硬规则；部分语言目录键集不全，skill 要求键集一致并自动补译。也包括源端只有仅语言限定的 values-zh，skill 正文写“values-zh-rCN 或 values-zh → zh_CN 或 zh”并要求最少生成 zh_CN，而详细映射表写 values-zh→zh、values-zh-rCN→zh_CN。 也包括默认 values/ 里一批字符串标了 translatable="false"（按数据源或地区维护的文案、单位名称等）而 values-&lt;语言&gt;/ 里仍给了其中一些键的译文，派工或脚本准备把这类键只写进 base。
   - 例外：规格或决策明确要求本轮新增本地化语言；此时按批准的译文来源生成，并在报告中注明源端没有该语言；源端引用 android.R.string.* 等框架字符串：译文由系统按设备语言提供，按系统字符串的经验为已有语言补框架译文（必要时补地区目录）
+- [安卓文件大小单位改用 intl.NumberFormat 单位格式时，英文千字节显示 KB，须归一回 kB](lesson-b6edf08067ebde24b154.lesson.md)
+  - 时机：实现或复核阶段，把 Formatter.formatFileSize、formatShortFileSize 这类平台本地化单位名改由目标系统 intl.NumberFormat 输出时
+  - 情境：源端单位名由安卓系统按语言给出（Android 8.1 和 14 及以上取 ICU 数据，9–13 与 8.0 及更早取框架字符串资源；英文自 8.0 起为 kB，7.x 及更早为 KB 且按 1024 进位）；目标自写换算，准备用 intl.NumberFormat 的 style:'unit'（kilobyte 等）输出单位名。
 - [带参 $r 字符串资源里的字面百分号不照搬 Java 的 %% 转义：组件经 $r 传参显示时写单个 %](lesson-8fb4a4034f1de049d4ff.lesson.md)
   - 时机：界面实现阶段，为动态文本新建或转写带 %d/%s 占位的 string.json 资源，并在 Text 等组件中用 $r('app.string.x', 参数) 显示时
   - 情境：源端用字符串拼接（如 "$n %"）或 String.format/getString 生成含字面百分号的文本，Android 格式串里字面百分号写作 %%；目标在 base/element/string.json 建带占位符的资源，由组件的 $r(name, args) 格式化显示。
@@ -87,6 +90,9 @@
   - 时机：界面转换阶段，为源端在代码里动态生成的可见文案（日历年月标题、带单位的数量等）选择文本来源并登记字符串资源时
   - 情境：Android 源在 Kotlin/Java 里用 SimpleDateFormat、String.format 或拼接生成带中文单位或固定措辞的显示文本（如 yyyy年M月），不在 strings.xml 中；目标工程约定可见文案走 $r('app.string.*')，模块 string.json 已有 %s 参数化条目。
   - 例外：文本只由纯数字或数据值构成（如日期格子的 day.toString()）
+- [源端居中或末端对齐的文本可能在空格处折行时，ArkUI Text 加 optimizeTrailingSpace(true)](lesson-2cf4c4af9e83955f633c.lesson.md)
+  - 时机：界面实现阶段，把 Android 居中或末端对齐、可能折成多行的文本迁成 ArkUI Text 时
+  - 情境：源端大字号或宽度有限的居中文本是用空格或连续空格拼接的长值（如经纬度坐标串），运行时会在空格处折行；目标只设了 textAlign。
 - [源端文案来自框架（android.R.string.*，或偏好对话框未声明按钮文案时的默认）按框架译文落地：不借同名应用键，补齐各语言目录](lesson-ff19b09146b57d0f91a8.lesson.md)
   - 时机：页面实现阶段，为源端 stringResource(android.R.string.ok)、@android:string/cancel 一类系统字符串，或由框架默认提供的对话框按钮文案选择目标文案来源并新建应用字符串键时
   - 情境：源码或布局引用 android.R.string.ok、cancel 等框架字符串，它们不在应用 strings.xml 中，由系统按设备语言提供译文；目标工程已有多个语言限定目录（可能区分简繁）；转换者准备新增一个应用键（如 button_ok），只在 base 写英文值。也包括源端没有显式引用：ListPreference、EditTextPreference 等偏好对话框的 XML 未声明 positiveButtonText/negativeButtonText，按钮由框架默认 @android:string/ok、cancel 提供，而应用恰好也有 ok、cancel、confirm 等同名或近义键。

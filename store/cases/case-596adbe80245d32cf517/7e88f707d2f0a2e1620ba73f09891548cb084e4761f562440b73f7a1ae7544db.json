@@ -1,0 +1,375 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-596adbe80245d32cf517",
+  "created_at": "2026-12-28T21:12:53.623678+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "替代 Room 建库升级时没写身份表：旧版源备份升级后带着旧哈希交回安卓",
+  "when": "数据层实现阶段，为替代 Room 的目标库编写建库与版本升级路径、且库文件会经备份交回源应用打开时",
+  "description": "源应用用 Room（@Database(version=N)）并把库文件原样打进备份；目标用 relationalStore 重写建表与逐版迁移，备份要与源应用互通（含旧版源备份恢复后再导出给源应用）。",
+  "summary": "写前实际收到的源码给出了 AppDatabase 是 version = 61 的 Room 库（Room.databaseBuilder 加逐版 Migration），备份直接打包库文件（生成者读到 BackupService 里备份前做 createCheckpoint）；生成者自己在 DatabaseSchema.ets 注释里写明迁移链是为了能打开安卓备份恢复来的库。Room 在库文件里另存的 room_master_table 身份哈希不在应用源码里，属框架行为。\n输出的 openStore 在版本不是 61 时执行建表或迁移语句，然后只设 store.version = 61，全程不碰 room_master_table。后果分两种来源：目标新建的库没有这张表；安卓旧版备份（库版本小于 61）恢复进来后被升到 61，表里仍是旧版本的哈希。后者再导出给安卓时，Room 看到版本相同而哈希不同会抛异常，应用打不开库（按 Room 规则静态推出，未实机复现）。前者安卓会退回结构校验，返修期逐表比对建表与建索引语句一致，不一定打不开。\n负责备份的另一代理只想到“缺表”这一种情况，认为 room_master_table 只是附加元数据、不碍事，也没有向持久化侧提出要求。\n最终修改：DatabaseSchema 增加 v61 身份哈希与 identityStatements()，建库和升级在同一事务里写 room_master_table(42, 哈希)；打开已经是 61 的库时补写缺失或过期的哈希。\n",
+  "recommendations": [
+    "数据层实现阶段，目标写出的库文件还要给源应用打开时：除表结构和 user_version 外，把源框架自己维护的元数据也写进去。Room 是 room_master_table(id INTEGER PRIMARY KEY, identity_hash TEXT) 的 id=42 行，建库和每次升级在同一事务里写当前版本哈希；旧版源备份会带着旧哈希进来，必须覆盖，不能只在缺表时补。",
+    "哈希取自同一源版本构建生成的 <Database>_Impl（建表代码里的 INSERT room_master_table），不手算、不沿用旧库里的值。拿不到时不要留着旧行：升级后删掉该表让 Room 走结构校验（这一退路需在源应用上验证），并在返回里登记缺口。",
+    "版本号已经写到最新的目标库不会再进迁移分支：打开时检查身份行，缺失或过期就补写，修复此前版本写出的库。",
+    "备份实现与验收阶段，把“目标导出→源应用恢复并启动”单独验收，库来源至少含目标新建和旧版源备份升级两种；只验证源备份能在目标打开不能说明互通。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/main/persistence/RdbDatabase.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/main/persistence/AppDatabase.kt",
+          "at": "2026-12-26T14:20:43.478Z",
+          "reason": "正常输入：生成者读到 AppDatabase 的 @Database(version = 61, exportSchema = false)、Room.databaseBuilder(\"trail_sense\") 与逐版 Migration（agent-abb7f33b229b200fc.jsonl L43-L44、L361-L362），足以知道这是 Room 管理、版本为 61 的库文件；身份表由 Room 生成代码写入，不出现在这份源码里。"
+        },
+        {
+          "key": "agent-abb7f33b229b200fc.jsonl",
+          "at": "2026-12-26T14:23:10.891Z",
+          "reason": "Bash 写出 RdbDatabase.ets：openStore 在版本不符时只执行 statementsFor(version) 并设 store.version = 61，没有写或更新 room_master_table，版本已是 61 时直接返回；同一代理此前写的 DatabaseSchema.ets 注释只考虑“安卓备份恢复后能打开”这一方向（同转录 L365、L381-L382）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash 在源码包目录下用 sed 读 main/persistence/AppDatabase.kt 的迁移段（此前 L36、L43-L44 读过全文），回执返回了该文件内容，是生成者写库代码前的实际输入。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 361
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 362
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "Bash 经 w.sh 的 w 函数（L239 定义，写到 harmony/entry/src/main/ets 下）以 heredoc 写出 main/persistence/RdbDatabase.ets。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 381
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 382
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/main/persistence/DatabaseSchema.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/main/persistence/AppDatabase.kt",
+          "at": "2026-12-26T14:20:43.478Z",
+          "reason": "正常输入：源库是 version = 61 的 Room 库，含从 1 起的逐版 Migration（agent-abb7f33b229b200fc.jsonl L43-L44、L361-L362）。"
+        },
+        {
+          "key": "agent-abb7f33b229b200fc.jsonl",
+          "at": "2026-12-26T14:23:10.891Z",
+          "reason": "写出 DatabaseSchema.ets 的 VERSION = 61、建表与迁移语句，没有身份哈希和 room_master_table 语句（同转录 L365-L366）；建库升级路径因此只对齐结构和版本号，没对齐 Room 对库文件的身份要求。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash 在源码包目录下用 sed 读 main/persistence/AppDatabase.kt 的迁移段（此前 L36、L43-L44 读过全文），回执返回了该文件内容，是生成者写库代码前的实际输入。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 361
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 362
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "Bash 经 w.sh 的 w 函数（L239 定义，写到 harmony/entry/src/main/ets 下）以 heredoc 写出 main/persistence/DatabaseSchema.ets。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 365
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-abb7f33b229b200fc.jsonl",
+              "line": 366
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "把鸿蒙导出的备份恢复到安卓时，若数据源自旧版安卓备份（库版本小于 61），安卓端库被换成 Room 拒收的文件，应用打不开库（按 Room 规则推出，未实机复现）。",
+    "quote": "Room 看到版本相同而哈希不同会抛异常，应用打不开库",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "归类 4（起点库没有写出身份表的经验）。生成者 abb7f33b 写前读过 lesson-b8d83026cb8503c93fcd（L177-L178），它只讲目标读取源端备份库与格式边界，没有让人不写身份表。对它的复核 f76b6c8f 拿到的 14 条经验不涉及 Room 身份，只给 DatabaseSchema.ets 加了反引号（L1054-L1060）；备份代理的复核 84b6d438 也没有相关经验。另一复核 e66d8e4a 拿到 b8d83026（附带的平台事实提到 room_master_table），按读取安卓备份方向判“已对”（L1637），核的不是本次写库的代理。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "恢复备份会把安卓端现有库换成打不开的库，属备份恢复写坏数据；崩溃按 Room 规则静态推出，只发生在旧版备份升级链上。"
+  },
+  "job": "issue-596adbe80245d32cf517",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "7e88f707d2f0a2e1620ba73f09891548cb084e4761f562440b73f7a1ae7544db"
+}

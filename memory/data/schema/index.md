@@ -44,6 +44,10 @@ Room 到 relationalStore 的库名、schema 版本、建表语句（含标识符
   - 时机：数据层实现阶段，用 relationalStore 重写 SQLiteOpenHelper 子类的打开、建表与版本处理时；规格写“升级路径不迁移”“onCreate 即唯一入口”一类决策时
   - 情境：源 helper 以 super(context, name, factory, VERSION) 构造并覆写 onCreate/onUpgrade，DAO 每次经 getWritableDatabase/getReadableDatabase 取库；目标用 getRdbStore 单例、store.version 与缓存的初始化 Promise 实现。
   - 例外：源 helper 还覆写了 onConfigure 或 onOpen（如开启外键约束、WAL、执行 PRAGMA）时，基类在每次打开时都会调用它们（onConfigure 在版本比较之前、onOpen 在版本处理之后）；按这条补分派骨架时把这些每次打开都要做的设置一并保留，不只留建表和升级。其中外键约束在 SQLite 里逐连接生效：安卓 setForeignKeyConstraintsEnabled 由连接池应用到每条连接，onConfigure、onOpen 里 execSQL 的 PRAGMA foreign_keys 落在执行写语句和读写事务的主连接上；RdbStore 没有库级的外键开关，查询与事务走其他连接，打开时用 executeSql 执行一次 PRAGMA 覆盖不到它们，外键与级联改用随库保存的触发器保留（见本主题 Room 外键落到 RdbStore 的经验）。源端构造时另传了 minimumSupportedVersion 的，库内版本大于 0 且低于它时基类先删库再按版本 0 重新建表，这一支也照源端保留。
+- [目标写出的库文件还要交给源端 Room 应用打开时，建库和升级同一事务写入当前版本的 room_master_table 身份哈希](lesson-6e76382c8048bb36f173.lesson.md)
+  - 时机：数据层实现阶段，为替代 Room 的目标库写建库与版本升级路径，且库文件会经备份、导出交回源应用打开时
+  - 情境：源应用用 Room（@Database(version=N)）并把库文件原样打进备份；目标用 relationalStore 重写建表与逐版迁移，备份要与源应用互通，包括旧版源备份在目标升级后再导出给源应用。
+  - 例外：目标库文件不会交给源端 Room 打开（只做目标端自用，或互通走 JSON/CSV 等逻辑格式）
 - [绕开已移植的 DAO/Manager 方法自写数据操作时，按源方法体追到 DAO，补齐多表回退、附带列、先删后插与联动清理](lesson-f475e1fbb8f0b6658b4b.lesson.md)
   - 时机：功能切片与数据层实现阶段，为播放、队列、归档等业务写按 ID 查询、写回进度、插入或状态变更时，尤其是改用自写 SQL、内存数组操作，或新建、包装与源端同名的门面方法时
   - 情境：源端业务操作经 Manager 到 DAO 层层委托：按 ID 查询先查主表、查不到再查另一实体表；写进度时另写交互时间等其他功能依赖的列；队列插入先按 ID 删除再插入；归档等状态变更在私有 helper 里取消下载、删副本、移出队列。目标端已有部分 DAO 或基础层移植，实现者却按本切片直接用到的表自写 SQL 或整表重写。

@@ -1,0 +1,357 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-6de477169043045cf65f",
+  "created_at": "2026-12-28T21:19:31.111104+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "闹钟类通知的 isAlarm 被发布封装收下却从不使用，只登记成“用系统通知音”，静音或振动时完全无声",
+  "when": "实现阶段，把源端闹钟类通知渠道（USAGE_ALARM、isAlarm、“用闹钟”开关）映射到鸿蒙通知发布封装时",
+  "description": "源端按偏好把到点通知切到闹钟渠道，界面开关承诺媒体和通知静音时仍出声；目标的 NotificationRequest 没有可指定闹钟音频流的字段，应用自己可用 AudioRenderer 出声。",
+  "summary": "平台服务层实现者写 Notify.ets 前读到了源端：NotificationChannels.kt 把每个渠道的 isAlarm 传给建渠道调用；烧水计时在 useAlarm 打开时改用闹钟渠道，并带 isAlarm 和 CATEGORY_ALARM。派工要求先读并严格遵守的 migration-brief 写明：鸿蒙确实做不到的能力要“实现最接近的行为”、代码处注释、在返回结果里登记。\n它写出的 Notify.ets 让 AppNotification 收下并保存 isAlarm，但 publish/toRequest 只按渠道重要度和 muteSound 选 slot，从不读取 isAlarm，代码处也没有说明。之后同一代理写了可指定 StreamUsage 的 SoundPlayer（此前查过的 SDK 声明里有 STREAM_USAGE_ALARM），仍未用它补上闹钟声，只在返回结果里登记“闹钟渠道的通知用系统通知音”，同时在 public_api 里照常列出 isAlarm 选项，各工具代码继续传 isAlarm，这一缺口保留到首迁交付版。\n修复前：铃声静音或振动时，闹钟类通知到点只有通知、没有任何声音，与开关说明 “Plays a sound even if media and notifications are muted” 相反。实测只覆盖烧水计时（振动、静音模式，仅日志确认，无人耳听）；首迁版代码里折返、日出、日落、风暴提醒和距离提醒同样经 isAlarm 走这层发布封装（距离提醒另被影子复核改为先走代理提醒，发布失败时仍回到这层）。\n修复（FIX-139）：发布 isAlarm 通知成功后，若铃声模式非正常或铃声音量为 0，应用用 STREAM_USAGE_ALARM 播约 1.4 秒提示音（新增 AlarmTone）；响铃模式只有系统通知音，关掉开关后静音时无声。进程结束后由代理提醒弹出的通知不经过这段代码。\n",
+  "recommendations": [
+    "实现通知发布层时，对源端的闹钟渠道单独确定“静音或振动时由谁出声”：系统通知请求的提示音跟随铃声设置，不能只写“用系统通知音”。应用进程存活并自己发布时，发布成功后若铃声模式非正常或铃声音量为 0，用 AudioRenderer 按 StreamUsage.STREAM_USAGE_ALARM 播提示音，响铃模式不重复播；进程结束后只能靠代理提醒的部分单独核对并登记（ReminderRequest.ringChannel 可设闹钟通道，API 20 起，本案未验证它在静音时的表现）。",
+    "映射“用闹钟”一类开关前，读设置项的说明文案（偏好 XML 的 summary），把它对用户的承诺当作验收条件；目标界面保留了同一句说明时，实现必须兑现。",
+    "通知封装交回前逐个字段核对是否在发布路径上被读取。收下却不起作用的选项（如 isAlarm）要么实现，要么在代码处和给下游的接口说明里写明无效，不能只在差异清单里写一句，否则调用方照常传参以为生效。",
+    "验收时把系统铃声分别切到振动和静音，前台、退到桌面各触发一次，查是否有 usage 为闹钟的 AudioRenderer 实际出声；再切回响铃确认不重复、关掉开关确认无声。",
+    "召回失败 lesson-9c973e50aaea054facdc：未送到。起点库已有“平台差异只收敛确实做不到的那一步”（通知请求不能选音频流，推不出静音时不能出声）；核对过本实现者的影子复核 76bc51d4 和改过 Notify.ets 的复核 886902a2 都没拿到这条。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/notifications/Notify.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/spec/migration-brief.md",
+          "at": "2026-12-26T14:08:49.043Z",
+          "reason": "正常输入：实现者开工时读到工程约定“鸿蒙确实做不到的能力：实现最接近的行为，代码处写一行注释，并在返回结果的 known_differences 里说明”，且不许用占位代替可实现的功能（agent-a40268088c91d069f.jsonl:L18-L19）。"
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/main/NotificationChannels.kt",
+          "at": "2026-12-26T14:09:19.760Z",
+          "reason": "正常输入：读取回执给出源端建渠道时传 isAlarm = it.isAlarm（同转录 L54、L60）。三方库建渠道的实现不在工程内，写者看到的是标志本身。"
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/tools/waterpurification/infrastructure/WaterPurificationTimerService.kt",
+          "at": "2026-12-26T14:09:19.757Z",
+          "reason": "正常输入：alertTimerComplete 按 prefs.waterBoilTimer.useAlarm 切换到闹钟渠道，通知带 isAlarm = useAlarm、CATEGORY_ALARM（同转录 L56、L59）。足以说明这个开关必须改变到点提醒的表现。"
+        },
+        {
+          "key": "agent-a40268088c91d069f.jsonl",
+          "at": "2026-12-26T14:38:54.161Z",
+          "reason": "读到上述输入后，Write 出的 Notify.ets 保存 isAlarm 却在 publish/toRequest 中从不读取，也无注释（L346，回执 L351）；同一代理在 L403 给代理提醒设了闹钟 ringChannel，L459 写了可指定 StreamUsage 的 SoundPlayer，最终仍只返回 known_differences“闹钟渠道的通知用系统通知音”，public_api 照列 isAlarm（L719）。应实现的最接近行为没有实现。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "Bash 进入工程目录后 cat spec/migration-brief.md，回执返回“实现最接近的行为”一条。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 18
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4,
+          "force": true,
+          "reason": "Bash 进入安卓包目录后 cat main/NotificationChannels.kt，回执返回 isAlarm = it.isAlarm。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 54
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 60
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "Bash 进入安卓包目录后 cat WaterPurificationTimerService.kt，回执返回 useAlarm 切换闹钟渠道与 isAlarm = useAlarm。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 56
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 59
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/sound/AlarmTone.ets",
+      "reason": "FIX-139 返修新建的文件（repair 子代理 agent-aabd69a584066d212.jsonl:L3806），首迁没有对它的任何写入；它承载的是 Notify.ets 一图所归因的缺失行为，没有另外的首迁生成链可连。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "手机铃声静音或振动时，打开了“用闹钟”的提醒到点只有通知、没有任何声音；烧水计时实测如此，折返、日出日落、风暴等提醒的闹钟开关经同一发布封装。",
+    "quote": "铃声静音或振动时，闹钟类通知到点只有通知、没有任何声音",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "实现者写前读过 memory 索引与平台索引（agent-a40268088c91d069f.jsonl:L85、L93，含 lesson-716d06e75b7c2102c36c、lesson-efb94f2d70d4df1c65d7 的条目，未打开正文），没有条目要求忽略 isAlarm。核对它的复核 76bc51d4 未拿到 lesson-9c973e50aaea054facdc、lesson-efb94f2d70d4df1c65d7（拿到的 716d06e7 等不涉及提示音），查文案时读到过“静音也出声”的说明（76bc51d4:L312-L313）而未处理；改过 Notify.ets 的 886902a2 同样未拿到。范围外的复核另有两场拿到过相关经验：80b8b667 发现发布忽略 isAlarm（L487），只把 DistanceAlerter 改走代理提醒，没改共享 Notify；113f7e42 改写差异清单 P12 时保留了“闹钟类用系统提示音”在平台限制下（L334）。偏离写入出自首迁实现者，不是复核会话。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "公共通知发布封装忽略 isAlarm，多个工具页面的“用闹钟”开关在静音或振动时失效，属共享封装出错波及两个以上页面。"
+  },
+  "job": "issue-6de477169043045cf65f",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "79bee1a310b756febbf8f313de783766245e1ad7ec30c8c1c7a891fdd047a351"
+}

@@ -1,0 +1,85 @@
+{
+ "id": "lesson-5a0feb417d320792ea33",
+ "sdk": {
+  "verified_on": "2026-12-29",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "kotlinx-coroutines-core-jvm 1.4.0、1.8.0、1.11.0"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "适用情境",
+   "fact": "kotlinx.coroutines 的 Channel() 工厂不传参数时 capacity = RENDEZVOUS(0)、onBufferOverflow = SUSPEND，即没有缓冲的会合通道。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，Channel.kt 的 Channel 工厂函数（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "发送时已有接收方挂起在 receive 上，元素直接交给该接收方、不进缓冲、不占容量，send 和 trySend 都成功，各种 capacity 与溢出策略相同。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，BufferedChannel#trySend、send（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "launch 没传 start 参数时按 CoroutineStart.DEFAULT 启动：在需要派发的调度器上（如 Dispatchers.Default、非 immediate 的 Dispatchers.Main）只是排入调度，用 Dispatchers.Unconfined 或在主线程上用 Dispatchers.Main.immediate 时则在 launch 里直接执行到第一个挂起点（launch 的调用处本身就在某个这样直接执行的协程里时除外：新协程先排队，等外层挂起或结束后才运行）；消费协程执行到 receive 之前发来的元素没有等待中的接收方，进缓冲，缓冲满了按溢出策略处理（会合通道加 SUSPEND 时 send 挂起、trySend 失败）。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，CoroutineStart.DEFAULT、MainCoroutineDispatcher#immediate（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar；同版本 internal/DispatchedContinuation.kt 的 executeUnconfined",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "正容量 n 的缓冲通道（n 小于 UNLIMITED）最多缓存 n 个尚未被取走的元素，已被接收方取走、正在处理的元素不占容量。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，BufferedChannel 与 ConflatedBufferedChannel（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "onBufferOverflow = DROP_OLDEST 时 send 从不挂起：缓冲满且无接收方等待时丢掉缓冲里最早的元素、放入新元素，trySend 返回成功；传了 onUndeliveredElement 时，1.7.0 起被丢掉的最早元素会回调它（send、trySend 都一样），1.4.0–1.6.4 只有 Channel(Channel.CONFLATED) 和 Channel(1, BufferOverflow.DROP_OLDEST) 这两种写法回调，其余丢最旧的写法不回调。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，ConflatedBufferedChannel，BufferOverflow.DROP_OLDEST（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar；同库 1.11.0、1.7.0 的 BufferedChannel#dropFirstElementUntilTheSpecifiedCellIsInTheBuffer，1.4.0 的 ConflatedChannel#updateValueLocked、ArrayChannel#enqueueElement，1.5.2、1.6.4 的对应类与 Channel 工厂函数",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "onBufferOverflow = DROP_LATEST 时 send 从不挂起：缓冲满且无接收方等待时丢掉正要发送的元素、缓冲不变，send 正常返回、trySend 返回成功；传了 onUndeliveredElement 时，1.7.0 起只有经 send 发送而被丢的元素回调它、trySend 丢掉的不回调；1.4.0–1.6.4 里这样丢掉的元素不论经 send 还是 trySend（1.4.0 里是 offer）都不回调。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，ConflatedBufferedChannel，BufferOverflow.DROP_LATEST（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar；同库 1.7.0 的 ConflatedBufferedChannel#trySendDropLatest，1.4.0、1.5.2、1.6.4 的 ArrayChannel",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "onBufferOverflow = SUSPEND 时，缓冲满且无接收方等待的 send 挂起调用方直到有空位或有接收方，元素不丢（挂起中的 send 所在协程被取消、或通道被 cancel 时不保证送达）；此时非挂起的 trySend（1.4.0 里是 offer）返回失败，元素没有入队。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，BufferedChannel#send、trySend（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar；同版本 Channel.kt 中 SendChannel.send 的说明（prompt cancellation）",
+   "kind": "依赖库",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "适用情境",
+   "fact": "capacity 取 0（RENDEZVOUS）且 onBufferOverflow 不是 SUSPEND 时，实际是容量 1 的缓冲通道。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，Channel.kt 的 Channel 工厂函数（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境 / 例外与边界",
+   "fact": "capacity 的特殊值：BUFFERED 在 SUSPEND 时缓冲默认 64（未设系统属性 kotlinx.coroutines.channels.defaultBuffer 时），配丢弃策略时缓冲为 1；UNLIMITED 忽略溢出策略、永不挂起；CONFLATED 等于缓冲 1 加 DROP_OLDEST，再传非 SUSPEND 的策略会抛 IllegalArgumentException。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.11.0，Channel.kt 的 Channel 工厂函数、Channel.Factory（1.4.0、1.8.0 源码对照）；https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "ArkTS 的 await 让当前函数暂停、控制权交回事件循环，同步代码先执行完、之后才轮到微任务：异步泵在取首个任务之前 await 过一次时，同一段同步代码里接着提交的任务看到首任务仍在数组里。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/quick-start/arkts-language-guide-async-concurrency.md，异步函数：async 和 await、Promise及其常用操作",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  }
+ ],
+ "device_todo": [],
+ "dropped_notes": 0
+}

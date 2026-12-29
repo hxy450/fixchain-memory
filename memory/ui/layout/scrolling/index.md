@@ -36,6 +36,9 @@ ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定�
 - [源列表开启 fastScroll 时用 ScrollBar 组件绑定 Scroller 做可拖动滑块](lesson-8e34b6ded2f732cbfe8f.lesson.md)
   - 时机：规格提取与界面实现阶段，转换带快速滚动滑块的列表时
   - 情境：源端 RecyclerView 或 ListView 声明 app:fastScrollEnabled="true" 或 android:fastScrollEnabled="true"，带自定义 thumb/track drawable（常同时把 scrollbarSize 设为 0）；目标是绑定 Scroller 的 ArkUI List。
+- [源控件自带 ScrollView、目标弹窗外壳已用 Scroll 包内容时，同一段内容只留一层竖向滚动](lesson-737e3c9fb210c57d4e8b.lesson.md)
+  - 时机：界面实现阶段，移植放进对话框、自身带 ScrollView 的自定义控件，或向默认滚动的公共弹窗放入自带滚动的内容，决定由哪一层滚动时
+  - 情境：源自定义 View 内部用 ScrollView 包住内容、只作为对话框 contentView 使用；目标公共弹窗默认用 Scroll 包内容。
 - [源端 RecyclerView 用无参 CarouselLayoutManager 时按多浏览轮播实现，不写固定宽横滑](lesson-6f41bce2c2add9ead102.lesson.md)
   - 时机：规格提取、派工与界面实现阶段，为源端挂 Material CarouselLayoutManager 的横向 RecyclerView 决定各卡宽度和滚动布局时
   - 情境：源端 RecyclerView 使用无参 CarouselLayoutManager()，item 根是 MaskableFrameLayout 并声明固定宽高；目标准备用 ArkUI 横向 Scroll/List 按该固定宽排卡，容器放不下下一张整卡。

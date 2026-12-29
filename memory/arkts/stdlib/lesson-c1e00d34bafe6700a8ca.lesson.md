@@ -1,6 +1,6 @@
 # Kotlin 严格解析（toIntOrNull、ZonedDateTime.parse、类型化解码）不改写成 parseInt、Date.parse 或 as
 
-ID：`lesson-c1e00d34bafe6700a8ca` · 版本：3
+ID：`lesson-c1e00d34bafe6700a8ca` · 版本：4
 
 [本主题](index.md)
 
@@ -29,9 +29,11 @@ ID：`lesson-c1e00d34bafe6700a8ca` · 版本：3
 
 - 对每个解析点用一个源函数会拒绝的反例（如 '15abc'、'2024-01-02'、数字类型的字符串字段）和一个边界合法值（如 '0'）核对结果与源函数一致
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-7eb907f6ed073fe3b558](../../../store/cases/case-7eb907f6ed073fe3b558/545028269ac730680c9cbeaed7c6d68d6af9d74c840f50eab449352a20314ad2.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`545028269ac730680c9cbeaed7c6d68d6af9d74c840f50eab449352a20314ad2`
+- [case-b2dd9270b77b819faf25](../../../store/cases/case-b2dd9270b77b819faf25/54a9ac67b08c7e6cd54defc4a22f55e69f05834b1d7d1918d311a6ff855235df.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`54a9ac67b08c7e6cd54defc4a22f55e69f05834b1d7d1918d311a6ff855235df`

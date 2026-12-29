@@ -1,6 +1,6 @@
 # DecimalFormat、BigDecimal 舍入与 Float/Double 转字符串按源 API 语义复刻：HALF_EVEN，未传 Locale 时小数点与数字符号取应用偏好语言（Locale.getDefault 跟随应用语言，不是系统区域），Float/Double.toString 的十进制串与“.0”；不用 Math.round、toFixed、无参 intl.NumberFormat 或模板串顶替
 
-ID：`lesson-ae093dedda604fddf17e` · 版本：7
+ID：`lesson-ae093dedda604fddf17e` · 版本：8
 
 [本主题](index.md)
 
@@ -18,7 +18,7 @@ ID：`lesson-ae093dedda604fddf17e` · 版本：7
 
 ## 做法
 
-1. 按源 API 逐项实现目标函数：DecimalFormat 用 HALF_EVEN（源端调用了 setRoundingMode 就照设置），是不是中点按源值 Double.toString 的十进制数字判断、不按二进制精确值（"0.0" 下 0.15 得 "0.2"、0.45 得 "0.4"）：目标对 String(v)（Float 源值用 String(Math.fround(v))）的数字串做十进制舍入，不按 v 乘 10 的幂后的二进制结果判断（绝对值在 [10^-7, 10^16) 内 String(v) 与 Double.toString 的数字相同），最少与最多小数位取自模式串（"0.#" 为 0～1 位，"0.00" 固定 2 位）；小数点与数字符号按 Locale.getDefault() 语义取应用偏好语言，目标用 new intl.NumberFormat(i18n.System.getAppPreferredLanguage()) 探测，不用无参构造、toLocaleString() 或系统区域，也不固定写“.”。
+1. 源端调用的是第三方库或应用自己封装的格式化方法、由它在内部调用 DecimalFormat 时，先读该版本封装在格式化之前做了什么（如先按 roundToLong 取整到指定位数、对 NaN/∞ 返回占位符），目标按同一顺序实现，下面的舍入规则只用于封装实际传给 DecimalFormat 的值；封装实现读不到时，不据本条改写已有的舍入和测试期望，先按依赖坐标取库，仍取不到登记为未核实。按源 API 逐项实现目标函数：DecimalFormat 用 HALF_EVEN（源端调用了 setRoundingMode 就照设置），是不是中点按源值 Double.toString 的十进制数字判断、不按二进制精确值（"0.0" 下 0.15 得 "0.2"、0.45 得 "0.4"）：目标对 String(v)（Float 源值用 String(Math.fround(v))）的数字串做十进制舍入，不按 v 乘 10 的幂后的二进制结果判断（绝对值在 [10^-7, 10^16) 内 String(v) 与 Double.toString 的数字相同），最少与最多小数位取自模式串（"0.#" 为 0～1 位，"0.00" 固定 2 位）；小数点与数字符号按 Locale.getDefault() 语义取应用偏好语言，目标用 new intl.NumberFormat(i18n.System.getAppPreferredLanguage()) 探测，不用无参构造、toLocaleString() 或系统区域，也不固定写“.”。
 2. 源值是 Float 时先按 float32 取值（Math.fround），BigDecimal 舍入从该值的 Float.toString 十进制串开始；Float 直接转字符串（toString、字符串模板、资源参数）时按 Float.toString 输出：float32 的最短往返十进制，整数值保留“.0”，数量级在 [10^-3, 10^7) 之外为 E 记数；短写法：按 1..9 位依次 toPrecision，每个位数 p 把 toPrecision(p) 和它末位加 1、减 1 的两个 p 位邻值都当候选，留下往返的，取最接近原值的，一样近时取末位为偶数的（远近按精确十进制差比较，不用 double 相减）：toPrecision 遇到中点向绝对值大的一侧进位而 Java 取偶，如 1173722.25f 在 Java 上是 "1173722.2"，只用 toPrecision(8) 得 "1173722.3"；原值是 2 的整数次幂时下侧的往返区间只有上侧的一半宽，最接近的候选可能不往返而另一侧的往返；取首个经 Math.fround(parseFloat(s)) 往返等于原 float32 值的结果；首个是 1 位时再看 2 位的 toPrecision，它也往返且比 1 位的更接近原值时取 2 位；整数值补“.0”。 源值是 Double 时按 Double.toString 输出：整数值同样保留“.0”，数量级在 [10^-3, 10^7) 之外为 E 记数（边界与写法同 Float）；数字串在绝对值处于 [10^-7, 10^16) 时按与 Float 相同的选法取双精度的最短往返十进制，这个范围之外 android-36.1 源码里的 Double.toString（String.valueOf(double) 同）用的旧 FloatingDecimal 算法有一部分值比最短多出位数或末位不同（如 1.0E23 输出 9.999999999999999E22、2^-24 输出 5.9604644775390625E-8、2×Double.MIN_VALUE 输出 1.0E-323），同一份源码里的 StringBuilder.append(double)（拼接编译成 StringBuilder 追加时走它）则不论数量级都按最短选法（这三个值依次输出 1.0E23、5.960464477539063E-8、9.9E-324；这是 AOSP android-15.0.0_r20 起等较新标签和 android-16 的实现，android-14 与 android-15 的部分标签里 append(double) 也用旧算法，输出与 Double.toString 相同），源值会落到这个范围之外时按源端实际经过的那个 API 照 Android 源码的对应算法实现；不直接用 String(v) 或模板串输出。
 3. 规格为格式化函数写映射时同时写舍入模式、应用语言下的小数点与 Float→String 规则，判例与所声明的舍入一致（HALF_EVEN 下 "0.#" 格式化 15.25 得 "15.2"），不配“四舍五入”式的例子。
 4. 修改共享数值工具时对照源码与自己的源码笔记逐个函数核对；同文件里已有实现与源语义不符的函数（笔记写 HALF_EVEN、实现却是 Math.round）一并修正或登记，不只改派工点名的那个。
@@ -27,10 +27,12 @@ ID：`lesson-ae093dedda604fddf17e` · 版本：7
 
 - 最小样例："0.#" 下 15.25 → "15.2"；系统语言英语、应用语言德语时 "0.#" 下 12.5 → "12,5"；30f 直接转字符串 → "30.0"
 
-来源支持：5 张卡 · 4 次迁移 · 4 个应用
+来源支持：6 张卡 · 5 次迁移 · 5 个应用
 
 ## 来源（按需复核）
 
+- [case-410fd53d88060a4fee59](../../../store/cases/case-410fd53d88060a4fee59/5170cc0a1690c2bda2ac430a598b3e89f08db409e65aacabfdd8e1208d18aeb1.json) · 结论：diagnosis, recommendation:3, recommendation:1
+  卡片版本：`5170cc0a1690c2bda2ac430a598b3e89f08db409e65aacabfdd8e1208d18aeb1`
 - [case-6aa988142168e8fded35](../../../store/cases/case-6aa988142168e8fded35/584458d44cd14f0e9c6c644ad6b1429190171f626c71b4013f216c6a9e8458b9.json) · 结论：diagnosis, recommendation:3
   卡片版本：`584458d44cd14f0e9c6c644ad6b1429190171f626c71b4013f216c6a9e8458b9`
 - [case-8d1f62d75e39070e7c62](../../../store/cases/case-8d1f62d75e39070e7c62/435f7cd9e7814e2b91ec124adbb221a6564f2aa5383f82f53d52741dbec1ae5c.json) · 结论：recommendation:3

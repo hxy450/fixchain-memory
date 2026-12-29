@@ -9,6 +9,9 @@
 - [OutputStream 覆盖写改成 fileIo：打开加 TRUNC，按 writeSync 返回值写完，字节视图按偏移切出 ArrayBuffer](lesson-4c93cca5dde48080b008.lesson.md)
   - 时机：数据与服务层实现阶段，把 Java FileOutputStream/openOutputStream 加 write(data) 的整文件写入翻译为 fileIo.openSync/writeSync，或把 Uint8Array 字节交给要求 ArrayBuffer 的接口时
   - 情境：源端以非追加方式打开输出流后一次 write(data) 覆盖整个文件；目标照参考示例写 openSync(WRITE_ONLY | CREATE) 加一次 writeSync，示例针对新建文件与字符串内容；要写的字节可能是 subarray 视图（如元数据写入器返回的切片）。
+- [ZIP 条目名要带目录前缀时，不把该目录直接作为 zlib compressFiles 的输入：实测只写入目录内容](lesson-050ecfa8cb1de5e66863.lesson.md)
+  - 时机：实现阶段用 @ohos.zlib compressFiles 打包、决定传哪些目录或文件作为输入时；复核导出 ZIP 条目名时
+  - 情境：源端 ZIP 条目带固定目录前缀（ZipUtils.zip 传入目录，或 ZipOutputStream 写“目录/文件名”条目），读取方按前缀识别（备份恢复校验、两端互导、按文件夹查看的导出包）；目标先在暂存区摆好同样目录，准备把这些子目录直接打包。
 - [fileIo.mkdirSync 对已存在目录会抛 13900015：翻译“确保目录存在”时先判断或只放过该错误码，覆盖写先处理已存在目标](lesson-3f6b5d0b0ea6806a1b0c.lesson.md)
   - 时机：数据与服务层实现阶段，把 Android 的建目录、文件移动/复制落盘步骤翻译成 @kit.CoreFileKit fileIo 调用时
   - 情境：源端用 createOrExistsDir、mkdirs、getExternalFilesDir 保证目录存在，并在同一固定目录内重复下载、复制或覆盖（ignoreFilePathOccupy、exists 后 delete 再 copyTo）；目标用 fileIo.mkdirSync / moveFileSync / copyFileSync 实现同一管线。源端在同名非空文件已存在时直接复用、不再下载的短路分支要照样保留：第 2 步的删旧覆盖只用于源端确实覆盖写入的那一步，不改成每次都删旧重下。

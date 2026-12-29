@@ -30,9 +30,9 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [单例列表 ViewModel 带“已初始化”快捷分支时，每次进入仍先重读驱动源端分页重建的输入（当前账户、排序设置）再查首屏](lesson-1a0739f805d7908db6d5.lesson.md)
   - 时机：功能实现阶段，为跨页面复用的单例列表 ViewModel 编写页面每次出现时调用的初始化，并决定账户、排序等输入在哪一步读取时
   - 情境：源端分页用例把筛选状态流与当前账户流组合，任一变化都重建分页，并在创建分页源时读取排序等设置；目标用单例 ViewModel 加已初始化标志承载列表，页面每次出现都调用初始化再查首屏，账户和设置只在首次初始化时读入字段。
-- [在回调中设置的状态连同时机移植，并补齐源控件自带的前置过滤](lesson-af89611fa71ea0eb6f45.lesson.md)
+- [在回调中设置的状态连同时机移植（含初始化赋值触发的首次回调），并补齐源控件自带的前置过滤](lesson-af89611fa71ea0eb6f45.lesson.md)
   - 时机：界面实现阶段，把 Android 回调中的命令式状态（尾部按钮、进度、空态）和控件监听映射为 ArkUI 声明式条件与事件时
-  - 情境：源在搜索执行等回调里才设置尾部按钮与进度条；SearchView 只在去空白后非空时回调 onQueryTextSubmit，映射参考只给出监听名到事件名的对应。
+  - 情境：源在搜索执行等回调里才设置尾部按钮与进度条；SearchView 只在去空白后非空时回调 onQueryTextSubmit，映射参考只给出监听名到事件名的对应。也包括源页面先注册表单数据变更监听（监听里控制工具栏按钮显隐），之后的初始化语句还对输入控件赋值、setter 同步回调监听。
   - 例外：补上的过滤只判断去掉首尾空白后是否为空；SearchView 交给 onQueryTextSubmit 的是输入框里的原文，不是去空白后的文本，目标过滤后仍把原文交给后续处理，源端监听里自己 trim 的才 trim。androidx.appcompat 的 SearchView 提交前同样有这道去空白判空。
 - [复用开关组件的变更事件给出目标值时，把它原样写入该开关的 setter，不改成无参回调再按旧值取反](lesson-40fc63b124b4a44e7a9f.lesson.md)
   - 时机：界面接线阶段，把开关行接入带 @Param isOn 与 @Event onToggleChange(nextState) 的复用组件，并连到 ViewModel 的开关接口时
@@ -97,8 +97,8 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：功能接线阶段，把源端刷新函数里的显示赋值（如 text = Manager.getX()）翻译成目标组件状态，或把登录判定与用户名显示映射成身份文案表达式时
   - 情境：源端在某一分支调用带空值兜底的访问器（如已登录但昵称为空时返回“用户{id}”或默认昵称），另一分支才显示“未登录”等占位文案；登录判定来自 token/session。目标侧会话或仓库层保留原始字段（昵称可为空），可能已移植同名兜底方法，组件状态是普通字段，工程里有现成的未登录占位字符串资源。也包括源端经工具类把数值码映射为显示文案（天气码、空气质量、风向）的情形。
 - [源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear](lesson-b3bb0bc33f4caded78a2.lesson.md)
-  - 时机：ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时
-  - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。
+  - 时机：ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时；把 Fragment 的 onViewCreated 初始化分配到 NavDestination 生命周期时
+  - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。也包括源页面由 NavHostFragment 导航图或 replace + addToBackStack 承载：被另一个 Fragment 页换下时视图销毁、返回时重跑 onViewCreated（盖上来的是对话框目的地、DialogFragment、Activity 或用 add 叠加的 Fragment 时，视图不销毁、不重跑），里面按偏好决定按钮、图层、传感器来源的语句等于每次返回重读一次；目标 NavPathStack 常驻页面实例，返回不再执行。
   - 例外：每次进入都重新 push 创建的页面（不是返回到栈里已有的实例），aboutToAppear 每次都会执行，首次加载放在里面即可，不在这条的改动范围内。；按 Ability 注册的能力（如 NFC 前台派发 registerForegroundDispatch）不随单个页面开关：注册放在 Ability 的前后台回调里，页面只在 onShown/onHidden 登记、注销自己的接收；不要让某个页面的 onHidden 注销整个应用的派发。
 - [用 @Monitor 监听数组路径代替 collect 时，生产方按源端以新数组重新赋值发出变更](lesson-0cc7ae4eec0a59086202.lesson.md)
   - 时机：状态模型与 ViewModel 实现阶段，把 StateFlow/Flow 的列表或消息队列迁成 @Trace 数组，并由消费方用 @Monitor 监听数组属性路径时（只管数组本身增删，且监听的是数组整体而非 length 路径）

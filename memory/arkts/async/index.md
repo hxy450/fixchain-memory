@@ -67,6 +67,10 @@
   - 时机：规格提取写接口清单、跨切片 seam 设计、实现与接线阶段，把源端阻塞式等待或同步关闭/停止映射为 ArkTS 异步实现，并决定签名与调用方是否 await 时
   - 情境：源端 void 方法内部阻塞到工作完成（waitUntilDone 排空保存队列、后台线程同步 stop+release 后才置 CLOSED、MediaRecorder 同步 stop/release），验收要求“X 先于 Y”（保存先于销毁或重启、关闭完成才回调或重开）；目标对应接口返回 Promise，规格接口表或占位 seam 照搬 Java 的 void 签名，页面生命周期回调（aboutToDisappear）不能 await。UIAbility.onDestroy 不在此列：它可以返回 Promise，平台等它完成后才继续后续生命周期，落在这里的序列直接 await，不必按做法第 2 步只发起；onWindowStageDestroy、onBackground 和 aboutToDisappear 一样只返回 void。
   - 例外：源端本身就是异步完成且调用方不等待（回调、未 join 的 Future）时，按源端时序迁移，不额外补等待或取消 - 源端的等待设了上限（如销毁时最多等关闭任务若干毫秒）时，目标保留同样的上限，到时按源端超时后的路径继续，不改成无限等待
+- [用 Promise 泵复刻带容量和溢出策略的 Kotlin Channel 任务队列时，空闲时已启动泵但还没取走的首任务不占容量](lesson-5a0feb417d320792ea33.lesson.md)
+  - 时机：实现阶段，为 Kotlin Channel 或基于它的有界任务队列、协程执行器写 ArkTS 等价物，决定队满判断与丢弃位置时
+  - 情境：源端队列带容量和 BufferOverflow 策略（DROP_OLDEST、DROP_LATEST、SUSPEND），有挂起等待的消费者；目标用数组加异步泵模拟，泵先让出一次事件循环才取首个任务，enqueue 立即返回。
+  - 例外：源端是无限容量队列，或提交会清空队列只保留最新任务（replace 语义）
 - [缓存 Promise 做单飞的入口方法不声明 async，直接返回缓存的实例：async 每次返回新的包装 Promise，只保证结果相同、不保证实例相同](lesson-24a6af9f04763e8cda90.lesson.md)
   - 时机：服务层或 ViewModel 实现阶段，为一次性异步入口（启动恢复、首次加载）写单飞防重并确定方法签名、且契约或注释要求重复调用返回同一 Promise 实例时
   - 情境：规格要求返回 Promise 的入口重复调用只执行一次；实现用静态或成员字段缓存首次的 Promise，并在注释或契约里声称重入共享同一 Promise；同类其他方法多写成 async。

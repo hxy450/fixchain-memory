@@ -1,11 +1,11 @@
 {
  "id": "lesson-108eabea8042e1daf064",
  "sdk": {
-  "verified_on": "2026-11-23",
-  "docs_commit": "e42bd18a89ff75e48e3effdf3d58748376c2caec",
-  "docs_date": "2026-11-21",
+  "verified_on": "2026-12-29",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
   "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
-  "android": "android-36.1 的源码"
+  "android": "框架源码 android-36.1；AOSP android-16.0.0_r1（BitmapFactory、external/skia、external/webp），比对 android-7.0.0_r1（BitmapFactory、external/skia）"
  },
  "changes": [
   {
@@ -16,18 +16,18 @@
    "type": "改错"
   },
   {
-   "where": "做法第 1 步",
-   "before": "以 desiredSize = 原宽高 ÷ sampleSize 传给 createPixelMap，不填 sampleSize",
-   "after": "以 desiredSize = 原宽高 ÷ sampleSize 传给 createPixelMap，不填 sampleSize（源端 sampleSize 不是 2 的幂时，安卓解码器按不大于它的最大 2 的幂取值，先折算再除；desiredSize 的宽高取正整数）",
-   "basis": "android.graphics.BitmapFactory.Options#inSampleSize；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-image-kit/arkts-apis-image-i.md，DecodingOptions",
-   "type": "加条件"
-  },
-  {
    "where": "例外与边界",
    "before": "## 原因",
    "after": "## 例外与边界\n\n- 源端算出的 inSampleSize 小于等于 1 时安卓按原图解码，目标这时不填 desiredSize（不写即按原图尺寸），不要为了统一写法硬算一个尺寸\n- 方向映射以源端实际处理的取值为准：源端只处理 1、3、6、8 四个整数、其余按不旋转的，目标对带镜像的 \"Left-top\" 等描述值和 \"Unknown Value <number>\" 也按 0 处理；源端还处理镜像方向的，把镜像值一并映射，不要只留四个旋转角\n\n## 原因",
    "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-image-kit/arkts-apis-image-i.md，DecodingOptions；android.graphics.BitmapFactory.Options#inSampleSize；android.media.ExifInterface#ORIENTATION_NORMAL；鸿蒙 SDK 的 ets/api/@ohos.multimedia.image.d.ts，PropertyKey.ORIENTATION",
    "type": "加条件"
+  },
+  {
+   "where": "做法第 1 步",
+   "before": "（源端 sampleSize 不是 2 的幂时，安卓解码器按不大于它的最大 2 的幂取值，先折算再除；desiredSize 的宽高取正整数）",
+   "after": "（源端 sampleSize 不是 2 的幂时照原数值除，不先折成 2 的幂：BitmapFactory.Options 的文档写解码器向下取 2 的幂，但解码源码按传入的整数出图；desiredSize 的宽高取正整数）",
+   "basis": "android.graphics.BitmapFactory.Options#inSampleSize；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/libs/hwui/jni/BitmapFactory.cpp；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-7.0.0_r1/core/jni/android/graphics/BitmapFactory.cpp；https://android.googlesource.com/platform/external/skia/+/refs/tags/android-16.0.0_r1/client_utils/android/BitmapRegionDecoder.cpp",
+   "type": "改错"
   }
  ],
  "entries": [
@@ -53,11 +53,53 @@
    "origin": "沿用并复核"
   },
   {
+   "step": "原因 / 做法第 1 步",
+   "fact": "desiredSize 缩小时的处理按格式分：JPEG、PNG、HEIF 在解码过程中按最优采样率下采样，其他格式（含 WebP）先完整解码原图再缩放到期望尺寸；声明和文档都没有规定缩小时用什么插值或是否平均像素",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/image/image-region-and-downsampling.md，下采样解码；鸿蒙 SDK 的 ets/api/@ohos.multimedia.image.d.ts，DecodingOptions.desiredSize",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
    "step": "做法第 1 步",
-   "fact": "安卓 BitmapFactory.Options.inSampleSize 大于 1 时输出宽高为原图的 1/inSampleSize，小于等于 1 按 1；解码器按 2 的幂取最终值，其他值向下取到最近的 2 的幂",
-   "source": "android.graphics.BitmapFactory.Options#inSampleSize",
+   "fact": "鸿蒙模拟器上用 1 像素黑白条纹实测：desiredRegion 加缩小的 desiredSize 解 WebP 局部区域时每处只取单个像素（结果全黑或全白），同样缩小 JPEG、整张缩小 WebP 得到平均后的灰色",
+   "source": "卡里上机实测（case-e9abaefa592a04547fc3，鸿蒙模拟器，1 像素黑白条纹图）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "同时传 desiredRegion 和 desiredSize 时须用 cropAndScaleStrategy（API 18 起）指定先后，推荐 image.CropAndScaleStrategy.CROP_FIRST（先裁再缩）；区域坐标和大小须在原图范围内、大小为正整数",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/image/image-region-and-downsampling.md，区域解码与下采样组合使用；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/image/image-region-and-downsampling.md，区域解码；鸿蒙 SDK 的 ets/api/@ohos.multimedia.image.d.ts，DecodingOptions.cropAndScaleStrategy",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "声明（import { image } from '@kit.ImageKit'）：ImageSource.getImageInfo(index?: number): Promise<image.ImageInfo>（size.width、size.height 单位 px）；ImageSource.createPixelMap(options?: image.DecodingOptions): Promise<image.PixelMap>；ImageSource.release(): Promise<void>、PixelMap.release(): Promise<void>",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.multimedia.image.d.ts，ImageSource.getImageInfo、ImageSource.createPixelMap、ImageSource.release、PixelMap.release",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "PixelMap.scale(x: number, y: number, level: image.AntiAliasingLevel): Promise<void>（API 12 起）的 x、y 是缩放倍数（缩放后尺寸 ÷ 缩放前尺寸），原地改这个 PixelMap；MEDIUM 是双线性加 Mipmap，文档写它用于缩小图片时能消除大幅缩小时的混叠；level 对 ASTC 格式的 PixelMap 不生效",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.multimedia.image.d.ts，PixelMap.scale；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-image-kit/arkts-apis-image-PixelMap.md，scale；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-image-kit/arkts-apis-image-e.md，AntiAliasingLevel",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "安卓 BitmapFactory.Options.inSampleSize 大于 1 时输出宽高约为原图的 1/inSampleSize，小于等于 1 按 1。API 文档写解码器按 2 的幂取最终值、其他值向下取到最近的 2 的幂；解码源码没有这一步取整：BitmapFactory（Android 7.0、16）和区域解码（Android 16）把传入的整数原样交给 Skia，整图解码输出为 原尺寸 ÷ inSampleSize（除不尽时按格式向下或向上取整，可能差 1 px）",
+   "source": "android.graphics.BitmapFactory.Options#inSampleSize；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/libs/hwui/jni/BitmapFactory.cpp；https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-7.0.0_r1/core/jni/android/graphics/BitmapFactory.cpp；https://android.googlesource.com/platform/external/skia/+/refs/tags/android-16.0.0_r1/client_utils/android/BitmapRegionDecoder.cpp",
    "kind": "安卓平台",
    "origin": "沿用并复核"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "安卓 inSampleSize 缩小时（BitmapFactory 与 BitmapRegionDecoder 同一套 Skia 解码，android-16 源码）按格式不同：WebP 由 libwebp 缩放器按面积平均（至少 Android 7.0 起就经 libwebp 缩放）；JPEG 由 libjpeg 直接按 1/2、1/4、1/8 缩（带平均），inSampleSize 是它们的倍数时余下的倍数抽点、不含 2 的因子时整个抽点；PNG 只抽点（按步长取行和像素，不平均）",
+   "source": "https://android.googlesource.com/platform/external/skia/+/refs/tags/android-16.0.0_r1/src/codec/SkAndroidCodec.cpp；https://android.googlesource.com/platform/external/skia/+/refs/tags/android-16.0.0_r1/src/codec/SkSampledCodec.cpp；https://android.googlesource.com/platform/external/skia/+/refs/tags/android-16.0.0_r1/src/codec/SkWebpCodec.cpp；https://android.googlesource.com/platform/external/webp/+/refs/tags/android-16.0.0_r1/src/dsp/rescaler.c；https://android.googlesource.com/platform/external/skia/+/refs/tags/android-7.0.0_r1/src/codec/SkWebpCodec.cpp",
+   "kind": "安卓平台",
+   "origin": "新查"
   },
   {
    "step": "原因 / 做法第 2 步",
@@ -74,6 +116,8 @@
    "origin": "沿用并复核"
   }
  ],
- "device_todo": [],
+ "device_todo": [
+  "真机上 desiredRegion 加缩小 desiredSize 解 WebP、PNG、JPEG 区域，以及整图缩小 PNG，分别是抽点还是平均（用 1 像素黑白条纹图量输出像素；卡里只在模拟器上测过 WebP 与 JPEG）"
+ ],
  "dropped_notes": 0
 }

@@ -1,6 +1,6 @@
 # 源小部件用 ListView/GridView 列出全部数据时，卡片页用 List 全量渲染，不自设行数上限
 
-ID：`lesson-3f3dfba54100e286d29d` · 版本：1
+ID：`lesson-3f3dfba54100e286d29d` · 版本：2
 
 [本主题](index.md)
 
@@ -25,9 +25,11 @@ ID：`lesson-3f3dfba54100e286d29d` · 版本：1
 1. 卡片页用 List + ForEach 按源顺序渲染提供方下发的全部行并可纵向滚动（ArkTS 卡片自 API 9 起支持 List，不支持左右滑动控件）。
 2. 只有 SDK 声明或官方文档查到具体限制、迫使截断时，才把限制、保留条数和用户看不到什么写成待批决策。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-d2af95bbdf5a9de4175f](../../../store/cases/case-d2af95bbdf5a9de4175f/5dfc2f09abdf556310f62eea6dbfdcb106136c00d251ed5452da623f27393f7c.json) · 结论：diagnosis, recommendation:1
   卡片版本：`5dfc2f09abdf556310f62eea6dbfdcb106136c00d251ed5452da623f27393f7c`
+- [case-e3b46429c412648bcb61](../../../store/cases/case-e3b46429c412648bcb61/07589820cfb607e704fe6bd4fd80fc59b05729575c38e1aecae968224162470a.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`07589820cfb607e704fe6bd4fd80fc59b05729575c38e1aecae968224162470a`

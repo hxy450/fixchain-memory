@@ -29,7 +29,7 @@ FragmentManager 的各事务语义不同：replace 每次新建实例；popBackS
 
 - 同名页面二次进入时确认新实例的 onReady 触发；检索目标页的 pop() 与 pushPathByName() 调用，与源端 finish、popBackStack、replace 调用点一一对照。
 
-来源支持：1 张卡 · 迁移数未记录 · 应用数未记录
+来源支持：2 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 1 步〕FragmentManager.popBackStack() 是异步的：只把出栈请求排队，等应用回到事件循环时才执行

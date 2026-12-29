@@ -1,6 +1,6 @@
 # “不确定”“待补资源”“无等价”“延期”“契约未确认”这类占位只登记输入确实缺值的情况：登记前查源码、SDK 与写入时刻的目录，能实现的当场实现
 
-ID：`lesson-a2f6a4ae9a72be740de6` · 版本：13
+ID：`lesson-a2f6a4ae9a72be740de6` · 版本：14
 
 [本主题](index.md)
 
@@ -33,7 +33,7 @@ ID：`lesson-a2f6a4ae9a72be740de6` · 版本：13
 8. 下结论前同时查对应 Options/Attribute 类型声明和构建生成目录（如 hvigor 生成的 BuildProfile）；规格或已批准决策明确写出的条件，不以“release 语义一致”等理由自行删掉一腿，确认无等价时登记决策缺口交审批。
 9. 确实采用近似时，在占位登记或转换报告写明具体差异，供验收逐项核对，不只写在代码注释里。
 
-来源支持：34 张卡 · 已知 10 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
+来源支持：35 张卡 · 已知 11 次迁移（部分未记录） · 已知 10 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -51,6 +51,8 @@ ID：`lesson-a2f6a4ae9a72be740de6` · 版本：13
   卡片版本：`0fe4a1bd08964d5b27ef7c9cdb4f52e54add01d22c5ed954ff1d2cec97571865`
 - [case-265e1cc8347c261db79d](../../../store/cases/case-265e1cc8347c261db79d/b64b73fe5fe9986da51607c16ed9f82174ad5e0c51fbaeb5655f7bae9edd777e.json) · 结论：diagnosis, recommendation:2
   卡片版本：`b64b73fe5fe9986da51607c16ed9f82174ad5e0c51fbaeb5655f7bae9edd777e`
+- [case-29faf3c928e6f7553081](../../../store/cases/case-29faf3c928e6f7553081/df83d995a5e239379df056910b9bd76f49f47c24bd719c430977aed545bd2b77.json) · 结论：diagnosis
+  卡片版本：`df83d995a5e239379df056910b9bd76f49f47c24bd719c430977aed545bd2b77`
 - [case-4171cd43bbb420b4ee40](../../../store/cases/case-4171cd43bbb420b4ee40/574fc811778e6ff106cfb6fe8b0e8f8736dad7a59807d83befdf66f19d8a5cf3.json) · 结论：recommendation:4
   卡片版本：`574fc811778e6ff106cfb6fe8b0e8f8736dad7a59807d83befdf66f19d8a5cf3`
 - [case-4a3784fb5b509485e8c7](../../../store/cases/case-4a3784fb5b509485e8c7/3518e354d9b2d976f4786ee061e0f6fa9ebe8e5b89a84fc82e5e7ef73941425b.json) · 结论：recommendation:2

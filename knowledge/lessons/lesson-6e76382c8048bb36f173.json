@@ -1,0 +1,109 @@
+{
+ "id": "lesson-6e76382c8048bb36f173",
+ "sdk": {
+  "verified_on": "2026-12-29",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "androidx.room 源码包：room-common 2.0.0、2.6.1、2.8.5，room-runtime 2.0.0、2.1.0、2.2.0、2.6.1、2.7.0、2.8.5，room-compiler 2.6.1、2.8.5；源码 android-36.1"
+ },
+ "changes": [
+  {
+   "where": "做法第 2 步",
+   "before": "哈希取自同一源版本构建生成的 <Database>_Impl（建表代码里写 room_master_table 的语句），不手算、不沿用旧库里的值",
+   "after": "哈希取自同一源版本构建生成的 <Database>_Impl（建表代码里写 room_master_table 的语句）；库的 exportSchema 为 true（默认值）且配了 room.schemaLocation 时，同一次构建对应的 <schema 目录>/<库类全限定名>/<版本号>.json 里 database.identityHash 是编译器算出的同一个值，也可取用（仓库里留存的 JSON 要确认与当前实体定义一致）；不手算、不沿用旧库里的值",
+   "basis": "androidx.room:room-compiler 2.8.5，androidx.room.vo.Database（bundle、identityHash、exportSchema）与 androidx.room.DatabaseProcessingStep（源码包）；androidx.room:room-common 2.8.5，androidx.room.Database.exportSchema",
+   "type": "加条件"
+  },
+  {
+   "where": "做法第 2 步",
+   "before": "拿不到时升级后删掉该表让 Room 走结构校验（需在源应用上验证），并登记缺口，不留旧行。",
+   "after": "拿不到时都要登记缺口、不留旧行。源应用的 Room 是 2.2.0 或更高版本时，可以升级后删掉该表让 Room 走结构校验（需在源应用上验证）；2.1.0 及更低版本缺这张表和哈希不符一样抛异常打不开库，不能走删表这条路。",
+   "basis": "androidx.room:room-runtime 2.1.0 与 2.2.0，androidx.room.RoomOpenHelper#checkIdentity（源码包）：2.0.0、2.1.0 缺表时读到的哈希为 null 直接抛异常，2.2.0 起缺表时改为校验结构后补写",
+   "type": "加条件"
+  }
+ ],
+ "entries": [
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "Room 在库文件里建表 room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)，身份哈希固定存在 id=42 那一行，写入语句是 INSERT OR REPLACE（2.0.0、2.6.1、2.8.5 相同）。",
+   "source": "androidx.room:room-common 2.0.0、2.6.1、2.8.5，androidx.room.RoomMasterTable（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "Room 打开库时（版本迁移之后）若 room_master_table 存在，就读 id=42 的哈希，与编译期的 identityHash、legacyHash 都不相等时抛 IllegalStateException（\"Room cannot verify the data integrity …\"）；表在但没有 id=42 行时读到 null，同样抛。",
+   "source": "androidx.room:room-runtime 2.6.1，androidx.room.RoomOpenHelper#checkIdentity；androidx.room:room-runtime 2.8.5，androidx.room.BaseRoomConnectionManager#checkIdentity（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "原因 / 做法第 1 步",
+   "fact": "库文件的 user_version 大于 0 且与源应用的库版本不同、并找得到迁移路径时，Room 跑完迁移链、结构校验通过后用当前哈希覆盖写 room_master_table；没有迁移路径而源应用允许破坏性迁移时删表重建，同样写当前哈希（库里数据丢失）；user_version 为 0 时走建库流程，也写当前哈希。所以旧哈希只在 user_version 已经等于源应用当前版本时导致打不开。",
+   "source": "androidx.room:room-runtime 2.6.1，androidx.room.RoomOpenHelper#onUpgrade、onCreate；androidx.room:room-runtime 2.8.5，androidx.room.BaseRoomConnectionManager#onMigrate、onCreate（源码包）",
+   "kind": "依赖库",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "user_version 已等于当前版本（本次打开没有走建库、迁移）而库里没有 room_master_table 时，Room 2.2.0 起会按实体定义校验结构：不通过抛 IllegalStateException（\"Pre-packaged database has an invalid schema\"），通过则补建该表并写入当前哈希；2.0.0、2.1.0 这时直接抛数据完整性异常。",
+   "source": "androidx.room:room-runtime 2.0.0、2.1.0、2.2.0、2.6.1、2.8.5，androidx.room.RoomOpenHelper#checkIdentity 与 BaseRoomConnectionManager#checkIdentity（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "Room 的结构校验对每个实体表比对：列名、类型亲和性、NOT NULL、是否主键、实体里声明了的默认值、外键，以及索引（唯一性、列、排序方向、名字；默认前缀 index_ 的索引只要求对方也带该前缀）；表里多出或缺少列也算不一致（以 2.8.5 为准）；FTS 虚表另按 FtsTableInfo 比对。",
+   "source": "androidx.room:room-runtime 2.8.5，androidx.room.util.TableInfo（equalsCommon）（源码包）；androidx.room:room-runtime 2.8.5，androidx.room.util.FtsTableInfo（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "Room 编译器生成的 <Database>_Impl 里，身份哈希出现在两处：打开回调的构造参数（2.6.1 是 RoomOpenHelper，2.8.5 是 RoomOpenDelegate；两版的构造参数都同时带 legacy 哈希），以及 createAllTables 里的 CREATE TABLE room_master_table 和 INSERT OR REPLACE … VALUES(42, '<哈希>') 两条语句。",
+   "source": "androidx.room:room-compiler 2.6.1，androidx.room.writer.SQLiteOpenHelperWriter；androidx.room:room-compiler 2.8.5，androidx.room.writer.OpenDelegateWriter、androidx.room.vo.Database（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "@Database 没写 exportSchema 时默认为 true，配了 room.schemaLocation 时编译器按 <schemaLocation>/<库类全限定名>/<版本号>.json 导出结构文件，其中 database.identityHash 与写进 <Database>_Impl 的是同一个值，database.setupQueries 就是建 room_master_table 和写 id=42 行的两条语句。",
+   "source": "androidx.room:room-common 2.8.5，androidx.room.Database.exportSchema；androidx.room:room-compiler 2.8.5，androidx.room.DatabaseProcessingStep、androidx.room.vo.Database（bundle）（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1、3 步",
+   "fact": "relationalStore 的 RdbStore.version（number，读写，取正整数；新建库的默认版本为 0）设置和读取数据库版本；文档的升级示例在事务对象上用 execute('PRAGMA user_version') 读、execute('PRAGMA user_version = 3') 写同一个版本号。",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.version；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，属性；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，开发步骤",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "从 '@kit.ArkData' 导入 relationalStore；RdbStore.createTransaction(options?: relationalStore.TransactionOptions): Promise<relationalStore.Transaction>（API 14 起）开事务，事务对象上 execute(sql: string, args?: Array<relationalStore.ValueType>): Promise<relationalStore.ValueType>、commit(): Promise<void>、rollback(): Promise<void>；文档建议优先用 createTransaction 而不是 beginTransaction/commit/rollBack（后者不允许嵌套、不支持多线程）。",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.data.relationalStore.d.ts，RdbStore.createTransaction、Transaction.execute、Transaction.commit、Transaction.rollback；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，createTransaction；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，beginTransaction",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "RdbStore.executeSql 不支持分号分隔的多条语句：建 room_master_table 和写 id=42 行是两次调用。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，executeSql",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "relationalStore 系统默认的日志方式是 WAL；SQLite 在 WAL 模式下把写操作写进独立的日志文件，而不是直接写进主库文件。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，约束限制；android.database.sqlite.SQLiteDatabase#enableWriteAheadLogging",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "relationalStore 建出的库文件经备份交回源应用（Room）打开是否正常，含默认 WAL 下只拷主库文件时最近写入的 room_master_table 行是否在内。"
+ ],
+ "dropped_notes": 0
+}

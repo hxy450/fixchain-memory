@@ -21,7 +21,7 @@
 
 1. 两组值分开传：viewBox 为 0 0 viewportWidth viewportHeight，width/height 取 dp 值。
 2. 主题属性无法解析时用可见默认色并在映射文档列出，由代码层 fillColor 按主题着色，不写 fill=none。这种单色回填只用于需要运行时着色的可见 path 同属一个颜色角色的 vector；根没有 tint、两个及以上可见 path 引用不同主题属性的（如铺满画布的底板加强调色和主体图形），不统一烘成一个占位色（fillColor 会把各元素换成同一色，同一份全路径 SVG 叠几层分别着色也无效）：按颜色角色拆成多份同 viewBox 的 SVG，按源 path 顺序叠放、各设各的 fillColor；颜色只随深浅色变化时，也可把两套解析值逐 path 写进 base 与 dark 两份 SVG、不设 fillColor。逐 path 的 token 只记进映射文档不算交付。
-3. vector 根有 android:tint 时，按 tint 链解析出的颜色替换每个可见 path 的填色（字面 fillColor 也替换），fillAlpha/strokeAlpha 为 0 的 path 保持透明；多态资源（checked/unchecked 等）按状态分别烘焙。
+3. vector 根有 android:tint 时，按 tint 链解析出的颜色替换每个可见 path 的填色（字面 fillColor 也替换），fillAlpha/strokeAlpha 为 0 的 path 保持透明；多态资源（checked/unchecked 等）按状态分别烘焙。tint 取主题属性（?attr/、?android:attr/）的图标，映射说明逐个写明使用处仍须按该主题色资源设 fillColor：烘焙色只是兜底，另出 dark 版 SVG 也不能代替——它只分深浅两套，运行时换色板或叠加颜色资源时 SVG 里的字面色不变。
 4. 页面阶段发现资源属转换器的同类缺陷时，回执写明系统性根因，安排全量审计或修正脚本后重跑，不只修当前页引用的文件。
 
 ## 可选检查
@@ -29,7 +29,7 @@
 - 转换脚本自写或怀疑有比例异常时，按同名源 vector 全量比对 viewBox 与 viewport，抽样包含 width 与 viewport 不等的图标
 - 写映射表前逐个读回输出 SVG 的 fill，与登记的解析色比对，不只抽查一两个文件
 
-来源支持：4 张卡 · 3 次迁移 · 3 个应用
+来源支持：5 张卡 · 4 次迁移 · 4 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-37.0 的平台资源；android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境 / 原因 / 做法第 1 步〕VectorDrawable 的 android:viewportWidth / viewportHeight 是绘制所在画布（pathData 坐标系）的宽高，android:width / height 是这个 drawable 的固有显示尺寸，两组值互相独立
@@ -40,3 +40,6 @@
 - 〔做法第 2 步〕同名图片资源分放 resources/base/media 和 resources/dark/media 时，用 $r 取它的 Image 在系统深浅色切换时自动加载对应目录的那份
 - 〔做法第 2 步〕Image.fillColor 把 SVG 里可绘制元素的填充换成同一种颜色。supportSvg2 为 false（默认）时连 fill="none" 的元素也会被填上；supportSvg2(true)（API 21 起，组件创建后不能动态改）时 fill="none" 的元素不填，其余元素照样换成同一色
 - 〔做法第 2、3 步〕Image 解析 SVG 的 8 位十六进制颜色（fill、stroke、stop-color 等）默认按 #ARGB；开启 supportSvg2(true)（API 21 起）后按 SVG 标准的 #RGBA
+- 〔做法第 3 步〕ImageAttribute.fillColor(value: ResourceColor)（API 7 起），ResourceColor = Color | number | string | Resource，可传 $r('app.color.xxx') 引用的颜色资源，该资源按当前深浅色模式取 base 或 dark 目录里的值（应用用 setColorMode 指定了深浅色时按指定的模式取）；要撤销已设的填充色，API 15 起的重载可传 ColorContent
+- 〔做法第 3 步〕ResourceManager.addResource(path: string)（API 10 起）在应用运行时加载 overlay 资源包做主题切换或资源覆盖，系统取 overlay 包与目标模块资源的交集替换（rawfile、resfile 不支持）；SVG 文件里写死的颜色是文件内容、不是颜色资源引用，只替换颜色资源时它不变
+- 〔做法第 3 步〕应用用资源叠加换掉颜色资源后，没设 fillColor 的 Image 显示的 SVG 图标仍是烘焙进文件的固定颜色，和周围按颜色资源着色的文字颜色不一致；原先静态配色下两者取值相同时看不出差别

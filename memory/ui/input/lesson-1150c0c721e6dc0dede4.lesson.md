@@ -1,6 +1,6 @@
 # 按 EditText 对齐 TextInput 时，未声明 background 的输入框按主题状态背景（editTextBackground 的 9-patch，随聚焦切换并取其内边距）复刻，并显式关闭源端没有的 ArkUI 默认装饰：填充底与圆角、Password 显隐图标、清除按钮，核默认高度
 
-ID：`lesson-1150c0c721e6dc0dede4` · 版本：5
+ID：`lesson-1150c0c721e6dc0dede4` · 版本：6
 
 [本主题](index.md)
 
@@ -31,10 +31,12 @@ ArkUI 的 Password 输入框默认显示显隐图标（showPasswordIcon 未设�
 
 - 真机验证输入框时打开截图目视对照（必要时裁剪输入框右端），不只看 dumpLayout 的 bounds。
 
-来源支持：4 张卡 · 已知 3 次迁移（部分未记录） · 已知 3 个应用（部分未记录）
+来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
 
 ## 来源（按需复核）
 
+- [case-0373044b9f4f7b4f55d9](../../../store/cases/case-0373044b9f4f7b4f55d9/97682b4d5eb9a1b3964c08eebcb607bca66547f1870c8d8514d0bc1b2bb6e085.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`97682b4d5eb9a1b3964c08eebcb607bca66547f1870c8d8514d0bc1b2bb6e085`
 - [case-0ce95f901f7e409784a3](../../../store/cases/case-0ce95f901f7e409784a3/fe9c4290ccb398cc63eca590976448afc5757b63149dbfc85636a1d1a1a4e08d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
   卡片版本：`fe9c4290ccb398cc63eca590976448afc5757b63149dbfc85636a1d1a1a4e08d`
 - [case-403ea87fd461ab4a0ad8](../../../store/cases/case-403ea87fd461ab4a0ad8/c7bedc684611902e2f93414560e363bf6779579b46e3227e11b930e936bdfdd6.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4

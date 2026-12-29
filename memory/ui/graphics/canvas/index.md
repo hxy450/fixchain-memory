@@ -32,6 +32,9 @@
 - [源端位图按密度解码、createScaledBitmap 预缩放后原尺寸绘制时，目标在 PixelMap 上按同一采样预缩放](lesson-c3bd9c8b2f24c209a659.lesson.md)
   - 时机：规格提取阶段把源端位图的解码、预缩放与绘制方式写成画布绘制契约时；渲染实现阶段按契约装载并绘制这些位图时
   - 情境：源端自绘 View 用 BitmapFactory.decodeResource 解码只放在单一密度目录（如 drawable-ldpi）的位图，再用 Bitmap.createScaledBitmap(raw, w, h, filter) 缩到运行时算出的尺寸，onDraw 里 drawBitmap(bmp, x, y, paint) 按原尺寸绘制；目标在 ArkUI Canvas 上用 drawImage 移植。
+- [源端关抗锯齿拼接瓦片且画面可旋转时，目标抗锯齿 Canvas 要另补缝，只在未旋转时取整不够](lesson-57519a6e3220406e992c.lesson.md)
+  - 时机：渲染实现阶段，把 isAntiAlias=false 的 Paint 贴地图瓦片、分块大图的绘制移植到 ArkUI Canvas 时
+  - 情境：源端以 Paint.isAntiAlias=false 配 drawBitmap 或矩阵拼接相邻位图块，画面可带旋转或小数坐标；目标用开抗锯齿（RenderingContextSettings(true)）的 Canvas drawImage 逐块绘制。
 - [源端绘制函数从 Paint 读回字号或对齐时，目标在组件内自记字体与对齐，不读回 ctx.font、ctx.textAlign](lesson-8b1a03e44c59e371ff57.lesson.md)
   - 时机：渲染实现阶段，把依赖 Paint getter（getTextSize、getTextAlign 等）读回状态的绘制辅助函数（如带底衬的文字绘制）移植到 ArkUI Canvas 时；规格提取阶段写 Paint→Canvas 映射行时
   - 情境：源端多个绘制调用共用一个 Paint：调用方先 setTextSize/setTextAlign/setTypeface，被调的辅助函数再用 getter 读回当前字号与对齐，计算底衬框、内边距或文字偏移；目标把 Paint 设置译成 ctx.font、ctx.textAlign 赋值，规格映射只写“Paint 属性映射 Canvas 等价属性”。

@@ -1,6 +1,6 @@
 # 迁移设置开关、设置保存与持久化的界面状态时为每项落实运行期消费方：只调持久化 setter、只写远端设置不算完成
 
-ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：13
+ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：14
 
 [本主题](index.md)
 
@@ -30,7 +30,7 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：13
 6. 切换即持久化、启动恢复的界面状态，写入与恢复两端都落地：切换时先持久化再更新状态，恢复放在偏好异步加载完成之后，非法值按源端规则回退。
 7. 应用内语言切换核对所选 API 的生效时机：偏好语言接口 setAppPreferredLanguage 不论传什么都只影响本应用、不改系统语言；传具体语言 ID 时，运行中的应用界面随即切换为该语言，之后启动也按该偏好加载资源；传 'default' 时只在应用冷启动后生效。要求保存后立即切换时，另外刷新已用 getStringSync 等取出、存在代码里的文案（这些字符串不会自己变）；另一种即时生效写法是 ApplicationContext.setLanguage（来源采用；调用后应用不再支持订阅系统语言变化，系统语言再变也不触发 onConfigurationUpdate），以 SDK 声明或真机确认。 选“跟随系统”时，setAppPreferredLanguage('default') 只在应用冷启动后生效：先调 setAppPreferredLanguage 传 i18n.System.getSystemLanguage() 返回的系统语言，让运行中界面即时切到系统语言，再设 'default' 清除应用偏好覆盖：不重启即显示系统语言，冷启动后继续跟随系统；不用 ApplicationContext.setLanguage 代替第一步（setLanguage 设置的语言在冷启动后是否保留，声明和文档都没写；调用后应用不再支持订阅系统语言变化）；只设 'default' 时运行中界面停在原语言。
 
-来源支持：16 张卡 · 10 次迁移 · 10 个应用
+来源支持：17 张卡 · 11 次迁移 · 11 个应用
 
 ## 来源（按需复核）
 
@@ -38,6 +38,8 @@ ID：`lesson-4d0f0176b3d09c33f1eb` · 版本：13
   卡片版本：`a878914c918abde6441e5d08fec07c8ffad53651ef411319a5a2bcedb25f58f0`
 - [case-22af2599f65912001efb](../../../store/cases/case-22af2599f65912001efb/0fe4a1bd08964d5b27ef7c9cdb4f52e54add01d22c5ed954ff1d2cec97571865.json) · 结论：diagnosis, recommendation:1
   卡片版本：`0fe4a1bd08964d5b27ef7c9cdb4f52e54add01d22c5ed954ff1d2cec97571865`
+- [case-23fef28cc3019157e2a3](../../../store/cases/case-23fef28cc3019157e2a3/58512f57ca4eabd94fb0f089e03143648278846290ca31182aface8be04c2cd8.json) · 结论：diagnosis
+  卡片版本：`58512f57ca4eabd94fb0f089e03143648278846290ca31182aface8be04c2cd8`
 - [case-290eac71ee43fe336138](../../../store/cases/case-290eac71ee43fe336138/54aff526edb78f5526eb468f5aa8ae226ac36d50252aa3098d78897cf33e0efc.json) · 结论：diagnosis, recommendation:2
   卡片版本：`54aff526edb78f5526eb468f5aa8ae226ac36d50252aa3098d78897cf33e0efc`
 - [case-470d704a6ec794b4c3c9](../../../store/cases/case-470d704a6ec794b4c3c9/66d11a562303ebb5d4cd826556c4fe2ef18bcfa8cc99de307b4050d2258f4efb.json) · 结论：diagnosis, recommendation:2, recommendation:4

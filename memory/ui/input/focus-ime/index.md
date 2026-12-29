@@ -24,6 +24,13 @@
 - [插入行后聚焦新行：焦点目标落在尚未创建的行组件上时，在该行编辑器就绪回调里应用，不只靠 @Monitor](lesson-4c12eaff7cee2d6d2c83.lesson.md)
   - 时机：界面实现阶段，把源端“插入列表项后延后聚焦新行”转换为目标端按状态驱动的聚焦逻辑时
   - 情境：源端新增列表项后用 RecyclerView.post 等新 ViewHolder 出现再 focusEditText；目标用共享状态（焦点行位置）标记焦点目标，逐行组件的 @Monitor 按组件 id 调 requestFocus，行内编辑器（如 RichEditor）在 onReady 之后才可操作。
+- [源端依赖焦点显隐的尾部按钮在收起键盘后仍可见时，不绑到 ArkUI 的 onFocus/onBlur 状态](lesson-099b11d43f955d63f995.lesson.md)
+  - 时机：界面实现或复核修复阶段，把源端依赖输入框焦点的显隐条件（清除按钮、尾部图标）写成 ArkUI 状态时
+  - 情境：源输入框由 TextInputLayout 的 endIconMode=clear_text（material 1.4.0 起有焦点且有文字才显示；1.2.0、1.3.0 只在焦点变化时要求焦点，改文字时有文字就显示；1.1.0 只看有没有文字，与焦点无关）或 hasFocus() 条件控制尾部元素；目标用 TextInput 加自绘按钮，准备按 onFocus/onBlur 记录的焦点决定显隐。
+- [自定义弹窗打开前软键盘已收起时先 clearFocus，否则关闭后焦点归还输入框会重新弹出键盘](lesson-1ab8f5526cbe85ad4a60.lesson.md)
+  - 时机：界面实现阶段，编写用 openCustomDialog 打开弹窗的公共宿主或封装、决定打开前如何处置页面焦点时
+  - 情境：源端用 AlertDialog 一类对话框，页面有输入框，用户收起键盘（输入框仍持焦点）后点按打开对话框；目标以 openCustomDialog（经 uiContext.getPromptAction() 调用）承载，TextInput 保持 enableKeyboardOnFocus 缺省值。
+  - 例外：源端关闭对话框后本来就要弹出键盘
 - [首屏输入框按源端平台缺省获焦时，在窗口获焦后再 requestFocus：冷启动窗口激活晚于首屏查询，提前请求不会拉起输入法](lesson-9d42548ee3c075de3330.lesson.md)
   - 时机：界面实现阶段，为首屏含输入框的页面落实冷启动初始焦点与软键盘时；源端声明隐藏键盘的 stateHidden 类时不拉起输入法
   - 情境：源端靠平台缺省给第一个可获焦的 EditText 焦点并自动弹键盘（源码没有 requestFocus/showSoftInput），获焦条件随数据分支变化（如列表为空时）；目标为 NavDestination 页 + TextInput，ArkUI 不会自动给输入框焦点。前提是源端 Activity 的 windowSoftInputMode 没有声明键盘状态（或为 stateUnspecified），系统才会在窗口获焦时自行决定弹出键盘；声明了 stateHidden 或 stateAlwaysHidden 时源端进入页面不弹键盘，这条的“拉起输入法”不适用，目标仍要给焦点时设 enableKeyboardOnFocus(false)。

@@ -1,6 +1,6 @@
 # 决策已批准等价实现的平台能力要真实现，只在运行期按实际结果降级；判定“平台没有”前先查本地 SDK 声明，确需替代就显式登记
 
-ID：`lesson-efb94f2d70d4df1c65d7` · 版本：6
+ID：`lesson-efb94f2d70d4df1c65d7` · 版本：7
 
 [本主题](index.md)
 
@@ -30,10 +30,12 @@ ID：`lesson-efb94f2d70d4df1c65d7` · 版本：6
 5. 自检：对本次实现的函数 grep 恒定返回和“? X : X”，再与账本里 approved 的实现类决策逐条对照。
 6. Key 等配置缺失只让运行期返回不可用：注册真实适配器并在缺 Key 时回退，不把不可用适配器作为默认且唯一的实现；规格与汇总行矛盾时把缺口写入决策缺口或登记三方 SDK 占位，回执写明“未接入”，不报告该功能完成。
 
-来源支持：8 张卡 · 4 次迁移 · 4 个应用
+来源支持：10 张卡 · 5 次迁移 · 5 个应用
 
 ## 来源（按需复核）
 
+- [case-435c6a7ea6814b1173c2](../../../store/cases/case-435c6a7ea6814b1173c2/b3a911bdba5c9e23b3458b69edc2836566c37e59a73ce247ba8605ff74ae5dde.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`b3a911bdba5c9e23b3458b69edc2836566c37e59a73ce247ba8605ff74ae5dde`
 - [case-470d704a6ec794b4c3c9](../../../store/cases/case-470d704a6ec794b4c3c9/66d11a562303ebb5d4cd826556c4fe2ef18bcfa8cc99de307b4050d2258f4efb.json) · 结论：recommendation:3
   卡片版本：`66d11a562303ebb5d4cd826556c4fe2ef18bcfa8cc99de307b4050d2258f4efb`
 - [case-70509f62bb75e5994871](../../../store/cases/case-70509f62bb75e5994871/4c34cb80a543a3035c7341426207e885000cb0c8333f5e824ba2e36e690bec8c.json) · 结论：diagnosis, recommendation:1, recommendation:3
@@ -50,3 +52,5 @@ ID：`lesson-efb94f2d70d4df1c65d7` · 版本：6
   卡片版本：`93162d0c835a165feb5dee8f0e2b813df2281c8eef2b074281059942d41f5ce1`
 - [case-fa0174cd489361d7586d](../../../store/cases/case-fa0174cd489361d7586d/7c269c4a4e79a656beaf83060a6b4f1b7384212c68a6980bba334dce468e173d.json) · 结论：recommendation:1
   卡片版本：`7c269c4a4e79a656beaf83060a6b4f1b7384212c68a6980bba334dce468e173d`
+- [case-fce6d843082e38a26802](../../../store/cases/case-fce6d843082e38a26802/4660d5e6e284d42da3d4405cd3c3bb56edc98450408f8bc4d68b433b70de9a99.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`4660d5e6e284d42da3d4405cd3c3bb56edc98450408f8bc4d68b433b70de9a99`

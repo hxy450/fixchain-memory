@@ -51,9 +51,9 @@
 - [“父尺寸减边距”或“扣除兄弟后的剩余空间”不写成 '100%'：match_parent/0dp 加同轴 margin 改用容器 padding 或 calc，Column 中占剩余高度的内容区用 layoutWeight(1)，等权重兄弟的间距改用 space](lesson-75f4743dff663f50966b.lesson.md)
   - 时机：界面实现阶段，把 match_parent 或两侧约束 0dp 且带同轴 margin 的视图、或带 margin 的等权重兄弟翻译成 ArkUI 尺寸与间距时；按要求调整左右边距时；为 Compose Column 中排在搜索栏、分隔线等固定高度节点之后、占满剩余高度的内容区确定高度时；宿主页在固定标题栏下嵌入根节点为 height('100%') 的面板或弹层组件时
   - 情境：源元素 match_parent（或约束到父两侧的 0dp）同时设 layout_marginHorizontal/Start/End 或 marginTop/Bottom（XML 里没写、由代码在运行时改 MarginLayoutParams 施加的同样算，如 insets 回调按系统栏避让值给内容容器加 margin）；或水平 LinearLayout 中等权重（0dp + weight）的子项以 marginStart 作间距（改用 space 的前提是各相邻兄弟之间间距相同：space 对每对相邻子项一律生效，justifyContent 为 SpaceBetween、SpaceAround、SpaceEvenly 时不生效；间距不等或只在部分兄弟之间时，在对应位置放固定宽的占位节点）；目标用 width/height('100%') 或 layoutWeight。宽高写固定值或随内容的节点上的 margin 不涉及父尺寸扣减，照源端保留，不在这条的改动范围内。也包括 Compose Column 里内容区排在固定高度兄弟之后，靠 fillMaxSize、weight 或 Lazy 列表默认行为占满剩余高度，可能有空结果、加载、结果等多个状态分支。 也包括宿主页 Column 顶部有固定高度标题栏，下方直接放根节点 height('100%')、自带标题行与底部按钮栏的筛选面板；对应 Android 以 MATCH_PARENT 的 PopupWindow showAsDropDown(标题栏) 弹出、且源端在弹出前按锚点下沿限定了弹窗高度，只占锚点以下的高度。也包括 wrap_content 加 minWidth 实际占满可用宽，或 RecyclerView 项偏移（ItemDecoration）被写成容器外边距的变体。也包括 Compose 元素水平占满父级（fillMaxWidth，或被 fillMaxWidth 的子项撑满），修饰链里 padding(horizontal) 写在 background、clip 或 Button 等包装之前：这时 padding 起外边距作用，可见宽为父宽减两侧之和；padding 只写在 background 之后时背景仍铺满父宽，不属于这条。
-- [区分 Material 按钮的布局占位、背景实绘与触控范围：不只凭调用处 size 定背景，也不给内容撑开的容器补最小尺寸](lesson-b73a1ac8908f74856a02.lesson.md)
+- [区分 Material 按钮的布局占位、背景实绘与触控范围：不只凭调用处 size 或 View 内距加图标尺寸定背景，也不给内容撑开的容器补最小尺寸](lesson-b73a1ac8908f74856a02.lesson.md)
   - 时机：规格提取或界面实现阶段，确定 Material 按钮及包装容器的尺寸与位置时
-  - 情境：源组件含 size/background 与库内部的最小交互尺寸规则（如 IconButton 在调用方 .size(x) 之内再套 minimumInteractiveComponentSize），或只是由内容撑开的 Surface/Box（如图标撑开的圆钮）；ui 快照由源码合成、bounds 为空时，调用处 size 数值最容易被当成实绘尺寸。
+  - 情境：源组件含 size/background 与库内部的最小交互尺寸规则（如 IconButton 在调用方 .size(x) 之内再套 minimumInteractiveComponentSize），或只是由内容撑开的 Surface/Box（如图标撑开的圆钮）；ui 快照由源码合成、bounds 为空时，调用处 size 数值最容易被当成实绘尺寸。也包括 View 体系 MaterialButton 用图标按钮样式、只给内距和图标而尺寸随内容，样式的 inset 让可见底框小于 View。
   - 例外：当前组件明确关闭或改写了最小交互尺寸，或强约束及修饰符顺序限制了其作用时，不套默认最小尺寸。
 - [将图片内容缩放与组件尺寸约束分别落实：wrap_content + adjustViewBounds 或 Web 端未设宽高的 img，按位图像素比确定高度](lesson-624248be2c5f81082268.lesson.md)
   - 时机：界面实现阶段，为图片组件确定宽高约束时；校准阶段处理图片比例、宽度类的不确定占位时
@@ -73,10 +73,16 @@
 - [权重行里非权重兄弟要有确定尺寸：未设宽高的网络图片会挤掉 layoutWeight 列，拆槽时保留源端尺寸](lesson-38c0b5ba6a929a7cb67c.lesson.md)
   - 时机：界面实现与槽位接线阶段，把调用方经 Modifier 传给子组件的尺寸、以及 Row{ Column.weight(1); 图片 } 一类权重布局转成 ArkUI 时
   - 情境：源端图片尺寸由调用方 Modifier（如 Modifier.size(常量)）传给图片子组件；目标把该子组件拆成 @Builder 占位槽由后续接线者填入，被嵌组件本身没有尺寸参数；行内另一列用 layoutWeight(1)。
+- [源 TabLayout 设 tabMode=auto 时，页签放得下按最宽页签等宽并整组居中，不写 layoutWeight(1) 等分](lesson-f5853fce0038c78555e3.lesson.md)
+  - 时机：公共组件封装或页面实现阶段，用自绘 Row/ForEach 还原 Material TabLayout、确定各页签宽度与对齐，以及页面复用公共页签组件时
+  - 情境：源布局的 com.google.android.material.tabs.TabLayout 设 app:tabMode="auto"；目标自绘页签栏，或复用只实现固定等分的公共页签组件。
 - [源 wrap_content 容器带 padding 而目标写固定宽高时，尺寸取内容加两侧内距](lesson-9e472d049abe3a4cba1c.lesson.md)
   - 时机：界面实现阶段，把带内距的 wrap_content 容器写成定宽或定高的 ArkUI 节点时
   - 情境：源端容器 wrap_content 加 paddingHorizontal/Vertical，内含定尺寸子项；目标准备给容器写数值 width/height 并保留 padding。
   - 例外：目标不写该轴尺寸、只写 padding 让内容撑开时不用换算（Column、Row 不写尺寸时随子节点；Flex 主轴不写长度时默认撑满父容器，不属于这一支）
+- [源子项 basis=0 且 grow&gt;0（按权重分行）时用 Row 加 layoutWeight，不靠换行 Flex 的 flexGrow](lesson-e621e7db87e6669903e3.lesson.md)
+  - 时机：界面实现阶段，把 FlexboxLayout 数据项的 flexBasisPercent、flexGrow 参数翻成 ArkUI 容器与子项尺寸时（含公共列表组件的数据行）
+  - 情境：源端列表行或弹窗里的几项由调用方传 basisPercentage=0、grow&gt;0，在一行里按权重分整行；同一公共组件另有按百分比或内容宽排布、允许换行的用法。
 - [源端 weight 份额装不下定尺寸可点控件时，目标控件区按自身高度布局、可伸缩内容取 layoutWeight，避免按钮越出父命中区](lesson-6b93cbf7a5db5b237aa8.lesson.md)
   - 时机：界面实现阶段，把 Compose Column/Row 中带 Modifier.weight、内含固定尺寸按钮或滑条的区段转换为 ArkUI layoutWeight 布局时
   - 情境：源端同一容器里封面等内容与控制区各按 weight 分份额，控制区内按钮、进度条为固定 dp 尺寸；当前窗口下份额小于子项高度与间距之和（源端运行时控件实绘尺寸小于声明值或相互压叠是信号）；目标准备照搬权重并保留子项固定尺寸。

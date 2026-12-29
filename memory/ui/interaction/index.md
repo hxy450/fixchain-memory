@@ -33,6 +33,10 @@
 - [修可侧滑行的按钮点击被内容层拦截时，把调整限定在按钮热区，不把承载滑动手势的整张内容层设为 HitTestMode.None](lesson-6677d286e690407d4af4.lesson.md)
   - 时机：界面缺陷修复阶段，为可侧滑列表行解决展开后操作按钮点击被上层内容拦截的命中冲突时
   - 情境：列表行用 Stack 叠放底层操作按钮与上层内容卡片，卡片以 translate 平移露出按钮，并在同一节点上绑定点击（未展开进详情、已展开则收起）与横向 PanGesture（展开或收起）。
+- [可拖动自绘视图是否阻止父级滚动按源端页面决定，不按地图、表盘类别预设](lesson-345d2e79304a0f225cd8.lesson.md)
+  - 时机：界面实现阶段，封装或使用可拖动的自绘视图，决定它与外层滚动容器谁接收竖向拖动时
+  - 情境：源端自定义 View 在 onTouchEvent 中消费触摸（返回 true、交给 GestureDetector）并嵌在 ScrollView 一类可滚动容器里；目标由共享组件承载，组件提供是否阻止父级滚动的开关。
+  - 例外：源端视图或页面有 requestDisallowInterceptTouchEvent 或锁父级滚动的代码时，按源端阻止父级
 - [同一区域既要单击关闭又要双指缩放、拖动时用 GestureGroup(Exclusive) 互斥，不把 Pinch 与 onClick 并行挂](lesson-eb4a196e0b44d7c3b794.lesson.md)
   - 时机：界面实现阶段，为全屏图片查看器等同一区域组合单击、长按、双指缩放与放大后单指拖动手势时；把源端 zoomable 一类修饰符的回调拆成 ArkUI 手势时
   - 情境：源端用 zoomable 一类修饰符（如 telephoto 的 Modifier.zoomable(state, onClick, onLongClick, clipToBounds)、ZoomSpec 的 maxZoomFactor）在同一节点上仲裁单击、长按、双指缩放和放大后的单指平移；目标要在同一组件上自行组合 onClick/TapGesture、LongPressGesture、PinchGesture、PanGesture，现有写法可能是保留 onClick、再用 parallelGesture 挂 PinchGesture。

@@ -1,17 +1,17 @@
-# 图标按资源固有 dp 显示、触摸盒放在外层：centerInside、wrap_content 或未设尺寸的图片不设成盒子尺寸再 Contain，同一 Image 上后写的槽位宽高会覆盖图标尺寸
+# 图标按固有 dp 显示、触摸盒放外层：centerInside、wrap_content、未设尺寸及无 scaleType 的 ImageButton 不设成盒尺寸，后写宽高覆盖图标尺寸
 
 ## 何时使用
 
-界面实现阶段，把 ImageButton/ImageView 的固定触摸盒与 scaleType、或 wrap_content/drawableLeft 图标翻译成 ArkUI Image 尺寸时；复用已完成页面的控件行时；为不设尺寸的 Compose Image(painterResource) 确定目标尺寸时；把工具栏的文字或系统符号按钮替换为位图 Image，确定图标显示尺寸与点击热区时；把 GridView/ListView 适配器条目或 LinearLayout 权重行里的 wrap_content 位图确定盒尺寸时
+界面实现阶段，把 ImageButton/ImageView 的固定触摸盒与 scaleType、或 wrap_content/drawableLeft 图标翻译成 ArkUI Image 尺寸时；复用已完成页面的控件行时；为不设尺寸的 Compose Image(painterResource) 确定目标尺寸时；把工具栏的文字或系统符号按钮替换为位图 Image，确定图标显示尺寸与点击热区时；把 GridView/ListView 适配器条目或 LinearLayout 权重行里的 wrap_content 位图确定盒尺寸时；为公共组件里由调用方代码设置尺寸的图标确定尺寸与参数面时
 
 ## 适用情境
 
-源图标按钮是固定 dp 盒加 scaleType=centerInside，或图标以 wrap_content、TextView drawableLeft/Start 显示，渲染尺寸取决于资源像素与密度目录；映射参考把 centerInside 对到 ImageFit.Contain。也包括 Compose Image(painterResource(vector drawable)) 不设尺寸、按 drawable 声明的 dp 固有尺寸与 ContentScale.Fit 显示，目标 SVG 由 vector drawable 转来。 也包括工具栏按钮原本在组件上链式设置点击区宽高（如 .width(40).height(48)），替换成位图后又在同一 Image 前面写图标宽高；源图标在 drawable-xxhdpi，目标资源放在不分密度的 base/media。 也包括多个列表页共用的推广卡片里，角标 ImageView 为 wrap_content 加 centerInside，位图在 drawable-xxhdpi，媒体留给后续批次拷贝。也包括 ImageView 用 padding 缩小可见图形（如圆形垫底），目标准备换成纯色形状。也包括轮播标题图一类 wrap_content ImageView，位图只在 drawable-xhdpi，目标 Image 只设 objectFit、未设宽高，映射参考写“wrap_content → 无需设置，自动适应”。 也包括 GridView/ListView 适配器条目里 wrap_content 的 ImageView，或纵向 LinearLayout 里 wrap_content 加 layout_weight 的 ImageView：未设 adjustViewBounds，位图只在低密度目录（如 drawable-ldpi），按设备密度放大后宽于列宽或父宽。
+源图标按钮是固定 dp 盒加 scaleType=centerInside，或图标以 wrap_content、TextView drawableLeft/Start 显示，渲染尺寸取决于资源像素与密度目录；映射参考把 centerInside 对到 ImageFit.Contain。也包括 Compose Image(painterResource(vector drawable)) 不设尺寸、按 drawable 声明的 dp 固有尺寸与 ContentScale.Fit 显示，目标 SVG 由 vector drawable 转来。 也包括工具栏按钮原本在组件上链式设置点击区宽高（如 .width(40).height(48)），替换成位图后又在同一 Image 前面写图标宽高；源图标在 drawable-xxhdpi，目标资源放在不分密度的 base/media。 也包括多个列表页共用的推广卡片里，角标 ImageView 为 wrap_content 加 centerInside，位图在 drawable-xxhdpi，媒体留给后续批次拷贝。也包括 ImageView 用 padding 缩小可见图形（如圆形垫底），目标准备换成纯色形状。也包括轮播标题图一类 wrap_content ImageView，位图只在 drawable-xhdpi，目标 Image 只设 objectFit、未设宽高，映射参考写“wrap_content → 无需设置，自动适应”。 也包括 GridView/ListView 适配器条目里 wrap_content 的 ImageView，或纵向 LinearLayout 里 wrap_content 加 layout_weight 的 ImageView：未设 adjustViewBounds，位图只在低密度目录（如 drawable-ldpi），按设备密度放大后宽于列宽或父宽。 也包括公共视图布局只声明 TextView 与 drawablePadding、图标尺寸由各页面代码指定，目标由共享组件内的 Image 承载。
 
 ## 例外与边界
 
 - 图片位于权重行或定尺寸父格中、固有尺寸大于父级可给的空间时：只在父级给出上限的那一轴夹紧图片盒，位图在盒内等比缩小（FIT_CENTER/Contain），不按固有尺寸溢出，也不填经验值；写后与源端截图核对盒位置。ImageView 未设 adjustViewBounds（默认 false）时 onMeasure 对宽、高分别 resolveSize，未超限的轴仍是密度缩放后的固有尺寸，盒子不等比收缩，这个尺寸也是 LinearLayout 量子项、分余量所用的自然尺寸；GridView/ListView 只把条目宽定为列宽，条目高按 UNSPECIFIED 测得（固有高加条目 padding），不为套用本例外给格子补宽高比（如 aspectRatio(1)）。只有 adjustViewBounds=true 时盒子才按位图比例收缩。固有像素按 Bitmap.scaleFromDensity 取整：(px×设备dpi+目录dpi/2)/目录dpi（本机 android-36.1 源码 Bitmap.java）
-- 源 ImageView 在定尺寸的盒子里用 fitCenter（布局与样式都没写 scaleType 时的默认）、fitXY 或 centerCrop 时，图片本来就按盒子缩放（小图也放大）：目标 Image 设成盒子尺寸并对应写 Contain、Fill、Cover 是对的，不按本条改成固有尺寸；本条只管 centerInside、center、wrap_content 与未设尺寸的情形
+- 源 ImageView 在定尺寸的盒子里用 fitCenter（ImageView 在布局与样式都没写 scaleType 时的默认；ImageButton 没写时默认样式给的是 center，不属于本项）、fitXY 或 centerCrop 时，图片本来就按盒子缩放（小图也放大）：目标 Image 设成盒子尺寸并对应写 Contain、Fill、Cover 是对的，不按本条改成固有尺寸；本条只管 centerInside、center、wrap_content 与未设尺寸的情形
 
 ## 原因
 
@@ -20,8 +20,8 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
 ## 做法
 
 1. 先定参照设备选中哪一份资源：同名资源分在多个限定词目录时按限定词优先级逐个淘汰，最小宽度排在屏幕方向、密度之前；sw<N>dp 只在 N ≤ 设备最小宽度时匹配，多份匹配取 N 最大的（如最小宽度 411dp 的设备在 sw360dp、sw600dp 两份里选 sw360dp），land/port 等其余限定词同样先定；不拿已拷进目标工程的那份代替。再按选中目录的密度限定换算固有 dp：xhdpi 为 px/2；没有密度限定（drawable/、drawable-sw<N>dp/ 等）按 mdpi（160），即 px 数就是 dp 数；drawable-nodpi 不随密度缩放，按物理像素显示，目标写 'Npx' 或 this.getUIContext().px2vp(N)，不写成 N vp；外层保留源触摸盒并居中，内层 Image 设固有 dp，不要把 Image 设成盒子尺寸再用 Contain。
-2. 映射表写 centerInside → Contain 时，先判断图标是否小于盒子：小于就按固有尺寸显示，只有大于盒子才缩小。
-3. wrap_content 或 drawableLeft 图标同样取资源固有 dp；输入里没有资源尺寸时先读取图片尺寸，不用经验值占位；源端图片另带 padding 时，按固有比例定宽高后再加 padding，不用固定正方形框再叠 padding 压缩可视图形。仓内同族页面已有的图标尺寸本身也是迁移产物，不能代替对源资源的换算。
+2. 映射表写 centerInside → Contain 时，先判断图标是否小于盒子：小于就按固有尺寸显示，只有大于盒子才缩小。 ImageButton（含 AppCompatImageButton）在布局和应用自己的样式里都没写 scaleType 时按 center 处理，不按 ImageView 的 fitCenter：默认样式 Widget.ImageButton 设了 scaleType=center（AppCompat、Material 的 imageButtonStyle 继承它），图标按固有 dp 居中；固定盒带 padding、内容区小于或大于图标时也不把图标改成“盒减两侧 padding”。
+3. wrap_content 或 drawableLeft 图标同样取资源固有 dp；输入里没有资源尺寸时先读取图片尺寸，不用经验值占位；源端图片另带 padding 时，按固有比例定宽高后再加 padding，不用固定正方形框再叠 padding 压缩可视图形。仓内同族页面已有的图标尺寸本身也是迁移产物，不能代替对源资源的换算。尺寸由代码指定时（drawable.setBounds 后 setCompoundDrawables、带尺寸参数的封装、LayoutParams 赋值）以调用实参为准，不取资源固有值；公共视图里的图标尺寸由各页面代码设置、目标由共享组件承载时，先 grep 全部调用点读出实参：各处一致按该值写并注明出处，不一致开尺寸参数；只统计到调用次数、或按字号行高估值不算读过实参。
 4. 资源是 vector drawable 转来的 SVG 时，固有尺寸取源 drawable 的 android:width/height（dp），不再除密度；源端按 Fit 显示、可能随父宽缩小时写 width('100%') + constraintSize({ maxWidth: 固有宽 }) + aspectRatio(固有宽/固有高)。
 5. 把文字或符号按钮换成位图时，点击槽宽高放在外层 Stack/Row，Image 只设图标尺寸，不在同一 Image 修饰链里先写图标尺寸、再保留原槽位宽高。xxhdpi 资源按 px/3 换算（72×72px → 24×24vp，74×72px → 约 25×24vp），换资源后重新核对；槽宽取源布局的承载区宽度，与图标绘制尺寸分开核对。
 6. 媒体留给后续批次拷贝时，尺寸仍在本页按源资源像素写定，或登记成可机械校验的交接，不只记“待资源 sweep”。
@@ -32,9 +32,9 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
 
 - dumpLayout 读取图标 bounds 除以屏幕密度，与 Android 固有 dp 逐项对比。
 
-来源支持：16 张卡 · 11 次迁移 · 11 个应用
+来源支持：20 张卡 · 12 次迁移 · 12 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，openharmony ets 6.1.0.105；文档副本含到 API 26 的内容，超出 SDK 的已注明）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 平台资源 android-34；框架源码 android-36.1；androidx Compose 1.10.3（foundation、ui、ui-unit、ui-graphics，按字节码核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 平台资源 android-37.2（ImageButton 样式），前次核的条目为 android-34；框架源码 android-36.1；appcompat 1.8.0、material 1.14.0（imageButtonStyle）；androidx Compose 1.10.3（foundation、ui、ui-unit、ui-graphics，按字节码核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕安卓目录 dpi：ldpi 120、mdpi 160（DENSITY_DEFAULT）、hdpi 240、xhdpi 320、xxhdpi 480、xxxhdpi 640；固有 dp = px × 160 ÷ 目录 dpi（xhdpi ÷2、xxhdpi ÷3、ldpi ×4/3）
 - 〔做法第 1 步〕位图 drawable 的固有尺寸取 bitmap.getScaledWidth/Height(设备密度)，换算式 (px × 设备dpi + 目录dpi/2) / 目录dpi（整数除法，四舍五入）；折成 dp 就是 px × 160 ÷ 目录 dpi
 - 〔做法第 1 步〕资源位图经 ImageDecoder 解码：目录 dpi 高于设备时解码成 (int)(px × 设备dpi/目录dpi + 0.5)；低于设备且 targetSdk ≥ 28 时解码期不放大，固有尺寸由 BitmapDrawable 按上式换算。两种取整都是四舍五入
@@ -43,12 +43,15 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
 - 〔做法第 1 步〕Stack 的 alignContent 默认 Alignment.Center：不写对齐时子组件在 Stack 内居中
 - 〔做法第 1 步〕Image 不设宽高：文档写“加载成功且组件不设置宽高时，其显示大小自适应父组件”；CommonMethod.width 注释写缺省用内容所需宽度、超出父容器时画到外面。两处都不等于按安卓固有 dp 显示
 - 〔做法第 1 步〕ArkUI Image 只设 objectFit、不设宽高时，从安卓密度目录搬来、放在 base/media 或 xldpi、xxldpi/media 的位图，在设备上显示得比源端固有 dp 大，可越出容器
-- 〔做法第 2 步〕ImageView 在布局和所用 style 都没写 scaleType 时（应用没有另设）为 FIT_CENTER；CENTER_INSIDE 在图宽高都不超过视图内区时 scale = 1，否则 scale = min(vw/dw, vh/dh)，再居中（只缩不放）
+- 〔例外与边界 / 做法第 2 步〕ImageView 在布局和所用 style 都没写 scaleType 时（应用没有另设）为 FIT_CENTER；ImageButton（含 AppCompatImageButton）不是这个默认，它经默认样式取 center。CENTER_INSIDE 在图宽高都不超过视图内区时 scale = 1，否则 scale = min(vw/dw, vh/dh)，再居中（只缩不放）
+- 〔例外与边界 / 做法第 2 步〕应用主题、style、布局和代码都没另设时，ImageButton 的默认样式链落到平台 Widget.ImageButton 的 scaleType=center：ImageButton 构造默认取主题的 imageButtonStyle；平台主题指向的 Widget.Material.ImageButton 以它为父、没改 scaleType；AppCompat 主题指向 Widget.AppCompat.ImageButton（appcompat 1.8.0：values 里父样式是 android:Widget.ImageButton，values-v21 起改为 android:Widget.Material.ImageButton，两者的 scaleType 都是 center），MaterialComponents、Material3 主题经 AppCompat 父主题沿用它
+- 〔做法第 2 步〕ImageView 的 ScaleType.CENTER 不缩放图片，只按内区（视图减 padding）居中平移：固有尺寸大于内区时按原大小画进 padding 区、超出视图边界才被裁掉（cropToPadding 默认 false，没另设时）
 - 〔做法第 2 步〕ImageFit.Contain 保持宽高比缩小或放大到完整显示（小图会被放大）；ImageFit.ScaleDown 保持宽高比缩小或保持不变（只缩不放，与 centerInside 同义）；ImageFit.None 原尺寸居中
 - 〔做法第 2 步〕Image.objectFit 不设时默认 ImageFit.Cover（保持宽高比缩放、居中裁切）
 - 〔做法第 2 步〕Image 宽高等于触摸盒、objectFit 为 Contain 时，小于盒子的位图在设备上被等比放大到盒子大小
 - 〔做法第 3 步〕TextView 的 XML drawableLeft/Start 等复合图经 setCompoundDrawablesWithIntrinsicBounds 设边界，即 drawable 固有宽高（位图按上面的密度换算）
-- 〔做法第 3 步〕ImageView 的 mAdjustViewBounds 默认 false；此时测量宽 = 固有宽 + 左右 padding、高 = 固有高 + 上下 padding，两轴各自 resolveSizeAndState，只有超限的轴被夹紧
+- 〔做法第 3 步〕代码里用 setCompoundDrawables、setCompoundDrawablesRelative 设复合图时不取固有尺寸，用的是事先 Drawable.setBounds 给的边界（没设过边界就画不出来）；setBounds 与 LayoutParams 的宽高单位是 px，不是 dp
+- 〔做法第 3 步〕ImageView 的 mAdjustViewBounds 默认 false（布局、style 和代码都没设 adjustViewBounds 时）；此时期望宽 = 固有宽 + 左右 padding，再与最小宽（android:minWidth 与背景最小宽中较大者）取大，高同理；两轴各自 resolveSizeAndState：定值、match_parent 这类 EXACTLY 的轴直接取父给的尺寸，wrap_content 的轴取期望值、超出上限才被夹紧；不按图的宽高比调整另一轴，maxWidth、maxHeight 在这一分支不起作用
 - 〔做法第 3 步〕ArkUI 组件设了固定 width/height 时，内容大小 = 设置的宽高减 padding 和 border：固定方框再叠 padding 会压缩可视图形
 - 〔做法第 4 步〕VectorDrawable 的 android:width/height 以 getDimensionPixelSize 读入（dp 按设备密度换成 px），getIntrinsicWidth/Height 返回它：固有尺寸就是 XML 里写的 dp 值
 - 〔做法第 4 步〕Compose Image 的 contentScale 默认 ContentScale.Fit，用 Modifier.paint（sizeToIntrinsics 默认 true）按 painter 固有尺寸测量；painterResource 读 vector XML 的 android:width/height（getDimension ÷ density）作 dp 默认尺寸

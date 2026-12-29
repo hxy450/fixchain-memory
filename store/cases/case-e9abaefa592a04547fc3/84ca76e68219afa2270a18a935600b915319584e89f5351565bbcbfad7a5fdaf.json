@@ -1,0 +1,336 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-e9abaefa592a04547fc3",
+  "created_at": "2026-12-29T01:33:03.585669+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "区域缩小解码直接给 desiredRegion 和缩小的 desiredSize，WebP 照片地图的细线被抽点断成虚线",
+  "when": "图片解码实现阶段，把 BitmapRegionDecoder 配 inSampleSize 的区域缩小解码映射到 ImageSource 解码参数时",
+  "description": "源端用 BitmapRegionDecoder.decodeRegion 配 inSampleSize 大于 1 取大图局部（地图瓦片、大图缩放查看），源图可能是 WebP 且带细线或小字；目标准备在 createPixelMap 里同时给 desiredRegion 和缩小后的 desiredSize。",
+  "summary": "实现者写前实际收到：源端 ImageRegionDecoder.kt 以 inSampleSize 调用 decodeRegion；自己翻阅的经验\nlesson-108eabea8042e1daf064（版本 2）做法第 1 步要求“以 desiredSize = 原宽高 ÷ sampleSize 传给 createPixelMap，\n不填 sampleSize”；SDK 声明里有 desiredRegion、desiredSize、cropAndScaleStrategy。这些输入都没说缩小用什么重采样。\n实现者一度考虑先解区域再缩小，查到 CROP_FIRST 后决定直接在解码参数里同时给 desiredRegion 和缩小的 desiredSize，\n写进 BitmapUtils.decodeRegionFromSource。派后复核拿到同一条经验、读过该文件，只把 sample 折成 2 的幂，缩小方式未动。\n返修用 1 像素黑白条纹在鸿蒙模拟器实测：desiredSize 解 WebP 局部区域缩小时只取一个像素（结果全黑或全白），\nJPEG 和整张 WebP 则是平均成灰。照片地图存成 WebP，于是关闭 High detail mode 和 Keep map facing up 后，\n旋转30°的照片地图细网格线断成虚线；安卓同图同设置细线连续。受影响的是走区域缩小解码的照片地图瓦片。\n最终改为 sample 大于 1 时按原尺寸解码区域（超过 16M 像素先用 desiredSize 钳到上限），\n再用 PixelMap.scale(MEDIUM) 缩到目标尺寸；整图解码路径未改。\n",
+  "recommendations": [
+    "实现区域缩小解码时，若源端解码器对该格式做平均（WebP、JPEG），不把缩小直接交给带 desiredRegion 的 desiredSize：按原尺寸解出区域，再 PixelMap.scale(目标宽/实际宽, 目标高/实际高, image.AntiAliasingLevel.MEDIUM) 缩小，缩放失败时 release。",
+    "全尺寸解区域要设内存上限：超过上限的区域先用 desiredSize 缩到上限内，再 scale 到目标尺寸；上限值按当前应用的瓦片尺寸和内存预算定。",
+    "缩小方式用小样本核一下：1 像素黑白条纹图按同样的格式和参数缩到一半，结果应是中灰；全黑或全白说明在抽点。",
+    "修订 lesson-108eabea8042e1daf064（版本 2，增量）：做法第 1 步补一个前提——desiredSize 只定输出尺寸，不保证像源端解码器那样平均像素；同时给 desiredRegion 解 WebP 局部时实测只抽点（PNG 区域与整图也只抽点；JPEG、整张 WebP 是平均）。区域缩小且内容含细线或小字时，先按原尺寸解区域，再用 PixelMap.scale(MEDIUM) 缩到原区域/sampleSize，超大区域先限到内存上限。依据：repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ac70f1d6665c7c2e7.jsonl:L9050（实测）、同文件:L8745（改法）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/bitmaps/BitmapUtils.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/shared/canvas/tiles/ImageRegionDecoder.kt",
+          "at": "2026-12-26T14:09:58.812Z",
+          "reason": "正常输入：实现者 cat 源码并读回落盘结果，拿到以 inSampleSize 调用 BitmapRegionDecoder.decodeRegion 的实现（agent-ab27876a8bc5290d5.jsonl:L96、L100、L103-L104）。"
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/memory/ui/graphics/lesson-108eabea8042e1daf064.lesson.md",
+          "at": "2026-12-26T14:18:12.776Z",
+          "reason": "实现者写前读到经验版本 2：做法第 1 步让 inSampleSize 降采样改用 desiredSize = 原宽高 ÷ sampleSize，未提缩小时是否平均像素（agent-ab27876a8bc5290d5.jsonl:L351-L352）；随后思考记“will rely on desiredSize instead”（L354）。"
+        },
+        {
+          "key": "agent-ab27876a8bc5290d5.jsonl",
+          "at": "2026-12-26T14:28:10.857Z",
+          "reason": "Write BitmapUtils.ets：sample 大于 1 时在同一解码参数里给 desiredRegion、desiredSize=区域÷sample 和 CROP_FIRST，直接取结果。源端区域解码缩小是平均的，这里交给平台的缩小对 WebP 局部只抽点（同转录L478-L482 决定、L534 写入）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Bash 进入源码目录 cat shared/canvas/tiles/*.kt（含 ImageRegionDecoder.kt），回执返回该文件内容，是实现者写前对该文件的真实读取。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 96
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 100
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Bash cd 到 memory/ui/graphics 后 cat lesson-108eabea8042e1daf064.lesson.md，回执返回该经验全文。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 351
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 352
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "缩小方式只在本轮鸿蒙模拟器上实测，真机和其他系统版本未测。",
+    "安卓解 PNG 区域时是否平均没有实测；PNG 源是否需要同样处理要先看源端表现。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "关闭 High detail mode 和 Keep map facing up 后，旋转的照片地图缩小显示时细网格线断成虚线，安卓端连续；地图仍可查看和操作（返修 MAP-120，记为 minor）。",
+    "quote": "旋转30°的照片地图细网格线断成虚线",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-108eabea8042e1daf064"
+    ],
+    "memory_detail": "实现者 agent-ab27876a 在偏离写入前自己读了起点库 lesson-108eabea（版本 2，转录 L351-L352），L354 据此改用 desiredSize，L534 写法与做法第 1 步一致；原文缺“缩小是否平均”的前提。另一成因是实现者见 d.ts 有 CROP_FIRST 就把区域和缩小尺寸一起交给解码器（L478-L482）。派后复核 37863bf7 也拿到这条经验并读过该文件（其转录 L4、L162），只按做法第 1 步把 sample 折成 2 的幂（L562），按原文认不出抽点问题，故建议增量修订。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "只在非默认设置下细线观感变差，地图功能照常，按观感差别判 E。"
+  },
+  "job": "issue-e9abaefa592a04547fc3",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "84ca76e68219afa2270a18a935600b915319584e89f5351565bbcbfad7a5fdaf"
+}

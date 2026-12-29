@@ -2,11 +2,11 @@
 
 ## 何时使用
 
-ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时
+ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时；把 Fragment 的 onViewCreated 初始化分配到 NavDestination 生命周期时
 
 ## 适用情境
 
-源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。
+源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。也包括源页面由 NavHostFragment 导航图或 replace + addToBackStack 承载：被另一个 Fragment 页换下时视图销毁、返回时重跑 onViewCreated（盖上来的是对话框目的地、DialogFragment、Activity 或用 add 叠加的 Fragment 时，视图不销毁、不重跑），里面按偏好决定按钮、图层、传感器来源的语句等于每次返回重读一次；目标 NavPathStack 常驻页面实例，返回不再执行。
 
 ## 例外与边界
 
@@ -19,7 +19,7 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 
 ## 做法
 
-1. 把源页面所有重新加载的入口列成清单（生命周期回调、事件订阅、结果回调，以及对 DAO 返回的 Flow/LiveData 的持续观察），在目标 ViewModel 为每项写对应订阅（如会话状态订阅、应用事件总线订阅），并确认发布方存在：保存、删除等成功处发布刷新事件。导入、恢复备份等批量写入在事务成功提交后发一次刷新通知（含绕过逐条 DAO 通知、直接写表的路径），回滚不发，不以事务中途单条 DAO 写入发出的通知代替；工程以 RdbStore 的 on('dataChange') 作刷新信号时，提交成功后另发一次工程自己的刷新事件（应用事件总线，或 RdbStore.emit 的自定义事件），不以 dataChange 代替：经 createTransaction 返回的事务对象写入的数据不会被 dataChange 监听到，beginTransaction 事务里的通知时机文档没写。
+1. 把源页面所有重新加载的入口列成清单（生命周期回调、事件订阅、结果回调，以及对 DAO 返回的 Flow/LiveData 的持续观察），在目标 ViewModel 为每项写对应订阅（如会话状态订阅、应用事件总线订阅），并确认发布方存在：保存、删除等成功处发布刷新事件。导入、恢复备份等批量写入在事务成功提交后发一次刷新通知（含绕过逐条 DAO 通知、直接写表的路径），回滚不发，不以事务中途单条 DAO 写入发出的通知代替；工程以 RdbStore 的 on('dataChange') 作刷新信号时，提交成功后另发一次工程自己的刷新事件（应用事件总线，或 RdbStore.emit 的自定义事件），不以 dataChange 代替：经 createTransaction 返回的事务对象写入的数据不会被 dataChange 监听到，beginTransaction 事务里的通知时机文档没写。 源页面是视图随返回重建的 Fragment 目的地时，onViewCreated 及以视图为生命周期的副作用里读设置的语句也逐条列入（不只带 resetOnResume 之类标记的那几条）：返回可见时比较设置后重绑按钮、重建图层或按设置创建的传感器，不重复叠加监听。
 2. 需要“返回后刷新”时用订阅或 NavDestination 的 onShown 等可见性回调，不依赖 aboutToAppear；页面是 Navigation 首页内容（不是 NavDestination）时没有 onShown，用订阅；订阅在销毁时注销，不因页面暂时不可见的标志而丢弃事件；经 router 返回的 @Entry 页用 onPageShow 重载，并区分首次加载与返回刷新的 loading 状态。重写占位页时不沿用占位版的生命周期写法。
 3. onStart/onResume 中的初始化按每次可见映射到 onWillShow/onShown，从后台回前台另由 onShown 的 APP_STATE 原因处理，用“进入子页再返回”“切后台再回前台”两条路径自查；只在可见时应接收的监听在 onShown 登记、onHidden 注销。
 
@@ -27,9 +27,9 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 
 - 登录后返回该页、保存或删除记录后返回该页，数据无需重进即更新。
 
-来源支持：10 张卡 · 8 次迁移 · 8 个应用
+来源支持：12 张卡 · 9 次迁移 · 9 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的源码，AOSP android-13.0.0_r84、android-14.0.0_r1、android-14.0.0_r75、android-15.0.0_r36 的 NfcAdapter 源码；androidx.room:room-common 2.0.0、2.1.0、2.2.0、2.8.5，androidx.room:room-ktx 2.1.0、2.2.0，androidx.lifecycle:lifecycle-livedata-core 2.0.0、2.11.1（源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的源码，AOSP android-13.0.0_r84、android-14.0.0_r1、android-14.0.0_r75、android-15.0.0_r36 的 NfcAdapter 源码；androidx.room:room-common 2.0.0、2.1.0、2.2.0、2.8.5，androidx.room:room-ktx 2.1.0、2.2.0，androidx.lifecycle:lifecycle-livedata-core 2.0.0、2.11.1（源码包）；2026-12-29 另核 androidx.fragment:fragment 1.0.0、1.8.9，androidx.navigation:navigation-fragment 2.10.2（源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 2 步〕aboutToAppear 在自定义组件新实例创建后、执行其 build() 之前调用；实例没有重建就不会再次调用
 - 〔做法第 2 步〕onPageShow 只对 @Entry 装饰的自定义组件（router 页面）生效，页面每次显示时触发一次，包括路由跳转、应用进入前台等场景
 - 〔做法第 2 步〕aboutToDisappear 在自定义组件析构销毁之前执行，不允许在其中改变状态变量；在其中用 async await 等异步操作会让组件留在闭包里，阻止垃圾回收
@@ -53,3 +53,7 @@ aboutToAppear 只在组件创建时执行；子页 pop 返回时根页组件没�
 - 〔做法第 1 步〕RdbStore.emit(event: string): void（API 10 起）通知用 RdbStore.on(event: string, interProcess: boolean, observer: Callback<void>): void 注册的监听，interProcess 为 false 时是本进程、true 时是进程间；事件名自定义，不能与 dataChange、autoSyncProgress、statistics 重名
 - 〔做法第 1、2 步〕EventHub（import { common } from '@kit.AbilityKit'，类型 common.EventHub，取自 Context 的 eventHub 属性，API 9 起）：on(event: string, callback: Function): void 订阅；off(event: string, callback?: Function): void 传 callback 只取消这一个回调，不传取消该事件的全部回调；emit(event: string, ...args: Object[]): void 触发事件并把参数传给回调。callback 被 emit 触发时调用方是 EventHub 对象，回调里要用组件的 this 时写成箭头函数。不同 Context 的 EventHub 互不相通，不能跨进程，也不能跨 Worker、TaskPool 线程
 - 〔做法第 2 步〕@Monitor（API 12 起）在 @ComponentV2 组件里监听 @Local、@Param、@Provider、@Consumer、@Computed 装饰的变量，没被这些装饰器装饰的变量变化监听不到；按严格相等（===）判断变化，不相等才回调，一次事件里多次修改只按初值和终值比较；组件里的 @Monitor 在状态变量初始化完成之后生效、组件销毁时失效，初始化赋值本身不触发回调；参数只能用字符串字面量、const 常量或 enum 值
+- 〔适用情境 / 做法第 1 步〕androidx 的 Fragment 被 replace 换下并靠 addToBackStack 留在返回栈时（NavHostFragment 导航图里的 Fragment 目的地就这样切换）只退到 CREATED：视图销毁（onDestroyView，viewLifecycleOwner 随之结束），实例和字段保留；popBackStack 回来时同一实例重新走 onCreateView、onViewCreated，每个实例只建一次的对象（字段初始化、lazy、onCreate 里建的）不重建。例外：Activity 因配置变化或进程被回收而重建后是新实例；NavigationUI 的底栏、抽屉默认按 saveState、restoreState 切换，被存进保存栈的页面实例会销毁，切回来时按保存的状态新建；起始目的地在切到别处时只是被换下（这时按返回键回到它仍是同一实例），经底栏、抽屉项切回它时则因默认带 launchSingleTop 换成新实例
+- 〔适用情境〕导航图的对话框目的地经 DialogFragment.show 显示、不替换容器里的 Fragment，用 FragmentTransaction.add 叠上去的 Fragment 也不把下面那个移除：下面的视图不销毁，关掉后不重跑 onViewCreated；另一个 Activity 盖上来时本页只走 onPause（完全盖住时还有 onStop），视图不因此销毁（系统回收并重建 Activity 时除外）
+- 〔做法第 2、3 步〕mode 设为 NavDestinationMode.DIALOG 的 NavDestination 显示和消失都不影响下层标准页的显示和生命周期：下层页收不到 onHidden，弹窗页关掉时也就不会因此再收到 onShown
+- 〔做法第 1 步〕传感器订阅 sensor.off(sensorId, callback?)（import { sensor } from '@kit.SensorServiceKit'）：传 callback 只取消这一个回调，不传则取消当前类型的所有回调函数

@@ -25,7 +25,7 @@
 
 - 对每个解析点用一个源函数会拒绝的反例（如 '15abc'、'2024-01-02'、数字类型的字符串字段）和一个边界合法值（如 '0'）核对结果与源函数一致
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码；org.jetbrains.kotlin:kotlin-stdlib 2.2.21。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕ZonedDateTime.parse(text) 按 DateTimeFormatter.ISO_ZONED_DATE_TIME 解析，解析不了抛 DateTimeParseException

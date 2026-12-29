@@ -1,0 +1,315 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-21f1f0ecb41e1313be61",
+  "created_at": "2026-12-28T21:17:58.475072+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "安卓前台服务迁成应用自发通知时只在 stop() 撤通知，划掉应用卡片结束进程后通知残留",
+  "when": "系统能力实现阶段，把安卓前台服务映射为鸿蒙长时任务（或进程内定时器）加应用自己发布的通知、确定这条通知在哪些结束路径上撤销时",
+  "description": "源端服务用 startForeground 常驻通知表示“正在运行”（通知上可带停止按钮），服务停止或销毁时移除通知；目标用 notificationManager 发布通知、用长时任务或进程内定时器承载，应用进程可能被用户从最近任务划掉，通知按钮靠进程内订阅接收。",
+  "summary": "平台服务层代理写前读到了源端 BacktrackService：它以前台服务运行，getForegroundInfo() 给出常驻通知，onDestroy() 里 stopService(true) 移除通知，即“通知在、服务就在”。\n本次输出的 AndromedaService 基类却只在 stop() 里撤通知：start() 用 NotificationSubsystem 发一条独立于进程的应用通知，没有任何进程结束路径撤它；应用壳的 EntryAbility 也一直没有覆写 onDestroy。\n该代理写前已想到进程结束后广播按钮无人接收，交回时还要求应用壳在下次启动时撤掉上次进程留下的重启提醒，但对服务通知没有提出任何结束时的撤销。回溯、天气监测、计步、白噪音、手电、烧水计时六个服务都继承这条路径。\n后果：从最近任务划掉后进程结束、回溯停止，通知还显示在记录，点 Stop 没反应，重新打开应用才恢复（返修实测回溯与定位任务通知）。安卓上前台服务划掉后继续运行，鸿蒙做不到继续运行，本项只管通知要跟着服务一起撤。\n生成期另一名复核代理写下过“安卓前台服务通知会消失、这里会留下”的观察，但只给手电、白噪音补了下次启动时清理；差异清单 P08 也把残留记为“到下次启动应用才清除”。\n最终修复（FIX-155）：AndromedaService 用静态集合记录本进程运行中服务的通知 id，stop() 时移出；新增 removeNotifications()；EntryAbility.onDestroy 返回 Promise，await 全部 Notify.cancel。不改“已开启”设置，下次打开照旧自动恢复。系统直接回收进程、不走 onDestroy 时仍会残留。\n",
+  "recommendations": [
+    "实现前台服务等价层时，除 stop() 外把“进程结束”列为撤通知的独立路径：基类登记本进程运行中服务的通知 id，在 UIAbility.onDestroy 里返回 Promise 并 await 全部取消（用户在最近任务上滑关闭 UIAbility 时系统会回调 onDestroy）。应用发布的通知不随进程结束消失，长时任务停止也不会带走它。",
+    "该结束回调在应用壳里：服务层作者不改壳时，要在交回的 requests 里写明要壳在 onDestroy 调用哪个撤销方法；装配阶段核对 EntryAbility 是否已覆写 onDestroy。",
+    "撤通知不改用户的开关偏好，下次启动仍按偏好恢复服务；由系统代理提醒发出的到点通知不在撤销之列。",
+    "只在下次启动时清理不够：残留期间通知仍声称服务在运行。系统直接回收进程、不回调 onDestroy 的情形单独登记为差异，并保留启动时清理。",
+    "有设备时验收：开启服务 → 最近任务上滑划掉应用卡片 → 下拉通知中心应无该服务通知 → 重开应用后服务与通知按偏好恢复。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/background/AndromedaService.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/tools/paths/infrastructure/services/BacktrackService.kt",
+          "at": "2026-12-26T14:20:48.332Z",
+          "reason": "正常输入：写基类前 42 秒，平台服务层代理再次读回源端 BacktrackService（generation agent-a40268088c91d069f.jsonl:L407-L408，此前 L59 也读过）：getForegroundInfo() 返回常驻通知，onDestroy() 调 stopService(true)，服务结束即移除通知。"
+        },
+        {
+          "key": "agent-a40268088c91d069f.jsonl",
+          "at": "2026-12-26T14:21:43.084Z",
+          "reason": "Write 出的 AndromedaService 注释写着 start 发通知并持有长时任务、stop 释放两者；只有 stop(removeNotification) 调 Notify.cancel，没有进程或 Ability 结束时的撤销入口（同转录 L429、L433）。写前思考已指出进程死后停止按钮无人接收（L310），交回时只要求下次启动撤掉重启提醒（L719）。偏离在此：源端“服务结束通知即撤”没有落到鸿蒙的进程结束路径。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "生成者用 Bash 进入源码目录 sed 读出 BacktrackService.kt 第 28–118 行，回执含 onDestroy 里的 stopService(true)；这支持它写基类前已收到该源端行为。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 407
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 408
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "本文件的修改是给基类撤销方法接线（新增 onDestroy）。文件由应用壳代理在服务基类写出之前创建（generation agent-a49ee9491c1ef1b7f.jsonl:L556，13:55），此后生成期一直没有覆写 onDestroy，服务层交回的 requests 也没有要求；没有单独一次写入引入本偏差，成因见 AndromedaService 分支。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "从最近任务划掉应用后服务已停，通知仍显示在记录且 Stop 无效，重开应用才恢复；实测回溯与定位任务通知，同一基类下的天气监测、计步、白噪音、手电、烧水计时同样涉及。",
+    "quote": "通知还显示在记录，点 Stop 没反应",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "归类 4（起点库无对应经验）。偏离写入是首迁平台服务层代理 agent-a40268088c91d069f 的 Write（L429），非复核会话所写；它写前只读过记忆索引和相机等经验，起点库里没有“应用通知不随进程结束消失、需在 onDestroy 撤销”的经验（相近的 lesson-e9f03fcc7f1e781c4b24 讲通知订阅不绑页面周期、lesson-30643cd3f209b896ffd1 讲撤代理提醒，条件不同）。核对过它的复核 76bc51d4 拿到的经验均与本处无关，也未改 AndromedaService。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "主操作和页面功能照常，只是划掉应用后通知与实际运行状态不一致，重开应用可恢复，按“看到的和实际不一致”判 C。"
+  },
+  "job": "issue-21f1f0ecb41e1313be61",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "db3a4962645003ee99f3915075de7441718e819a3f139963e227dd9e15765ff2"
+}

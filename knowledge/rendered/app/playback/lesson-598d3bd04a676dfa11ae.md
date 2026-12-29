@@ -6,7 +6,7 @@
 
 ## 适用情境
 
-源端在页面或宿主里内联播放音频（录音附件等），宿主 onPause/onStop 不调用 pause/stop/release，只有显式停止、播完或退出才停，退后台后继续播到结束；目标 AVPlayer 未接 AVSession、未申请长时任务，module.json5 也没有 backgroundModes 与 KEEP_BACKGROUND_RUNNING。
+源端在页面或宿主里内联播放音频（录音附件等），宿主 onPause/onStop 不调用 pause/stop/release，只有显式停止、播完或退出才停，退后台后继续播到结束；目标 AVPlayer 未接 AVSession、未申请长时任务，module.json5 也没有 backgroundModes 与 KEEP_BACKGROUND_RUNNING。 也包括源端靠前台服务通知展示后台播放、自己没有媒体会话，目标为后台播放新建 AVSession 的情形（出声用 AVPlayer 或 AudioRenderer）。
 
 ## 例外与边界
 
@@ -19,18 +19,22 @@ HarmonyOS 在后台播放媒体类（流类型 STREAM_USAGE_MUSIC、STREAM_USAGE
 ## 做法
 
 1. 写映射行前查宿主 onPause/onStop/onDestroy 与 stop/release 的全部调用方：生命周期里不停播，就在验收中写明“切后台继续播放至结束”，接入方式按后台播放设计。
-2. 进入播放时 avSession.createAVSession(context, tag, 'audio') 并 setAVPlaybackState、activate，同时 backgroundTaskManager.startBackgroundRunning(context, BackgroundMode.AUDIO_PLAYBACK, wantAgent)；停止、播完、出错与宿主销毁时 stopBackgroundRunning 并销毁会话。用 ContinuousTaskRequest（API 21 起）申请时，播放写 backgroundTaskModes [MODE_AUDIO_PLAYBACK]、录音写 [MODE_AUDIO_RECORDING]，子模式 SUBMODE_NORMAL_NOTIFICATION，与 backgroundModes 的 audioPlayback、audioRecording 对应；API 22 起的合并模式 MODE_AV_PLAYBACK_AND_RECORD 与 avPlaybackAndRecord 在 API 23 模拟器上实测 startBackgroundRunning 返回 9800005，未在目标设备核实前不换用。这样分开申请的播放、录音长时任务按各自返回的 continuousTaskId 用 stopBackgroundRunning(context, continuousTaskId)（API 21 起）单独停止；不带 ID 的 stopBackgroundRunning(context) 会停掉该 UIAbility 下的全部长时任务。
+2. 进入播放时 avSession.createAVSession(context, tag, 'audio') 并 setAVPlaybackState、setAVMetadata、activate（元数据里的 title 是系统播控卡片上用户可见的文字，取源端前台通知或页面上对该音频的名称，取不到回退应用显示名资源；artist 取应用显示名资源；不把 bundleName、会话 tag 或其他内部标识填进可见字段，源端没有媒体卡片也一样），同时 backgroundTaskManager.startBackgroundRunning(context, BackgroundMode.AUDIO_PLAYBACK, wantAgent)；停止、播完、出错与宿主销毁时 stopBackgroundRunning 并销毁会话。用 ContinuousTaskRequest（API 21 起）申请时，播放写 backgroundTaskModes [MODE_AUDIO_PLAYBACK]、录音写 [MODE_AUDIO_RECORDING]，子模式 SUBMODE_NORMAL_NOTIFICATION，与 backgroundModes 的 audioPlayback、audioRecording 对应；API 22 起的合并模式 MODE_AV_PLAYBACK_AND_RECORD 与 avPlaybackAndRecord 在 API 23 模拟器上实测 startBackgroundRunning 返回 9800005，未在目标设备核实前不换用。这样分开申请的播放、录音长时任务按各自返回的 continuousTaskId 用 stopBackgroundRunning(context, continuousTaskId)（API 21 起）单独停止；不带 ID 的 stopBackgroundRunning(context) 会停掉该 UIAbility 下的全部长时任务。
 3. 在承载的 UIAbility 写 backgroundModes: ['audioPlayback']，requestPermissions 加 ohos.permission.KEEP_BACKGROUND_RUNNING；本任务不能改 module.json5 时，把这两项连同运行时权限按所用 skill 的配置清单逐项写进移交，由配置写者按同一清单落地。
 4. 接入后系统播控中心出现会话卡片是后台播放的平台形态，不作为不接入的理由；确要不同取舍时先在真机比对源端与目标退后台的表现，再作为差异决策登记。
 
-来源支持：2 张卡 · 已知 1 次迁移（部分未记录） · 已知 1 个应用（部分未记录）
+来源支持：3 张卡 · 已知 2 次迁移（部分未记录） · 已知 2 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-28（提交 3ff2f720）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 2 步〕应用在后台播放媒体类（流类型 STREAM_USAGE_MUSIC、STREAM_USAGE_MOVIE、STREAM_USAGE_AUDIOBOOK）和游戏类（STREAM_USAGE_GAME）音频时，必须接入 AVSession 并申请 AUDIO_PLAYBACK 类型长时任务；其他用户可感知的播放任务要在后台长时间运行时，只需申请 AUDIO_PLAYBACK 类型长时任务，无需接入 AVSession
 - 〔原因〕不满足上述接入规范时，应用退至后台播放会被系统静音并挂起，直到切回前台才解除静音并恢复播放
 - 〔做法第 2 步〕申请了 AUDIO_PLAYBACK 类型长时任务的应用退至后台时，如果设备上没有有效的音频播放，应用可能被系统挂起
 - 〔做法第 2 步〕backgroundTaskManager.startBackgroundRunning 需要 ohos.permission.KEEP_BACKGROUND_RUNNING 权限
 - 〔做法第 2 步〕AVSession 的 activate() 激活会话，激活后可设置元数据、播放状态、接收控制命令；文档的接入示例在注册元数据、控制命令之后调用 activate
+- 〔做法第 2 步〕session.setAVMetadata(data: avSession.AVMetadata): Promise<void>（API 10 起，另有回调重载）：AVMetadata 的 assetId: string 必填（设为空值时调用失败，错误码 6600101），title?: string、artist?: string 是纯字符串、不接受 Resource，应用资源里的名称要经 context.resourceManager.getStringSync($r('app.string.xxx').id) 取成字符串（接收 Resource 对象的重载 getStringSync(resource) 自 API 20 起废弃）；assetId 不变且没给其他元数据字段时不更新元数据
+- 〔做法第 2 步〕文档要求创建 AVSession 后先注册应用支持的控制命令（session.on('play')、on('pause') 等）再 activate；按流程接入、设置了元数据和播放状态并注册了控制指令的应用进入播放状态时，系统通知和锁屏界面展示播放的应用信息；audio 类会话一个事件都没注册时，播控中心的上一首、下一首按钮置灰、点不了
+- 〔做法第 2 步〕通知中心的系统媒体卡片把 AVSession 元数据的 title 原样当标题、artist 当副标题显示：title 填的是 bundleName 时，卡片标题就是包名，暂停键照常可用
+- 〔适用情境 / 做法第 2 步〕用 AudioRenderer 出声时，创建参数 AudioRendererOptions.rendererInfo.usage: audio.StreamUsage 是必填项，声明里没有缺省值；应用在这里写的 usage 决定这路音频算不算媒体类、游戏类
 - 〔做法第 3 步〕使用长时任务的 UIAbility 要在 module.json5 abilities 的 backgroundModes 里声明长时任务类型（字符串数组，可缺省，缺省为空），AUDIO_PLAYBACK 对应的配置项是 audioPlayback；同时要申请 ohos.permission.KEEP_BACKGROUND_RUNNING
 - 〔做法第 3 步〕ohos.permission.KEEP_BACKGROUND_RUNNING 的权限级别是 normal，授权方式是系统授权（system_grant）
 - 〔做法第 4 步〕从 API 20 开始，申请 AUDIO_PLAYBACK 长时任务但不接入 AVSession 时，后台任务模块在通知栏显示通知；接入 AVSession 后后台任务模块不发通知栏通知，由 AVSession 发送通知；API 19 及之前后台任务模块不在通知栏显示通知

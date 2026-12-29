@@ -20,14 +20,14 @@
 ## 做法
 
 1. 平台差异只收敛做不到的那一步（如他包状态恒为未知；已知应用是否已装仍可用 bundleManager.canOpenLink 探测它注册的专有 scheme（这个 scheme 要列在 entry 模块 module.json5 的 querySchemes 里，否则抛 17700056；返回的是有没有已装应用能打开这个链接），不算做不到），源端按钮出口与回退链原样保留为“尝试 + 失败回退”（如 market:// 失败转 https 网页、设置子页失败退设置首页、拉起失败静默）；源码自带版本门槛或“不支持时回退”分支的能力，映射为“能力探测 + 原回退”，相关设置项的可用状态绑定探测结果。
-2. 写“无对等/HARD-DIV/已查证”前，实际查项目 SDK 的 d.ts（ets/api、hms/ets/api 与 kits 导出，按能力关键词检索）、平台 skills 与能力文档，以及工程内现有的 startAbility、viewData 用法；把检索词、命中模块及其 @since、@deprecated、@systemapi、@permission 标注写进映射行。隐式 Want 的 action 常量（wantConstant 里的动作名）在 d.ts 命中只证明名字存在，推不出有应用接收：判“可映射”以接收方 module.json5 的 skills 声明（bm dump -n 包名）或 aa start 实拉为准；拉不起时改用系统应用实际声明的 action 加 uri scheme（例：不带号码打开拨号盘用 ohos.want.action.viewData + uri 'tel:'，ohos.want.action.dial 在模拟器上没有应用接收），不因常量拉不起就写无对等；没有设备时映射行直接写 viewData 加对应 scheme 的写法并列为设备验证项。只检索了本地参考文档、映射表或凭记忆得出的“没有条目”，记为未查证，不升级为裁剪、HARD-DIV 或替代形态（例：固定桌面快捷方式、geo: 隐式拉起、整应用重启，在公开 SDK 中分别有 productViewManager.requestNewPinShortcut（HarmonyOS 专有接口，5.0.2(14) 起）、bundleManager.canOpenLink（API 12 起，链接的 scheme 要列在 querySchemes 里）、ApplicationContext.restartApp（API 12 起））。查不到就登记待定、交决策关口，不引用未执行的查证。只命中已弃用、仅系统可用或需权限的接口时，在决策中写出风险、失败回退与真机验证项，供审批在“降级”与“该接口 + 回退”之间选择，不写成无对等。决策关口收口时核对依据真实存在，并与同类裁决保持一致。
+2. 写“无对等/HARD-DIV/已查证”前，实际查项目 SDK 的 d.ts（ets/api、hms/ets/api 与 kits 导出，按能力关键词检索）、平台 skills 与能力文档，以及工程内现有的 startAbility、viewData 用法；把检索词、命中模块及其 @since、@deprecated、@systemapi、@permission 标注写进映射行。隐式 Want 的 action 常量（wantConstant 里的动作名）在 d.ts 命中只证明名字存在，推不出有应用接收：判“可映射”以接收方 module.json5 的 skills 声明（bm dump -n 包名）或 aa start 实拉为准；拉不起时改用系统应用实际声明的 action 加 uri scheme（例：不带号码打开拨号盘用 ohos.want.action.viewData + uri 'tel:'，ohos.want.action.dial 在模拟器上没有应用接收），不因常量拉不起就写无对等；没有设备时映射行直接写 viewData 加对应 scheme 的写法并列为设备验证项。只检索了本地参考文档、映射表或凭记忆得出的“没有条目”，记为未查证，不升级为裁剪、HARD-DIV 或替代形态（例：固定桌面快捷方式、geo: 隐式拉起、整应用重启，在公开 SDK 中分别有 productViewManager.requestNewPinShortcut（HarmonyOS 专有接口，5.0.2(14) 起）、bundleManager.canOpenLink（API 12 起，链接的 scheme 要列在 querySchemes 里）、ApplicationContext.restartApp（API 12 起））。查不到就登记待定、交决策关口，不引用未执行的查证。只命中已弃用、仅系统可用或需权限的接口时，在决策中写出风险、失败回退与真机验证项，供审批在“降级”与“该接口 + 回退”之间选择，不写成无对等。实现前拿不到审批结论（如无人值守运行）、任务要求完整复刻、且该接口普通应用可调用时，按“该接口 + 源端回退”实现并登记风险待确认，待批期间不默认落成隐藏开关、写死禁用或静态形态。决策关口收口时核对依据真实存在，并与同类裁决保持一致。
 3. 目标只是没有现成组件或同名 API 时，先核对能否用通用能力组合实现（滚动回调加高度动画、Canvas/Path 自绘与动画、锚点加纯计算）；能实现就写成实现项并附源端参数，不登记平台差异。源端判定手段没有同名对应时，先写出用户可观察的条件与效果，再找目标上能观察到同一状态的信号。
 4. 子代理回执标为“存疑/待定夺”的平台结论，以及上游 skip-list 或台账里的一句“无 API”，在写入台账、升级为 HARD-DIV 或引作本文依据之前自己补查一次；依据只引用本次实际读到的 d.ts 段落、skill 原文或参考条目，不把转述改写成“d.ts 无对应条款”。
 5. 为平台差异设计替代开关或替换探测机制时，先列出源开关、源判据实际影响的路径与各返回分支的副作用；替代只作用于同一路径，只换判据、不合并分支，并在差异条目与验收中写明哪些路径不受影响。
 6. 计划或台账写“执行已批准不可用 UX”一类汇总前，逐项核对所引决策是否覆盖该能力；不在内的单列为接入任务或待批决策。
 7. 实现者只按差异条目列明的出口收敛；条目没覆盖的行为照源端实现，确需降级时登记为显式偏离或占位，不写成已实现。收到与源端基类行为冲突的开关接口位（如源端无条件开启前台派发，接口却要求按开关注册）时，回报规格冲突。差异决策的前提可以就地核对时（手边 SDK 声明里查得到所称不存在的接口，或理由只有成本、复杂度），回报决策冲突，不照写恒定状态、无效设置行或最小降级。
 
-来源支持：36 张卡 · 已知 9 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
+来源支持：41 张卡 · 已知 10 次迁移（部分未记录） · 已知 10 个应用（部分未记录）
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的平台资源；android-36.1 的源码；AOSP android-16.0.0_r4（BroadcastController、core/res/AndroidManifest.xml）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕Settings.ACTION_NFC_SETTINGS 的说明写明：有些情况下可能没有匹配的 Activity，调用方要自行防范
@@ -71,3 +71,10 @@
 - 〔做法第 2、4 步〕系统日历有公开接口：import { calendarManager } from '@kit.CalendarKit'（API 10 起），calendarManager.getCalendarManager(context: Context): CalendarManager；读日历和日程要 ohos.permission.READ_CALENDAR 或 ohos.permission.READ_WHOLE_CALENDAR，添加、删除、修改要 ohos.permission.WRITE_CALENDAR 或 ohos.permission.WRITE_WHOLE_CALENDAR
 - 〔做法第 2 步〕只有 READ_CALENDAR、WRITE_CALENDAR（normal 级，用户授权）时，读到的是系统默认日历账户和本应用创建的账户，日程只限本应用创建的；读所有账户、所有应用的日程要 READ_WHOLE_CALENDAR（改要 WRITE_WHOLE_CALENDAR），这两个是 system_basic 级用户授权权限，API 9–19 只向系统应用开放，API 20 起向普通应用开放但属受限开放权限，要经访问控制列表（ACL）跨级申请
 - 〔做法第 4 步〕ArkUI 的 List 组件自 API 9 起支持在 ArkTS 卡片中使用
+- 〔做法第 2 步〕公开声明 @ohos.multimedia.camera.d.ts 里按 zeroShutter、zero shutter 检索不到零快门延迟模式；拍照侧有画质优先策略 PhotoOutput.setPhotoQualityPrioritization(camera.PhotoQualityPrioritization.SPEED)（API 21 起，含义是速度优先于画质），设之前用 isPhotoQualityPrioritizationSupported 查是否支持。该策略只对单段式拍照有效，在分段式拍照中设置无效（是否分段式由设备和拍照模式决定，相机框架在配流期间判断并使能）；单段式拍照没有设置明确的策略时默认就是速度优先状态。文档另列 LOW_QUALITY（26.1.0 起，超出本机 SDK 的 API 23），优先获得最短的捕获时间
+- 〔做法第 2 步〕abilityAccessCtrl 的 AtManager.requestPermissionOnSetting(context, permissionList)（API 12 起）在用户于首次弹窗拒绝授权后二次拉起权限设置弹窗；调用前要先调过 requestPermissionsFromUser，列表里只能放已声明、用户已撤销授权、同一权限组的 user_grant 权限
+- 〔做法第 2 步〕后台定位权限 ohos.permission.LOCATION_IN_BACKGROUND（user_grant）要先申请前台定位权限（模糊，或模糊加精确）；指南写明：用户允许前台定位后，应用可引导用户到系统“设置”里授予后台定位；用户拒绝前台定位时，可引导到设置授权，或用 requestPermissionOnSetting 再次拉起权限设置弹窗
+- 〔做法第 2 步〕卡里鸿蒙设备上：前台定位已授予、后台定位未授予时，对 ohos.permission.LOCATION_IN_BACKGROUND 调 requestPermissionOnSetting 拉起了系统的后台定位授权面板，面板上有允许和拒绝两项
+- 〔做法第 2 步〕notificationManager.SlotType 没有闹钟类渠道（只有 UNKNOWN_TYPE、SOCIAL_COMMUNICATION、SERVICE_INFORMATION、CONTENT_INFORMATION、LIVE_VIEW、CUSTOMER_SERVICE、OTHER_TYPES）；要按闹钟音量出声可用 audio.StreamUsage.STREAM_USAGE_ALARM（API 10 起）播放，手机、平板上闹钟音量与媒体、铃声音量各自独立
+- 〔做法第 2 步〕代理提醒 reminderAgentManager 支持闹钟类提醒（ReminderType.REMINDER_TYPE_ALARM、ReminderRequestAlarm，API 9 起），应用退到后台或进程终止后由系统代为定时提醒；要声明 ohos.permission.PUBLISH_AGENT_REMINDER 并取得通知授权，点提醒通知只能跳回申请提醒的本应用
+- 〔做法第 2 步〕ArkTS 卡片内不支持左右滑动的控件（防与卡片使用方的手势冲突），卡片 UI 只能用标了“卡片能力”的接口；Scroll 组件的声明文件 scroll.d.ts 里没有任何 @form 标注，List 的声明 list.d.ts 里有

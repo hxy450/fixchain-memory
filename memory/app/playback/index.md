@@ -46,9 +46,13 @@
 - [源端同一 release() 用在不同作用域时，目标封装拆成两个方法：重载前只释放实例并作废令牌，宿主销毁时才清空宿主 context 与事件](lesson-1a3150939a5e45c02b0e.lesson.md)
   - 时机：服务层实现阶段，把源端播放器等资源的释放调用（重载开头丢弃旧实例、宿主销毁时全清）映射到目标封装类的释放方法时
   - 情境：源端在 loadMusic 一类重载方法开头用 player.release(); player = null 只丢弃旧实例，宿主引用只在整体 release() 中置空；目标把播放器实例、宿主 context、代数令牌封装进一个通道类，由同一类提供释放方法。
+- [源端在后台线程逐采样生成流式声音时，目标不在 AudioRenderer 的 writeData 回调里现算](lesson-1eee00f1683cdb3f39e0.lesson.md)
+  - 时机：平台封装与功能实现阶段，把安卓流式发声（AudioStream、AudioTrack 写线程）映射到 AudioRenderer 的 writeData 时
+  - 情境：源端声音由流对象逐采样生成（next 为 suspend 或在写线程、协程里运行），播放器可能在读不到源码的三方库里；目标用 writeData 拉取数据，噪声、多振荡器合成每个采样要做多次随机数或三角函数运算。
+  - 例外：回调里只拷贝已解码的数据或查固定波表
 - [源端退后台不停播时，AVPlayer 接入 AVSession 与音频长时任务，并声明后台模式与权限](lesson-598d3bd04a676dfa11ae.lesson.md)
   - 时机：规格提取阶段为 MediaPlayer/ExoPlayer 写 AVPlayer 映射行与生命周期验收时；服务实现阶段接入 AVPlayer，并向配置写者交接 module.json5 声明时
-  - 情境：源端在页面或宿主里内联播放音频（录音附件等），宿主 onPause/onStop 不调用 pause/stop/release，只有显式停止、播完或退出才停，退后台后继续播到结束；目标 AVPlayer 未接 AVSession、未申请长时任务，module.json5 也没有 backgroundModes 与 KEEP_BACKGROUND_RUNNING。
+  - 情境：源端在页面或宿主里内联播放音频（录音附件等），宿主 onPause/onStop 不调用 pause/stop/release，只有显式停止、播完或退出才停，退后台后继续播到结束；目标 AVPlayer 未接 AVSession、未申请长时任务，module.json5 也没有 backgroundModes 与 KEEP_BACKGROUND_RUNNING。 也包括源端靠前台服务通知展示后台播放、自己没有媒体会话，目标为后台播放新建 AVSession 的情形（出声用 AVPlayer 或 AudioRenderer）。
   - 例外：AVPlayer 没有另设 audioRendererInfo 时，纯音频源的 usage 默认是 STREAM_USAGE_MUSIC（含视频的源默认 STREAM_USAGE_MOVIE），都属于媒体类，第 2 步的 AVSession 不能省；只有工程已把 usage 设成媒体类、游戏类以外的类型时，才只需音频播放类长时任务、不必接 AVSession。不要为省掉 AVSession 去改原有的 usage。
 - [源端音轨、内嵌字幕轨可选时，AVPlayer 用 getTrackDescription 枚举、selectTrack 切换，内嵌字幕 cue 送入应用字幕层](lesson-ee214ffe525b13431841.lesson.md)
   - 时机：功能实现阶段，播放内核与字幕服务落地轨道枚举、手动选轨、首选音轨语言和内嵌文本轨显示时；接线收尾阶段发现服务缺这些方法、要决定补实现还是降级时

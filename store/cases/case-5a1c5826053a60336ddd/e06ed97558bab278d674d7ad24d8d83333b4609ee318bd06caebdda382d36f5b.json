@@ -1,0 +1,342 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5a1c5826053a60336ddd",
+  "created_at": "2026-12-28T21:04:48.769980+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "冷启动时用 setPathStack 一次写入多页返回栈，Navigation 接管栈之前被静默丢弃",
+  "when": "导航壳与入口接线阶段，决定冷启动深链、系统回收后恢复等路径如何把多页返回栈写进 NavPathStack 时",
+  "description": "目标用 Navigation(NavPathStack) 承载路由，路由层自持页面列表并在一处把它同步到 NavPathStack；应用可能在 Navigation 组件挂载前就要摆出两页及以上（通知、卡片、系统提醒、带跳转参数的 Want 冷启动合成“起始页+目标页”，或系统回收后恢复整栈），同步代码对多页差异用 setPathStack 一次设置。",
+  "summary": "首迁骨架作者写 Router.ets 前查了本机 SDK 的 navigation.d.ts，读到 setPathStack(pathStack, animated) 自 API 19 可用，声明里没有任何调用时机限制；官方文档同样没写。\n它把“不是单页 push / pop / replace 的差异”全部交给 setPathStack 一次设置，restoreState 恢复多页栈走的就是这一支。此时 Navigation 尚未挂载。\n但它的冷启动深链是 setStartDestination 后再单页 navigate，两次都是 pushPath。\n交回后的记忆影子复核按深链经验改成 openDeepLink：先拼好 [起始页, 目标页] 两页，经 Router.apply 一次下发，并让 MainActivity 在初始化导航图时直接调用它，于是通知冷启动也落进 setPathStack 分支。\nNavPathStack 的 JS 实现是 this.nativeStack?.setPathStack(...)，Navigation 接管栈之前 nativeStack 为空，调用什么也不做、不报错；pushPath 只改页面数组，挂载时会显示。Router 自己的 entries 已更新，两边从此不一致。\n用户后果（返修首测实测）：结束进程后点“Sun is rising soon”通知，应用打开但内容一直空白，要手动点底栏才恢复；用同样跳转参数冷启动天文、天气、潮汐、导航页也都空白。系统回收恢复多页栈后，前两次返回画面不动、第三次才跳回列表。\n修复新增 PathStackSync：setPathStack 后核对页数和参数，不一致就 clear 后逐页 pushPath；其他单步操作后同样核对。Router.apply 改走它。修后冷启动点通知复测通过。\n",
+  "recommendations": [
+    "导航壳实现阶段：凡是可能在 Navigation 挂载前执行的多页栈写入（冷启动深链合成返回栈、回收后恢复整栈），用 clear 加逐页 pushPath，不用 setPathStack 一次设置；若保留 setPathStack，调用后核对 size() 与每页参数，不一致就逐页压入。",
+    "验收不只看路由层自己的页面列表：单元测试里不创建 Navigation，断言 NavPathStack.size() 与页名；设备上把进程结束后点通知或卡片进入，再逐级返回。热启动时 Navigation 已挂载，测不出这个问题。",
+    "修订 lesson-69229aa8c7b051229f26（版本 2，增量）：做法第 2 步补时机前提。冷启动时 Navigation 还没接管 NavPathStack，合成的 [起始页, 目标页] 必须逐页 pushPath/pushPathByName 压入；先拼数组再用 setPathStack 一次写入会被静默丢弃，页面空白。复用已有的“整栈同步”函数前先确认它不走 setPathStack。定位：generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/716637c5-fd96-4a2d-b7e2-b958cc99b7e6.jsonl:L777；repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L1778、L1934。",
+    "修订 lesson-b0405a29415547485ecb（版本 3，增量）：自行持久化并恢复整栈时，恢复发生在 Navigation 接管栈之前，多页要逐页 pushPath，不能用 setPathStack 一次写入；否则页面列表与画面脱节，返回键看似无反应。定位：generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L324；repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L1934。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/app/Router.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/component/navigation.d.ts",
+          "at": "2026-12-26T13:40:41.123Z",
+          "reason": "实际输入：骨架作者 sed 读到 setPathStack(pathStack, animated) 的声明（since 19），只说明“设置 NavPathInfo 数组”和动画参数，没有写 Navigation 接管栈之前调用无效；这份输入不足以暴露时机限制（agent-a49ee9491c1ef1b7f.jsonl:L302-L303）。"
+        },
+        {
+          "key": "agent-a49ee9491c1ef1b7f.jsonl",
+          "at": "2026-12-26T13:42:08.020Z",
+          "reason": "Write Router.ets：apply 里除单页 push/pop/replace 外一律 setPathStack，restoreState 一次还原多页就走这一支；SDK 声明只证明接口存在，作者没有核对挂载前是否生效（同转录 L297、L301 思考与 L324 写入）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/app/Router.ets",
+          "at": "2026-12-26T14:07:37.899Z",
+          "reason": "交付桥梁：复核会话开工时读到的 Router.ets 仍是这套整栈同步，多页差异走 setPathStack（716637c5 转录 L63）。"
+        },
+        {
+          "key": "716637c5-fd96-4a2d-b7e2-b958cc99b7e6.jsonl",
+          "at": "2026-12-26T14:21:55.417Z",
+          "reason": "记忆影子复核拿到深链经验 lesson-69229aa8c7b051229f26（L6 经验 7，做法第 2 步写的是 clear 后逐页 push），写出的 openDeepLink 却是拼好两页后调用 Router.apply（L777），并改 MainActivity.initializeNavGraph 直接调用它、删掉原先的单页 navigate 路径（L839、L849）。冷启动深链由此进入 setPathStack 分支。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash 进入 SDK component 目录后 sed -n 1670,1700p navigation.d.ts，回执返回 getPathStack/setPathStack 的声明全文；这是骨架作者写 Router.ets 前实际收到的接口说明。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl",
+              "line": 302
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl",
+              "line": 303
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "首迁原写法的冷启动深链（两次单页 pushPath）没有单独上机验证；它不受影响是按源码机制和返修回执“快捷方式和链接本来就不受影响”推得。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/app/PathStackSync.ets",
+      "reason": "返修时新增的同步类（agent-a0ead5e4a28e50f8e.jsonl:L1934），首迁没有对应写入；它承接的偏差在 Router.ets 的整栈同步分支，已在 Router.ets 的图中归因。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "结束进程后点通知（或带同样跳转参数冷启动）进天文、天气、潮汐、导航页时内容区一直空白，要点底栏才恢复；系统回收恢复多页栈后返回键前两次画面不动（MAP-118、ASTRO-028 实测）。",
+    "quote": "应用打开但内容一直空白，要手动点底栏才恢复",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-69229aa8c7b051229f26"
+    ],
+    "memory_detail": "冷启动深链这一支：影子复核 716637c5 拿到 lesson-69229aa8c7b051229f26（版本 2，L6 经验 7），按它的返回栈语义写 openDeepLink（L777，末表 L1055 第 7 条“深链和错误页入口改为清栈后重建 [首页, 目标]”），把原本两次单页 pushPath 的深链改成一次下发两页。错在实现手段：经验做法第 2 步写的是 clear 后逐页 push，复核没有照做（执行层），而经验也没说明一次写入在 Navigation 接管前会被丢弃（原文缺时机前提）。恢复多页栈这一支是骨架作者 a49ee949 自己写的，与记忆无关（它写 Router.ets 前的输入是 SDK 声明）；同一复核拿到 lesson-b0405a29415547485ecb（经验 3）核过恢复路径仍未发现，该经验没有写这个机制，归为原文缺口而非召回失败。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "共享路由封装出错，多个页面的通知冷启动空白、恢复后返回脱节，波及两个以上页面的功能。"
+  },
+  "job": "issue-5a1c5826053a60336ddd",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "e06ed97558bab278d674d7ad24d8d83333b4609ee318bd06caebdda382d36f5b"
+}

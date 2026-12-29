@@ -14,6 +14,9 @@
   - 时机：界面实现阶段，移植 Patterns.WEB_URL、Patterns.EMAIL_ADDRESS 等平台正则对用户输入的全串校验（String.matches 或 matcher().matches()）时
   - 情境：源以 String.matches(Patterns.X.pattern()) 做全串校验，目标没有同名 API，需要自行提供正则。
   - 例外：源端用 matcher(text).find() 或 Linkify 一类在文本里查找链接的，是子串查找语义，移植同一正则时不要加首尾锚定；不加源端没有的输入规范化：源端校验和后续传递的都是原始文本（未 trim、未改大小写）时，目标也校验并传递原始文本
+- [ArkUI Slider 复刻粗轨道配窄手柄时，blockSize 短边会压细轨道：轨道大于手柄短边就自绘外观](lesson-2c96d033207efdd803fc.lesson.md)
+  - 时机：界面实现阶段，用 ArkUI Slider 同时设置 trackThickness 与 blockSize 复刻源端滑块外观时
+  - 情境：源端是 Material Slider 一类滑块，轨道（例：8dp、16dp）比手柄窄边大（例：宽 4dp 的竖条手柄）；目标打算把 trackThickness 设大、blockSize 设成窄长方形。
 - [AutoCompleteTextView 下拉改 bindPopup：去箭头、与框等宽相贴，行文字照项的 toString](lesson-69b20a3336128f5046d5.lesson.md)
   - 时机：规格提取与界面实现阶段，把挂适配器的 AutoCompleteTextView 建议下拉实现为 ArkUI 锚定弹层，确定箭头、贴靠、宽度与条目文字时
   - 情境：源端输入框是 AutoCompleteTextView 或 MaterialAutoCompleteTextView，适配器是对象列表的 ArrayAdapter（可带按某一字段匹配的自定义 Filter），没覆写 getView；目标用 bindPopup 加自定义 builder 弹出建议。

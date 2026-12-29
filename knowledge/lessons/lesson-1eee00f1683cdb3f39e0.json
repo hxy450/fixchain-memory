@@ -1,0 +1,88 @@
+{
+ "id": "lesson-1eee00f1683cdb3f39e0",
+ "sdk": {
+  "verified_on": "2026-12-29",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "框架源码 android-36.1"
+ },
+ "changes": [
+  {
+   "where": "原因",
+   "before": "writeData 回调跑在界面线程",
+   "after": "writeData 回调跑在注册它的线程上（在主线程注册时就是界面线程）",
+   "basis": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/audio/using-audiorenderer-for-playback.md，使用AudioRenderer开发音频播放功能(ArkTS)；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/arkts-utils/multi-thread-concurrency-overview.md，Actor模型",
+   "type": "加条件"
+  }
+ ],
+ "entries": [
+  {
+   "step": "适用情境",
+   "fact": "Android AudioTrack 流模式（MODE_STREAM）下，write() 按 WRITE_BLOCKING 工作时通常阻塞到数据全部排进播放队列才返回，生成数据的写线程由此被播放进度节流；轨道已停止或暂停、被 stop/pause 打断或发生 I/O 错误时可能短写。",
+   "source": "android.media.AudioTrack#write",
+   "kind": "安卓平台",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "AudioRenderer 的 writeData 回调是 ArkTS 函数，在注册它的线程上执行（ArkTS 线程间内存隔离）：在主线程注册时，主线程上的其他业务会推迟回调而造成卡顿；文档要求避免在主线程注册，建议用独立的异步线程处理回调。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/audio/using-audiorenderer-for-playback.md，使用AudioRenderer开发音频播放功能(ArkTS)；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/arkts-utils/multi-thread-concurrency-overview.md，Actor模型",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "audioRenderer.on('writeData', callback)（API 11 起）的回调类型 AudioRendererWriteDataCallback 为 (data: ArrayBuffer) => audio.AudioDataCallbackResult | void（API 12 起可返回结果），import { audio } from '@kit.AudioKit'；返回 VALID 或不返回值时整个缓冲按有效数据播放，返回 INVALID 时本段不处理。",
+   "source": "鸿蒙 SDK 的 ets/api/@ohos.multimedia.audio.d.ts，AudioRendererWriteDataCallback；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-audio-kit/arkts-apis-audio-AudioRenderer.md，on('writeData')",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "writeData 回调没把缓冲填满就返回 VALID 会产生杂音、卡顿；文档建议此时返回 INVALID，由系统重新请求数据；最后一帧数据不够时用空数据补满，避免缓冲里的历史数据被播出；回调返回后缓冲进入播放队列，不能在回调外再改。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/audio/using-audiorenderer-for-playback.md，使用AudioRenderer开发音频播放功能(ArkTS)",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "writeData 回调只用来写音频数据：不要在回调里调用 AudioRenderer 的接口，不要与耗时业务耦合或等待其他业务（例如等界面绘制），否则数据送不及时产生卡顿。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-audio-kit/arkts-apis-audio-AudioRenderer.md，on('writeData')；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/media/audio/using-audiorenderer-for-playback.md，使用AudioRenderer开发音频播放功能(ArkTS)",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "TaskPool 普通任务的任务函数 CPU 执行时长不能超过 3 分钟（异步 I/O 和 await 等待不计）；taskpool.LongTask（API 12 起，import { taskpool } from '@kit.ArkTS'）没有执行时间上限，但同一任务不能多次执行、不能加入任务组，执行它的线程持续存在到任务完成并调用 taskpool.terminateTask 之后才可能被回收。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkts/js-apis-taskpool.md，LongTask；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/arkts-utils/taskpool-introduction.md，TaskPool注意事项；鸿蒙 SDK 的 ets/api/@ohos.taskpool.d.ts，taskpool.LongTask",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "taskpool.cancel(task) 对还在等待队列里的任务是不再执行；对已在工作线程上执行的任务不中断它，任务函数里要自己用 taskpool.Task.isCanceled()（API 10 起）查到取消后返回。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkts/js-apis-taskpool.md，taskpool.cancel、isCanceled",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "SharedArrayBuffer 内部是一块可跨并发实例（TaskPool、Worker 与主线程）共享的 Native 内存，读写共享内存要用 Atomics 类防止数据竞争。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/arkts-utils/shared-arraybuffer-object.md，SharedArrayBuffer对象",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因",
+   "fact": "模拟器实测：在界面线程的 writeData 回调里逐采样现算时，每个采样平均约 8 个高斯随机数的噪声流播放中约每 2 秒出现一次 0.1–0.2 秒静音（14 秒内 7 次），同样时长、计算量小的噪声流没有静音间隙；真机未测。",
+   "source": "卡里上机实测（case-d4e86fdc5d2eec3759cb，模拟器系统音频输出日志）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "在 TaskPool LongTask 或 Worker 里创建 AudioRenderer 并注册 writeData，确认回调在该线程执行、主线程忙时不断音。"
+ ],
+ "dropped_notes": 0
+}

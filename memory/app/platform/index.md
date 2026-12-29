@@ -26,6 +26,9 @@
 - [为 user_grant 权限补 reason 时写授权前的用途说明，不拿拒绝提示类现成串](lesson-e78c55c8bbc2e4227df0.lesson.md)
   - 时机：实现或编译修复阶段，在 module.json5 为 user_grant 权限补 reason、决定它引用哪条字符串资源时
   - 情境：源端 Android 清单只声明权限、没有申请理由文字；目标 user_grant 权限必须写 reason 与 usedScene；目标 string.json 里有键名带 permission 或权限名的现成源端字符串。
+- [代替清单静态广播接收器建进程级公共事件订阅时，createSubscriber 返回的订阅者要由静态字段或单例持有](lesson-a25dfd4bccdd0f176337.lesson.md)
+  - 时机：平台服务实现阶段，用 commonEventManager.createSubscriber 建立应用进程存活期间一直接收、没有退订路径的订阅时
+  - 情境：源端在 AndroidManifest 静态声明 BroadcastReceiver 接收通知按钮（PendingIntent.getBroadcast）或系统广播，接收不依赖应用持有对象；目标改为进程内动态订阅公共事件，订阅者由 createSubscriber 异步返回，之后没有 unsubscribe 调用点。
 - [代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递缺口变成保存前拒绝](lesson-d8355536bfc9e5d67059.lesson.md)
   - 时机：执行阶段遇到平台提醒能力缺口时：编排者写平台缺口决策、实现者安排提醒新增或编辑流程中保存与系统调度的先后和能力检查位置时
   - 情境：源端提醒先写库再调度，AlarmManager 到点后由应用自己算下一次；目标 reminderAgentManager 的 ReminderRequest 只能原生表达部分固定周期（如按星期的 daysOfWeek），应用被杀后不能自行重排任意间隔；功能规格要求各单位的自定义重复都能保存，调度失败时保留提醒并显示原因。
@@ -50,9 +53,9 @@
   - 时机：系统能力迁移阶段（规格提取与服务、ViewModel 实现），为由开关控制、由后台事件驱动的常驻通知确定订阅归属与生命周期时
   - 情境：源端在页面初始化时注册一次事件监听且不注销，回调在开关为真时用固定 ID 更新 ongoing 通知；二级页的监听随页面注销且不发通知。目标主壳以条件渲染承载 Tab，或页面在 NavDestination 中出栈，页面 ViewModel 在 aboutToAppear/aboutToDisappear 激活、释放订阅。
   - 例外：源端某个监听本就随页面注销、回调里也不发通知时（如二级页只刷新自己的列表、弹窗），它按页面周期激活、释放是对的，不搬到应用级服务，也不让它发通知；本条只管源端在开关为真时发布、更新常驻通知的那一路订阅。
-- [打开系统设置的显式 Want 包名随设备与系统版本变化：写前在目标设备核对，启动失败要可观察，不照抄参考里标“已验证”的值](lesson-4bea916d1ff67e51d455.lesson.md)
-  - 时机：系统能力实现阶段，为“打开系统设置/应用权限页”编写 startAbility 显式 Want（bundleName/abilityName）时；维护迁移 skill 参考中的系统应用包名时；只为重开被拒权限时改用 requestPermissionOnSetting；只为让用户打开本应用通知时改用 notificationManager.openNotificationSettings
-  - 情境：源端经 Settings.ACTION_* 一类 Intent 跳转系统设置（全部文件访问、应用详情等）；目标为 HarmonyOS NEXT 应用，需要以显式 Want 指定系统设置应用，规格与源码都不给目标包名，可查到的参考文档给出硬编码的厂商设置包名并标注已验证。跳设置只是为了让用户重新打开已被拒绝的运行时权限时，目标可以用 abilityAccessCtrl 的 requestPermissionOnSetting（API 12 起）由系统弹出权限设置框，不需要设置应用的包名；代码已经这样写的照留，不改成显式 Want。 跳设置是为了让用户打开本应用的通知（源端 Settings.ACTION_APP_NOTIFICATION_SETTINGS 加 EXTRA_APP_PACKAGE，或通知授权框被拒后 requestEnableNotification 不再弹框）时，目标用 notificationManager.openNotificationSettings（API 13 起）拉起本应用的通知设置，同样不需要设置应用的包名。
+- [打开系统设置的显式 Want 包名与子页名随设备和系统版本变化：写前在目标设备核对，启动失败要可观察，不照抄参考里标“已验证”的值](lesson-4bea916d1ff67e51d455.lesson.md)
+  - 时机：系统能力实现阶段，为“打开系统设置/应用权限页”编写 startAbility 显式 Want（bundleName/abilityName）时；维护迁移 skill 参考中的系统应用包名时；只为重开被拒权限时改用 requestPermissionOnSetting；只为让用户打开本应用通知时改用 notificationManager.openNotificationSettings；为直达某个设置子页确定 uri 页名时；为后台定位一类“设置/去授权”按钮决定跳到哪里时
+  - 情境：源端经 Settings.ACTION_* 一类 Intent 跳转系统设置（全部文件访问、应用详情等）；目标为 HarmonyOS NEXT 应用，需要以显式 Want 指定系统设置应用，规格与源码都不给目标包名，可查到的参考文档给出硬编码的厂商设置包名并标注已验证。跳设置只是为了让用户重新打开已被拒绝的运行时权限时，目标可以用 abilityAccessCtrl 的 requestPermissionOnSetting（API 12 起）由系统弹出权限设置框，不需要设置应用的包名；代码已经这样写的照留，不改成显式 Want。 跳设置是为了让用户打开本应用的通知（源端 Settings.ACTION_APP_NOTIFICATION_SETTINGS 加 EXTRA_APP_PACKAGE，或通知授权框被拒后 requestEnableNotification 不再弹框）时，目标用 notificationManager.openNotificationSettings（API 13 起）拉起本应用的通知设置，同样不需要设置应用的包名。 也包括源端直达某个具体设置页（如 Settings.ACTION_DATE_SETTINGS），规格、源码和工程公共封装都给不出鸿蒙页名；以及源端在说明弹窗后 requestPermissions(ACCESS_BACKGROUND_LOCATION) 由系统打开本应用的后台定位授权界面。
 - [接入 identifier.getOAID 时同批声明 APP_TRACKING_CONSENT 并在隐私同意后申请；全零串按未授权处理](lesson-2b00c4ffaeb442d87e5e.lesson.md)
   - 时机：服务层实现阶段，把源端 OAID（MSA 或厂商通道）采集迁到鸿蒙 identifier.getOAID 时
   - 情境：源端在隐私协议同意后静默采集 OAID，写缓存、上送归因接口并发布就绪事件；鸿蒙 getOAID 需要 user_grant 权限 ohos.permission.APP_TRACKING_CONSENT，未授权时返回全零串；Android 端没有对应的运行期授权。
@@ -88,6 +91,10 @@
   - 时机：规格提取、迁移规划与后台通知实现阶段，为源端定时任务到点发通知选定鸿蒙承载方式时
   - 情境：源端用 WorkManager 自重排的延迟任务或闹钟接收器到点查库、按当天与提前量筛选分组后拼正文发通知（可能按组发多条，当天无匹配则不发）；目标拟交 reminderAgentManager（标题正文在 publishReminder 时给定、到点不回调应用）承载。
   - 例外：通知内容与是否发送在登记时就已确定（固定文案的单次或周期提醒）时，直接用代理提醒登记
+- [源端前台服务靠常驻通知表示运行中、目标改为应用自发通知时，进程结束路径也要撤通知](lesson-f7d02bfe2a274efa36fa.lesson.md)
+  - 时机：系统能力实现阶段，把安卓前台服务映射为长时任务或进程内定时器加应用自己发布的通知、确定撤销路径时
+  - 情境：源服务 startForeground 发常驻通知（可带停止按钮），服务停止或 onDestroy 时移除；目标用 notificationManager 发布，应用进程可能被用户从最近任务划掉，通知按钮靠进程内订阅接收。本条只管应用进程结束这条路径，页面离开与开关周期里的撤销条件按源端另定。
+  - 例外：由系统代理提醒发出的到点通知不在撤销之列
 - [源端在保存带提醒的新任务后请求通知权限时，目标在同一保存后时点请求授权；拒绝码 1600004、1700001 归为未授权而非系统故障](lesson-1f90c20cca7c21b2bd22.lesson.md)
   - 时机：提醒与通知授权的规格提取和实现阶段，决定何时调用 requestEnableNotification、以及如何分类授权与提醒发布的拒绝结果时
   - 情境：Android 在新建任务保存成功并刷新列表后，仅当任务有提醒时间才调用通知或精确闹钟权限检查（checkForPermissions 一类），拒绝后任务保留；目标把权限业务划给提醒模块，任务模块只经保存后端口接线；HarmonyOS 用 notificationManager.requestEnableNotification 请求授权、reminderAgentManager.publishReminder 发布提醒。
@@ -113,9 +120,17 @@
 - [源端经 CalendarContract 读写系统日历时用 CalendarKit，不改成 .ics 文件](lesson-135e321886b62c091220.lesson.md)
   - 时机：规格探查与迁移规划阶段判定系统日历读写能否实现时；实现阶段消费这类决策时
   - 情境：Android 源经 CalendarContract 建本地日历账户、插入、查询或删除日程（如把应用记录导出到系统日历、从系统日历导入），目标是面向手机的 HarmonyOS 普通应用。
-- [源端通知迁到 NotificationRequest：按钮与每次构建用不同 requestCode，正文不给空串，builder 默认 largeIcon 照填（smallIcon 系统生成）](lesson-716d06e75b7c2102c36c.lesson.md)
-  - 时机：实现阶段，把源端通知构造（多个 PendingIntent 动作按钮、可为 null 的 setContentText、helper 里 builder 预设的图标）映射为 wantAgent.getWantAgent 与 NotificationRequest 时
-  - 情境：源端每次构建通知都给按钮取不同的 requestCode（如逐次取 elapsedRealtime），按钮 Intent 载荷随运行状态变化；部分通知（完成通知、没有文本的步骤）contentText 为 null。目标用 WantAgentInfo（wants、operationType、requestCode、wantAgentFlags）与 NotificationBasicContent（title、text）发布。 源端通知 helper 的 builder 先设默认 smallIcon/largeIcon，再由调用方按需覆盖。
+- [源端让用户选目录供应用写入（自动备份、导出目录）时，API 26 前的手机改用 save 的 DOWNLOAD 模式](lesson-b85ea49491c372f6f969.lesson.md)
+  - 时机：功能实现阶段，把 ACTION_OPEN_DOCUMENT_TREE 选出的可写目录映射到鸿蒙选择器、决定手机走哪个分支时
+  - 情境：源端让用户选一个目录并持久读写，应用自己往里写文件；目标手机系统版本低于 API 26，SDK 声明 DocumentSelectMode 只支持 2in1 设备。
+  - 例外：目标设备是 2in1，或系统 API 版本不低于 26 的手机（走文件夹模式；选到的目录只有临时授权，应用要跨重启写入须持久化授权，并在之后每次启动时激活；持久化与激活要声明 ohos.permission.FILE_ACCESS_PERSIST（上架应用市场仍按受限权限申请），设备须有系统能力 SystemCapability.FileManagement.AppFileService.FolderAuthorization）
+- [源端通知走闹钟渠道、承诺静音仍出声时，静音或振动下由应用按 STREAM_USAGE_ALARM 播提示音](lesson-65fe8e927e04f0d0b2f6.lesson.md)
+  - 时机：实现通知发布层，把源端 USAGE_ALARM 渠道、isAlarm、“用闹钟”开关映射到鸿蒙时
+  - 情境：源端按偏好把到点通知切到闹钟渠道，界面开关说明承诺媒体和通知静音时仍出声；NotificationRequest 没有可指定闹钟音频流的字段，应用自己可用 AudioRenderer 出声。
+  - 例外：源端该渠道本身不带声音
+- [源端通知迁 NotificationRequest：按钮与每次构建换 requestCode，正文非空，largeIcon、单条静音照填，同 id 改发先撤](lesson-716d06e75b7c2102c36c.lesson.md)
+  - 时机：实现阶段，把源端通知构造（多个 PendingIntent 动作按钮、可为 null 的 setContentText、helper 里 builder 预设的图标与提醒开关、按 id 发布与改发）映射为 wantAgent.getWantAgent 与 NotificationRequest 时
+  - 情境：源端每次构建通知都给按钮取不同的 requestCode（如逐次取 elapsedRealtime），按钮 Intent 载荷随运行状态变化；部分通知（完成通知、没有文本的步骤）contentText 为 null。目标用 WantAgentInfo（wants、operationType、requestCode、wantAgentFlags）与 NotificationBasicContent（title、text）发布。 源端通知 helper 的 builder 先设默认 smallIcon/largeIcon，再由调用方按需覆盖。 也包括通知库按工厂预设单条静音（setSilent(true)）而其中有通知发在默认或高重要度渠道上，以及带按钮的进行中通知用同一 id 改发成不带按钮的完成通知。
   - 例外：目标代码没有设 smallIcon 不算漏：通知左侧图标由系统自动生成，不需要应用配置；第 3 步要补齐的是会显示出来的源端默认值，主要是右侧的 largeIcon。content 用图片型内容（NotificationPictureContent）时 largeIcon 设了也不生效，不必为它补。
 - [激励广告等能力门禁挡在核心功能入口前时，区分“用户未获奖励”与“广告能力不可用”：不可用时显式提示并按台账放行，不伪造奖励](lesson-0f67121af7969203b76b.lesson.md)
   - 时机：规格、巡检出单与接线实现阶段，为“先看激励广告、奖励回调后才导航”的入口确定各广告结果的去向时
@@ -124,6 +139,14 @@
 - [用应用内计时加长时任务替代后台 Worker 时，恢复入口共用逐步扣减函数，前台专属状态在每个退出点复位，通知正文按源端逐字段核对](lesson-35a684862ee500f08912.lesson.md)
   - 时机：实现或重写后台计时交接、持久化恢复、紧凑模式与进度通知时
   - 情境：源端由后台 Worker 跨步骤推进计时并发进度通知（正文含重量与步骤时长，具名高重要度渠道），回到前台取 Worker 已推进到的步骤；目标端改为应用内计时加长时任务，用应用内紧凑模式代替系统画中画、窗口常亮代替 WakeLock，恢复与退出清理都要自己写。
+- [移植指南针方位算法时，源端先换设备轴再加常量偏角的两步照原样落实，不因平放时数值相同而合并](lesson-1d01b40473b5b7b3de2e.lesson.md)
+  - 时机：界面与平台能力实现阶段，移植由重力/磁场读数、姿态四元数或旋转矩阵计算指南针朝向、方位角的代码时
+  - 情境：源端把二次映射过的屏幕旋转值或重映射后的坐标轴交给方位计算，同时给结果加常量偏角（如旋转值整体再转 90°、offset=-90），目标侧要自写这段三维姿态换算；设备平放时两步看似互相抵消。
+  - 例外：源端不换设备轴、只对方位结果加偏角（如磁偏角修正），或只换轴不加偏角：照源端那一步即可
+- [自写依赖库里的传感器或读数类时，首个读数前的初值按“无读数”语义逐字段定，不把数值字段一律置 0](lesson-f422065a4e96b1967783.lesson.md)
+  - 时机：实现阶段，为三方库承载的传感器、读数类写目标端等价实现，给异步填入的读数字段定初值时
+  - 情境：源端传感器类在二进制依赖库里、仓内只见调用面；目标读数由事件或轮询异步填入；应用消费方用 isNaN、!= 0、带兜底值的取数或 hasValidReading 区分“还没有读数”，读数还可能先经校准映射。
+  - 例外：源端类或消费方明确把该字段的初值定义为 0
 - [读系统联系人的姓名与日期类型时以 fullName 兜底，labelId 按实测编号映射](lesson-ececed1f091bed39b34a.lesson.md)
   - 时机：实现阶段编写读取系统联系人的姓名与重要日期类型的映射时
   - 情境：源端从 ContactsContract 的 StructuredName 行取名和姓、按 Event.TYPE 归类日期；目标用 @ohos.contact 的 queryContacts 读取系统联系人应用录入的联系人。

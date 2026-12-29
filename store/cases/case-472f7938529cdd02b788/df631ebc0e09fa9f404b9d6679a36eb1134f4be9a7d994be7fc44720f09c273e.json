@@ -1,0 +1,404 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-472f7938529cdd02b788",
+  "created_at": "2026-12-29T01:31:15.735390+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "自建触摸桥接丢掉合并的历史采样，地图甩动惯性丢失或明显偏小",
+  "when": "界面实现阶段，把安卓 MotionEvent 手势链路（GestureDetector、VelocityTracker 一类按时间序列算速度的判定）接到 ArkUI onTouch 上时",
+  "description": "源端用框架 GestureDetector.onFling、VelocityTracker 或惯性滚动（OverScroller）消费 MotionEvent；目标自建 TouchEvent→MotionEvent 桥接和速度估计，页面每帧绘制可能较慢。",
+  "summary": "首迁实现者写前读到 MapView.kt：地图把触摸交给框架 GestureDetector，onFling 的速度再送 OverScroller 做惯性滑动。安卓系统会把一帧里的多个移动点合并进一个 MotionEvent（历史采样），框架速度跟踪器按全部采样算速度。鸿蒙同样按帧合并：onTouch 一帧通常只回调一次，原始点要用 TouchEvent.getHistoricalPoints() 取（本机 SDK common.d.ts 有声明，OpenHarmony 触摸事件指南“重采样与历史点”有说明）。\n首迁实现者写的桥接只取 touches、changedTouches 和 event.timestamp，速度按事件点估算；随后的经验复核会话重写 GestureDetector 和测速（VelocityTracker：100ms 窗口、间隔 40ms 以上视为停住），新增 PointerTracker，仍没带历史点。于是相邻回调间隔一超过 40ms，轨迹被清空，松手速度为 0。首迁交付版保留此写法。\n用户看到的结果：模拟器上在照片地图 300px/100ms 甩动三次只多滑 0、2、48px，安卓约 90–140px（返修 MAP-148，当时地图绘制本身也慢，会放大问题）。\n返修分两步：先读 getHistoricalPoints，按各自时间喂给速度计算；再抓日志发现合并移动事件的 event.timestamp 比最后一个原始采样早约 9–15ms，有时早于本次全部历史点，速度只算出 1188px/s（第一步按“早于 event.timestamp”过滤还会丢历史点）。改为移动事件时间取最后一个原始采样时间后为 2726px/s，三次一致，多滑 181px。",
+  "recommendations": [
+    "实现阶段：桥接 MotionEvent 前先按源端消费者列出要带的字段：坐标、指针 id、时间、历史采样。凡有甩动、测速、轨迹类消费者，Move 事件必须调 event.getHistoricalPoints()，时间由 ns 换成 ms、按时间升序、只留本视图自己的手指，逐点喂给速度计算（对应安卓 getHistoricalX/Y/EventTime），不能只用 touches 里的当前点。",
+    "当前点的时间不要直接用合并移动事件的 event.timestamp：模拟器实测它可早于历史点。取 event.timestamp 与最后一个历史点时间的较大值作为事件时间，历史列表只保留早于它的点（本条是 HarmonyOS 6.1 模拟器、uinput 注入下的实测，文档没有写）。",
+    "移植“相邻采样间隔超过 N ms 视为手指停住”这类规则时，间隔按含历史点的采样序列算；并加一条单测：一帧 60ms、历史点在内的合并 Move 后抬起仍触发 fling，停住再抬起不触发。",
+    "修订 lesson-68023ac5f088c72a775a（版本 5，增量）：做法第 3 步“把 ArkUI 逐指触摸折成 MotionEvent 序列”只写了指针和动作，应补：MOVE 同时带 getHistoricalPoints 给出的历史采样和时间戳，测速逐点消费，否则慢帧时松手速度偏小或为零。定位：generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/37863bf7-c873-44be-a52f-418ddead6e49.jsonl:L460（照此步写出的 PointerTracker 无历史点）；repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ac70f1d6665c7c2e7.jsonl:L3788（补历史点）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/canvas/MotionEvent.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "/c/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/tools/map/ui/MapView.kt",
+          "at": "2026-12-26T14:09:43.999Z",
+          "reason": "正常输入：首迁实现者 Bash 读回 MapView.kt，地图用框架 GestureDetector/ScaleGestureDetector，onFling 的速度送 scroller.fling（agent-ab27876a8bc5290d5.jsonl:L86-L88）。源端直接把系统 MotionEvent 交给框架检测器，历史采样随事件带入。"
+        },
+        {
+          "key": "agent-ab27876a8bc5290d5.jsonl",
+          "at": "2026-12-26T14:24:19.999Z",
+          "reason": "读到上述源码后写 MotionEvent.fromTouchEvent，只取 touches、changedTouches 和 event.timestamp，没有 getHistoricalPoints（同转录 L440）；GestureDetector 按逐事件样本估算甩动速度（L441）。桥接丢历史采样在此开始。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/canvas/MotionEvent.ets",
+          "at": "2026-12-26T14:41:14.999Z",
+          "reason": "交付桥梁：复核会话实际 Read 回首迁实现者写的该文件（复核转录 L54-L64），其中桥接与测速都没有历史采样。"
+        },
+        {
+          "key": "37863bf7-c873-44be-a52f-418ddead6e49.jsonl",
+          "at": "2026-12-26T14:51:09.999Z",
+          "reason": "经验复核会话读了这两个文件后，凭对 AOSP 的记忆重写测速（VelocityTracker，间隔 40ms 以上清空轨迹，L430），并按经验做法新增 PointerTracker（L460），两处仍只喂当前点；慢帧时松手速度变为 0（按代码推演，返修单测以 60ms 帧复现）。L784 自述没有读 SDK 源码。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "首迁实现者用 Bash 进入 trail_sense 目录 cat tools/map/ui/MapView.kt，回执返回该文件全文，含 GestureDetector 与 onFling。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 86
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 88
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/canvas/GestureDetector.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "/c/runs/trail-1226/round-001/harmony/android/app/src/main/java/com/kylecorry/trail_sense/tools/map/ui/MapView.kt",
+          "at": "2026-12-26T14:09:43.999Z",
+          "reason": "正常输入：首迁实现者 Bash 读回 MapView.kt，地图用框架 GestureDetector/ScaleGestureDetector，onFling 的速度送 scroller.fling（agent-ab27876a8bc5290d5.jsonl:L86-L88）。源端直接把系统 MotionEvent 交给框架检测器，历史采样随事件带入。"
+        },
+        {
+          "key": "agent-ab27876a8bc5290d5.jsonl",
+          "at": "2026-12-26T14:24:19.999Z",
+          "reason": "读到上述源码后写 MotionEvent.fromTouchEvent，只取 touches、changedTouches 和 event.timestamp，没有 getHistoricalPoints（同转录 L440）；GestureDetector 按逐事件样本估算甩动速度（L441）。桥接丢历史采样在此开始。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/canvas/GestureDetector.ets",
+          "at": "2026-12-26T14:41:14.999Z",
+          "reason": "交付桥梁：复核会话实际 Read 回首迁实现者写的该文件（复核转录 L54-L64），其中桥接与测速都没有历史采样。"
+        },
+        {
+          "key": "37863bf7-c873-44be-a52f-418ddead6e49.jsonl",
+          "at": "2026-12-26T14:51:09.999Z",
+          "reason": "经验复核会话读了这两个文件后，凭对 AOSP 的记忆重写测速（VelocityTracker，间隔 40ms 以上清空轨迹，L430），并按经验做法新增 PointerTracker（L460），两处仍只喂当前点；慢帧时松手速度变为 0（按代码推演，返修单测以 60ms 帧复现）。L784 自述没有读 SDK 源码。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "首迁实现者用 Bash 进入 trail_sense 目录 cat tools/map/ui/MapView.kt，回执返回该文件全文，含 GestureDetector 与 onFling。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 86
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-ab27876a8bc5290d5.jsonl",
+              "line": 88
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "首迁实现者原版没有 40ms 清零规则，40–100ms 间隔时按代码推演仍能算出速度；该版没有单独上机。",
+    "首测时地图绘制很慢（MAP-015），同一批返修里一并处理，0/2/48px 到 181px 的改善不能全归于本项；时间戳一步有同样手势下改前、改后两个调试包的 1188 与 2726px/s 对照。",
+    "TouchEvent.timestamp 早于历史点只在模拟器上用 uinput 注入观察过，未在真机核过。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前在地图上快速甩动后几乎不继续滑行或滑得明显短（300px/100ms 只多滑 0–48px），手指拖动仍能移动地图；地图绘制慢时更明显。",
+    "quote": "300px/100ms 甩动三次只多滑 0、2、48px",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-68023ac5f088c72a775a"
+    ],
+    "memory_detail": "历史采样的遗漏先出在首迁实现者（agent-ab27876a L440），与记忆无关（起点库没有历史点内容，它写前也没读该条）。慢帧速度归零这一处由复核会话写出：它在提示里拿到 lesson-68023ac5f088c72a775a（版本 5）和 lesson-1da902462560b389f0c6（复核转录 L6），照 68023 做法第 3 步“折成 MotionEvent 序列（MOVE 带全部指针）、VelocityTracker 同类速度估计”写 PointerTracker 与测速（L430、L460、结论表 L784），该步没提历史采样。40ms 清零规则来自模型对 AOSP 的记忆，不在经验原文里。1da902 要求按本机 SDK 源码移植，复核未读源码（本机 SDK 无 sources 目录），其原文本身没有写错。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "地图仍能拖动，丢的是甩动惯性这一子功能；MapView 与照片地图控件共用检测器，但各页面主操作不受影响。"
+  },
+  "job": "issue-472f7938529cdd02b788",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "df631ebc0e09fa9f404b9d6679a36eb1134f4be9a7d994be7fc44720f09c273e"
+}

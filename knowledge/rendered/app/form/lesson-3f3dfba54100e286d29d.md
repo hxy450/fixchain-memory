@@ -21,7 +21,7 @@
 1. 卡片页用 List + ForEach 按源顺序渲染提供方下发的全部行并可纵向滚动（ArkTS 卡片自 API 9 起支持 List，不支持左右滑动控件）。
 2. 只有 SDK 声明或官方文档查到具体限制、迫使截断时，才把限制、保留条数和用户看不到什么写成待批决策。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 框架源码取 AOSP android-16.0.0_r1。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境〕集合小部件经 RemoteViews.setRemoteAdapter(Intent) 挂 RemoteViewsFactory 时，Android 15 及更早由宿主侧的 RemoteViewsAdapter 以 getCount() 的返回值作总条数、按滚动位置向 getViewAt 按需取项，缓存最多 40 项 RemoteViews（位图内存上限 2MB），超出时丢弃离请求位置较远的项、需要时重新取，缓存上限不减少可滚到的条数；Android 16 起（AOSP 发布配置开启了 remote_adapter_conversion）应用调 updateAppWidget 等发布时，框架在应用进程里从第 0 项起一次取齐成 RemoteCollectionItems，序列化体积超过该列表分到的上限（800000 字节扣掉 RemoteViews 其余部分后由各列表均分）或位图内存达到其份额时即停止，之后的项不下发、滚不到

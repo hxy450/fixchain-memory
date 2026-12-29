@@ -1,0 +1,392 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-8b4168f97127ed04aa98",
+  "created_at": "2026-12-28T21:11:41.209005+00:00",
+  "migration_key": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+  "title": "进程级公共事件订阅者只放在 then 回调参数里，订阅建立后很快失效，通知按钮点了没反应",
+  "when": "平台服务实现阶段，用 commonEventManager.createSubscriber 建立要在应用进程存活期间一直接收事件、且没有退订路径的订阅时（例如代替安卓清单声明的 BroadcastReceiver 接收通知按钮或系统广播）",
+  "description": "源端在 AndroidManifest.xml 里静态声明 BroadcastReceiver 接收通知按钮（PendingIntent.getBroadcast）或系统广播，接收不依赖应用持有任何对象；目标改为进程内动态订阅公共事件，订阅者对象由 createSubscriber 异步返回，之后没有 unsubscribe 调用点。",
+  "summary": "生成者写前读过 AndroidManifest.xml：停止回溯、烧水取消、白噪音关闭、手电关闭、天气监测停止等按钮各有静态声明的 receiver，低电量另有 BATTERY_LOW / BATTERY_OKAY 的 receiver；之后读到 SDK d.ts 中 createSubscriber、subscribe、unsubscribe 的签名（签名不含订阅者对象的存活要求）。转录里没有查阅公共事件订阅指南。\n输出偏离：PendingIntent.ets 的 BroadcastReceivers.subscribe 与 Battery.ets 的 BatteryLevelReceivers.register 都只在 createSubscriber(...).then 的回调参数里拿到 subscriber，直接传给 subscribe，没有任何字段持有它。同一生成者在同一个 Battery.ets 的传感器类里为了退订而写了 private subscriber 字段，两个没有退订路径的进程级订阅则没有保存。\n后果：实测日志里通知动作事件订阅成功约 0.3 秒后同一 subId 出现 Unsubscribe（代码里没有调用退订），点按钮时事件发给 0 个接收者。白噪音通知的 Tap to turn off 和烧水计时的 Cancel 实测无效；手电关闭、回溯停止、天气监测停止等通知按钮走同一订阅者，同样失效。\n最终修复：两个类各加一个静态字段 subscriber，在 then 里先赋值再 subscribe，订阅失败时置空。修后白噪音关闭与烧水 Cancel 实测生效（含后台放置 1 分多钟后点按）；低电量订阅修前日志显示被退订，修后没有单独触发过低电量广播。低电量自动省电另有回到前台时比较电量级别的补查，影响面小于通知按钮。\n",
+  "recommendations": [
+    "实现阶段：用 commonEventManager.createSubscriber 建订阅时，即使这个订阅从不退订，也要先把返回的订阅者存进与订阅同寿命的持有者（静态字段或单例成员）再调用 subscribe；订阅失败时清空该字段和“已订阅”标记。只在 then/回调参数里传一次不算持有。",
+    "写完或自检时全仓搜 createSubscriber，逐个确认订阅者被字段持有；不要只检查带 unsubscribe 的那些，没有退订路径的进程级订阅最容易漏。",
+    "编译和单测发现不了这类问题。能上设备时，订阅后把应用放到后台约 1 分钟再发事件（点通知按钮），并在 hilog 里确认该 subId 订阅后没有随即出现 Unsubscribe。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/notifications/PendingIntent.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/AndroidManifest.xml",
+          "at": "2026-12-26T14:09:12.157Z",
+          "reason": "正常输入：生成者 cat 清单，读到各通知按钮对应的静态声明 receiver（StopBacktrackReceiver、WaterPurificationCancelReceiver、WhiteNoiseOffReceiver、FlashlightOffReceiver 等）及低电量 receiver；源端接收按钮事件不依赖应用持有对象（agent-a40268088c91d069f.jsonl:L50-L51）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.commonEventManager.d.ts",
+          "at": "2026-12-26T14:13:56.152Z",
+          "reason": "实际收到的目标接口输入：grep 返回 createSubscriber、subscribe、unsubscribe 的函数签名，没有订阅者对象存活要求（同转录 L196、L198）。缺的这条平台事实在本会话转录里没有另外查到。"
+        },
+        {
+          "key": "agent-a40268088c91d069f.jsonl",
+          "at": "2026-12-26T14:18:27.525Z",
+          "reason": "Write PendingIntent.ets：BroadcastReceivers 用静态 subscribed 标记订阅过，subscriber 却只是 createSubscriber(info).then 的回调参数，传给 subscribe 后没有任何持有者；通知按钮的全部广播动作都经这一个订阅（同转录 L340）。首迁交付版保留此写法。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Bash cd 到 android/app/src/main 后 cat AndroidManifest.xml，回执返回清单内容，含各静态 receiver；是生成者写前收到的源端声明。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 50
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 51
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Bash 对 SDK api 目录下的 @ohos.commonEventManager.d.ts 做 grep，回执返回 createSubscriber、subscribe、unsubscribe 签名行。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 196
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 198
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/trail-1226/round-001/harmony/entry/src/main/ets/shared/device/Battery.ets",
+        "since": "2026-12-26T21:11:08.144Z",
+        "at": "2026-12-28T20:20:27.320Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/trail-1226/round-001/harmony/android/app/src/main/AndroidManifest.xml",
+          "at": "2026-12-26T14:09:12.157Z",
+          "reason": "正常输入：清单静态声明 BatteryLevelReceiver 接收 BATTERY_LOW / BATTERY_OKAY（agent-a40268088c91d069f.jsonl:L50-L51）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.commonEventManager.d.ts",
+          "at": "2026-12-26T14:13:56.152Z",
+          "reason": "实际收到的目标接口输入：只有订阅相关函数签名与事件常量，没有订阅者对象存活要求（同转录 L196、L198）。"
+        },
+        {
+          "key": "agent-a40268088c91d069f.jsonl",
+          "at": "2026-12-26T14:32:43.117Z",
+          "reason": "用脚本向 Battery.ets 追加 BatteryLevelReceivers：有静态 listeners 和 subscribed，subscriber 只是 then 回调参数（同转录 L654）。此前同一文件的 Battery 传感器类写了 private subscriber 字段用于退订（L503），这里没有沿用。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "Bash cd 到 android/app/src/main 后 cat AndroidManifest.xml，回执返回清单内容，含各静态 receiver；是生成者写前收到的源端声明。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 50
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 51
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "force": true,
+          "reason": "Bash 对 SDK api 目录下的 @ohos.commonEventManager.d.ts 做 grep，回执返回 createSubscriber、subscribe、unsubscribe 签名行。",
+          "evidence": [
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 196
+            },
+            {
+              "source": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_105946af-eaa/agent-a40268088c91d069f.jsonl",
+              "line": 198
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前点白噪音通知的停止、烧水计时通知的 Cancel 没有反应，手电关闭、回溯停止、天气监测停止等通知按钮同样失效；低电量事件订阅同一写法，修前日志显示被退订。",
+    "quote": "手电关闭、回溯停止、天气监测停止等通知按钮走同一订阅者，同样失效",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "生成者读过 memory 的主题索引（platform/index.md 等，转录 L83-L93）和相机类经验正文，没有打开平台类经验正文。起点库没有讲订阅者持有的经验；相邻的 lesson-30643cd3f209b896ffd1（版本 2）只在索引里露出标题/时机/情境，其做法第 2 步讲 SEND_COMMON_EVENT 加 commonEventManager 订阅，也未提持有订阅者。影子复核 1226-093854-a40268088c91d069f 读到过这两个文件（复核转录 L36、L144），交给它的经验无一涉及订阅存活，未改这两个文件。偏离写入出自首迁代理本身。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "公共的通知动作订阅封装失效，波及手电、白噪音、烧水、回溯、天气监测多个工具的通知按钮，按共享组件出错判 B。"
+  },
+  "job": "issue-8b4168f97127ed04aa98",
+  "metadata": {
+    "migration": {
+      "id": "trailsense-ac4a2643-a1c8-46c4-b9ce-38a984536e8e",
+      "project": "TrailSense"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-826484d8fa4a55a1350e",
+    "environment": [
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T12:50:35.047Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L130",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_519304c2-c33/agent-a7511135d9fcd687e.jsonl:L128",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:03:03.524Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L170",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/dafa878e-497b-4ade-a666-cd62ab8e9409.jsonl:L164",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T13:29:14.885Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L32",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/subagents/workflows/wf_157d8beb-353/agent-a49ee9491c1ef1b7f.jsonl:L31",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T17:28:08.465Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L65",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/3833b4a6-84e0-4755-87f5-337bb990b664.jsonl:L64",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "24",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app",
+        "at": "2026-12-26T18:33:21.030Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L146",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/b81e5d7c-95ac-445b-bbce-626f2e173eb9.jsonl:L144",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\android\\app\\src\\main",
+        "at": "2026-12-26T20:08:48.957Z",
+        "ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L287",
+        "request_ref": "generation/ac4a2643-a1c8-46c4-b9ce-38a984536e8e/shadow/e66d8e4a-681b-41a3-a47d-e570b538cfab.jsonl:L286",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.8.2",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony",
+        "at": "2026-12-26T21:18:50.354Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L173",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa.jsonl:L169",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\repair",
+        "at": "2026-12-26T21:54:42.253Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L559",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a0ead5e4a28e50f8e.jsonl:L555",
+        "phase": "repair"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "37",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T22:50:11.515Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1243",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-ae0594b67d87c33da.jsonl:L1242",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\trail-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-27T14:57:10.675Z",
+        "ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2220",
+        "request_ref": "repair/18d7d27d-8ec7-4fd3-9e02-c6e6c4724dfa/subagents/agent-a5ff8814d8010daf8.jsonl:L2219",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d60ce22a-d125-48e1-95d3-9b21d9cd0846"
+      ]
+    }
+  },
+  "revision": "cffb3386cc444ada9afe72e24b7a994f1fa48691a1abcd95a22c44f8a71f916c"
+}
