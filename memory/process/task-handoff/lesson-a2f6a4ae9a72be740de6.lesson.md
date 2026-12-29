@@ -1,6 +1,6 @@
 # “不确定”“待补资源”“无等价”“延期”“契约未确认”这类占位只登记输入确实缺值的情况：登记前查源码、SDK 与写入时刻的目录，能实现的当场实现
 
-ID：`lesson-a2f6a4ae9a72be740de6` · 版本：12
+ID：`lesson-a2f6a4ae9a72be740de6` · 版本：13
 
 [本主题](index.md)
 
@@ -33,7 +33,7 @@ ID：`lesson-a2f6a4ae9a72be740de6` · 版本：12
 8. 下结论前同时查对应 Options/Attribute 类型声明和构建生成目录（如 hvigor 生成的 BuildProfile）；规格或已批准决策明确写出的条件，不以“release 语义一致”等理由自行删掉一腿，确认无等价时登记决策缺口交审批。
 9. 确实采用近似时，在占位登记或转换报告写明具体差异，供验收逐项核对，不只写在代码注释里。
 
-来源支持：31 张卡 · 已知 9 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
+来源支持：34 张卡 · 已知 10 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -45,6 +45,8 @@ ID：`lesson-a2f6a4ae9a72be740de6` · 版本：12
   卡片版本：`a212cb08c7f72548e4d1483b5d65e9a8b6fc7b561263a9c8620aacd3a4e4cc17`
 - [case-1e34d773c2861e17c5aa](../../../store/cases/case-1e34d773c2861e17c5aa/258f3f03e3bbeca94b51cd1f015908e27d0b84bbb38686491b0fa2390b289519.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
   卡片版本：`258f3f03e3bbeca94b51cd1f015908e27d0b84bbb38686491b0fa2390b289519`
+- [case-216dc90ba8d32d6dee6a](../../../store/cases/case-216dc90ba8d32d6dee6a/9595fbe0837a8f07fdb7e8a0b85311c053e3bc7ab1ab2916a628ad2981cb5166.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`9595fbe0837a8f07fdb7e8a0b85311c053e3bc7ab1ab2916a628ad2981cb5166`
 - [case-22af2599f65912001efb](../../../store/cases/case-22af2599f65912001efb/0fe4a1bd08964d5b27ef7c9cdb4f52e54add01d22c5ed954ff1d2cec97571865.json) · 结论：recommendation:2
   卡片版本：`0fe4a1bd08964d5b27ef7c9cdb4f52e54add01d22c5ed954ff1d2cec97571865`
 - [case-265e1cc8347c261db79d](../../../store/cases/case-265e1cc8347c261db79d/b64b73fe5fe9986da51607c16ed9f82174ad5e0c51fbaeb5655f7bae9edd777e.json) · 结论：diagnosis, recommendation:2
@@ -93,9 +95,13 @@ ID：`lesson-a2f6a4ae9a72be740de6` · 版本：12
   卡片版本：`838e9cf00f17a37613f126fd5d0e1cc5b4b2304f6a59b94b6fbf62026f087561`
 - [case-d23537ecc4c87801075a](../../../store/cases/case-d23537ecc4c87801075a/106a520d41fe5ade5716a95762d14efe9408afe630ca45b179912ecb9f57a01e.json) · 结论：recommendation:3
   卡片版本：`106a520d41fe5ade5716a95762d14efe9408afe630ca45b179912ecb9f57a01e`
+- [case-d23ab5b7cc8345337d0f](../../../store/cases/case-d23ab5b7cc8345337d0f/acc9be607cf020893d489319d77fef56db0c130f3da31712a5b6294d718f9bba.json) · 结论：diagnosis, recommendation:2, recommendation:3
+  卡片版本：`acc9be607cf020893d489319d77fef56db0c130f3da31712a5b6294d718f9bba`
 - [case-d5698429a34c85664785](../../../store/cases/case-d5698429a34c85664785/cdfeb294c14a280254fea37778a563799183fd19aadffd6c3e10775ea00878c2.json) · 结论：recommendation:1, recommendation:2
   卡片版本：`cdfeb294c14a280254fea37778a563799183fd19aadffd6c3e10775ea00878c2`
 - [case-ddbf301e2e83a466c644](../../../store/cases/case-ddbf301e2e83a466c644/d3779553ba6afcee2548d30c016b933f3f80fdead3f034a8ee6ac36aeaa2eda6.json) · 结论：recommendation:1, recommendation:3
   卡片版本：`d3779553ba6afcee2548d30c016b933f3f80fdead3f034a8ee6ac36aeaa2eda6`
+- [case-e5cf1757af22b70346c4](../../../store/cases/case-e5cf1757af22b70346c4/d3e51cafd6846349833f77c0fb4c1123a7f998dc50399ba4725d2a69b59b4eee.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`d3e51cafd6846349833f77c0fb4c1123a7f998dc50399ba4725d2a69b59b4eee`
 - [case-f4f67940ef03672d639c](../../../store/cases/case-f4f67940ef03672d639c/8b0f8cd0885859dace173e4df8a466bed5c355c4b465ccff0a51bc37428ccbc5.json) · 结论：recommendation:4
   卡片版本：`8b0f8cd0885859dace173e4df8a466bed5c355c4b465ccff0a51bc37428ccbc5`

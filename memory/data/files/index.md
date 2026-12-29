@@ -19,6 +19,9 @@
   - 时机：规格提取阶段，为备份恢复与原始数据库导入确定交换文件格式及与源格式的兼容边界时；实现导入时遇到规格要求拒收源格式时
   - 情境：源应用的备份 ZIP 内含源端 Room/SQLite 库文件（本机库可选加密，导出备份前先解密），外部导入也可直接选单独的数据库文件；迁移范围排除设备旧数据搬迁与旧版本迁移向导，但保留面向用户的本地导入导出；目标数据库用 relationalStore。
   - 例外：交换文件确为未解密的加密库（如 SQLCipher 本机库）时，可划为差异（relationalStore 文档没有写 encrypt 或 cryptoParam 能打开 SQLCipher 生成的加密库），导入时给出明确提示
+- [整库备份恢复本应用数据库时，库文件是 databaseDir/rdb/&lt;name&gt;，不补 .db](lesson-4980997e576430126a5c.lesson.md)
+  - 时机：数据层实现阶段，为整拷贝本应用数据库文件的备份、恢复或库文件存在判断确定磁盘路径时
+  - 情境：源应用用 context.getDatabasePath(库名) 直接复制、覆盖或检查自己的 SQLite 库文件；目标用 relationalStore，StoreConfig.name 沿用源库名（本身不带扩展名）。
 - [文件导入导出按源端运行时与库默认语义实现：OOM 兜底不改成读前大小阈值，无数量上限就取目标 API 最大值，ZipOutputStream 默认 DEFLATED，picker URI 末段解码后作显示名](lesson-8534b92df38e546092fe.lesson.md)
   - 时机：规格提取与数据层实现阶段，把源端导入导出的异常兜底、压缩流、系统选择器返回值与数量限制映射为目标平台实现时
   - 情境：Android 导入导出只在 catch(OutOfMemoryError) 时提示文件过大、没有大小阈值；用 ZipOutputStream 打包且未调用 setMethod；以 getFileName 一类 helper 取 DISPLAY_NAME；选择器用 EXTRA_ALLOW_MULTIPLE 不限数量。目标使用 DocumentViewPicker 返回的 URI，系统 zip API 不能控制 entry 名与时间而改手写容器；规格可能把 OOM 兜底写成“读前长度预检”，派工也写了“文件大小上限校验”。 也包括源端保存对话框允许文件名留空、只补后缀，得到“.json”这类只有扩展名的名字再作为 MediaStore DISPLAY_NAME 写入（安卓落盘为“_.json”），目标改用 DocumentViewPicker.save，以 newFileNames 预填文件名。
@@ -42,3 +45,6 @@
 - [移植安卓按存储类型或设备路径前缀判定的受限目录、root 分支时，不改写成鸿蒙绝对路径前缀：应用沙箱本身就在 /data/storage/ 下](lesson-698077e830e5461eb162.lesson.md)
   - 时机：功能实现与页面转换阶段，把源端受限目录、root 或“路径可访问”判定辅助函数，以及按存储类型分派的分支，翻译成目标侧的目录检查和按钮可用条件时
   - 情境：源端按文件对象携带的存储类型字段判定禁建目录（如经 SAF 访问的 Android/data、Android/obb），或用硬编码的安卓设备路径前缀（/storage、/mnt/media_rw 一类）判定 root、不匹配即要求 root 权限并禁用确认；目标应用实际浏览的是应用沙箱（context.filesDir 等，路径形如 /data/storage/el2/base/...）和用户授权的位置。
+- [读取或拷贝用户所选文件时先 fileIo.openSync(uri) 取 fd，不把 URI 当路径](lesson-b9c90e56f3a1ebad6f3b.lesson.md)
+  - 时机：数据层实现阶段，把源端对用户所选 URI 的 openInputStream（读全文或拷贝到应用私有文件）翻成 fileIo 调用时
+  - 情境：源端用 GetContent/OpenDocument 取得内容 URI 后读出文本，或拷贝覆盖到数据库、应用目录；目标改用 DocumentViewPicker.select 拿到授权 URI 字符串，手边有 readTextSync、copyFileSync 这类一步到位的接口。

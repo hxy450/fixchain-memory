@@ -36,6 +36,9 @@
 - [源 API 用返回值表示“被拒”、用异常表示故障，而目标 SDK 两者都 reject 时，用一个单次原语适配器还原三态，所有重试与返回码路径都经它](lesson-47faf26b44bb4075b0d2.lesson.md)
   - 时机：服务或引擎实现阶段，把以 boolean 返回业务结果、以异常表示 I/O 失败或目标丢失的源 API（如 MIFARE 扇区认证）映射到只以 Promise reject 报错的 SDK，并实现带重试或返回码的上层方法时
   - 情境：源方法返回 false 表示被拒并据此按偏好重试，只有 IOException、TagLostException 等才立即失败；目标方法返回 Promise&lt;void&gt;，被拒与 I/O、状态异常都以 BusinessError reject，d.ts 只列错误码、不说明各码对应哪种情形；同一文件里可能已有区分两者的单次函数，却只被部分路径调用。
+- [源列表经 switchMap、flatMapLatest 随条件换数据源时，目标丢弃旧条件的在途结果](lesson-600108070625168a60e5.lesson.md)
+  - 时机：规格提取与数据层实现阶段，把随筛选条件切换数据源的 LiveData/Flow 改为 Promise 查询时
+  - 情境：源端 ViewModel 用 switchMap、flatMapLatest、collectLatest 随搜索词或筛选条件切换数据源并由 Room 失效重查；目标没有同类机制，条件变化、数据变更刷新、订阅首查各发起一次异步查询再推给观察者。
 - [源端“目标不存在即返回空或静默”的查询与取消，对应鸿蒙 API 以错误码 reject：只捕获该码转回源语义](lesson-78d3c017b11f29563d19.lesson.md)
   - 时机：系统能力实现阶段，把源端“取不到就创建”的查询（如 KeyStore.getKey 返回 null 后生成密钥）或“对象可能已不存在也照样调用”的取消（如 NotificationManager.cancel）映射到鸿蒙 API 时；把收起软键盘这类“无事可做也不报错”的辅助调用封装成共享服务、并 await 在主操作之前时；或源端没有对应查询（凭据用写死的密钥做对称加密），目标改由 HUKS 生成并保管密钥、首次使用前自行写密钥存在性检查时
   - 情境：源端依赖“目标不存在时返回 null/false 或静默无操作”，调用结果直接决定首启初始化、删除或归档等主流程能否继续；目标 API 在 d.ts 的 @throws 里为“目标不存在”单列错误码（如 huks.isKeyItemExist、notificationManager.cancel），文档注释位于声明行之上。 也包括源端 InputMethodManager.hideSoftInputFromWindow（没有可收的键盘时不抛错，只返回布尔值，返回值不表示键盘是否真被收起：targetSdk 低于 36 时多为 false，Android 15 上打开了 refactorInsetsController 或异步 useZeroJankProxy 特性开关的系统构建也可能为 true（Android 16 只在 android-16.0.0_r1、r2 关闭 refactorInsetsController 而 useZeroJankProxy 异步时可能为 true）；Android 16 上 targetSdk 36 及以上的应用为 true，android-16.0.0_r1、r2 还要 refactorInsetsController 开关打开），目标改用 inputMethod.getController().hideTextInput()，它在没有绑定的编辑框或输入法客户端已解绑时以错误码 reject，而收键盘被 await 在生成、跳转等主操作之前。 也包括源端没有“取不到”这一步（如用写死的密钥做 DES 加解密），目标改为在 HUKS 别名下生成 AES 密钥，首次使用前由目标自己判断密钥是否存在再生成；首次安装时别名下必然还没有密钥。

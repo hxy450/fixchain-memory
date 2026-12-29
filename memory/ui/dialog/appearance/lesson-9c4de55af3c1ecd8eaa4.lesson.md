@@ -1,6 +1,6 @@
 # 只靠平台默认外观的 AlertDialog（含 DialogPreference 弹出的偏好对话框）迁移前写出完整可见契约：标题字号色与标题线、消息、按钮条与按钮集合、框体、宽度规则与进出场从源主题的平台资源取值；按钮按角色核对槽位，要求一比一时用共享自定义弹窗复刻；按钮排位与面板读对话框样式的 layout 资源，返回键与点外部两条取消路径分别核对
 
-ID：`lesson-9c4de55af3c1ecd8eaa4` · 版本：8
+ID：`lesson-9c4de55af3c1ecd8eaa4` · 版本：9
 
 [本主题](index.md)
 
@@ -30,10 +30,12 @@ ID：`lesson-9c4de55af3c1ecd8eaa4` · 版本：8
 6. 源端会同时显示多个对话框时，页内复刻由宿主根统一画一层遮罩（浓度取主题 backgroundDimAmount，不复用应用里碰巧存在的半透明颜色资源），面板组件只画面板，叠放与关闭顺序由宿主的对话框栈管理。遮罩点击按点外部取消契约处理：可取消就关闭最上层，并与返回键共用同一取消处理；源端不可取消时才只拦截点击。用 openCustomDialog 的 autoCancel 或 onWillDismiss(DismissReason.TOUCH_OUTSIDE) 承载点外取消时，系统按抬起点判定、不看按下点：给会消费触摸的区域挂 onTouch，按下时登记、抬起或取消后在本次事件处理完再清除，TOUCH_OUTSIDE 分支先排除已登记的触摸，返回键路径不受影响。自己对平台默认的判断与规格冲突时写进 handback 的 decision_gaps，不按较窄的规格实现，也不在注释里把规格的限制写成源端语义。
 7. 规格整合阶段在几条来源之间裁定按钮排位、大小写或取消方式时，只有带资源文件或行号回执的结论算查证：没有锚点的参考文档句子、只读主题文件或凭平台版本记忆得出的结论，都回到第 1 步的布局与主题资源核对；被判为误记的来源，其余片段也核对后再留在契约里，账本依据栏只写确实打开过的文件。
 
-来源支持：10 张卡 · 5 次迁移 · 5 个应用
+来源支持：11 张卡 · 6 次迁移 · 6 个应用
 
 ## 来源（按需复核）
 
+- [case-1c54d4fa087790e5b984](../../../../store/cases/case-1c54d4fa087790e5b984/579dc3393e74b92a788406213d4c0f0ee3e98b7c66c141a84954036f55edbbd2.json) · 结论：recommendation:3, recommendation:5
+  卡片版本：`579dc3393e74b92a788406213d4c0f0ee3e98b7c66c141a84954036f55edbbd2`
 - [case-20015832edaeb45f53bb](../../../../store/cases/case-20015832edaeb45f53bb/e436e2cb0d434dcb8b99ce7003edae792c8bbc680017f304524a5721eba5c29a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4, recommendation:5
   卡片版本：`e436e2cb0d434dcb8b99ce7003edae792c8bbc680017f304524a5721eba5c29a`
 - [case-21e1e83afaa8d814dc37](../../../../store/cases/case-21e1e83afaa8d814dc37/e91bdae00104b54955055668c33697f5397ad5637c34206f05bc4306013eb684.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3

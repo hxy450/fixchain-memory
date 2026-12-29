@@ -28,7 +28,7 @@ Android 的 startActivity 找不到处理方时同步抛 ActivityNotFoundExcepti
 
 - 对失败提示有疑问时，让拉起以拒绝返回（如传入没有处理方的链接或模拟拒绝的 Promise），逐个入口确认只出现一次源端提示，拉起成功时不提示，空链接仍走它自己的提示
 
-来源支持：3 张卡 · 1 次迁移 · 1 个应用
+来源支持：4 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 源码 android-36.1（android.app.Instrumentation、android.app.Activity、android.widget.Toast、android.widget.ToastPresenter）；AOSP platform/frameworks/base main（NotificationManagerService）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 1 步〕Android 的 Activity.startActivity 经 Instrumentation.execStartActivity 同步调用系统服务，再由 checkStartActivityResult 检查结果：START_INTENT_NOT_RESOLVED 或 START_CLASS_NOT_FOUND 时在调用线程同步抛 ActivityNotFoundException（Intent 带 component 的消息为 "Unable to find explicit activity class …"，否则为 "No Activity found to handle …"）；这条路径上框架只抛异常、不显示任何提示，提示由调用方 catch 后自己给；非 Activity 的 Context.startActivity（ContextImpl）同样经 execStartActivity 做这项检查，另在 Intent 没带 FLAG_ACTIVITY_NEW_TASK、也没指定启动任务 id，且 targetSdk 低于 N 或不低于 P 时先抛 AndroidRuntimeException

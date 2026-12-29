@@ -2,7 +2,7 @@
 
 ## 何时使用
 
-规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时
+规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时；页面实现或修改时为依赖库默认文案新建应用键或写字面量时
 
 ## 适用情境
 
@@ -26,15 +26,19 @@ HarmonyOS 在中文系统语言下优先取 zh_CN，合成的中文译文让界�
 5. 源 locale 缺少的键保持缺失，让平台回落 base；不按键集一致规则补写机器翻译，除非任务明确要求补译。
 6. 目标限定词按源限定词的粒度映射：仅语言的 values-zh → zh/，带地区的 values-zh-rCN → zh_CN/、values-zh-rTW → zh_TW/；skill 的“最少生成 zh_CN”一类规则不用来改写源端已有的限定词；skill 正文与逐项映射表说法不一时以逐项表为准，并在映射报告写明。
 7. 为已有键补某种语言的值时写进该语言的限定目录，base 保持源端默认 values 的值；用脚本批量写入前核对脚本最终打开的输出路径，写后按键比较 base 与该语言文件，确认默认值未被覆盖。
+8. 界面文字是依赖库默认串（应用 strings.xml 里没有，如引导页的下一页/完成、对话框库按钮、代码直接引用的库 R.string 键）而目标要为它新建应用键时，按依赖坐标取该版本 AAR 的 res/values*，键名和原值以读到的为准，把同名串写进 base 和库提供译文的语言目录，只写 base 或字面量不算完成；“缺键回落 base”指源端合并资源里该语言也没有这个键，不指应用自身 res 里没有。资源迁移派工的键范围写成“应用自身 res 的键＋界面实际用到的库字符串键”。
 
 ## 可选检查
 
 - 对非 base 语言目录对账：取值与 base 不同的业务字符串，都应能追溯到源端对应的 `values-<locale>` 条目。
 
-来源支持：5 张卡 · 已知 4 次迁移（部分未记录） · 已知 4 个应用（部分未记录）
+来源支持：6 张卡 · 已知 5 次迁移（部分未记录） · 已知 5 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 com.github.AppIntro:AppIntro 6.3.1（aar）；androidx.appcompat:appcompat 1.7.1；AOSP platform/tools/base mirror-goog-studio-main（资源合并）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 3、5 步〕系统优先从与设备状态匹配的限定词目录找资源，没有匹配的限定词目录、或目录里找不到该资源时才去 base 目录：语言目录里省略的键回落到 base 的值
 - 〔原因 / 做法第 6 步〕区域限定词可取 语言、语言_文字、语言_国家或地区、语言_文字_国家或地区，各部分用下划线连接（如 zh、zh_CN、zh_Hant_CN）；目录里含语言、文字等限定词时，取值必须与当前设备状态完全一致该目录才参与匹配
 - 〔原因〕系统语言为 zh-Hans 的设备上，HarmonyOS 应用优先取 zh_CN 目录的字符串，界面出现中文或中英混排，而同一设备上只有默认 values 的安卓应用显示英文
 - 〔做法第 7 步〕鸿蒙应用的字符串资源放在资源目录的 element/string.json（{"string": [{"name": …, "value": …}]}）：resources/base 是默认存在的目录，语言限定词目录（如 zh、zh_CN）由开发者自己在 resources 下与 base 同级创建，里面同样放 element/string.json；资源按类型和 name 访问，设备状态匹配到某个限定词目录、且其中有这个 name 时取它的值，没有匹配的限定词目录或其中没有这个 name 时取 base 的值，所以 base 里的值就是所有没有对应限定词目录的语言下显示的值
+- 〔做法第 8 步〕AAR 是 zip 包：库自带的串（应用没有同名覆盖时取它）默认在 res/values/values.xml，各语言在 res/values-<限定词>/values-<限定词>.xml；限定词可能带地区（如 values-zh-rCN、values-pt-rBR、values-uk-rUA），也可能是旧语言码（如印尼语的 values-in）
+- 〔何时使用 / 做法第 8 步〕AppIntro（com.github.AppIntro:AppIntro 6.3.1）引导页按钮串键为 app_intro_next_button、app_intro_done_button、app_intro_skip_button、app_intro_back_button，应用没有同名覆盖时默认值是大写的 NEXT、DONE、SKIP、BACK；库另带 35 个语言限定目录，简体在 values-zh-rCN（下一页、完成、跳过、上一页）、繁体在 values-zh-rTW（下一頁、完成、跳過、上一頁），没有只限定语言的 values-zh；35 个语言目录里 done、skip 两键都有，next、back 在 values-hu、values-lt、values-pt-rBR、values-tr、values-vi-rVN 里没有
+- 〔做法第 8 步〕安卓构建按「资源类型＋限定词＋名字」合并资源，应用的项只盖掉同一限定词的库项：应用只在 values/ 里写了和库同名的串、且构建配置没有限定语言时，库在各 values-<语言>/ 里的译文仍进 APK，这些语言的设备上显示的是库的译文，不是应用默认目录里那一份。应用在构建配置里用 localeFilters（AGP 8.8 起）或 resConfigs / resourceConfigurations 限定了语言时，范围外语言的库译文不打进 APK

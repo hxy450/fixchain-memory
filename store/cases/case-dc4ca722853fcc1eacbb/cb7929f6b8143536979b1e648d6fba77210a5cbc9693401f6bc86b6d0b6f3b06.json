@@ -1,0 +1,395 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-dc4ca722853fcc1eacbb",
+  "created_at": "2026-12-28T01:51:45.128043+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "配置回调里重跑含 setColorMode 的应用主题函数，冷启动无限递归崩溃",
+  "when": "规格提取与入口实现阶段，决定 UIAbility.onConfigurationUpdate 里做什么、哪些主题动作可以在回调中重跑时",
+  "description": "源应用有应用内主题设置（跟随系统、深色、浅色），目标用 setColorMode 承接，并打算在 onConfigurationUpdate 里跟随系统深浅变化重算主题状态。",
+  "summary": "首迁包每次冷启动都因栈溢出崩溃，窗口从未出现；崩在入口启动路径上，整个应用打不开，首测 94 项中 92 项失败、2 项部分通过（多数被本问题挡住，返修清单记录）。\n规格作者写前读到经验 lesson-f1069f51（版本 3），其中写着应用调 setColorMode 收不到这次切换的 onConfigurationUpdate 回调；\n它把这句写进设置切片规格（“setColorMode 收不到自家回调”“不触发自家 onConfigurationUpdate”）。\n实现者读到该规格后，让 onConfigurationUpdate 调 refreshTokens，refreshTokens 又整段调用 applyTheme（内部 setColorMode），\n注释写明“setColorMode receives no self callback”。之后的编译修复把调用对象从 ApplicationContext 换成 UIAbilityContext，递归结构未变。\n实际运行中 setColorMode 在调用返回前就回调了本应用的 onConfigurationUpdate，两者互相递归到栈溢出。\n返修让回调只按 newConfig.colorMode 重算并发布主题令牌、输入未变直接返回，不再调 setColorMode；重建安装后进程存活、无新崩溃日志。\n返修后期改用 ApplicationContext.setColorMode 的临时日志版本里，只在回调路径赋值的 latestColorMode 在调用前后两行日志之间发生了变化，说明回调同样在调用内发生，连冷启动传 COLOR_MODE_NOT_SET 也会（cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17674、L17682）。\n",
+  "recommendations": [
+    "应用内主题用 setColorMode 承接、又要在 onConfigurationUpdate 里跟随系统深浅时：把主题服务拆成两个入口，一个设颜色模式并发布主题状态（冷启动、用户切换时调用），一个只按 newConfig.colorMode 重算并发布（配置回调调用）；回调路径上不出现任何 setColorMode（ApplicationContext 与 UIAbilityContext 的都会在调用内同步回调本应用）。",
+    "规格里不要凭一句“某接口不会触发某回调”就让实现省掉防重入：系统配置回调按可能被自己的设置调用同步触发来写，需要的状态没变就返回，回调内不调用改配置的接口。",
+    "修订 lesson-f1069f514c0eb98702fb（版本 3，纠错）：删去适用情境里“应用用 setColorMode 设置深浅色时收不到这次切换的 onConfigurationUpdate 回调……onConfigurationUpdate 只覆盖跟随系统时的系统切换”这一断言。改为：应用调 ApplicationContext 或 UIAbilityContext 的 setColorMode 会在调用返回前同步回调本应用的 UIAbility.onConfigurationUpdate（HarmonyOS 6.1.0 模拟器实测，与深浅色适配指南“不会收到回调”的说法相反），冷启动传 COLOR_MODE_NOT_SET 也会；第 2、3 步仍挂在主题切换处触发，回调里只重解析、重绘、重设系统栏，不调 setColorMode，也不调内部会调它的应用主题函数（写进做法第 1 步）。依据：cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L261、L17682。",
+    "修订 lesson-4d0f0176b3d09c33f1eb（版本 12，纠错）：做法第 1 步“主题类接到全局主题状态，由应用入口在启动和 onConfigurationUpdate 时应用（如 ApplicationContext.setColorMode）”照字面写会递归。改为：启动和用户切换处调用 setColorMode；onConfigurationUpdate 只按 newConfig 刷新主题状态，不调 setColorMode（它会同步回调 onConfigurationUpdate，互相递归到栈溢出）。依据：cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L261。",
+    "召回失败 lesson-94715d0df4c03a8fb5a5：核对规格作者的复核拿到了它，做法第 2 步“在系统回调里调用其他可能改动同一配置的接口前，同样先确认它会不会同步触发该回调”认得出适用；它据此在规格里补了防重入要求，却紧接着断言 setColorMode 不触发自家回调（沿用错误说法，27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L505）。核对入口实现代码的复核没拿到（未送到）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/memory/ui/theme/lesson-f1069f514c0eb98702fb.lesson.md",
+          "at": "2026-12-24T17:45:34.824Z",
+          "reason": "实际读到的经验版本 3，适用情境写着“应用用 setColorMode 设置深浅色时收不到这次切换的 onConfigurationUpdate 回调”。这句与实测相反，是错误输入（agent-ac32756ed07a338b2.jsonl:L330-L331）。"
+        },
+        {
+          "key": "agent-ac32756ed07a338b2.jsonl",
+          "at": "2026-12-24T17:52:18.827Z",
+          "reason": "读到上述经验后写设置切片规格，写成“setColorMode 收不到自家回调，重解析挂在主题态变化处”和“setColorMode 不触发自家 onConfigurationUpdate”，并引该经验 ID；错误的平台事实从这里进入规格（同转录 L382-L383）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "交付桥梁：实现者的读取回执含上述两处断言（agent-a359a4fa9de15802f.jsonl:L112-L113）。复核后来追加的段落晚于这次读取。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:49:45.655Z",
+          "reason": "读到规格后写 refreshTokens 整段调用 applyTheme（含 setColorMode），并让 onConfigurationUpdate 调 refreshTokens，注释写“setColorMode receives no self callback — memory ui/theme lesson-7b19b801”（该条原文并无此句，规格把两个 ID 并列引用）（同转录 L475、L860）。回调里重跑设置颜色模式是它自己的写法，只在上述断言成立时才无害。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/common/ThemeService.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/memory/ui/theme/lesson-f1069f514c0eb98702fb.lesson.md",
+          "at": "2026-12-24T17:45:34.824Z",
+          "reason": "实际读到的经验版本 3，写着应用调 setColorMode 收不到这次切换的回调；与实测相反（agent-ac32756ed07a338b2.jsonl:L330-L331）。"
+        },
+        {
+          "key": "agent-ac32756ed07a338b2.jsonl",
+          "at": "2026-12-24T17:52:18.827Z",
+          "reason": "把这句写进设置切片规格（同转录 L382-L383）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "实现者实际读到含该断言的规格（agent-a359a4fa9de15802f.jsonl:L112-L113）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:33:46.928Z",
+          "reason": "Write 的 ThemeService 里 refreshTokens 标注供 onConfigurationUpdate 使用，实现为读偏好后调 applyTheme，applyTheme 按主题值调 setColorMode；没有只发布令牌的回调路径（同转录 L475、L483-L484）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "只在 HarmonyOS 6.1.0 模拟器（API 23）上观察到同步回调；其他版本与真机未核。",
+    "首写版本调用的是 ApplicationContext.setColorMode，交付版本经编译修复改为 UIAbilityContext；首写版本本身没有运行过，它同样会递归是依据返修后期日志推断的。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "A",
+    "score": 10,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前应用每次冷启动都崩溃，窗口不出现，任何功能都用不了（返修 cce7cbcc L261 崩溃栈，连续两次启动复现）。",
+    "quote": "首迁包每次冷启动都因栈溢出崩溃，窗口从未出现",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-f1069f514c0eb98702fb"
+    ],
+    "memory_detail": "本轮无注入系统。规格作者自己读了 lesson-f1069f51（版本 3，agent-ac32756 L330-L331）并照“收不到 onConfigurationUpdate 回调”一句写进规格（L382），实现者读该规格（agent-a359a4fa L112-L113）后在 L475、L860 据此写出回调里重跑 setColorMode。错在经验原文。实现者没有直接读该经验；注释引的 lesson-7b19b801 原文没有这句。复核 27d252af 核对规格作者、未拿到本条，L505 又追加了同一断言（晚于实现者读取）；复核 84fe26f4、c9c31d13 看过入口代码但没拿到 lesson-f1069f51 或 lesson-94715d0d、未发现递归。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "启动路径上必然崩溃，应用完全打不开。"
+  },
+  "job": "issue-dc4ca722853fcc1eacbb",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "cb7929f6b8143536979b1e648d6fba77210a5cbc9693401f6bc86b6d0b6f3b06"
+}

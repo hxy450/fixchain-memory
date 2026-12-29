@@ -10,6 +10,9 @@
   - 时机：界面实现与规格提取阶段，把由 BottomSheetBehavior 管理、初始收起且不可隐藏（setHideable(false)）的播放器等面板翻译为 ArkUI 壳布局与状态机时
   - 情境：源面板位于 CoordinatorLayout 内、底部导航之上，不可隐藏，可见性方法只切换容器 VISIBLE/GONE；目标可选窗口级 bindSheet 或 Stack 加 translate。
   - 例外：第 1 步“回到 COLLAPSED”只适用于源端不可隐藏的面板；源端允许隐藏、HIDDEN 是真实去向时，按源端保留 HIDDEN 及其出口。；容器初始 GONE、但里面的组件常驻挂载并自己上抛可见性时，这个组件要常建（如高度 0 加 clip，或用透明度与命中模式控制显示），不用 if 或 Visibility.None 包住；否则唯一能把可见性置真的组件永远不会被构建。
+- [FAB 用 layout_anchor 锚到 BottomAppBar 或其子视图时，按底栏接管定位来摆放](lesson-3b96d05d381eb4d76e18.lesson.md)
+  - 时机：规格提取阶段转写底栏与悬浮按钮的摆放关系时；界面实现与复核阶段为悬浮按钮确定坐标和投影时
+  - 情境：源布局为 CoordinatorLayout 加 Material BottomAppBar，FloatingActionButton 以 layout_anchor 指向底栏或底栏内嵌的子视图（自己不是底栏的子节点），停靠方式、末端间距、投影由底栏样式默认决定；目标没有等价的锚定容器，要自己算坐标。
 - [为已转换页面接线时保留“全屏底层 + 按状态切换的前景层”骨架；地图 SDK 不可用也不把全屏承载改成自绘小卡](lesson-4de4283ec625be7e976c.lesson.md)
   - 时机：功能切片为已转换页面接入 ViewModel、Service 与跳转，决定保留还是重写布局骨架时；巡检修复处理“缺少全屏地图承载”一类发现时
   - 情境：Android 页面以全屏 MapView/导航视图为底层，前景由 ViewModel 布尔状态（如 showRoute）切换两套覆盖层；导航页 FEATURE_NO_TITLE、只承载导航视图；目标地图/导航 SDK 暂不可用，页面转换阶段已写出带全屏占位底图与两态覆盖层的骨架。

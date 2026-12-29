@@ -1,0 +1,374 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-5d22e28667b9a6e6c734",
+  "created_at": "2026-12-28T02:26:21.105808+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "读系统联系人时靠 givenName 与 SDK 事件常量映射，系统联系人应用录入的数据对不上",
+  "when": "实现阶段，编写读取系统联系人的姓名与重要日期类型的映射时",
+  "description": "源端从 ContactsContract 的 StructuredName 行取名和姓、按 Event.TYPE 归类日期；目标用 @ohos.contact 的 queryContacts 读取系统联系人应用录入的联系人。",
+  "summary": "实现者写前读到了源码与数据规格：源端只在 GIVEN_NAME 列不存在（列索引 < 0）时跳过，列值为空时记为 \"??\" 继续导入。\n同时读到 SDK 声明：Name 只有 fullName 必填，givenName、familyName 可空；Event.labelId 可空，类上常量为\nCUSTOM_LABEL=0、EVENT_ANNIVERSARY=1、EVENT_OTHER=2、EVENT_BIRTHDAY=3。\n生成的联系人仓库却写成 givenName 为空就整条丢弃（\"??\" 回退随之走不到），姓名只取结构化字段、不用 fullName，按名查联系人也只比对 givenName 与 familyName；\n并把 labelId 当作与安卓 Event.TYPE 同一套编号：0→自定义、1→纪念日、2→其他、其余→生日。\n返修在模拟器（API 23）上打印原值：系统联系人应用录入的联系人只有 fullName（namePrefix 重复全名），没有 givenName；\n四种日期实际存为 0=重要日期、1=生日、2=农历生日、3=纪念日。\n用户可见后果：系统联系人应用录入的联系人整条被丢弃，“从联系人导入”与自动导入读不到这些人的日期，\n新建事件的联系人姓名联想为空，详情页的联系人按钮不出现；放行姓名后生日会被归成纪念日、纪念日归成生日。\n波及设置页导入、新建面板、详情页等多处。交付版另有查询构造抛异常的问题（单列处理），本项在查询修好后显现。\n返修改为只有全名时拆分名和姓、按实测编号归类（农历生日按生日），两端导入列表一致。\n",
+  "recommendations": [
+    "实现阶段读鸿蒙系统联系人姓名时，以必填的 name.fullName 为兜底：结构化字段有值按源端规则拼装，只有 fullName（系统联系人应用录入的即如此，namePrefix 还会重复全名）时拆出名和姓，拆法以安卓端对同一姓名实际写入的 GIVEN_NAME/FAMILY_NAME 为准（如末词为姓、“姓, 名”逗号形式、中日韩姓在前）；不以 givenName 缺失作为丢弃联系人的条件。",
+    "源端用 getColumnIndex(...) < 0 判列缺失、取值处另给 ?: 占位时，目标照两层分别实现：字段值为空时写占位或走回退，不把它译成整条记录跳过。",
+    "读系统联系人应用录入的日期类型时，按实测编号映射 labelId，不按 SDK 常量或与安卓 Event.TYPE 数值相同来推断：API 23 模拟器上系统联系人应用存 0=重要日期、1=生日、2=农历生日、3=纪念日。换系统版本时在系统联系人应用里每种类型各录一条，打印 queryContacts 原值定映射；离线阶段无法实测就登记为设备待验项，不在注释里写成一一对应。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/ContactsRepository.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/persistence/ContactsRepository.kt",
+          "at": "2026-12-24T18:07:36.000Z",
+          "reason": "正常输入：实现者读到源码 if (idValue < 0 || firstNameValue < 0) continue 判的是列索引，取值处 cursor.getString(firstNameValue) ?: unknownString，即名字为空仍导入（agent-a359a4fa9de15802f.jsonl:L68-L69）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/data.md",
+          "at": "2026-12-24T18:07:18.000Z",
+          "reason": "正常输入：规格 §5.1 写明 Row skipped if CONTACT_ID or GIVEN_NAME column index < 0，firstName = getString(firstName) ?: \"??\"（agent-a359a4fa9de15802f.jsonl:L39-L40）。"
+        },
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.contact.d.ts",
+          "at": "2026-12-24T18:43:46.000Z",
+          "reason": "平台输入：写前读到 Name 的 fullName: string 必填、givenName?/familyName? 可空，Event 的 labelId?（agent-a359a4fa9de15802f.jsonl:L712-L717）；事件常量见同转录 L208-L209。声明不说明系统联系人应用实际写哪个编号、是否填结构化姓名。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:44:39.000Z",
+          "reason": "收到上述输入后 Write 出 name.givenName === undefined 即 return null、只用结构化姓名字段，并按 labelId 0/1/2/其余 套安卓 Event.TYPE 映射，注释称常量齐全可一一对应（同转录 L741-L746）。给定名空值丢弃与源码、规格相悖；编号假设未登记为设备待验。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4,
+          "force": true,
+          "reason": "实现者用 Bash 读取安卓 ContactsRepository.kt 全文，回执含列索引判断与占位回退。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 68
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 69
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "实现者用 Bash 从 SDK 的联系人声明中抽取 Contact、Name 与 Event 的字段，回执返回 fullName 必填、givenName 可空、labelId 可空。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 712
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 713
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 716
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 717
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "第三方应用按 SDK 常量写入的事件读出时是哪套编号未核；返修按系统联系人应用的实测值映射，这类数据可能被归错类。",
+    "返修只对含空格或逗号的全名拆分，无空格的中文姓名整串记为名字；安卓端对这类姓名的拆分结果未做对照。",
+    "审查账描述为“姓氏为空”；按首迁代码与返修记录，实际是 givenName 缺失的联系人整条丢弃。交付版在查询异常修复前读不到任何联系人，未单独运行过带本项偏差的导入界面。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "系统联系人应用录入的联系人被整条丢弃：导入与自动导入读不到，姓名联想为空，详情页没有联系人按钮；日期类型编号也会把生日和纪念日对调（返修 cce7cbcc L11066、L11244）。",
+    "quote": "系统联系人应用录入的联系人整条被丢弃",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏离写入 L741/L745 由首迁实现代理写出，起点库没有读取系统联系人姓名与事件类型的经验；影子复核 84fe26f4（6 条经验）与 c139a180（3 条经验，只改了 trim）拿到的经验与本项无关，未改出偏差。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "公共的联系人仓库出错，导入、姓名联想、详情页联系人按钮多处页面功能一起失效。"
+  },
+  "job": "issue-5d22e28667b9a6e6c734",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "e99aea8ad2115fecb04f0c3275dc3017ab7abf4fb1f554f4ba94e980c3234703"
+}

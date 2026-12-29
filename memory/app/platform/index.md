@@ -23,6 +23,9 @@
 - [workScheduler 的 WorkInfo 至少设一个触发条件：源端为过校验设的占位约束不能直接删，改用可满足的条件](lesson-0209c9301fab579b4f0d.lesson.md)
   - 时机：规格提取、平台 API 查证与实现阶段，把 Android JobScheduler/WorkManager 后台任务映射为 HarmonyOS workScheduler 的 WorkInfo 契约并调用 startWork 时
   - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。
+- [为 user_grant 权限补 reason 时写授权前的用途说明，不拿拒绝提示类现成串](lesson-e78c55c8bbc2e4227df0.lesson.md)
+  - 时机：实现或编译修复阶段，在 module.json5 为 user_grant 权限补 reason、决定它引用哪条字符串资源时
+  - 情境：源端 Android 清单只声明权限、没有申请理由文字；目标 user_grant 权限必须写 reason 与 usedScene；目标 string.json 里有键名带 permission 或权限名的现成源端字符串。
 - [代理提醒不能原生表达的重复规则先保存完整规则再降级调度：不把平台投递缺口变成保存前拒绝](lesson-d8355536bfc9e5d67059.lesson.md)
   - 时机：执行阶段遇到平台提醒能力缺口时：编排者写平台缺口决策、实现者安排提醒新增或编辑流程中保存与系统调度的先后和能力检查位置时
   - 情境：源端提醒先写库再调度，AlarmManager 到点后由应用自己算下一次；目标 reminderAgentManager 的 ReminderRequest 只能原生表达部分固定周期（如按星期的 daysOfWeek），应用被杀后不能自行重排任意间隔；功能规格要求各单位的自定义重复都能保存，调度失败时保留提醒并显示原因。
@@ -60,7 +63,7 @@
   - 例外：规格已批准应用只在自己的沙箱内工作、不访问共享存储，并登记了这项差异
 - [源端 ACTION_SEND 加 createChooser 分享改用 systemShare 拉起系统分享面板，不用 sendData 隐式 Want](lesson-083fc5371b28ddbd6b0a.lesson.md)
   - 时机：功能实现阶段，把源端分享按钮或“系统分享面板”占位接成鸿蒙分享能力时
-  - 情境：源端用 Intent(ACTION_SEND) 设 type 为 text/plain、EXTRA_TEXT 为 URL 或文本，再经 Intent.createChooser 打开系统选择器；目标 ArkTS 页面的按钮回调需要拉起系统分享面板。
+  - 情境：源端用 Intent(ACTION_SEND) 设 type 为 text/plain、EXTRA_TEXT 为 URL 或文本，再经 Intent.createChooser 打开系统选择器；目标 ArkTS 页面的按钮回调需要拉起系统分享面板。也包括源端 ACTION_SEND 带 EXTRA_STREAM 和读授权分享导出的文件（如系统文件选择器返回的 Uri）。
   - 例外：源端是应用内自绘的分享面板（逐渠道按钮）时按应用内弹层迁移，不以系统分享面板替代
 - [源端 Activity 对自身 getWindow() 加的标志（FLAG_KEEP_SCREEN_ON、FLAG_SECURE 等）随该 Activity 窗口失效；映射到应用共享的 UIAbility 主窗口时按页面可见性成对开关（onShown 开、onHidden 关）](lesson-ea9a6cfecca9e091c7ea.lesson.md)
   - 时机：规格提取与页面实现阶段，把 Activity 的窗口标志映射为鸿蒙窗口 API 并写验收时
@@ -71,8 +74,8 @@
   - 情境：源 Activity 设置 PictureInPictureParams 或在 onUserLeaveHint 进入画中画，按 onPictureInPictureModeChanged 在完整 UI 与精简 UI 间切换；设置页有画中画开关，并检查系统是否允许。目标为 HarmonyOS 手机应用，项目 SDK 含 @ohos.PiPWindow.d.ts。
   - 例外：项目 compatibleSdkVersion 低于项目 SDK 中 PiPWindow 相关接口的 @since；决策已批准应用内替代（如应用内紧凑模式），此时按决策实现并登记差异；源端按页面或运行状态禁止进入画中画（如只在计时进行中才进入、另有阻止标志）时，setAutoStartEnabled 跟着同一条件开关，不改成全局恒开；源端的画中画设置开关同样保留，关掉时不自动进入
 - [源端 Material You 动态取色迁到 HarmonyOS：用 wallpaper.getColors 探测并取种子生成明暗配色、订阅 colorChange，失败回退源端固定配色；该接口已弃用，决策写明风险](lesson-9769c8f754044944d3ad.lesson.md)
-  - 时机：规格决策与主题层实现阶段，迁移源端 dynamicLightColorScheme/dynamicDarkColorScheme（Android 12+ 才启用、否则回退固定配色）与“动态配色”设置项时
-  - 情境：源主题在 SDK_INT &gt;= S 且设置开启时使用壁纸取色配色，否则用固定的 light/dark scheme；设置页有动态配色开关。目标公开 SDK 的 @ohos.wallpaper（@kit.BasicServicesKit 导出）提供 getColors(WallpaperType) 与 on('colorChange')；getColors 自 API 9 标记弃用，替代接口不在公开 SDK 中。
+  - 时机：规格决策与主题层实现阶段，迁移源端 DynamicColors 主题或 dynamicLightColorScheme/dynamicDarkColorScheme（Android 12+ 才启用、否则回退固定配色）与“动态配色”设置项时
+  - 情境：也包括 View 体系主题继承 DynamicColors 库主题或样式引用 @android:color/system_accent*、源端没有固定回退分支。源主题在 SDK_INT &gt;= S 且设置开启时使用壁纸取色配色，否则用固定的 light/dark scheme；设置页有动态配色开关。目标公开 SDK 的 @ohos.wallpaper（@kit.BasicServicesKit 导出）提供 getColors(WallpaperType) 与 on('colorChange')；getColors 自 API 9 标记弃用，替代接口不在公开 SDK 中。
   - 例外：审批在“降级为固定配色”与“弃用接口 + 回退”之间选了前者，此时设置项按决策呈现并登记差异；取色只换色板的来源：源端固定的 light/dark 两套配色原样保留作回退，不删、不改值；用明色板还是暗色板仍按源端原来的深浅色判断（跟随系统或应用的深浅色设置），不因接入取色改掉；选了“降级为固定配色”时，开关与偏好写入照留、配色保持源端固定色板；源端不支持时给用户的反馈（如提示不支持动态取色）不因降级省掉，按决策正文写进规格验收与实现分支（如开启时提示平台不支持），实现者接线前读到决策正文，不只看决策索引
 - [源端 await 分享结果再提示时，systemShare 的 show() 只代表面板已拉起：按 shareCompleted/dismiss 结算成功与取消](lesson-9abd54b8acda9f2b1983.lesson.md)
   - 时机：平台能力实现阶段，把源端会等待用户结果的分享调用映射为目标 API，并安排其后的成功/失败提示时
@@ -81,6 +84,10 @@
 - [源端“先读当前系统值、再按位移增量写回”的手势（如亮度）分别映射读写两侧；异步读取在页面就绪时预读基线](lesson-33791daf74fc4298779e.lesson.md)
   - 时机：界面实现阶段，把源端按下时读取窗口亮度等系统值、移动时按增量写回的手势迁到鸿蒙时
   - 情境：源端手势在 ACTION_DOWN 读取窗口当前亮度，未覆写时回退系统亮度设置，移动时按位移增量写回窗口；规格只给出写入接口（setWindowBrightness），读取侧要实现者确定。
+- [源端到点才读数据决定发什么通知时，不用内容定死的重复代理提醒顶替](lesson-dfc82d789c29ae0fe174.lesson.md)
+  - 时机：规格提取、迁移规划与后台通知实现阶段，为源端定时任务到点发通知选定鸿蒙承载方式时
+  - 情境：源端用 WorkManager 自重排的延迟任务或闹钟接收器到点查库、按当天与提前量筛选分组后拼正文发通知（可能按组发多条，当天无匹配则不发）；目标拟交 reminderAgentManager（标题正文在 publishReminder 时给定、到点不回调应用）承载。
+  - 例外：通知内容与是否发送在登记时就已确定（固定文案的单次或周期提醒）时，直接用代理提醒登记
 - [源端在保存带提醒的新任务后请求通知权限时，目标在同一保存后时点请求授权；拒绝码 1600004、1700001 归为未授权而非系统故障](lesson-1f90c20cca7c21b2bd22.lesson.md)
   - 时机：提醒与通知授权的规格提取和实现阶段，决定何时调用 requestEnableNotification、以及如何分类授权与提醒发布的拒绝结果时
   - 情境：Android 在新建任务保存成功并刷新列表后，仅当任务有提醒时间才调用通知或精确闹钟权限检查（checkForPermissions 一类），拒绝后任务保留；目标把权限业务划给提醒模块，任务模块只经保存后端口接线；HarmonyOS 用 notificationManager.requestEnableNotification 请求授权、reminderAgentManager.publishReminder 发布提醒。
@@ -100,6 +107,12 @@
   - 时机：规格提取与功能实现阶段，把安卓“总是询问”一类打开方式（queryIntentActivities 加 Intent.createChooser）映射为鸿蒙的外链或外部应用打开时
   - 情境：源端按偏好分发外链：询问模式先用 queryIntentActivities 列出能处理 ACTION_VIEW 的应用，再用 Intent.createChooser（EXTRA_ALTERNATE_INTENTS）每次弹选择器，其余模式走默认浏览器、Custom Tabs 或指定包名；目标准备把询问模式和默认浏览器模式并成同一个隐式 viewData Want 或 openLink 分支，并假定系统会弹选择框。
   - 例外：用户已批准把询问模式改为交给系统决定，并登记了这项差异
+- [源端用 ACTION_VIEW 打开某个联系人详情时，拉起系统联系人应用带 contactId](lesson-2507370c5b391e263cf7.lesson.md)
+  - 时机：规格提取与界面实现阶段，迁移打开某个系统联系人详情的跨应用跳转按钮时
+  - 情境：源端按钮用 ContactsContract 联系人 URI 加 Intent.ACTION_VIEW 打开系统联系人详情页；目标公开 SDK 与文档里只查得到联系人读取接口和选择器，没有打开某个联系人详情的接口。
+- [源端经 CalendarContract 读写系统日历时用 CalendarKit，不改成 .ics 文件](lesson-135e321886b62c091220.lesson.md)
+  - 时机：规格探查与迁移规划阶段判定系统日历读写能否实现时；实现阶段消费这类决策时
+  - 情境：Android 源经 CalendarContract 建本地日历账户、插入、查询或删除日程（如把应用记录导出到系统日历、从系统日历导入），目标是面向手机的 HarmonyOS 普通应用。
 - [源端通知迁到 NotificationRequest：按钮与每次构建用不同 requestCode，正文不给空串，builder 默认 largeIcon 照填（smallIcon 系统生成）](lesson-716d06e75b7c2102c36c.lesson.md)
   - 时机：实现阶段，把源端通知构造（多个 PendingIntent 动作按钮、可为 null 的 setContentText、helper 里 builder 预设的图标）映射为 wantAgent.getWantAgent 与 NotificationRequest 时
   - 情境：源端每次构建通知都给按钮取不同的 requestCode（如逐次取 elapsedRealtime），按钮 Intent 载荷随运行状态变化；部分通知（完成通知、没有文本的步骤）contentText 为 null。目标用 WantAgentInfo（wants、operationType、requestCode、wantAgentFlags）与 NotificationBasicContent（title、text）发布。 源端通知 helper 的 builder 先设默认 smallIcon/largeIcon，再由调用方按需覆盖。
@@ -111,3 +124,6 @@
 - [用应用内计时加长时任务替代后台 Worker 时，恢复入口共用逐步扣减函数，前台专属状态在每个退出点复位，通知正文按源端逐字段核对](lesson-35a684862ee500f08912.lesson.md)
   - 时机：实现或重写后台计时交接、持久化恢复、紧凑模式与进度通知时
   - 情境：源端由后台 Worker 跨步骤推进计时并发进度通知（正文含重量与步骤时长，具名高重要度渠道），回到前台取 Worker 已推进到的步骤；目标端改为应用内计时加长时任务，用应用内紧凑模式代替系统画中画、窗口常亮代替 WakeLock，恢复与退出清理都要自己写。
+- [读系统联系人的姓名与日期类型时以 fullName 兜底，labelId 按实测编号映射](lesson-ececed1f091bed39b34a.lesson.md)
+  - 时机：实现阶段编写读取系统联系人的姓名与重要日期类型的映射时
+  - 情境：源端从 ContactsContract 的 StructuredName 行取名和姓、按 Event.TYPE 归类日期；目标用 @ohos.contact 的 queryContacts 读取系统联系人应用录入的联系人。

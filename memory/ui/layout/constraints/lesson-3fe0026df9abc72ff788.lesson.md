@@ -1,6 +1,6 @@
 # ConstraintLayout 改写成 Column 顺序流前先列出各子项锚点：锚父底、锚兄弟与双 0dp 比例子项都要保留语义
 
-ID：`lesson-3fe0026df9abc72ff788` · 版本：3
+ID：`lesson-3fe0026df9abc72ff788` · 版本：4
 
 [本主题](index.md)
 
@@ -31,10 +31,12 @@ ID：`lesson-3fe0026df9abc72ff788` · 版本：3
 
 - dumpLayout 核对比例子项不超出其容器、锚底子项到内容层底的距离等于源 margin。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-0e986e77a866e9c59013](../../../../store/cases/case-0e986e77a866e9c59013/9c26d498dcd6b344ee4d997f26b79b4f8147347f4e1efc9bbe45cff5f037f334.json) · 结论：diagnosis
+  卡片版本：`9c26d498dcd6b344ee4d997f26b79b4f8147347f4e1efc9bbe45cff5f037f334`
 - [case-50467dd451cd7c5be566](../../../../store/cases/case-50467dd451cd7c5be566/576d85ed554b6494ecbd979e876e92990f5a759a97eae6b5285f4ffdf4ee1f1d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`576d85ed554b6494ecbd979e876e92990f5a759a97eae6b5285f4ffdf4ee1f1d`
 - [case-c85d8667f78c2cc8f53a](../../../../store/cases/case-c85d8667f78c2cc8f53a/6eac272c469021efc0fa86c1bd7b09b64347cd847ea3fb78fd57f022c9a82256.json) · 结论：recommendation:2, recommendation:3

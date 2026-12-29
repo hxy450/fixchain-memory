@@ -54,7 +54,7 @@
   - 情境：多个品类详情页共用一个基类 ViewModel，基类显示 getter 用通用精度格式化（如 formatPrice 保留两位）；某一品类的静态字段与源端联动代码使用不同精度（如 getPrice(..., 3)），子类尚未覆写对应 getter。
   - 例外：子类覆写只换精度：基类 getter 里已有的无数据兜底（如空值或无高亮时返回“--”）等格式化以外的处理要在覆写里原样保留，不要覆写成只调用高精度 formatter 的一行。
 - [字符串语言目录与键集按源端实际存在的 values-&lt;语言&gt;（含依赖库合并资源）镜像：限定词粒度照源，不合成译文，缺键回落 base](lesson-b58df29f032cc6a8c9d6.lesson.md)
-  - 时机：规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时
+  - 时机：规格提取与资源迁移阶段，确定要迁移哪些 values-* 语言目录及其目标限定词、目标生成哪些语言限定字符串目录及各键取值、源 locale 缺键如何处理时；页面实现或修改时为依赖库默认文案新建应用键或写字面量时
   - 情境：Android 源只有默认 res/values/strings.xml（常为英文），没有 values-zh 等语言限定目录；规格要求与源应用逐屏对齐或写明“不擅自翻译”；资源转换 skill 带有“至少生成两套语言、默认英文则补 zh_CN”一类通用规则；设备可能使用中文系统语言。也包括源端有多个 values-xx（如 es/fr/it/pt/ru/zh/zh-rTW）并提供应用内语言切换，规格或主会话却自定“默认只迁 values + values-zh”，并以“项目决策优先”覆盖资源 skill 的“全部转换”硬规则；部分语言目录键集不全，skill 要求键集一致并自动补译。也包括源端只有仅语言限定的 values-zh，skill 正文写“values-zh-rCN 或 values-zh → zh_CN 或 zh”并要求最少生成 zh_CN，而详细映射表写 values-zh→zh、values-zh-rCN→zh_CN。
   - 例外：规格或决策明确要求本轮新增本地化语言；此时按批准的译文来源生成，并在报告中注明源端没有该语言；源端引用 android.R.string.* 等框架字符串：译文由系统按设备语言提供，按系统字符串的经验为已有语言补框架译文（必要时补地区目录）
 - [带参 $r 字符串资源里的字面百分号不照搬 Java 的 %% 转义：组件经 $r 传参显示时写单个 %](lesson-8fb4a4034f1de049d4ff.lesson.md)
@@ -91,16 +91,25 @@
   - 时机：页面实现阶段，为源端 stringResource(android.R.string.ok)、@android:string/cancel 一类系统字符串，或由框架默认提供的对话框按钮文案选择目标文案来源并新建应用字符串键时
   - 情境：源码或布局引用 android.R.string.ok、cancel 等框架字符串，它们不在应用 strings.xml 中，由系统按设备语言提供译文；目标工程已有多个语言限定目录（可能区分简繁）；转换者准备新增一个应用键（如 button_ok），只在 base 写英文值。也包括源端没有显式引用：ListPreference、EditTextPreference 等偏好对话框的 XML 未声明 positiveButtonText/negativeButtonText，按钮由框架默认 @android:string/ok、cancel 提供，而应用恰好也有 ok、cancel、confirm 等同名或近义键。
   - 例外：判断「未声明按钮文案」要连主题一起看：偏好 XML 或应用主题（偏好对话框样式）另设了 positiveButtonText/negativeButtonText、指向应用自己的字符串时，按钮文案就是应用串，沿用应用键是对的，不在这条范围内。
+- [源端界面字符串含有 emoji 形态的符号（如 ▶）时，换成没有 emoji 形态的同形字符](lesson-5d721d44dec797ea8075.lesson.md)
+  - 时机：界面实现阶段，迁移代码或字符串资源里拼接的符号字符时
+  - 情境：源端界面字符串直接含 U+25B6 ▶ 一类带 emoji 形态的符号，原版按单色文字显示；目标准备照抄进 Text。
 - [源端经 Context 取安卓 DateFormat 格式器时，目标跟随系统小时制与地区日期样式，不拼固定 HH:mm、yyyy-MM-dd](lesson-1fb47afe00a9f637405d.lesson.md)
   - 时机：界面与数据装配阶段，把源端用 DateFormat.getTimeFormat(context)、getMediumDateFormat(context) 一类方法生成的显示文本（如列表行发布时间：当天显示时刻、较早显示日期）迁到目标时
   - 情境：源端经 android.text.format.DateFormat 的 getTimeFormat、getDateFormat、getMediumDateFormat、getLongDateFormat（参数是 Context）取格式器，输出随用户的 12/24 小时设置与当前区域变化；目标准备用 getHours/getMinutes 补零拼 HH:mm，或把较早日期拼成 yyyy-MM-dd。
+- [源端逐段拼接并套 BulletSpan 时，段间换行和圆点尺寸按辅助函数与构造参数还原](lesson-f5bf141505149599a8fd.lesson.md)
+  - 时机：规格提取与界面实现阶段，把 SpannableStringBuilder 拼接的项目符号列表写成目标布局时
+  - 情境：源端经辅助函数逐段 append 文本（段前、段后各追加换行）并套 BulletSpan(…)，目标准备逐段渲染 Text。
+- [用 Intl 生成 12 小时制时刻文本上屏时，把 U+202F 换成 U+00A0](lesson-841f461be946af7b6a6b.lesson.md)
+  - 时机：界面实现阶段，把平台本地化格式器生成的 12 小时制时刻字符串放进界面文本时
+  - 情境：源端用 DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) 一类本地化时刻格式显示 12 小时制时刻（en-US 下时间与 AM/PM 之间，Android 14 起系统 ICU 数据里是 U+202F、Android 7.0 到 13 是普通空格，两种在安卓上都显示出间隔），目标用 Intl.DateTimeFormat 生成同一字符串并以默认字体的 Text 显示。
 - [移植文本组件时先确认显示的是原始字符串还是加工后的富文本（Compose AnnotatedString、Html.fromHtml、带标记的字符串资源），样式、链接识别与点击要落到目标端；Html.fromHtml 只产出单个符号实体、按大字号逐个生成作页码点等图形时不算富文本，按源字体下的可见几何绘制图形](lesson-57a52be767730880cbba.lesson.md)
   - 时机：界面实现阶段，把源端 Compose Text、TextView 或对话框正文译成 ArkUI Text 时
   - 情境：源组件先调用工具函数（如按正则识别 URL、附加 LinkAnnotation 的 buildAnnotatedStringWithUrls）生成 AnnotatedString 再交给 Text；目标页面规格和验收条目只写了空值隐藏、折叠展开等布局行为。也包括 View 体系以 Html.fromHtml、setMessage(resId) 或 android:text 引用带 `&lt;b&gt;`/`&lt;i&gt;`/`&lt;a&gt;` 标记或 CDATA 的字符串资源，并用 LinkMovementMethod 让链接可点；目标准备用 Text($r(...)) 直接显示，或在正文外另起链接行。也包括循环中逐个 new TextView、setText(Html.fromHtml("&amp;#8226;")) 并 setTextSize(35) 作翻页圆点：内容只有一个符号，可见尺寸、步进与垂直位置取决于源字体（Roboto）的字形度量。
   - 例外：源端用 getString 取出不带 CDATA 的带标记资源后直接 setText（不经 Html.fromHtml、不设 LinkMovementMethod）时，样式在取值时已被去掉，源端显示的就是纯文本；目标照纯文本显示与源端一致，不必解析成 Span。要按富文本处理的是经 getText、setMessage(resId)、布局 android:text 引用或 Html.fromHtml 显示的情形。
 - [系统语言映射按 BCP 47 的 script/region 逐类写到语言包，不把源端对裸 'zh' 等精确值的特判扩成前缀匹配](lesson-b853123dbef8142607fd.lesson.md)
-  - 时机：规格提取与实现阶段，把源端初始语言选择翻译成目标端系统语言解析函数及其验收判据时
-  - 情境：源端按设备返回的语言代码挑选语言包，并对某个精确值做特判（如 === 'zh' 时改用 zh-TW），或由 navigator.language 等检测结果直接匹配语言包名（如 zh-CN）；目标系统语言 API 返回 zh-Hans-CN、zh-Hant-TW 这类带 script/region 的标签。
+  - 时机：规格提取与实现阶段，把源端初始语言选择翻译成目标端系统语言解析函数及其验收判据时，或目标改用代码表按系统语言挑语言数据时
+  - 情境：源端按设备返回的语言代码挑选语言包，并对某个精确值做特判（如 === 'zh' 时改用 zh-TW），或由 navigator.language 等检测结果直接匹配语言包名（如 zh-CN）；目标系统语言 API 返回 zh-Hans-CN、zh-Hant-TW 这类带 script/region 的标签。也包括源端没有自己挑语言包的代码、语言由安卓资源框架按 values-&lt;语言&gt;-r&lt;地区&gt; 解析（getString、getQuantityString 等），而目标改为自己用代码表按系统语言挑语言数据。
   - 例外：“保留严格相等”的前提是源端拿来比较的值本身可能带 region 或 script（如 navigator.language 一类返回 zh-CN 的检测结果），裸 zh 只是其中一种。源端取值的接口只返回语言子标签时（如安卓 Locale.getLanguage() 对简体、繁体都返回 zh），源端的 === 'zh' 实际命中所有中文变体，按它在源端实际命中的范围写映射，不能据本条把目标端改成只认裸 zh。
 - [自研 HTML 转 Text/Span 渲染正文链接：href 按文章地址解析成绝对地址，点击绑到各链接 Span，块外行内链接不转纯文字](lesson-f722f361e16fb647c38c.lesson.md)
   - 时机：界面实现阶段，自研 HTML→原生富文本渲染器（替代 Jsoup 加 AnnotatedString、Html.fromHtml 一类源端转换器）处理 &lt;a&gt;、确定链接地址与点击绑定时；自建块切分决定块标签之外的行内内容怎样交给行内渲染时

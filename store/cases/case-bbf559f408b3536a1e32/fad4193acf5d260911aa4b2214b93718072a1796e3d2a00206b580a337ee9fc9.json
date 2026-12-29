@@ -1,0 +1,417 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-bbf559f408b3536a1e32",
+  "created_at": "2026-12-28T02:21:40.830027+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "滚动隐藏底栏在首页和收藏页不生效：List.onScroll 的（本帧偏移，滚动状态）被当成（x, y 位置），收藏页的上报通道还在接线时被删掉",
+  "when": "界面实现与壳层接线阶段，用列表滚动回调按滚动方向驱动底栏等外壳控件，并把各页的上报通道接到壳层时",
+  "description": "源端用 BottomAppBar hideOnScroll、nestedScroll 一类机制让任意页面的可滚动内容按滚动方向联动外壳控件；目标在 List/Scroll 上挂滚动回调自行判断方向，子页面与壳层由并行的实现者分别编写。",
+  "summary": "用户可见后果：实验设置“滚动时隐藏导航栏”开启后，原版下滑时底栏滑走并保持隐藏，鸿蒙首页和收藏页滑动停下后底栏仍在（返修运行观察 cce7cbcc L10066、原版对照 L10119；收藏页一侧另由下述接线代码确认），这项设置在两个主页面都不生效。设置页与实验设置页另属别的问题，本卡不含。\n\n写前输入：壳层 Index.ets 头部契约写明 onScrollDirectionChanged 的含义是“true = 向下滚、false = 向上滚”，源端是 MainActivity 在 hide_scroll 开启时设 bottomBar.hideOnScroll。要求本身正确、足够；缺的是 ArkUI 回调形参，这在本机 SDK list.d.ts 里写明为 onScroll(event: (scrollOffset: number, scrollState: ScrollState) => void)（API 12 起废弃，改用 onDidScroll），两位实现者都没有读这条声明。\n\n偏差一（首页、收藏页各一处）：收藏页实现者写 List 的 .onScroll((_xOffset, yOffset))，把 yOffset 与上次值比大小当作滚动方向（agent-ab934441bc37d4ee5 L651；此前写详情页时凭记忆认定 onScroll 签名是 (xOffset, yOffset)，L477，该签名只对 Scroll 成立）。编译修复阶段为首页补上报时又凭记忆写了同样的形参和比较（agent-af0f928ca480e5703 L1949-L1950）。第二个形参实际是 0/1/2 的滚动状态，number 形参接枚举编译照常通过；按代码推断首页是开始滚动时判为下滑、停下时判为上滑，底栏隐藏后又弹回。\n\n偏差二（收藏页接线）：壳层实现者在 19:23:23 grep 收藏页时还看不到上报代码（agent-a2ad6c7cf71570122 L481-L482），收藏页实现者在 19:24:00-19:24:08 才加上 onScrollDirectionChanged 属性和发射（agent-ab934441 L643、L651）；壳层实现者没有重读，19:24:52 把 FavoritesTab({ onScrollDirectionChanged }) 改成 FavoritesTab()，随后把“收藏页与设置页滚动不驱动底栏”写成登记差异（L536、L541）。属性带空默认值，编译不报错；收藏页的滚动上报从未接到壳层，即使形参写对也不生效。\n\n返修（cce7cbcc L10151）：首页、收藏页改用 onDidScroll 的本帧偏移，经 ShellNav.scrolledBy 直接上报（排除末端回弹），删掉两页的属性和 Index 里的传参；复测“隐藏行为与原版一致”（L10180）。\n",
+  "recommendations": [
+    "源端按滚动方向显隐底栏、FAB 一类控件、目标在 List/Scroll/Grid 上自己判方向时：挂 onDidScroll（API 12+），第一个形参就是本帧滚动偏移，直接用正负号判方向（正为向末尾），第二个形参是 ScrollState 而不是另一轴或纵向坐标；不要拿两次回调值相减当位置差，需要绝对位置取 Scroller.currentOffset()。列表带回弹边缘效果时，到末端后回弹的反向偏移不当作反向滚动。",
+    "同名滚动事件在不同组件上形参含义不同：List.onScroll 是 (scrollOffset, scrollState)，Scroll.onScroll 是 (xOffset, yOffset)，两个 number 形参的写法都能编译。写回调时按当前组件在 .d.ts 里声明的形参名和顺序取用，不把另一组件上用过的签名搬过来。",
+    "壳层与子页面由并行实现者分别写、壳层契约要求子页面上报事件时：改调用处传参前重读子组件当前版本；子组件尚未提供该属性就保留传参契约并列为对方待办，不按一次中途快照删掉通道、自行登记为差异。属性带空默认值时少传不会编译报错。",
+    "召回失败 lesson-6e558834938be19c04e2：收藏页实现者在必读清单里读到它的摘要（agent-ab934441bc37d4ee5.jsonl:L35），查 vibrator 声明时还引用了它（L234），但 List.onScroll 仍凭记忆认定签名（L477、L651）没有查 list.d.ts；首页写者（agent-af0f928ca480e5703）和两次影子复核均未拿到这条。",
+    "召回失败 lesson-35f4f9b3cf566d33e79c：未送到。壳层实现者按约 90 秒前的 grep 结果删掉收藏页传参（agent-a2ad6c7cf71570122.jsonl:L482、L536），该写者和核对它的影子复核都没有拿到这条。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/tabs/FavoritesTab.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/Index.ets",
+          "at": "2026-12-24T19:22:26.881Z",
+          "reason": "正常输入：收藏页实现者 Read 到壳层契约，要求按滚动方向上报（true = 下滚）供 hide_scroll 使用（agent-ab934441bc37d4ee5.jsonl:L626、L628）；要求正确，回调形参不在其中。"
+        },
+        {
+          "key": "agent-ab934441bc37d4ee5.jsonl",
+          "at": "2026-12-24T19:24:08.479Z",
+          "reason": "收到方向上报要求后，在 List 上写 .onScroll((_xOffset, yOffset))，用 yOffset 与上次值比较发方向；实际第二个形参是 ScrollState。写前未读 list.d.ts，此前凭记忆认定签名为 (xOffset, yOffset)（L477、L633、L651）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/tabs/HomeTab.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/Index.ets",
+          "at": "2026-12-24T20:14:58.737Z",
+          "reason": "正常输入：编译修复者 grep 到壳层契约“主列表滚动方向上报”及两处传参，确认首页缺属性和发射（agent-af0f928ca480e5703.jsonl:L1933-L1935、L1949）。"
+        },
+        {
+          "key": "agent-af0f928ca480e5703.jsonl",
+          "at": "2026-12-24T20:15:12.951Z",
+          "reason": "为首页 List 补 .onScroll((xOffset, yOffset))，按 yOffset 增减判方向并发给壳层；List.onScroll 的第二个形参是滚动状态。写前未读声明（L1949-L1950）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash grep 壳层 Index.ets 的 onScrollDirectionChanged，回执返回契约行与两处传参行，是写 HomeTab 发射前收到的内容。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1934
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1935
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "Bash 内 python 改写 HomeTab.ets（加属性、成员和 .onScroll 发射）并回执 ok。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1950
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1951
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/Index.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/tabs/FavoritesTab.ets",
+          "at": "2026-12-24T19:23:23.751Z",
+          "reason": "壳层实现者拿到的中途快照：grep 只见收藏页内部一个无参 .onScroll，没有对外上报属性（agent-a2ad6c7cf71570122.jsonl:L481-L482）。这份结果在写入时已过期，收藏页实现者于 19:24:00-19:24:08 加了属性和发射。"
+        },
+        {
+          "key": "agent-a2ad6c7cf71570122.jsonl",
+          "at": "2026-12-24T19:24:52.690Z",
+          "reason": "未重读收藏页，把 FavoritesTab({ onScrollDirectionChanged }) 改为 FavoritesTab()，放弃自己先前写的“收藏页也要上报”契约并登记为差异（L484、L536、L539-L541）；收藏页滚动从此到不了底栏。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash grep 收藏页的 hide_scroll/onScroll/ScrollDirection，回执只返回一行无参 .onScroll，是删传参前拿到的快照。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a2ad6c7cf71570122.jsonl",
+              "line": 481
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a2ad6c7cf71570122.jsonl",
+              "line": 482
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "开启实验设置“滚动时隐藏导航栏”后，首页和收藏页下滑停下后底栏仍在，原版会滑走并保持隐藏（cce7cbcc L10066、L10119）。",
+    "quote": "这项设置在两个主页面都不生效",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "本次没有首写注入台账；三个写者的偏离写入都不是影子复核写的，也没有照任何经验原文写：收藏页写者只读到“查 d.ts”的摘要（L35）而未对 onScroll 执行，另两处偏离与所读经验无关。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "一项设置在首页和收藏页不生效，列表浏览等主操作照常。"
+  },
+  "job": "issue-bbf559f408b3536a1e32",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "fad4193acf5d260911aa4b2214b93718072a1796e3d2a00206b580a337ee9fc9"
+}

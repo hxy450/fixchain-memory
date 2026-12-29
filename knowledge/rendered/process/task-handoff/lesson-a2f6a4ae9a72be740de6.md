@@ -29,10 +29,10 @@
 8. 下结论前同时查对应 Options/Attribute 类型声明和构建生成目录（如 hvigor 生成的 BuildProfile）；规格或已批准决策明确写出的条件，不以“release 语义一致”等理由自行删掉一腿，确认无等价时登记决策缺口交审批。
 9. 确实采用近似时，在占位登记或转换报告写明具体差异，供验收逐项核对，不只写在代码注释里。
 
-来源支持：31 张卡 · 已知 9 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
+来源支持：34 张卡 · 已知 10 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，openharmony ets 6.1.0.105；文档副本含到 API 26 的内容，超出 SDK 的已注明）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 平台资源 android-34；框架源码 android-36.1；androidx Compose 1.10.3（foundation、ui、ui-unit、ui-graphics，按字节码核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
-- 〔做法第 5 步〕本地 SDK 有两套声明：openharmony/ets（component、api、kits）和 hms/ets（api、kits）；@kit.* 只是转导出
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，openharmony ets 6.1.0.105；文档副本含到 API 26 的内容，超出 SDK 的已注明）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 平台资源 android-34；框架源码 android-36.1；androidx Compose 1.10.3（foundation、ui、ui-unit、ui-graphics，按字节码核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+- 〔做法第 5 步〕本地 SDK 有两套声明：openharmony/ets（component、api、kits）和 hms/ets（api、kits）；@kit.* 只是转导出。工程级 build-profile.json5 的 runtimeOS 为 HarmonyOS 时，hms/ets 下的 Kit 也可直接用（例：systemShare 只声明在 hms/ets，由 @kit.ShareKit 导出，只搜 openharmony/ets 查不到）；以 HMS 不适用为由认定没有对应能力，只在 runtimeOS 确为 OpenHarmony 的工程成立
 - 〔做法第 5 步〕混合模式：CommonMethod.blendMode(value: BlendMode, type?: BlendApplyType)（@since 12），默认 BlendMode.NONE（效果同 SRC_OVER），BlendApplyType 默认 FAST，OFFSCREEN 为离屏混合
 - 〔做法第 5 步〕渐变平铺：linearGradient/sweepGradient/radialGradient 的选项有 repeating?: boolean（默认 false）；drawing.ShaderEffect.createLinearGradient(startPt, endPt, colors, mode: TileMode, …)，TileMode：CLAMP 0、REPEAT 1、MIRROR 2、DECAL 3
 - 〔做法第 5 步〕属性集合式读取的例子：窗口亮度在 Window.getWindowProperties() 返回的 WindowProperties.brightness（没有 getWindowBrightness）；系统亮度在设置模块的键 settings.display.SCREEN_BRIGHTNESS_STATUS（0–255）

@@ -10,6 +10,10 @@
   - 时机：实现或修复阶段，把 Android NumberFormat.getCurrencyInstance() 的价格格式化改写为 @kit.LocalizationKit 的 intl.NumberFormat，并确定币种来源与显示形式时
   - 情境：源端用不带币种参数的 NumberFormat.getCurrencyInstance() 按默认 locale 格式化金额；目标用 intl.NumberFormat(locale, { style: 'currency', ... })；任务或巡检要求“随系统 locale 选择币种”，而 SDK 声明里查不到 region→currency 的接口。
   - 例外：应用需要多币种或按用户地区切换币种时，不能用固定前缀代替格式化器；基线显示 $ 而 currencyDisplay 默认的 symbol 显示成 US$ 时，先改用 currencyDisplay: 'narrowSymbol'（文档以 USD 为例：symbol 为 -US$12,300.00，narrowSymbol 为 -$12,300.00），保留格式化器的分组和小数规则；它也拿不到基线形式时，才按第 2 步直接格式化。
+- [Kit 入参类型在 d.ts 里是无构造函数的 class 时写类型化对象字面量，不 new](lesson-27363f3dbe0f526ed1fe.lesson.md)
+  - 时机：功能实现阶段，给 HarmonyOS Kit 的查询或操作接口构造 d.ts 声明为 class 的参数对象时
+  - 情境：要传给系统 Kit 接口的参数类型只含数据字段，d.ts 在命名空间里写作 class、没有声明 constructor（如 contact.ContactAttributes）；生成阶段只能编译、不能上设备运行。
+  - 例外：声明里有 constructor，或接口参考示例用 new 构造的类型，按声明与示例写
 - [MessageDigest 改用 cryptoFramework Md 时，空输入不调用 update，直接返回该算法的空输入摘要](lesson-31b2022cb16eba3d9f1e.lesson.md)
   - 时机：实现阶段，把对可能为空的字符串求摘要（缓存键、内容哈希）的 MessageDigest 调用改写为 cryptoFramework.createMd 时
   - 情境：源端对可能为空的字段（标题、摘要文本等）无条件求摘要，空串是正常路径；目标用 cryptoFramework.createMd + update({ data }) + digest()。

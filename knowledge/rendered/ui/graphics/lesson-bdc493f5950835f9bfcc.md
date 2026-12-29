@@ -32,7 +32,7 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
 
 - dumpLayout 读取图标 bounds 除以屏幕密度，与 Android 固有 dp 逐项对比。
 
-来源支持：12 张卡 · 10 次迁移 · 10 个应用
+来源支持：16 张卡 · 11 次迁移 · 11 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，openharmony ets 6.1.0.105；文档副本含到 API 26 的内容，超出 SDK 的已注明）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 平台资源 android-34；框架源码 android-36.1；androidx Compose 1.10.3（foundation、ui、ui-unit、ui-graphics，按字节码核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕安卓目录 dpi：ldpi 120、mdpi 160（DENSITY_DEFAULT）、hdpi 240、xhdpi 320、xxhdpi 480、xxxhdpi 640；固有 dp = px × 160 ÷ 目录 dpi（xhdpi ÷2、xxhdpi ÷3、ldpi ×4/3）

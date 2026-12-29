@@ -1,6 +1,6 @@
 # 计划把 AC 记到 packet 时，标侧文件须在其输出或写权内；跨页面/组件的深色主题接线单独排给有写权的任务，不以“后续阶段接线”代替负责方
 
-ID：`lesson-5d91af2a5eb89405dcd2` · 版本：2
+ID：`lesson-5d91af2a5eb89405dcd2` · 版本：3
 
 [本主题](index.md)
 
@@ -26,9 +26,11 @@ ID：`lesson-5d91af2a5eb89405dcd2` · 版本：2
 2. 需求横跨所有页面和公共组件（深色主题选色、全局字号缩放等），而各切片写权都不含主题文件和公共组件时，单独排一个有写权的 packet：新建共享的可观察主题状态、在应用壳订阅系统设置、改组件与页面的取色；或者把这些文件显式授予某个切片。
 3. 派工或基础契约写“由后续阶段/页面接线完成”时，同时写明接收的切片、要新建或修改的文件以及写权；写不出接收者就按计划缺口退回规划，不带着空白继续执行。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-216dc90ba8d32d6dee6a](../../../store/cases/case-216dc90ba8d32d6dee6a/9595fbe0837a8f07fdb7e8a0b85311c053e3bc7ab1ab2916a628ad2981cb5166.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`9595fbe0837a8f07fdb7e8a0b85311c053e3bc7ab1ab2916a628ad2981cb5166`
 - [case-a45ab89c0b8c0037985c](../../../store/cases/case-a45ab89c0b8c0037985c/de119bb3e66da70a03dabe9dd98b4d7f3d855344141dec782032905a05487bd2.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`de119bb3e66da70a03dabe9dd98b4d7f3d855344141dec782032905a05487bd2`

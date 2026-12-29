@@ -27,7 +27,7 @@
 
 - dumpLayout 核对比例子项不超出其容器、锚底子项到内容层底的距离等于源 margin。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码；androidx.constraintlayout:constraintlayout 2.2.2。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 1 步〕Visibility.Hidden 隐藏但参与布局占位，Visibility.None 隐藏且不占位

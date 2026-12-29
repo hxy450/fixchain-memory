@@ -33,6 +33,13 @@ ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定�
 - [横向滚动容器给交叉轴写数值高度，按内容算出，不写 'auto' 也不留空](lesson-2d7c6de68f604ae77caf.lesson.md)
   - 时机：界面实现阶段，把 Compose 可滚动 Tab 行、LazyRow、horizontalScroll 等按内容定高的横向滚动行翻译成 ArkUI 滚动容器时
   - 情境：源端横向滚动行的高度由子项固有高度决定；目标用 Scroll(ScrollDirection.Horizontal) 或横向 List/Grid 实现，所在父容器在纵向上还有剩余空间。
+- [源列表开启 fastScroll 时用 ScrollBar 组件绑定 Scroller 做可拖动滑块](lesson-8e34b6ded2f732cbfe8f.lesson.md)
+  - 时机：规格提取与界面实现阶段，转换带快速滚动滑块的列表时
+  - 情境：源端 RecyclerView 或 ListView 声明 app:fastScrollEnabled="true" 或 android:fastScrollEnabled="true"，带自定义 thumb/track drawable（常同时把 scrollbarSize 设为 0）；目标是绑定 Scroller 的 ArkUI List。
+- [源端 RecyclerView 用无参 CarouselLayoutManager 时按多浏览轮播实现，不写固定宽横滑](lesson-6f41bce2c2add9ead102.lesson.md)
+  - 时机：规格提取、派工与界面实现阶段，为源端挂 Material CarouselLayoutManager 的横向 RecyclerView 决定各卡宽度和滚动布局时
+  - 情境：源端 RecyclerView 使用无参 CarouselLayoutManager()，item 根是 MaskableFrameLayout 并声明固定宽高；目标准备用 ArkUI 横向 Scroll/List 按该固定宽排卡，容器放不下下一张整卡。
+  - 例外：源端给 CarouselLayoutManager 传了其他 CarouselStrategy 或改了对齐方式时，按所传策略与对齐实现
 - [源端 exitUntilCollapsed 连续折叠顶栏按滚动偏移算折叠比例插值，不用首个可见行索引做两态切换；enterAlways 不降级为固定](lesson-67ab02abe6ec76f4129e.lesson.md)
   - 时机：规格提取阶段为 LargeTopAppBar/LargeFlexibleTopAppBar 配合 exitUntilCollapsedScrollBehavior 的顶栏写转换决策时；界面转换阶段把这类顶栏落成 ArkUI 时；源 TopAppBar 配 enterAlwaysScrollBehavior 时同样适用
   - 情境：源端顶栏由 collapsedFraction 驱动高度、标题、背景色与阴影，滚动行为可能带 fling 衰减、中间态吸附，以及 collapse() 一类程序化折叠动画；目标页用 List 或 Scroll 承载内容，ArkUI 没有现成的连续折叠顶栏组件。 也包括 small TopAppBar 配 enterAlwaysScrollBehavior 与 nestedScroll（上滑先收起、下滑先展开、停止按半高吸附、内容离顶时切换容器色），页面规格的转换决策把它写成“可选”或“可降级为固定”。
@@ -40,6 +47,9 @@ ScrollView/NestedScrollView 与 weight 剩余区列表的滚动范围（固定�
   - 时机：界面实现与验证期修复阶段，为并排卡片确定跟随等高约束，而整行位于 Scroll 等纵向无界容器中时
   - 情境：Android 水平行里右列 height=match_parent 随左侧 wrap_content 卡片等高；整行在 NestedScrollView（ArkUI Scroll）中；目标在 Scroll 内用纵向 layoutWeight 或 height('100%') 会被撑高失控。
   - 例外：onSizeChange 从 API 12 起提供；工程最低兼容版本低于 12 时，改在左卡 onAreaChange 里取新区域的 height 写入状态，做法不变。代码里已用这两种回调之一把左卡量得的高度传给右卡的，保留，不改回常量或百分比。
+- [源端底栏等随子页滚动显隐、目标自绘栏时，每个纵向滚动容器挂 onDidScroll 上报](lesson-d6a3c3f9acd0c0b6240a.lesson.md)
+  - 时机：计划派工与页面实现阶段，迁移滚动时隐藏底栏、悬浮按钮一类壳层联动时
+  - 情境：源端靠 CoordinatorLayout 嵌套滚动让任意子页的滚动联动外壳控件（BottomAppBar hideOnScroll、HideBottomViewOnScrollBehavior、AppBar scrollFlags、FAB 随滚动收起）；目标壳层控件自绘，子页的 List/Scroll 与壳由不同任务编写。
 - [转换滚动区时只把源滚动容器内的子节点放进 Scroll/List，固定头部留在外面；weight 剩余区里与列表叠放的空态放在有确定高度的区域内居中](lesson-46a0d7f239efac925d33.lesson.md)
   - 时机：界面实现阶段，把 Android 页面转成 ArkUI 时确定固定区域与 Scroll/List 的包含范围，或借用相邻页面的页面骨架时；以及规格提取阶段书写滚动容器的转换决策时
   - 情境：源布局根为纵向 LinearLayout 或 RelativeLayout，顶部用户栏、工具栏或横幅位于 NestedScrollView 之前（RelativeLayout 中滚动容器以 layout_below 排在其下），滚动容器承载地图、主按钮、卡片、宫格等主体；目标用 ArkUI Scroll 实现。 也包括源根为纵向 LinearLayout：固定高度标题栏与 layout_height=0dp、layout_weight=1 的列表容器同级，容器内 RecyclerView 与 match_parent、gravity=center 的空态 TextView 叠放、按数据显隐；同工程相邻页面按其自身源码采用整页单一 Scroll，可能被当作骨架照搬。

@@ -11,7 +11,7 @@ JSON 与 XML 解析：打包资源的字段必填与空值语义，源解析器�
   - 情境：源端用反射整对象写 JSON（自写的反射序列化工具，或 Gson 这类按字段反射的库），模型里有不在构造参数中、只在特定流程使用的辅助字段（如重排后找回位置的正文锚点）；或源端把每条记录作为 JSON 对象存进档案，目标改用一个 JSON 数组字符串整体保存，并参照了工程里“数组元素为 JSON 字符串”的已有写法；运行时读取先走会话缓存，只有冷启动才真正反序列化。
 - [备份/导出 JSON 按 org.json 或 Gson 库语义序列化（null 删键或省略、“/”与 HTML 转义），不用 JSON.stringify](lesson-0caaa4efc70dad90a15f.lesson.md)
   - 时机：规格提取与数据层实现阶段，把源端用 JSONObject.put、JSONArray.toString(n) 或 Gson.toJson 生成的备份、导出或请求 JSON 写成目标契约与序列化代码时
-  - 情境：源端 serialize() 对可空值直接 put（如 put(key, steps?.serialize())、put(key, time)），再以 JSONObject/JSONArray 的 toString() 或 toString(indent) 写文件；对应 Kotlin 字段声明为可空；目标准备用 DTO 加 JSON.stringify(obj, null, n) 输出，规格可能写“null 字段输出 JSON null（键保留）”。也包括源端以 Gson 反射序列化实体（new Gson().toJson(obj)，未调 serializeNulls/disableHtmlEscaping），目标手写 toJson 或照抄标注为推断的示例 JSON。
+  - 情境：源端 serialize() 对可空值直接 put（如 put(key, steps?.serialize())、put(key, time)），再以 JSONObject/JSONArray 的 toString() 或 toString(indent) 写文件；对应 Kotlin 字段声明为可空；目标准备用 DTO 加 JSON.stringify(obj, null, n) 输出，规格可能写“null 字段输出 JSON null（键保留）”。也包括源端以 Gson 反射序列化实体（new Gson().toJson(obj)，未调 serializeNulls/disableHtmlEscaping），目标手写 toJson 或照抄标注为推断的示例 JSON。也包括源端发布构建开启 isMinifyEnabled、模型字段没有 @SerializedName，而用户会把原版发布包导出的文件带到目标端导入。
   - 例外：“/”一律写成“\\/”是安卓系统自带 org.json 的行为；源端是纯 JVM 模块、依赖的是 Maven 上的 org.json:json 时，put 的值为 null 同样删键，但“/”只在紧跟“&lt;”时才转义——先确认源端实际用的是哪一份实现，再定转义规则。Gson 反射序列化默认跳过 transient 与 static 字段，字段带 @SerializedName 时键名取注解值，源端注册了 TypeAdapter / JsonSerializer 或字段带 @JsonAdapter 时由它们决定输出；这些字段照源端的定义输出，不按字段名和反射默认规则重写。
 - [显式 JSON 解码器按源解析器的接受范围和源数据的实际类型定规则：Gson 默认的数字与字符串互转要保留](lesson-871d3751cadde6dda1dc.lesson.md)
   - 时机：数据层与网络层实现阶段，把 Retrofit+Gson 的 Bean、响应壳或预置 JSON 资产的读取翻译成 ArkTS 显式解码器时

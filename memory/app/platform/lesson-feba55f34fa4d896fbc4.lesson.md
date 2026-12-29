@@ -1,6 +1,6 @@
 # 源端外链的启动封装找不到处理方就 Toast 时，目标 startAbility/openLink 拉起失败也给同一提示，不留空回调
 
-ID：`lesson-feba55f34fa4d896fbc4` · 版本：2
+ID：`lesson-feba55f34fa4d896fbc4` · 版本：3
 
 [本主题](index.md)
 
@@ -32,10 +32,12 @@ Android 的 startActivity 找不到处理方时同步抛 ActivityNotFoundExcepti
 
 - 对失败提示有疑问时，让拉起以拒绝返回（如传入没有处理方的链接或模拟拒绝的 Promise），逐个入口确认只出现一次源端提示，拉起成功时不提示，空链接仍走它自己的提示
 
-来源支持：3 张卡 · 1 次迁移 · 1 个应用
+来源支持：4 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-1bd04e821d98ce0f8377](../../../store/cases/case-1bd04e821d98ce0f8377/bf436de2ae0b20746a60619090f8a99b07ac0ed1c03c65bafc5de91873640b29.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`bf436de2ae0b20746a60619090f8a99b07ac0ed1c03c65bafc5de91873640b29`
 - [case-502236d33abfbc31bb74](../../../store/cases/case-502236d33abfbc31bb74/c4cd3920460c2bbb35b149c91e1cd5e3ee33ecc4b7649ebdd5a893bc131343e8.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`c4cd3920460c2bbb35b149c91e1cd5e3ee33ecc4b7649ebdd5a893bc131343e8`
 - [case-abf33bed43c9e8444c0a](../../../store/cases/case-abf33bed43c9e8444c0a/d1c747a43bebfcc2546fb839ae850f179aae21465455f9d0d1d2d19937255935.json) · 结论：diagnosis, recommendation:1, recommendation:2

@@ -17,6 +17,12 @@
   - 时机：规格提取与界面实现阶段，把源端 sw&lt;N&gt;dp 限定目录（可带 -land/-port）的覆盖值落成运行期分支时
   - 情境：源 res 有 values-sw720dp-land 一类最小宽度限定目录，覆盖尺寸、边距等取值，注释常写“for sw720dp devices (e.g. 10" tablets)”；目标没有对应资源限定词，要在运行期按屏幕配置取值，可用 mediaquery 或 display 查询；规格里写成“横屏 + 最小宽度≥N”。
   - 例外：源限定目录是 values-w&lt;N&gt;dp、values-h&lt;N&gt;dp（当前可用宽高）：按当前窗口宽高取值，不按短边
+- [内距只属于内容子布局、旁边另有通栏子卡时，目标不把内距上移到公共容器](lesson-543e95759215b777e210.lesson.md)
+  - 时机：界面实现阶段，改写卡片内的多层嵌套布局、决定每一层内距挂在哪个容器上时
+  - 情境：源容器里有一个自带四边内距的内容子布局（常再套一层闪光、占位等包装层），它的兄弟是 match_parent 宽、无外边距、贴容器边的子卡或操作条；目标用 Column 依次摆放两者。
+- [同一组件的内距来自两处时合成一次写：后写的 .padding(n) 覆盖前面的分边值](lesson-d6d54378e8c756fef1f7.lesson.md)
+  - 时机：界面实现阶段，把背景 drawable 自带内距与布局内距一起落到 ArkUI 修饰链时
+  - 情境：源控件的内距有两处来源（背景 drawable 的 padding 与布局里的 padding 或内层子视图内距），目标准备在同一组件上写两次 .padding。
 - [导航图标与菜单分区按实际生效者实现：DrawerToggle 画汉堡、parentActivityName 默认 Up，showAsAction 按名额宽度分流](lesson-a6121cc7eaf207b702f7.lesson.md)
   - 时机：界面实现阶段，转换工具栏菜单 XML、自绘 ActionBar 或标题栏，决定导航图标（返回箭头或汉堡）、图标位与溢出菜单时；自绘框架主题提供的 ActionBar（应用图标、Up 尖角、溢出按钮、横竖屏高度与标题字号）时；同一菜单复用到自绘多选 CAB（ActionMode）时
   - 情境：源菜单项带图标与 showAsAction=ifRoom/always，或带 checkable=true。也包括 Activity 基于 AppCompat、菜单 XML 写的是 android:showAsAction（常带 tools:ignore="AppCompatResource"）。也包括判断导航图标的输入：Manifest 是否为 Activity 声明 parentActivityName 或 PARENT_ACTIVITY meta-data、代码是否调用 setDisplayHomeAsUpEnabled、基类 onPostCreate 是否以同一 Toolbar 构造 ActionBarDrawerToggle 并 syncState；目标套用自带返回箭头的标题栏模板、兄弟页标题栏，或保留自定义 Up 标题栏。除第 1 步①的 DrawerToggle 情形外，自建 Toolbar 不经 setSupportActionBar、直接在自身上设了导航图标（布局 app:navigationIcon 或代码 setNavigationIcon）的，导航图标和点击按 Toolbar 自己的设置与 setNavigationOnClickListener 实现，不套第 1 步的 Up 判定。也包括框架 ActionBar（Theme.Holo 等）带 manifest android:icon、setDisplayHomeAsUpEnabled 与 showAsAction="ifRoom|withText"，目标多个页面各自用 hideTitleBar 自绘标题栏。 也包括同一菜单 XML 在多选 CAB（ActionMode）里复用，部分项未声明 showAsAction；目标自绘工具栏与 CAB 栏，规格只登记了菜单 id 清单与显隐规则。 也包括同一页（如编辑页）可从列表与详情两处进入，Manifest 为它声明 parentActivityName 为列表页，工具栏 Up 没有自行处理，目标写成 pop。

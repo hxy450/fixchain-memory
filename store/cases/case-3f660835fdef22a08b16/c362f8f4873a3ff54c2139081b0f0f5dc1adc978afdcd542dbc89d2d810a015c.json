@@ -1,0 +1,431 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-3f660835fdef22a08b16",
+  "created_at": "2026-12-28T01:53:45.286952+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "在 UIContext 上直接调 openCustomDialog，报无此成员后用双重强转绕过，打开自定义弹窗即崩",
+  "when": "界面实现阶段用 ComponentContent 打开自定义弹窗时，以及编译修复阶段处理“类型上不存在该成员”的报错时",
+  "description": "目标从组件外的函数用 UIContext 打开 ComponentContent 自定义弹窗；写者只凭 .d.ts 的 grep 命中行确认接口归属，同一个 .d.ts 里声明着多个类；编译只做类型检查、生成期不在设备上打开弹窗。",
+  "summary": "首次启动时点“允许”读取联系人，应用当场崩溃（TypeError: undefined is not callable，栈在 openImportContactsSheet；\ncce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L512-L515）。原版同一步弹出“从联系人导入事件”底部面板（同转录 L839）。\n重开后权限已授予、不再走到这一步。导入勾选框用同一写法，设置页的通讯录、CSV、JSON、日历导入都靠它确认要导入的事件，\n按同一代码这些导入到不了勾选这一步（推断，首迁包上未实机触发勾选框）。\n偏离分三步。第一步：实现者 grep @ohos.arkui.UIContext.d.ts 只看到 openCustomDialog 的声明行、没看所属类，\n就写成 host.uiContext.openCustomDialog / closeCustomDialog（agent-a17c09e327d66e284.jsonl:L599-L600、L698）；\n这两个方法实际声明在同一文件的 PromptAction 类上，UIContext 上要先经 getPromptAction() 取得该对象。\n第二步：编译修复者收到正确的报错“Property 'openCustomDialog' does not exist on type 'UIContext'”，\n仍按 grep 命中行认定是检查器漏了成员；核 PromptAction 时用 grep -A 200 截取类体，窗口在声明行之前结束，\n得出 PromptAction 没有该方法的反结论（agent-af0f928ca480e5703.jsonl:L1857、L1866-L1869），\n于是声明本地 DialogUiContext 接口、host.uiContext as Object as DialogUiContext 强转，编译通过\n（同转录 L2049-L2050、L2058-L2059）。\n第三步：影子复核为让联系人导入面板叠在新增事件半模态之上，把原本用 openBindSheet 打开的面板改成自定义弹窗，\n照抄了这段强转写法（c9c31d13-5b6d-4c8a-83cd-face55ee3c22.jsonl:L424、L426-L428），启动路径由此崩溃。\n返修删掉本地接口与强转，改用 host.uiContext.getPromptAction() 返回的 PromptAction 打开和关闭弹窗\n（cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L699、L715），构建安装后面板能打开（L758、L1083）。\n",
+  "recommendations": [
+    "要用 ComponentContent 打开自定义弹窗时（API 12+）：写 const pa = uiContext.getPromptAction(); pa.openCustomDialog(content, options) 打开、pa.closeCustomDialog(content) 关闭；UIContext 本身没有这两个方法，不写 uiContext.openCustomDialog。",
+    "编译报某类型上没有某成员、而 .d.ts 里搜得到这个名字时：按成员声明在别的类处理，从声明行向上找到最近的 class/interface（按整个类体判定，不用固定行数的 grep -A 窗口），改调那个类的实例；不声明本地接口再用 as Object as 强转让检查器放行——强转不在运行时补出成员，调用即抛 TypeError。",
+    "修订 lesson-29744eb694376e8acaca（版本 10，增量）：报错是“某类型上不存在某成员”时，用本地接口加类型断言（如 as Object as 接口）让编译通过也属于换取通过：编译放行而运行时成员为 undefined、调用即崩。先确认该成员声明在哪个类（同一 .d.ts 可含多个类），改调那个类的实例；接手别人写的强转时同样回到声明核对，不以注释里“运行时有该方法”为依据。依据：agent-af0f928ca480e5703.jsonl:L46（写前读过本条）、L2049-L2059；核对它的复核也拿到本条，只按有没有删功能判这处改动（612d5a4f-ff32-4fc1-b5cf-83801534119e.jsonl:L69），强转随后被判为可接受（同转录 L257）。",
+    "修订 lesson-009212ca2c691b97d76c（版本 2，增量）：做法第 1 步换用全局级自定义弹窗时写明调用形态 uiContext.getPromptAction().openCustomDialog(content, options) / closeCustomDialog(content)（UIContext 上没有这两个方法）；不从工程里带类型强转的弹窗代码照抄。依据：c9c31d13-5b6d-4c8a-83cd-face55ee3c22.jsonl:L424-L428。",
+    "召回失败 lesson-6e558834938be19c04e2：未送到。它的做法第 2 步要求从命中行向上找所属 class/interface、同一个 UIContext.d.ts 含多个类不按文件名推定归属；实现者与编译修复者都没打开这张（切片阅读清单把它列在别的切片下），核对这两个代理和这两个文件的复核（f5528522、612d5a4f、c9c31d13、a806bc03）都没拿到它。",
+    "召回失败 lesson-931ef95a3d0cf202fe5b：核对编译修复者的复核拿到了它，认出 DialogUiContext 就是“把已有类实例交给新声明的接口”，但以强转是 ArkTS 惯用出口、SDK 本来就有该方法为由判为已对，没有按做法写委托适配类（适配类里对 UIContext 的调用会重新被编译器报无此成员）；612d5a4f-ff32-4fc1-b5cf-83801534119e.jsonl:L257。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/components/ImportChecklistDialog.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/api/@ohos.arkui.UIContext.d.ts",
+          "at": "2026-12-24T19:12:14.082Z",
+          "reason": "实现者写前的查询回执：只返回 openCustomDialog 的声明行（1208、1283），不带所属类名；该文件里 PromptAction 与 UIContext 是两个类（agent-a17c09e327d66e284.jsonl:L599-L600）。"
+        },
+        {
+          "key": "agent-a17c09e327d66e284.jsonl",
+          "at": "2026-12-24T19:18:19.989Z",
+          "reason": "凭这些命中行把 ComponentContent 弹窗写成 host.uiContext.openCustomDialog / closeCustomDialog，UIContext 上没有这两个方法（agent-a17c09e327d66e284.jsonl:L698-L699）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/components/ImportChecklistDialog.ets",
+          "at": "2026-12-24T20:12:57.565Z",
+          "reason": "编译修复者读到的文件仍直接在 host.uiContext 上调这两个方法（agent-af0f928ca480e5703.jsonl:L1834-L1835）。"
+        },
+        {
+          "key": "agent-af0f928ca480e5703.jsonl",
+          "at": "2026-12-24T20:18:43.807Z",
+          "reason": "收到“UIContext 上没有 openCustomDialog”的正确编译报错，用 grep -A 200 截断的 PromptAction 类体误判它没有该方法，写本地接口加 as Object as DialogUiContext 强转后构建通过（agent-af0f928ca480e5703.jsonl:L1838-L1839、L1866-L1869、L2049-L2059）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "实现者用 Bash 对 UIContext.d.ts 做 grep，回执返回 openCustomDialog 的声明行，是写弹窗调用前实际收到的依据。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a17c09e327d66e284.jsonl",
+              "line": 599
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a17c09e327d66e284.jsonl",
+              "line": 600
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "force": true,
+          "reason": "编译修复者用 Bash sed/grep 读该文件的导入与两处弹窗调用。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1834
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 1835
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target",
+          "force": true,
+          "reason": "编译修复者用 Bash 内嵌 python 改写该文件，加本地接口与双重强转，回执为构建成功。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 2058
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 2059
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/sheets/ImportContactsSheet.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "agent-af0f928ca480e5703.jsonl",
+          "at": "2026-12-24T20:18:43.807Z",
+          "reason": "在导入勾选框里写下本地接口加 as Object as DialogUiContext 强转，并注释称运行时类本来就有这些方法（agent-af0f928ca480e5703.jsonl:L2050、L2058-L2059）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/components/ImportChecklistDialog.ets",
+          "at": "2026-12-24T20:41:08.757Z",
+          "reason": "影子复核写联系人面板前读到的兄弟实现，含这段强转接口（c9c31d13-5b6d-4c8a-83cd-face55ee3c22.jsonl:L181）。"
+        },
+        {
+          "key": "c9c31d13-5b6d-4c8a-83cd-face55ee3c22.jsonl",
+          "at": "2026-12-24T20:46:31.000Z",
+          "reason": "按“从半模态里打开的弹窗要叠在其上”的经验，把联系人导入面板由 openBindSheet 改成自定义弹窗，照抄强转后调 ui.openCustomDialog；首启授权后打开该面板即崩（c9c31d13-5b6d-4c8a-83cd-face55ee3c22.jsonl:L424、L426-L428）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "编译修复者用 Bash 内嵌 python 改写导入勾选框，写入本地接口与双重强转，回执为构建成功。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 2058
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-af0f928ca480e5703.jsonl",
+              "line": 2059
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "A",
+    "score": 10,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "首次启动时点“允许”读取联系人后应用当场崩溃；同一写法的导入勾选框使通讯录、CSV、JSON、日历导入都到不了勾选确认（推断）。",
+    "quote": "首次启动时点“允许”读取联系人，应用当场崩溃",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-009212ca2c691b97d76c"
+    ],
+    "memory_detail": "联系人面板支线的偏离写入是影子复核 c9c31d13 按 lesson-009212ca2c691b97d76c（版本 2，提示词经验 3，该转录 L5）把可用的 openBindSheet 改为全局自定义弹窗时写的（L424-L428）；经验没给调用写法，错误接收者与强转照抄自首迁代码，且经验情境限于居中弹窗、这里是底部面板。勾选框支线由首迁实现者和编译修复者写出，与记忆无关。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "首启授权这一步即崩溃，属首启崩溃；另有多条导入路径共用的勾选框同样打不开。"
+  },
+  "job": "issue-3f660835fdef22a08b16",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "c362f8f4873a3ff54c2139081b0f0f5dc1adc978afdcd542dbc89d2d810a015c"
+}

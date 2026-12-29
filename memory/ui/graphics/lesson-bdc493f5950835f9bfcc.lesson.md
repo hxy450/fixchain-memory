@@ -1,6 +1,6 @@
 # 图标按资源固有 dp 显示、触摸盒放在外层：centerInside、wrap_content 或未设尺寸的图片不设成盒子尺寸再 Contain，同一 Image 上后写的槽位宽高会覆盖图标尺寸
 
-ID：`lesson-bdc493f5950835f9bfcc` · 版本：12
+ID：`lesson-bdc493f5950835f9bfcc` · 版本：13
 
 [本主题](index.md)
 
@@ -36,10 +36,12 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
 
 - dumpLayout 读取图标 bounds 除以屏幕密度，与 Android 固有 dp 逐项对比。
 
-来源支持：12 张卡 · 10 次迁移 · 10 个应用
+来源支持：16 张卡 · 11 次迁移 · 11 个应用
 
 ## 来源（按需复核）
 
+- [case-0e986e77a866e9c59013](../../../store/cases/case-0e986e77a866e9c59013/9c26d498dcd6b344ee4d997f26b79b4f8147347f4e1efc9bbe45cff5f037f334.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`9c26d498dcd6b344ee4d997f26b79b4f8147347f4e1efc9bbe45cff5f037f334`
 - [case-47b9e1107e4e4ecd40bd](../../../store/cases/case-47b9e1107e4e4ecd40bd/8c87baac2b6558513aae019b191512148c28675f4712bac9df05bdc1bfbeb44b.json) · 结论：recommendation:4
   卡片版本：`8c87baac2b6558513aae019b191512148c28675f4712bac9df05bdc1bfbeb44b`
 - [case-4e7e0e12d7b6b08c08b0](../../../store/cases/case-4e7e0e12d7b6b08c08b0/5f374306c9ef6630992ef7e43a6adc014bb944f3f52865385eb545569328fc17.json) · 结论：recommendation:2
@@ -54,12 +56,18 @@ centerInside 只缩不放，小于盒子的图标按固有尺寸居中；Contain
   卡片版本：`9f57cef13a42c99944dcd213d30fe120341518e4687d99da5e83884dd78e6c12`
 - [case-9d7fa754a567e2ecec7e](../../../store/cases/case-9d7fa754a567e2ecec7e/17b48402dc66628013ae831d283ea2a1b55a581ba050090c9db3b358775864a4.json) · 结论：recommendation:4
   卡片版本：`17b48402dc66628013ae831d283ea2a1b55a581ba050090c9db3b358775864a4`
+- [case-a4e5ab23491ba9e33487](../../../store/cases/case-a4e5ab23491ba9e33487/51b767cde0987fb422e9a7054fba8fb8e1a3e829f2c1de1e6ee9c58c9a16caeb.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`51b767cde0987fb422e9a7054fba8fb8e1a3e829f2c1de1e6ee9c58c9a16caeb`
 - [case-ae26f8358584821ce4d4](../../../store/cases/case-ae26f8358584821ce4d4/510686e49e9381d986c609f9031628e9a502a9586cc55cde3245b4847ba6c298.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`510686e49e9381d986c609f9031628e9a502a9586cc55cde3245b4847ba6c298`
+- [case-b3ae5713fc8a2fa4132b](../../../store/cases/case-b3ae5713fc8a2fa4132b/e85f67accf3801c38c9fccc1de8034d753211dbb3b41fa4f262e21bef548010a.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`e85f67accf3801c38c9fccc1de8034d753211dbb3b41fa4f262e21bef548010a`
 - [case-b911ada02f4ec55d7d14](../../../store/cases/case-b911ada02f4ec55d7d14/4a4b4683172037e3a2000f270d847b3db35fdc9567b922e5d3d9d70f34b2873a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`4a4b4683172037e3a2000f270d847b3db35fdc9567b922e5d3d9d70f34b2873a`
 - [case-bf7423609eeb65569b09](../../../store/cases/case-bf7423609eeb65569b09/edca20513e5fd6d23492eed2ea8b6ea459723eaa7d2e0ad38ebb814960691d33.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`edca20513e5fd6d23492eed2ea8b6ea459723eaa7d2e0ad38ebb814960691d33`
+- [case-c899964bc55984e0fbc6](../../../store/cases/case-c899964bc55984e0fbc6/cbce1661bf9c47414ca89bc63700169e00eb90c8abe111f4b4d2df4d1859aba6.json) · 结论：recommendation:3
+  卡片版本：`cbce1661bf9c47414ca89bc63700169e00eb90c8abe111f4b4d2df4d1859aba6`
 - [case-d54a9506e30031090325](../../../store/cases/case-d54a9506e30031090325/07e6a73cb2be0605b6edac7d2dfbffd3c348fe9eafd011acea75e0789ab9c50d.json) · 结论：diagnosis
   卡片版本：`07e6a73cb2be0605b6edac7d2dfbffd3c348fe9eafd011acea75e0789ab9c50d`
 - [case-e7f02c687378e98dc213](../../../store/cases/case-e7f02c687378e98dc213/a1500372aa839e99e99775e34bbd8d826786f0bb7ea5ea685eaf1638e1fe5141.json) · 结论：diagnosis, recommendation:1

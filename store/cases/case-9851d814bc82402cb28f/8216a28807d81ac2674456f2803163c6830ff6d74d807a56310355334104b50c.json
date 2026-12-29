@@ -1,0 +1,438 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-9851d814bc82402cb28f",
+  "created_at": "2026-12-28T02:13:56.516440+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "把 switchMap 切换数据源写成独立异步重查：旧条件的查询结果晚到，盖住新筛选结果",
+  "when": "规格提取与数据层、列表接线实现阶段，把源端按搜索词或筛选类型经 switchMap/flatMapLatest 切换的 LiveData/Flow 列表翻成目标端异步查询时",
+  "description": "源端列表数据源随筛选条件经 switchMap、flatMapLatest 切换并由 Room 失效重查；目标没有 LiveData，改为每次条件变化发起独立的 Promise 查询再推给观察者。源端另有 MaterialButtonToggleGroup 单选按钮组按选中回调改筛选条件。",
+  "summary": "规格作者读到 MainViewModel.kt 的 allEvents = searchValues.switchMap{…}（换条件即丢弃旧数据源），\n写进数据层规格时只说“switchMap/MediatorLiveData 过滤链映射为条件变化时的普通重查（plain reactive re-query）”，\n丢了“旧条件的结果不得再投递”。仓库实现者读了这句和源码 switchMap，写出的 searchStringChanged、eventTypeChanged、\n数据变更刷新和订阅首查各自 await 查询后直接推给观察者，没有序号或作废，哪个查询后返回哪个生效。\n首页实现者另外把单选按钮组从 A 类型切到 B 类型写成先发一次空类型（全部事件）查询再发 B，\n理由是“A 的取消回调看到 checkedButtonId == NO_ID”；实际 Material 库先记下新选中项再派发回调，\n源端切换时只请求 B。它收到的规格写的是“该组已无选中项才发空类型”，并没有要求中间空值。\n用户可见后果：快速切换类型筛选时列表可能停在未筛选的全部事件，而类型按钮显示已选中某类型\n（返修时模拟器上几次点击中有两次落到未筛选的行；首页列表与搜索删除共用这条查询链）。\n开启实验设置“删除搜索结果”时，删除按钮拿到的是最后一次投递的列表，未筛选列表会让确认删除波及全部事件\n（有确认框和撤销；按代码推断，未实测误删）。\n返修给未过滤、过滤、收藏三条查询链各加发起序号，条件变化时作废在途查询，只投递仍有效且更新的结果，\n并删掉多发的空类型查询；修后 40 次切换（一半快速连点）全部正确。同一返修还给列表行图片的异步解码加了加载序号\n（源端绑定时同步解码，目标 Promise 解码后直接赋值）；行图片错位未实测观察到，属静态防护。\n",
+  "recommendations": [
+    "规格提取时，源端列表经 switchMap、flatMapLatest、collectLatest 一类随条件切换数据源的，在契约里写明：条件一变，旧条件的在途结果作废、不得投递；同一数据源的多次重查按发起顺序生效。不要只写“条件变化时重查”。",
+    "目标端用独立 Promise 查询代替这类数据源时，每条投递链在发起时取序号，条件变化时作废在途序号，返回后只有序号仍有效且新于已投递值才推给观察者；条件变化、数据变更刷新、订阅首查这几个入口都走同一检查。",
+    "翻译 MaterialButtonToggleGroup 单选模式的 addOnButtonCheckedListener 时，从 A 切到 B 只按 B 改条件：库先更新选中集合再依次派发回调，A 的取消回调里 checkedButtonId 已是 B，“!isChecked && checkedButtonId == NO_ID”只在点掉当前项、没有任何选中项时成立（material 1.14.0-alpha05 字节码核实）。不要补一次中间的清空请求。",
+    "源端在视图绑定时同步解码图片、目标改成异步解码写回组件状态时，若组件存活期间绑定的数据可能换掉，发起时记加载序号，回调里序号过期就丢弃。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/EventRepository.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/viewmodels/MainViewModel.kt",
+          "at": "2026-12-24T17:43:10.000Z",
+          "reason": "正常输入：规格作者读到 allEvents = searchValues.switchMap，按搜索词与类型切换到不同的 Room LiveData 查询（agent-a407a19fb0bed31fe.jsonl:L87）。"
+        },
+        {
+          "key": "agent-a407a19fb0bed31fe.jsonl",
+          "at": "2026-12-24T17:51:39.000Z",
+          "reason": "写 data.md 时列出了过滤分支顺序，但在平台映射一节把 switchMap/MediatorLiveData 链写成条件变化时的普通重查，丢了旧数据源结果作废的语义（agent-a407a19fb0bed31fe.jsonl:L273）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/data.md",
+          "at": "2026-12-24T18:07:18.000Z",
+          "reason": "交付桥梁：仓库实现者的读取回执仍含 “maps to plain reactive re-query on filter-state change” 这句（agent-a359a4fa9de15802f.jsonl:L40）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:42:40.000Z",
+          "reason": "读了上述规格和 MainViewModel.kt 的 switchMap（L97），注释写“switchMap semantics”却只移植分支顺序：pushFiltered、refreshAll、observe* 都是 await 后直接推送，无序号、无作废（agent-a359a4fa9de15802f.jsonl:L679）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/viewmodels/MainViewModel.kt",
+          "at": "2026-12-24T18:07:56.000Z",
+          "reason": "正常输入：仓库实现者自己也读到了源码里的 switchMap（agent-a359a4fa9de15802f.jsonl:L97），源码行为本可直接对照。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 5,
+          "to": 4,
+          "force": true,
+          "reason": "Bash 一次 cat MainViewModel.kt 与两个 JSON 备份源文件，回执返回了 MainViewModel 正文（含 allEvents 的 switchMap），实现者写仓库前已读到。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 96
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 97
+            }
+          ]
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/tabs/HomeTab.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/screens-home.md",
+          "at": "2026-12-24T18:56:43.000Z",
+          "reason": "正常输入：规格写明任一选中发该类型，点掉已选项且 checkedButtonId==NO_ID（该组已无选中项）才发空类型（agent-a17d93a92f8fd605b.jsonl:L37）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/fragments/HomeFragment.kt",
+          "at": "2026-12-24T18:57:01.000Z",
+          "reason": "正常输入：监听里 isChecked 发类型，!isChecked && checkedButtonId == View.NO_ID 才发空串；回调派发顺序在库内部，源码和规格都没给出（agent-a17d93a92f8fd605b.jsonl:L63）。"
+        },
+        {
+          "key": "agent-a17d93a92f8fd605b.jsonl",
+          "at": "2026-12-24T19:24:43.000Z",
+          "reason": "自行假定单选切换时先取消旧按钮且此时无选中项，写出 onChipTapped 先 eventTypeChanged('') 再 eventTypeChanged(新类型)，多发一次全量查询；这是旧查询晚到时露出未筛选列表的直接来源（同转录 L353）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/components/EventRow.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/adapters/EventAdapter.kt",
+          "at": "2026-12-24T18:57:03.000Z",
+          "reason": "正常输入：源端在 ViewHolder 绑定里调 setEventImageOrPlaceholder 直接设图，没有异步等待（agent-a17d93a92f8fd605b.jsonl:L67）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/common/ImageUtils.ets",
+          "at": "2026-12-24T18:59:07.000Z",
+          "reason": "正常输入：目标的 byteArrayToBitmap 是返回 Promise 的异步解码（agent-a17d93a92f8fd605b.jsonl:L170）。"
+        },
+        {
+          "key": "agent-a17d93a92f8fd605b.jsonl",
+          "at": "2026-12-24T19:18:15.000Z",
+          "reason": "写 loadImage：解码 then 里直接赋 photo，事件对象变化时再次发起，没有丢弃过期结果的检查（同转录 L297）。行键按事件 id 稳定，跨事件错位未观察到。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "快速切换类型筛选时，首页可能在某类型选中状态下列出全部事件；开了“删除搜索结果”实验设置时删除范围会跟着扩大（按代码推断，有确认框和撤销）。",
+    "quote": "快速切换类型筛选时列表可能停在未筛选的全部事件",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏离写入是规格作者(a407 L273)、仓库实现者(a359a4fa L679)、首页实现者(a17d93a9 L297/L353)各自写出，非影子所写；起点库无“切换数据源后丢弃旧结果”或单选按钮组回调顺序的对应经验，核对过这些代理与文件的复核(c35edb03、84fe26f4、8af1c003、c139a180、b8ad659a)也未拿到此类经验。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "特定操作节奏下列表显示与所选筛选不一致，重新切换可恢复，属单功能数据显示错误。"
+  },
+  "job": "issue-9851d814bc82402cb28f",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "8216a28807d81ac2674456f2803163c6830ff6d74d807a56310355334104b50c"
+}

@@ -26,9 +26,9 @@
   - 时机：界面实现阶段，把多列瀑布流（自适应列数或按窗口断点切列）转换为 WaterFlow/FlowItem，确定每个 FlowItem 及其子内容的宽度约束时
   - 情境：源端用 LazyVerticalStaggeredGrid（Adaptive/Fixed 列）、StaggeredGridLayoutManager 等多列瀑布流；目标 WaterFlow 的 columnsTemplate 在宽窗下为两列及以上（或用 sections 分段、某段 crossCount 为 2 及以上：设了 sections 时 columnsTemplate 被忽略），FlowItem 内是根节点 width('100%') 的卡片或整块内容（头部引导块、尾部占位），FlowItem 上没有设宽度（只加了 padding/margin 表达项间距，或什么都没加）。单列窗口下两者等宽，看不出问题。
   - 例外：项间距原本写成 FlowItem 的 margin 时，补 width('100%') 的同时把它改成 FlowItem 的 padding，或改用 WaterFlow 的 columnsGap、rowsGap；不要让 width('100%') 和 margin 同时留在 FlowItem 上：外边距在计算位置时算作组件大小的一部分，会把项撑出列宽。
-- [clipToPadding=false 不译成 .clip(false)：滚动容器保持边界裁切，内容要进内边距区时用 clipContent](lesson-9af6de745f4263d7e4f7.lesson.md)
+- [clipToPadding=false 时滚动方向内距写 contentStart/EndOffset，不写 padding、clip(false)](lesson-9af6de745f4263d7e4f7.lesson.md)
   - 时机：界面实现阶段，为列表、瀑布流等滚动容器映射源布局的 clipToPadding、clipChildren，并把子页面嵌入宿主页内容区时
-  - 情境：源 RecyclerView 设 clipToPadding=false 并带内边距，约束在搜索框、筛选栏或宿主工具栏之下；目标 List/WaterFlow 上方有同级的输入框、筛选按钮或顶栏，子页面嵌在宿主页的内容区里；映射参考里可能只有 clipToOutline 一行。
+  - 情境：源 RecyclerView 设 clipToPadding=false 并带内边距，内边距用来给首项留白、避让底栏与系统栏，或列表约束在搜索框、筛选栏、宿主工具栏之下；目标 List/WaterFlow 上方有同级的输入框、筛选按钮或顶栏，子页面嵌在宿主页的内容区里；映射参考里可能只有 clipToOutline 一行。
 - [stickyHeader 用 ListItemGroup 头部加 List.sticky(StickyStyle.Header)，吸顶内容不移出 List](lesson-2674172eb470a443213d.lesson.md)
   - 时机：界面实现与规格映射阶段，把 Compose LazyColumn 的 stickyHeader（含按开关在吸顶与普通项之间切换）落成 ArkUI 列表结构，或对吸顶写法没把握、准备改用别的结构时
   - 情境：源端 LazyColumn 内用 stickyHeader 放吸顶内容，其余项随列表滚动，可能由 pinned 一类开关在 stickyHeader 与 item 之间切换；规格映射为 List + ListItemGroup(StickyStyle.Header)，或并列给出“Stack + offset”一类备选；转换批次禁止编译，写者记不清吸顶 API。
@@ -43,13 +43,17 @@
   - 例外：宿主把按钮设为 GONE 时，新增的显隐入参在隐藏态用 Visibility.None 或条件渲染，不用 Visibility.Hidden：Hidden 仍参与布局占位，相邻控件不会像源端那样补上位置。；共享组件新增的 @Event 入参要在组件里写出默认回调（保持原行为）；不写时框架自动生成空函数，没接线的宿主调用它不报错也没有任何效果，编译查不出漏接。
 - [会换位或增删的列表，位置相关值（首尾标记、序号、上移/下移可用态、首尾圆角）在渲染时按当前位置计算，不取 ForEach/Repeat 生成时的闭包 index](lesson-09a0bceae55d05616ecc.lesson.md)
   - 时机：界面实现阶段，把 Compose itemsIndexed 一类按当前 index 计算行参数的列表迁成 ForEach/Repeat，且列表会换位（上移、下移、拖动）、插入或删除条目时（前提：键不含位置；用默认键或自动拼 index 的不用改）
-  - 情境：源端每次重组把当前 index 传给条目（isFirst/isLast、序号、首尾行形状、移动按钮可用态）；目标 ForEach/Repeat 以实例 id 或内容为键（不含位置），在 itemGenerator 中用闭包 index 计算这些值并作为子组件的构造参数。
+  - 情境：源端每次重组把当前 index 传给条目（isFirst/isLast、序号、首尾行形状、移动按钮可用态）；目标 ForEach/Repeat 以实例 id 或内容为键（不含位置），在 itemGenerator 中用闭包 index 计算这些值并作为子组件的构造参数。也包括源端点击或长按回调按适配器当前位置取数据（bindingAdapterPosition），目标行组件要反查自己位置的情形。
   - 例外：ForEach 的键里本来就含位置时（没写 keyGenerator 用默认键 index + '__' + JSON.stringify(item)，或 itemGenerator 声明了 index 而 keyGenerator 没声明、框架会自动拼上 index），换位或增删会让位置变了的项重新生成，闭包 index 就是当前位置，已有写法不用按这条改。
 - [侧栏分类页的右侧做成承载全部一级分组的 List + Scroller：点击 scrollToIndex、onScrollIndex 回写，并迁移程序滚动保护](lesson-7723af3766fb843a2577.lesson.md)
   - 时机：规格提取与界面实现阶段，迁移“左侧一级分类栏 + 右侧分组内容区”且源端右侧是依次排列全部一级分组的单一滚动列表的分类页、确定右侧展示范围与左右联动时；按“对比源端”修复联动时
   - 情境：源端左侧一级分类与右侧按一级分类分组的单一滚动列表双向联动：点击左侧滚到对应分组，滚动右侧回写左侧选中项，并用标志位屏蔽点击引发的程序滚动回调（如 LazyListState、animateScrollToItem、visibleItemsInfo）；规格可能只写“右侧展示对应分类分组”“用列表控制器表达选择与滚动联动”。
   - 例外：源端右侧本来只显示选中分类的内容（点击左侧替换右侧内容、右侧滚动不回写左侧）时，这条不适用，按源端结构保留单分组渲染，不改成全部分组的 List。
-- [列表行文案由条目字段派生时不在 aboutToAppear 缓存一次：在 build 里现算，或用 @Monitor 随条目与字段重算](lesson-ef7b463166f889a3e9fa.lesson.md)
+- [列表条数随用户数据增长（含多选对话框）时只构建可见项，不用全量 ForEach](lesson-57503b2037a8624dbbff.lesson.md)
+  - 时机：规格提取与界面实现阶段，为列表或对话框勾选清单选择构建方式时
+  - 情境：源端用 RecyclerView、ListView 或对话框的 setItems/setMultiChoiceItems 展示条数没有固定上界的记录，应用支持联系人同步、备份文件批量导入或自带上千行演示数据；目标准备用 ForEach 生成全部行。
+  - 例外：条数由代码或资源固定为少量（设置项、固定选项列表）时，ForEach 照常可用
+- [列表行随条目字段变化的显示：以 id 为键换新对象时先让新值到达行，不在 aboutToAppear 缓存](lesson-ef7b463166f889a3e9fa.lesson.md)
   - 时机：界面实现阶段，把源端列表行里随条目字段变化的派生文案（菜单项文字、阅读时长与词数等）迁到会被 Repeat/ForEach 按 id 保留或复用的行组件，决定在哪里求值时
   - 情境：源端在 Composable 里直接按当前条目字段选文案（如按是否已收藏选“保存”或“取消保存”），或用 remember(条目字段) 只在该字段变化时重算，并按结果决定整行是否显示；目标列表以条目 ID 作键保留行实例，条目可能以新对象替换传入，也可能在同一 @ObservedV2 对象上改 @Trace 字段；行组件准备在 aboutToAppear 里算好存进 @Local 或普通字段。
   - 例外：用 ForEach 且键随这些字段变化（键一变整行按新组件重建），或条件渲染每次新建实例时，aboutToAppear 每次都会执行，已有写法不必按这条改；Repeat 换键时新键可能接手旧节点、不重新执行 aboutToAppear，不在此例；用 ForEach 或没设 virtualScroll 的 Repeat、键只取条目 ID 时，条目换成新对象不会同步给已有行（行仍绑定旧对象），在行里现算或用 @Monitor 都读不到新值：要么在原对象上改 @Trace 字段，要么用设了 virtualScroll 的 Repeat，要么让键随这些字段变化（ForEach 按新组件重建这一行，没设 virtualScroll 的 Repeat 由新键接手旧节点并更新数据）

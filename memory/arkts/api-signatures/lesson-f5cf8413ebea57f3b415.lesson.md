@@ -1,6 +1,6 @@
 # 依赖 API 的单位、默认行为或作用范围时，源端与目标端都读到语义说明：行为级契约写出源 API 实际的作用区域与度量，不只抄字面参数，也不以签名存在推定等价
 
-ID：`lesson-f5cf8413ebea57f3b415` · 版本：8
+ID：`lesson-f5cf8413ebea57f3b415` · 版本：9
 
 [本主题](index.md)
 
@@ -32,12 +32,14 @@ ID：`lesson-f5cf8413ebea57f3b415` · 版本：8
 
 - 只有实现与声明仍有冲突时，局部对照实际用到的字段与结果。
 
-来源支持：18 张卡 · 已知 7 次迁移（部分未记录） · 已知 6 个应用（部分未记录）
+来源支持：19 张卡 · 已知 8 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
 
 ## 来源（按需复核）
 
 - [case-0e3ff99e6b2aa8afcfff](../../../store/cases/case-0e3ff99e6b2aa8afcfff/d862c88e0b817731211f5a87196e46d8530a263e7ed8c7f6e3d771d33f456676.json) · 结论：recommendation:4
   卡片版本：`d862c88e0b817731211f5a87196e46d8530a263e7ed8c7f6e3d771d33f456676`
+- [case-1aa0fe590f3d99ebc76f](../../../store/cases/case-1aa0fe590f3d99ebc76f/68a40eea8c2a8d3f807fb409c9c59b7fae893ffd1e70e54a981a64b8fe18ef25.json) · 结论：recommendation:3
+  卡片版本：`68a40eea8c2a8d3f807fb409c9c59b7fae893ffd1e70e54a981a64b8fe18ef25`
 - [case-30d42aa2ba7c8354db17](../../../store/cases/case-30d42aa2ba7c8354db17/74af10d05370d6fcf9cd7e7f9645fb93e5f711e1f8032b729dc451c50bef8468.json) · 结论：recommendation:1
   卡片版本：`74af10d05370d6fcf9cd7e7f9645fb93e5f711e1f8032b729dc451c50bef8468`
 - [case-314b7ba3e75b6d6b3a9d](../../../store/cases/case-314b7ba3e75b6d6b3a9d/9d54401a763be504a8c432580d379a6f7ca3c0c016c0a62f9a528306da8e9587.json) · 结论：diagnosis, recommendation:3

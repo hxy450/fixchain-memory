@@ -1,0 +1,29 @@
+# 桌面“编辑”拉起的卡片配置 UIAbility，用 want.parameters 的 'formId' 取卡片 ID
+
+## 何时使用
+
+规格提取与服务卡片实现阶段，把小部件配置 Activity 映射到 formConfigAbility 指向的 UIAbility、从启动 Want 取被编辑卡片 ID 时
+
+## 适用情境
+
+源端小部件带配置 Activity（从 intent 的 EXTRA_APPWIDGET_ID 取实例号，取不到就结束），目标用 form_config.json 的 formConfigAbility 指向一个 UIAbility 承接桌面长按卡片菜单里的“编辑”。
+
+## 原因
+
+不同拉起场景传卡片 ID 的 Want 键不同，SDK 常量 formInfo.FormParam.IDENTITY_KEY 的名字看不出它用在哪个场景；按常量名类推时桌面“编辑”入口取到空串，配置页按“没有实例号”分支打开即退出。
+
+## 做法
+
+1. 在该 UIAbility 的 onCreate 与 onNewWant 里用 want.parameters?.['formId'] 取被编辑卡片 ID；不用 formInfo.FormParam.IDENTITY_KEY（ohos.extra.param.key.form_identity）代替，它用于卡片提供方 onAddForm、卡片 router 事件拉起的 Want。
+2. 规格把配置 Activity 映射到 formConfigAbility 时，连同参数名 'formId' 与取值时机一起写进映射条目，不只写“配置页接收 formId”。
+
+来源支持：1 张卡 · 1 次迁移 · 1 个应用
+
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 框架源码取 AOSP android-16.0.0_r1；widgetFeatures 另比对 android-8.1.0_r81、9.0.0_r61、11.0.0_r48、12.0.0_r34。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+- 〔适用情境〕安卓从桌面小部件选择器添加带配置页的小部件时（widgetFeatures 含 configuration_optional 的除外，宿主可以不启动配置页），以 ACTION_APPWIDGET_CONFIGURE 启动配置 Activity，实例号放在 extra EXTRA_APPWIDGET_ID；返回 RESULT_OK 小部件才被添加，返回 RESULT_CANCELED 时宿主取消添加并发 ACTION_APPWIDGET_DELETED；应用自己调 AppWidgetManager.requestPinAppWidget（API 26 起）请求固定时，启动器不显示配置页，配置页要由应用在请求前或成功回调里自己打开
+- 〔适用情境〕widgetFeatures 含 reconfigurable（Android 9 起）的小部件添加后可再次打开配置 Activity，启动 Intent 同样带 EXTRA_APPWIDGET_ID；含 configuration_optional（Android 12 起）时宿主可以在添加时不启动配置页
+- 〔适用情境〕form_config.json 的 formConfigAbility 是桌面点击“编辑”后要拉起的 ability，URI 格式如 "ability://<ability 名>"，缺省为空；桌面按它决定长按卡片的菜单里是否显示“编辑”
+- 〔适用情境〕formConfigAbility 也可指向 FormEditExtensionAbility（半模态编辑，API 18 起；module.json5 的 extensionAbilities 里 type 为 "formEdit"）：此时官方示例在 onSessionCreate(want, session) 里读 want.parameters?.cardId（预览卡片 ID 为 previewCardId），键名与指向 UIAbility 时不同
+- 〔做法第 1 步〕formConfigAbility 指向 UIAbility（全屏卡片编辑）时，卡片使用方经 Want 的 parameters 带入被编辑卡片 ID；官方示例在 onCreate(want: Want, launchParam) 和 onNewWant(want: Want, launchParam)（已运行时再次拉起）里读 want.parameters?.formId as string
+- 〔做法第 1 步〕桌面长按卡片点“编辑”拉起配置 UIAbility 时，want.parameters 里有 "formId"（数字串），没有 ohos.extra.param.key.form_identity 键
+- 〔做法第 1 步 / 原因〕formInfo.FormParam.IDENTITY_KEY（import { formInfo } from '@kit.FormKit'）的值是 'ohos.extra.param.key.form_identity'；文档示例在 FormExtensionAbility.onAddForm(want) 和卡片 router 事件拉起的 UIAbility 的 want.parameters 里用它取卡片 ID

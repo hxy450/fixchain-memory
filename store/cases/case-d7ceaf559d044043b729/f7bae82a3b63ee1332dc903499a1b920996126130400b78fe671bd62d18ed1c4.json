@@ -1,0 +1,346 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-d7ceaf559d044043b729",
+  "created_at": "2026-12-28T01:59:45.281564+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "异步首屏把 XML 默认空状态当初始态，漏掉源端把首帧推迟到数据回调",
+  "when": "界面实现阶段，为数据异步到达的首屏确定空状态、占位文案的初始值，以及处理源端 postponeEnterTransition 之类的首帧推迟时",
+  "description": "源首页用 LiveData/Flow 观察本地数据，XML 里空状态视图与“没有数据”文案默认可见，onViewCreated 调 postponeEnterTransition()、在数据回调里才 startPostponedEnterTransition()；目标查询走 Promise/回调，首帧先于数据。",
+  "summary": "写前实现代理读到 HomeFragment.kt：onViewCreated 先 postponeEnterTransition()，allEvents 观察回调里才\nstartPostponedEnterTransition()；fragment_home.xml 的 noEvents 未写 visibility；规格 screens-home.md §3.2 写明\n“延迟入场转场直到列表首帧”（同一规格 §12.3 只把它对应到共享元素与页面转场）。\n实现时却照 XML 默认值写 noEventsVisible 初值 true，卡片初值填“没有事件”文案，而 observeAllEvents 是查库后才回调的\nPromise；随后把 postponeEnterTransition 当作“目标没有 Fragment 入场转场”登记省略。偏差位于源码到实现这一环：\n丢掉的是“数据到达前这组默认值不给用户看”的时机约束。\n用户后果：有事件数据时，冷启动时首页先闪出“没有事件”空状态再换成数据卡片；原版启动画面结束后直接是带数据的卡片。\n只影响首页冷启动的首几帧，不改数据，数据回调后自动恢复。\n最终修法没有改初值，而是让启动窗保持到 HomeTab 首个 observeAllEvents 回调后再移除（4 秒兜底），\n改动含 common/StartWindow.ets、module.json5、EntryAbility、HomeTab、WelcomePage；修后连拍无空状态帧。\n",
+  "recommendations": [
+    "实现阶段：源首屏数据异步到达时，目标把状态分成“未返回／空／有数据”三种，未返回时不渲染空状态视图和“没有数据”类默认文案，回调返回空集合后才置为空；XML 默认可见只说明控件的默认值，不说明用户看得到。",
+    "实现阶段：源端 postponeEnterTransition() 在数据回调里才解除时，它同时是首帧门控，不因目标没有 Fragment 转场就整条省略；冷启动首页可在 module.json5 给入口 Ability 加 metadata enable.remove.starting.window=true，首批数据回调后调用 windowStage.removeStartingWindow()（方法在 WindowStage 上，不在 Window 上），并加超时兜底。",
+    "规格提取阶段：遇到在数据回调里解除的 postponeEnterTransition 或启动画面保持条件，规格写成验收项“首个可见帧已是数据结果，XML 默认占位不出现”，不只记为转场动画的时机。",
+    "修订 lesson-a82d821385bf8fb3feb0（版本 3，增量）：第 3 步“XML 静态默认值作首帧默认值同步渲染”补例外——源端把首个可见帧推迟到数据回调（postponeEnterTransition 在回调里解除、启动画面保持到数据就绪）时，会被数据覆盖的默认文案与空状态用户看不到，目标在数据返回前不渲染它们或保持启动窗。证据：agent-a17d93a92f8fd605b.jsonl:L353。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/pages/tabs/HomeTab.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/fragments/HomeFragment.kt",
+          "at": "2026-12-24T18:57:00.616Z",
+          "reason": "正常输入：生成者 Read 到完整源码，onViewCreated 开头 postponeEnterTransition()（:95），allEvents 观察回调内 recycler.doOnPreDraw { startPostponedEnterTransition() }（:293-295）；足以确定首帧等数据（agent-a17d93a92f8fd605b.jsonl:L62-L63）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/screens-home.md",
+          "at": "2026-12-24T18:56:37.377Z",
+          "reason": "正常输入：规格 §3.2 写“postponeEnterTransition()——延迟入场转场直到列表首帧”；§12.3 只对应到共享元素/页面转场，没有写明首帧前不该露出默认空态（agent-a17d93a92f8fd605b.jsonl:L28-L29、L36-L37）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/res/layout/fragment_home.xml",
+          "at": "2026-12-24T18:57:04.626Z",
+          "reason": "正常输入：noEvents 文本视图未写 visibility，即控件默认可见；这是源端的默认值，在原版里被首帧推迟遮住（agent-a17d93a92f8fd605b.jsonl:L70-L71）。"
+        },
+        {
+          "key": "agent-a17d93a92f8fd605b.jsonl",
+          "at": "2026-12-24T19:29:51.119Z",
+          "reason": "收到上述输入后 Edit 写出 noEventsVisible 初值 true，aboutToAppear 填 no_next_event/no_events 文案，再异步订阅 observeAllEvents（同转录L353-L354；L342 自述“数据到达前按 XML 初值显示占位”）；随后把 postponeEnterTransition 以无 Fragment 入场转场为由登记省略（L463、L469）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "原版不出现空状态帧时，postponeEnterTransition、系统启动画面时长与查询速度各起多大作用未单独验证；已核的是源码在数据回调里才解除推迟、原版实机连拍无空状态帧。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "返修只在此接线 holdStartWindow(windowStage)（cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L14797）；本项偏差在 HomeTab 的初始态与省略首帧推迟，未在首迁该文件中认定另一处偏差写入。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "E",
+    "score": 1,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "有事件数据时，冷启动首页会先闪一下“没有事件”的卡片文案和空状态，随后换成真实数据；修后启动画面直接过渡到数据页。",
+    "quote": "冷启动时首页先闪出“没有事件”空状态再换成数据卡片",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "初值由生成者照源 XML 默认值写出（agent-a17d93a92f8fd605b.jsonl:L269、L342、L353）；写前对 lesson-a82d821385bf8fb3feb0 只见到记忆指南里的一行摘要（L27），未打开正文，不算照其第 3 步写错。影子复核 b8ad659a 核对过该代理与 HomeTab.ets，拿到的 10 条经验都不涉及首帧前空状态，未改初值。lesson-af89611fa71ea0eb6f45 讲只在回调里置位的状态，本例源 XML 默认可见，条件不符，不记召回失败。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "只是冷启动首几帧的错误占位闪现，回调后自行恢复，不丢功能也不改数据。"
+  },
+  "job": "issue-d7ceaf559d044043b729",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "f7bae82a3b63ee1332dc903499a1b920996126130400b78fe671bd62d18ed1c4"
+}

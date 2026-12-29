@@ -1,6 +1,6 @@
 # 图标按源端原始资源落实：缺失时从 Android 密度目录、SDK 平台或依赖库 AAR 复制原图，不用字形、近名图标、系统符号或二次着色替代
 
-ID：`lesson-943544ce27bf04f9faf8` · 版本：12
+ID：`lesson-943544ce27bf04f9faf8` · 版本：13
 
 [本主题](index.md)
 
@@ -34,7 +34,7 @@ ID：`lesson-943544ce27bf04f9faf8` · 版本：12
 
 - 怀疑资源被替换时，用文件大小或哈希比对工程资源与 Android 原图是否一致。
 
-来源支持：14 张卡 · 已知 7 次迁移（部分未记录） · 已知 7 个应用（部分未记录）
+来源支持：15 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -64,5 +64,7 @@ ID：`lesson-943544ce27bf04f9faf8` · 版本：12
   卡片版本：`5a800125b6a9844f86a155580cd128bb20af2712cd47895b8a72031451085fb5`
 - [case-d827908975df4e90ae2b](../../../store/cases/case-d827908975df4e90ae2b/a694b1b9414c93bbba5f98d7b9b786bbc683c9355dc3b7e2b92515b169b03a9a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`a694b1b9414c93bbba5f98d7b9b786bbc683c9355dc3b7e2b92515b169b03a9a`
+- [case-e6c86f64d9d47e548a53](../../../store/cases/case-e6c86f64d9d47e548a53/0d4b61c216435548b5f02de356d6fdb13dbc0a7abcb4229a2f82588cbbe13952.json) · 结论：recommendation:2
+  卡片版本：`0d4b61c216435548b5f02de356d6fdb13dbc0a7abcb4229a2f82588cbbe13952`
 - [case-f5762ad93679e1ddf6b5](../../../store/cases/case-f5762ad93679e1ddf6b5/ac91a7e58dbfd83835d68e2095f7fdb41bafd8639b189f67302deeea43f5375a.json) · 结论：diagnosis, recommendation:1
   卡片版本：`ac91a7e58dbfd83835d68e2095f7fdb41bafd8639b189f67302deeea43f5375a`

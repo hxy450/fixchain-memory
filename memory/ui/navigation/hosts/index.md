@@ -39,13 +39,13 @@ Navigation/@Entry宿主与页面注册（含根 Navigation 默认标题栏与工
   - 时机：界面实现与规格提取阶段，迁移 windowIsTranslucent 主题的卡片式 Activity 及其内嵌子页时
   - 情境：源主题 windowIsTranslucent=true、windowBackground 透明、backgroundDimEnabled=true，以卡片内的容器承载 Fragment；目标为 Navigation/NavDestination。
   - 例外：改成 DIALOG 路由后，下层页面原来在卡片关闭时要做的处理不能丢：源端半透明 Activity 盖在上面时下层只失去焦点、仍处于可见状态，回到前台只走 onResume；目标 DIALOG 页进出不触发下层的 onShown、onHidden，只触发 onActive、onInactive（API 17 起），这类刷新挂在 onActive，不挂 onShown。
-- [单 Activity 壳内的 loadChildFragment 子页映射为壳内回退栈，不改成独立路由或清栈切页](lesson-7bcb44f0e376ec67e5a8.lesson.md)
-  - 时机：壳层导航实现与页面形态决策阶段，为源端在内容区压栈加载、且子页期间底栏等壳元素仍可见的子 Fragment 确定承载方式、返回与底部导航选中语义时
-  - 情境：源主 Activity 用 loadChildFragment（hide 加 add 加 addToBackStack）打开详情、搜索等子页，子页期间底栏与迷你播放条仍在，工具栏随栈深显示上箭头，带 navigationTag 时同步底栏选中；启动器构造时写入默认 extras。目标同时有 Navigation 路由与壳内容槽。
-  - 例外：返回时要回到上一页原来的样子：源端 hide 只隐藏上一页、不销毁，弹栈后显示的是同一个实例（输入、滚动位置、已加载的数据都在）；壳内容区若用 if/else 按 tag 切换，切走的分支组件会被删除、其中的状态随之丢失，需保留上一页的组件实例，或把要恢复的状态放在壳状态里随子栈一起记录。
 - [外部入口的宿主导航守卫按“目标已注册或路由命中”判断，不用导航栈成员检查](lesson-1b05b8d5cc528d5dc5bc.lesson.md)
   - 时机：入口接线阶段，为推送、桌面快捷方式、通知点击等外部 Want 编写宿主导航执行器（路由器回调里的 pushPathByName）的可用性守卫时
   - 情境：源端跳转前用 isIntentAvailable 一类判断目标是否可用；目标由单一 EntryAbility 加 Navigation pageMap 承载，外部 Want 冷启时暂存、热启时直跳，由宿主页 pushPathByName 入栈；守卫可能先写在跨切片草稿里，再被复制到闪屏页、主页等多个宿主。
+- [子页打开时底栏等壳元素仍可见（子 Fragment 或导航图目的地）时映射为壳内回退栈，不做独立路由页](lesson-7bcb44f0e376ec67e5a8.lesson.md)
+  - 时机：壳层导航实现与页面形态决策阶段，为源端在内容区压栈加载、且子页期间底栏等壳元素仍可见的子 Fragment 或导航图目的地确定承载方式、返回与底部导航选中语义时
+  - 情境：源主 Activity 用 loadChildFragment（hide 加 add 加 addToBackStack）打开详情、搜索等子页，子页期间底栏与迷你播放条仍在，工具栏随栈深显示上箭头，带 navigationTag 时同步底栏选中；启动器构造时写入默认 extras。目标同时有 Navigation 路由与壳内容槽。也包括 Jetpack Navigation 形态：Activity 布局里 NavHostFragment 与底栏、FAB 并列（宿主常带等于栏高的底部内边距），导航图内的详情、设置类二级目的地打开时壳元素仍在；源端有“重选当前底栏项就弹出详情页”一类代码即说明如此。
+  - 例外：返回时要回到上一页原来的样子：源端 hide 只隐藏上一页、不销毁，弹栈后显示的是同一个实例（输入、滚动位置、已加载的数据都在）；壳内容区若用 if/else 按 tag 切换，切走的分支组件会被删除、其中的状态随之丢失，需保留上一页的组件实例，或把要恢复的状态放在壳状态里随子栈一起记录。
 - [嵌入内容模式（如归档浏览）覆写宿主共享的位置栏或标题时，在切回主内容的公共入口按当前状态重算，不只在某个退出回调里恢复](lesson-0d15a8b60a9450a29e4d.lesson.md)
   - 时机：界面实现阶段，把在宿主页内换入的子内容（子 Fragment、内容模式）接入宿主共享的位置栏、标题等显示状态，并编写它的各条退出路径时
   - 情境：源端子 Fragment 通过宿主 Activity 共用的栏（如底栏 updatePath）显示自己的路径，退出后宿主在刷新菜单等时机按当前目录重设；目标把栏做成宿主页面变量，由子内容回调直接覆写，而主内容到栏的同步依赖只在值变化时才触发的监听（@Monitor）。

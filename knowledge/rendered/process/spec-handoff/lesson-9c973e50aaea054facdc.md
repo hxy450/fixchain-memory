@@ -6,7 +6,7 @@
 
 ## 适用情境
 
-源端某条链路里只有个别步骤在目标平台确实做不到（如第三方不能运行时启停 skill、查询任意他包的安装与运行状态），规格或台账却把整条入口判为“无对等”、把按钮出口改成说明文案、把不同探测结果合并成一个分支，或把替代开关接到源开关不影响的路径；计划汇总行把只批给少数能力的降级泛化到其他能力；实现者再把差异决策扩展到决策未列明的行为（如整段富文本链接都不实现）。“已查证”的说法可能没有对应的查询记录，或依据只是本地参考文件检索无命中、凭记忆断言。也包括目标只是没有现成组件或同名 API、可用滚动回调或 Canvas/Path 等通用能力组合实现的效果，被写成“简化为固定形态”；源码自带版本门槛与“不支持时回退”分支的能力被整体删除；源端检测手段在目标没有同名对应，被判定的状态却可以观察；子代理回执标为“存疑”的推断，或上游 skip-list 里的一句“无 API”，被下游升级为定论或改写成“d.ts 无对应条款”的依据。
+源端某条链路里只有个别步骤在目标平台确实做不到（如第三方不能运行时启停 skill、查询任意他包的安装与运行状态），规格或台账却把整条入口判为“无对等”、把按钮出口改成说明文案、把不同探测结果合并成一个分支，或把替代开关接到源开关不影响的路径；计划汇总行把只批给少数能力的降级泛化到其他能力；实现者再把差异决策扩展到决策未列明的行为（如整段富文本链接都不实现）。“已查证”的说法可能没有对应的查询记录，或依据只是本地参考文件检索无命中、凭记忆断言。也包括目标只是没有现成组件或同名 API、可用滚动回调或 Canvas/Path 等通用能力组合实现的效果，被写成“简化为固定形态”；源码自带版本门槛与“不支持时回退”分支的能力被整体删除；源端检测手段在目标没有同名对应，被判定的状态却可以观察；子代理回执标为“存疑”的推断，或上游 skip-list 里的一句“无 API”，被下游升级为定论或改写成“d.ts 无对应条款”的依据。也包括反向情形：SDK 声明里有同名隐式 Want action 常量就写成可映射。
 
 ## 例外与边界
 
@@ -20,16 +20,16 @@
 ## 做法
 
 1. 平台差异只收敛做不到的那一步（如他包状态恒为未知；已知应用是否已装仍可用 bundleManager.canOpenLink 探测它注册的专有 scheme（这个 scheme 要列在 entry 模块 module.json5 的 querySchemes 里，否则抛 17700056；返回的是有没有已装应用能打开这个链接），不算做不到），源端按钮出口与回退链原样保留为“尝试 + 失败回退”（如 market:// 失败转 https 网页、设置子页失败退设置首页、拉起失败静默）；源码自带版本门槛或“不支持时回退”分支的能力，映射为“能力探测 + 原回退”，相关设置项的可用状态绑定探测结果。
-2. 写“无对等/HARD-DIV/已查证”前，实际查项目 SDK 的 d.ts（ets/api、hms/ets/api 与 kits 导出，按能力关键词检索）、平台 skills 与能力文档，以及工程内现有的 startAbility、viewData 用法；把检索词、命中模块及其 @since、@deprecated、@systemapi、@permission 标注写进映射行。只检索了本地参考文档、映射表或凭记忆得出的“没有条目”，记为未查证，不升级为裁剪、HARD-DIV 或替代形态（例：固定桌面快捷方式、geo: 隐式拉起、整应用重启，在公开 SDK 中分别有 productViewManager.requestNewPinShortcut（HarmonyOS 专有接口，5.0.2(14) 起）、bundleManager.canOpenLink（API 12 起，链接的 scheme 要列在 querySchemes 里）、ApplicationContext.restartApp（API 12 起））。查不到就登记待定、交决策关口，不引用未执行的查证。只命中已弃用、仅系统可用或需权限的接口时，在决策中写出风险、失败回退与真机验证项，供审批在“降级”与“该接口 + 回退”之间选择，不写成无对等。决策关口收口时核对依据真实存在，并与同类裁决保持一致。
+2. 写“无对等/HARD-DIV/已查证”前，实际查项目 SDK 的 d.ts（ets/api、hms/ets/api 与 kits 导出，按能力关键词检索）、平台 skills 与能力文档，以及工程内现有的 startAbility、viewData 用法；把检索词、命中模块及其 @since、@deprecated、@systemapi、@permission 标注写进映射行。隐式 Want 的 action 常量（wantConstant 里的动作名）在 d.ts 命中只证明名字存在，推不出有应用接收：判“可映射”以接收方 module.json5 的 skills 声明（bm dump -n 包名）或 aa start 实拉为准；拉不起时改用系统应用实际声明的 action 加 uri scheme（例：不带号码打开拨号盘用 ohos.want.action.viewData + uri 'tel:'，ohos.want.action.dial 在模拟器上没有应用接收），不因常量拉不起就写无对等；没有设备时映射行直接写 viewData 加对应 scheme 的写法并列为设备验证项。只检索了本地参考文档、映射表或凭记忆得出的“没有条目”，记为未查证，不升级为裁剪、HARD-DIV 或替代形态（例：固定桌面快捷方式、geo: 隐式拉起、整应用重启，在公开 SDK 中分别有 productViewManager.requestNewPinShortcut（HarmonyOS 专有接口，5.0.2(14) 起）、bundleManager.canOpenLink（API 12 起，链接的 scheme 要列在 querySchemes 里）、ApplicationContext.restartApp（API 12 起））。查不到就登记待定、交决策关口，不引用未执行的查证。只命中已弃用、仅系统可用或需权限的接口时，在决策中写出风险、失败回退与真机验证项，供审批在“降级”与“该接口 + 回退”之间选择，不写成无对等。决策关口收口时核对依据真实存在，并与同类裁决保持一致。
 3. 目标只是没有现成组件或同名 API 时，先核对能否用通用能力组合实现（滚动回调加高度动画、Canvas/Path 自绘与动画、锚点加纯计算）；能实现就写成实现项并附源端参数，不登记平台差异。源端判定手段没有同名对应时，先写出用户可观察的条件与效果，再找目标上能观察到同一状态的信号。
 4. 子代理回执标为“存疑/待定夺”的平台结论，以及上游 skip-list 或台账里的一句“无 API”，在写入台账、升级为 HARD-DIV 或引作本文依据之前自己补查一次；依据只引用本次实际读到的 d.ts 段落、skill 原文或参考条目，不把转述改写成“d.ts 无对应条款”。
 5. 为平台差异设计替代开关或替换探测机制时，先列出源开关、源判据实际影响的路径与各返回分支的副作用；替代只作用于同一路径，只换判据、不合并分支，并在差异条目与验收中写明哪些路径不受影响。
 6. 计划或台账写“执行已批准不可用 UX”一类汇总前，逐项核对所引决策是否覆盖该能力；不在内的单列为接入任务或待批决策。
 7. 实现者只按差异条目列明的出口收敛；条目没覆盖的行为照源端实现，确需降级时登记为显式偏离或占位，不写成已实现。收到与源端基类行为冲突的开关接口位（如源端无条件开启前台派发，接口却要求按开关注册）时，回报规格冲突。差异决策的前提可以就地核对时（手边 SDK 声明里查得到所称不存在的接口，或理由只有成本、复杂度），回报决策冲突，不照写恒定状态、无效设置行或最小降级。
 
-来源支持：32 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
+来源支持：36 张卡 · 已知 9 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-05（提交 83bf7994）；安卓 android-36.1 的平台资源；android-36.1 的源码；AOSP android-16.0.0_r4（BroadcastController、core/res/AndroidManifest.xml）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的平台资源；android-36.1 的源码；AOSP android-16.0.0_r4（BroadcastController、core/res/AndroidManifest.xml）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕Settings.ACTION_NFC_SETTINGS 的说明写明：有些情况下可能没有匹配的 Activity，调用方要自行防范
 - 〔做法第 1、2 步〕bundleManager.canOpenLink(link: string): boolean（import { bundleManager } from '@kit.AbilityKit'；API 12 起，同步返回）判断给定链接能否打开：按隐式 Want 的匹配规则看已装应用里有没有能打开它的，返回 true 或 false，不指明是哪个应用；链接的 scheme 要写在 entry 模块 module.json5 的 querySchemes 里（每项不超过 128 字节，API 20 及以前最多 50 个、API 21 起最多 200 个），不在里面时抛 17700056，链接格式有误时抛 17700055；它不支持判断以 App Linking 方式跳转的目标应用是否可访问
 - 〔何时使用 / 做法第 1 步〕PiPWindow.isPiPEnabled() 返回当前系统是否启用了画中画
@@ -54,9 +54,20 @@
 - 〔适用情境 / 做法第 1 步〕bundleManager.getBundleInfo(bundleName, bundleFlags, userId?)（公开声明 API 14 起）查询其他应用的 BundleInfo 时：三方应用要申请 ohos.permission.GET_BUNDLE_INFO_PRIVILEGED，normal 级的 ohos.permission.GET_BUNDLE_INFO 只在调用方是系统应用时才够；查询调用方自身的信息不需要权限；权限不够时报 201（Permission denied）。GET_BUNDLE_INFO_PRIVILEGED 是 system_basic 级、系统授权，权限清单把它列在「企业类应用可用权限」里（API 7–13 只向系统应用开放，API 14 起开放范围改为企业普通应用，企业类应用只在企业定制设备上运行），没有开放给普通应用。读取已安装应用列表的 ohos.permission.GET_INSTALLED_BUNDLE_LIST 是 system_basic 级的用户授权权限，只对 APL 为 system_basic 及以上的应用开放，可经访问控制列表（ACL）跨级申请
 - 〔适用情境 / 做法第 1 步〕安卓 targetSdk 为 30（Android 11）及以上的应用运行在 Android 11 及以上的系统上时，PackageManager 的各个方法返回的是过滤过的应用列表：要查询其他应用（例如用 queryIntentActivities 按 ACTION_MAIN 加 CATEGORY_APP_BROWSER 列出浏览器），得在清单的 <queries> 里声明要用的包名或 intent（兼容开关 FILTER_APPLICATION_QUERY，@EnabledSince targetSdkVersion = R）；声明了 normal 级权限 android.permission.QUERY_ALL_PACKAGES（API 30 起）的应用不受清单声明限制，能查询设备上任何普通应用；targetSdk 低于 30 时这个开关不生效
 - 〔适用情境 / 做法第 5 步〕安卓 Intent.createChooser(target, title) 生成 ACTION_CHOOSER 的 Intent：启动后总是列出全部能处理 target 的 Activity，即使其中一个已被用户设为首选也照样列出，用户也不能在其中把某一项设为首选；title 只在 target 的 action 不是 ACTION_SEND、ACTION_SEND_MULTIPLE 时显示。直接对 target 调 startActivity 时，只有一个 Activity 能处理就直接启动它；有多个时启动当前首选的应用，没有首选才弹出可选、并可把所选设为首选的对话框
-- 〔适用情境 / 做法第 5 步〕鸿蒙用隐式 Want（不指定 abilityName）启动 UIAbility 时：没有匹配的组件则启动失败，只匹配到一个就直接启动它，匹配到多个才弹出选择框让用户选。UIAbilityContext.openLink(link: string, options?: OpenLinkOptions, callback?): Promise<void>（API 12 起）在 appLinkingOnly 为 false（默认）时：App Linking 链接的目标应用已装则直接打开它、未装则跳转默认浏览器打开网页；Deep Linking 链接匹配到多个应用才展示应用选择弹框，目标应用未装则返回失败并展示「链接无法打开」弹框。拉起文件处理类应用的场景可在 want.parameters 里把 ohos.ability.params.showDefaultPicker 设为 true，始终展示打开方式选择弹框；缺省为 false，由系统策略或默认应用设置决定直接拉起还是弹框
+- 〔适用情境 / 做法第 5 步〕鸿蒙用隐式 Want（不指定 abilityName）启动 UIAbility 时：没有匹配的组件则启动失败，只匹配到一个就直接启动它，匹配到多个才弹出选择框让用户选。UIAbilityContext.openLink(link: string, options?: OpenLinkOptions, callback?): Promise<void>（API 12 起）在 appLinkingOnly 为 false（默认）时：App Linking 链接的目标应用已装则直接打开它、未装则跳转默认浏览器打开网页；Deep Linking 链接只匹配到一个应用时先展示「想要打开」确认弹框、匹配到多个时展示应用选择框，目标应用未装则返回失败并展示「暂无可用打开方式」弹框。拉起文件处理类应用的场景可在 want.parameters 里把 ohos.ability.params.showDefaultPicker 设为 true，始终展示打开方式选择弹框；缺省为 false，由系统策略或默认应用设置决定直接拉起还是弹框
 - 〔适用情境 / 做法第 5 步〕卡里这台鸿蒙设备上（装有华为浏览器；卡里没记装了几个浏览器、设没设默认浏览器），调用 UIAbilityContext.openLink(链接, { appLinkingOnly: false }) 打开 http 网页链接时直接进了浏览器，没有出现应用选择面板；安卓同一操作经 createChooser 时弹出系统选择器
 - 〔做法第 3 步〕ArkUI 组件不设 hitTestBehavior 时为 HitTestMode.Default：自身及子节点响应触摸测试，但阻塞兄弟节点的触摸测试；Stack 里多个节点的触摸区域重叠、最上层节点的子组件被命中时，默认只对最上层节点做触摸测试，只有把最上层节点设为 HitTestMode.Transparent（自身和子节点响应，也不阻塞兄弟和祖先节点）时下层节点才参加触摸测试；触摸测试的结果决定点击、触摸、拖拽和手势等事件分发给谁
 - 〔做法第 3 步〕卡里设备上，在正文（Web 或 Scroll）上方叠一条贴屏幕顶或底、固定高度、挂 PanGesture 的手势层时，从文章开头、手指落在这条层内起手的普通上滑触发了这一层上的拖动手势（切换文章），而不是先滚动正文；安卓源端同样的上滑只滚动正文
 - 〔做法第 3 步〕ArkUI Scroller.currentOffset(): OffsetResult（首段 @since 7）返回滚动总偏移 { xOffset, yOffset }，单位 vp；Scroller 没绑定组件时实际返回 undefined 而声明没写，API 23 起另有声明为 OffsetResult | undefined 的 offset()；Grid、List、WaterFlow 的内容还没加载布局完时总偏移是估算值。Scroller.isAtEnd(): boolean（API 10 起）返回是否已滚到底部，适用 ArcList、Scroll、List、Grid、WaterFlow，Web 不在其列
 - 〔适用情境 / 做法第 1 步〕卡里这台鸿蒙真机上，应用只申请 ohos.permission.GET_BUNDLE_INFO、对几个写死的浏览器包名逐个调 bundleManager.getBundleInfo 时，已装的华为浏览器（com.huawei.hmos.browser，bm dump 显示它注册了 hwbrowser 协议）也取不到（卡里没记错误码）；在 module.json5 的 querySchemes 里写上 hwbrowser 后，bundleManager.canOpenLink('hwbrowser://com.huawei.hmos.browser/parameter') 能判断出它已装
+- 〔适用情境 / 做法第 2 步〕'ohos.want.action.dial' 是 @ohos.ability.wantConstant 里 wantConstant.Action.ACTION_DIAL 的值，这个模块 API 6 起、API 9 起废弃；替换它的 @ohos.app.ability.wantConstant 没有 Action 枚举
+- 〔适用情境 / 做法第 2 步〕隐式 Want 带 action 时，只有目标应用组件 skills 的 actions 里包含这个 action 才算 action 匹配（skills 的 actions 为空也算失败）；没配 linkFeature 时要 action、entities、uri、type 四项都匹配通过，应用才会被选中
+- 〔做法第 2 步〕命令行试拉隐式 Want 用 hdc shell "aa start -A <action> -U '<uri>'"（-A 是 action，-U 是 URI）；隐式启动找不到匹配应用时报错误码 10103101（Failed to find a matching application for implicit launch）；bm dump -n <包名> 查指定应用的详细信息
+- 〔适用情境 / 做法第 2 步〕卡里鸿蒙模拟器上，只带 action 'ohos.want.action.dial' 的隐式启动没有任何应用接收（aa start 报 10103101，应用日志 No matching ability is found）；系统联系人应用 com.ohos.contacts 声明的是 ohos.want.action.viewData 加 scheme tel，用 viewData 加 uri 'tel:' 启动时打开系统拨号盘
+- 〔做法第 2 步〕公开的拨号接口：import { call } from '@kit.TelephonyKit'，call.makeCall(phoneNumber: string): Promise<void>（API 7 起，另有 AsyncCallback 重载；API 12 起另有 makeCall(context, phoneNumber)）跳转到拨号界面并显示待拨出的号码，只支持在 UIAbility 中调用；phoneNumber 必填，文档示例注明 API 15 起支持 'tel:13xxxx' 写法，参数值无效报 8300001
+- 〔适用情境 / 做法第 2 步〕公开的 @ohos.contact 模块（import { contact } from '@kit.ContactsKit'）提供联系人的增删改查、selectContacts 联系人选择器、addContactViaUI 和 saveToExistingContactViaUI，没有打开某个联系人详情页的接口
+- 〔做法第 2 步〕卡里鸿蒙模拟器上，显式 Want 指向系统联系人应用（bundleName 'com.ohos.contacts'、它的 MainAbility），parameters 带 pageFlag: 'page_flag_contact_details' 和 contactId 时，打开了该联系人的详情页；这组参数没有公开声明，真机和其他系统版本未验证
+- 〔做法第 2 步〕自 API 12 起，官方文档不再推荐三方应用用指定 Ability 的方式（显式 Want）拉起其他应用，推荐用应用链接
+- 〔做法第 2、4 步〕系统日历有公开接口：import { calendarManager } from '@kit.CalendarKit'（API 10 起），calendarManager.getCalendarManager(context: Context): CalendarManager；读日历和日程要 ohos.permission.READ_CALENDAR 或 ohos.permission.READ_WHOLE_CALENDAR，添加、删除、修改要 ohos.permission.WRITE_CALENDAR 或 ohos.permission.WRITE_WHOLE_CALENDAR
+- 〔做法第 2 步〕只有 READ_CALENDAR、WRITE_CALENDAR（normal 级，用户授权）时，读到的是系统默认日历账户和本应用创建的账户，日程只限本应用创建的；读所有账户、所有应用的日程要 READ_WHOLE_CALENDAR（改要 WRITE_WHOLE_CALENDAR），这两个是 system_basic 级用户授权权限，API 9–19 只向系统应用开放，API 20 起向普通应用开放但属受限开放权限，要经访问控制列表（ACL）跨级申请
+- 〔做法第 4 步〕ArkUI 的 List 组件自 API 9 起支持在 ArkTS 卡片中使用

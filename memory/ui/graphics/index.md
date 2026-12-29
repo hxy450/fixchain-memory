@@ -18,10 +18,16 @@
   - 时机：图像处理与保存实现阶段，把 Android Bitmap 的后处理、缩略图生成与 recycle 迁成 PixelMap 调用，或把同一张图同时交给多个消费方（画廊图标、Canvas 覆盖层）时
   - 情境：源端后处理函数返回新位图并释放输入，调用处把返回值赋回同一变量，缩略图与末尾 recycle 都针对成品；调用方另外再 recycle（Java 的 recycle 可重复调用，冗余调用无害）。目标 PixelMap.release 后对象不再可用，同一张图还可能经回调分发给多个组件。
   - 例外：PixelMap 的 cloneSync 与 clone 都从 API 18 起提供，对 YUV、ASTC 格式的 PixelMap 会抛错（62980103）；工程最低 API 低于 18，或要分发的图是这些格式时，改用“一方持有并负责释放、其余只借用不释放”的方式，不要硬写 cloneSync
+- [Canvas 加 PorterDuff 的位图裁形用 drawing.Canvas 改写，搬字节时写明源像素格式](lesson-3f873dcbdabd18040124.lesson.md)
+  - 时机：界面与通知实现阶段，把 Android 对 Bitmap 做圆形等形状裁剪的代码改写成 PixelMap 处理时
+  - 情境：源端对解码出的 Bitmap 做形状裁剪（drawOval 后以 PorterDuff SRC_IN 画回原图，颜色不变）供通知大图标等使用；目标打算用 readPixelsToBuffer 读出字节、改像素后 image.createPixelMap 重建。
 - [Coil 全局 ImageLoader 的占位、错误图、解码器与网络拦截写进图片契约：没装 GIF 解码器时只显示动图首帧](lesson-544f9fa8eff09aca5f52.lesson.md)
   - 时机：规格提取阶段整理图片加载管线与设置位归属时；界面实现阶段把经应用自定义全局 ImageLoader 加载的 Coil AsyncImage 映射为 ArkUI Image 时
   - 情境：Android 图片组件经应用的 ImageLoaderFactory 或 Coil.setImageLoader 加载，默认 loader 设 placeholder、error、crossfade 并只装部分解码器，autoPlayGifs 一类设置位切换到带 GIF 解码器的 loader；默认 loader 还可能装网络拦截器，按偏好与网络状态改写请求（如「仅 WiFi 加载图片」开启且当前网络计费时只读缓存）。目标用 ArkUI Image（默认播放动图）与 alt 实现。
   - 例外：只对动图源取首帧，静态图照常用 Image；设置位打开、或界面本来就用带 GIF 解码器的 loader 时，直接用 Image 播放，Image 会在节点不可见时自行停止动画，不需要另写暂停逻辑；用 ImageSource 取首帧时 DecodingOptions.index 不写就是第 0 帧，不需要另设
+- [ShapeableImageView 带 android:padding 时，裁剪形状和描边画在扣掉内距的矩形上](lesson-fa6353dd8744eaa10f81.lesson.md)
+  - 时机：界面实现阶段，把带内距和描边的圆形或圆角 ShapeableImageView 落成 ArkUI 节点尺寸时
+  - 情境：源 ShapeableImageView 同时设 android:padding 与 strokeWidth 或 shapeAppearance，目标准备在视图边长的节点上设 borderRadius、border。
 - [android:background 的整屏背景位图按拉伸铺满映射，不默认用 ImageFit.Cover 裁切；被铺满且未置顶的 SurfaceView 盖住时不建背景层](lesson-7708f650eb4b55dce045.lesson.md)
   - 时机：界面实现阶段，把源根布局的 android:background 背景图转换为 ArkUI 背景 Image 或背景图属性时；规格提取阶段为承载自绘游戏视图的页面确定背景层与画布叠放关系时
   - 情境：源根容器以 android:background=@drawable/xxx 铺设整屏背景位图，背景上画有需要完整显示的图文；目标用 Stack 底层 Image 或背景图属性重建。 也包括根容器内 addView 或布局了铺满的 SurfaceView/GLSurfaceView 子类（未调用 setZOrderOnTop(true)，绘制时 drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR) 清屏或不画底色），目标准备用 Stack 叠放背景 Image 与透明 Canvas。
@@ -59,9 +65,9 @@
   - 时机：界面实现阶段，把图片服务下载或缓存到应用沙箱的文件交给 Image 组件显示时；编写图片服务交给界面的结果契约时
   - 情境：图片由应用自己下载、缓存在 context.cacheDir 或 filesDir 下，服务结果携带原始文件系统路径（/data/storage/… 形式，如 localPath 字段）；界面以 Image(字符串) 渲染并在 onError 回退占位图；同一文件可能另有 fileIo.open 或文件描述符消费者（如服务卡片的 formImages）。
   - 例外：src 已是 file:// URI、网络 URL、$r/$rawfile 资源或 PixelMap 时原样传入，不再转换
-- [源 vector 图标转成 SVG 资源由 Image 加载并按源着色设 fillColor，不用 Path().commands 内嵌 pathData 缩放手绘](lesson-14333ce552ba39d456f2.lesson.md)
+- [源 vector 图标转 SVG 由 Image 加载、不手绘 Path；fillColor 只换填充，带描边的另行着色](lesson-14333ce552ba39d456f2.lesson.md)
   - 时机：界面实现阶段，把 ImageButton、Toolbar 导航图标或 layer-list 图层里的 vector drawable 落到 ArkUI 按钮或自定义工具栏时
-  - 情境：源图标是 vector drawable（viewport 24×24，路径常为黑色基础填充，由外层 vector 或控件的 tint 着成白色），可能作为 layer-list 上层按等量 inset 叠在 oval 圆底上，或由 AppCompat 主题提供为返回箭头；目标准备把 pathData 抄进 Path().commands，配 fill 与 scale 绘制，并在多个页面复用同一片段。
+  - 情境：源图标是 vector drawable（viewport 24×24，路径常为黑色基础填充，由外层 vector 或控件的 tint 着成白色），可能作为 layer-list 上层按等量 inset 叠在 oval 圆底上，或由 AppCompat 主题提供为返回箭头；目标准备把 pathData 抄进 Path().commands，配 fill 与 scale 绘制，并在多个页面复用同一片段。也包括带 strokeColor 的 vector（如圆点背景）经 tint/backgroundTint 整枚着色，目标准备写 Image(svg).fillColor。
 - [源码调用项目自定义图片组件时先读组件定义（含被父级自定义 Layout 放置时）：CircleShape + Crop 译为 Cover + borderRadius(边长/2) 并确认裁剪生效，不以裸 Image + Contain 代替](lesson-9dcd69d2824702310959.lesson.md)
   - 时机：页面转换与巡检修复阶段，把 Compose 页面里的自定义图片组件调用翻译为 ArkUI Image，确定形状、裁剪与填充方式时；把 Compose 自定义 Layout（measurables、Constraints.fixed、placeRelative）转写为 ArkUI Stack/position，为被放置的子组件落定形状时
   - 情境：Compose 页面通过项目自定义组件（ui/components 下的 XxxImage 一类）渲染图片，shape = CircleShape、contentScale = Crop 写在组件定义里，调用点只传资源与 size/modifier；页面规格只写图片尺寸；目标端的共享组件可能尚未生成，或页面选择内联 Image。也包括父级自定义 Layout 以 Constraints.fixed 给共享图片组件指定尺寸和位置、容器再裁掉溢出，形状写在子组件定义里，同页另一处也调用同一组件。
@@ -74,6 +80,9 @@
   - 时机：界面实现与返修阶段，把源端“编码 → 资源”的映射函数（如天气编码到图标）迁移为 $r 资源映射、且源端同一编码按使用场景取不同资源变体时，为各使用处选择资源时
   - 情境：源端一个编码对应多种资源（白色图标、背景图、另一色系图标等），经 iconEx/bgEx/icon2Ex 一类字段分别取用，页面不同位置（顶部、小时卡、选中/非选中、列表）绑定不同字段。 也包括同一编辑选项在选择列表与主预览取自不同资源族：列表 Holder 用固定 drawable（setBackgroundResource），主预览按组件尺寸加载 cover/&lt;尺寸&gt;/&lt;id&gt;.webp。
   - 例外：源端各使用处实际绑定的是同一个取值字段、同一套资源的，单一映射就是对的，不要为了套用本条拆出源端没有的变体或改动已经按源端取对的资源
+- [源端按目标像素尺寸缩放位图时，PixelMap.scale 传倍数而不是像素边长](lesson-a98ee07d9abfb205165b.lesson.md)
+  - 时机：图像处理实现阶段，把按目标像素尺寸缩放位图的调用迁成 PixelMap.scale / scaleSync 时
+  - 情境：源端用 ThumbnailUtils.extractThumbnail(bitmap, 宽px, 高px)、Bitmap.createScaledBitmap 等给出目标像素尺寸；目标准备用 PixelMap.scale / scaleSync。
 - [源端用 Lottie 播放动画（View 动画层或 Compose 插画）时接入 @ohos/lottie 并迁移 JSON，按源端播放方式播放，不以静态图替代](lesson-ea55fe23fea47c1cfca3.lesson.md)
   - 时机：界面实现阶段，转换含 LottieAnimationView、setAnimation("json/...") 或 Compose LottieAnimation 的页面头图、背景、空态与错误态插画时；规格提取与共享组件派工阶段描述这类插画时
   - 情境：Android 页面在静态背景 ImageView 之上叠加 LottieAnimationView，代码按天气、昼夜等状态选择 assets/json 中的动画文件；或 Compose 共享空态、错误态组件用 rememberLottieComposition 加载 res/raw 动画，以 isPlaying = true、iterations = IterateForever 自动循环播放。目标工程可能尚无 lottie 依赖，静态兜底图或同名静态图标已迁移，动画 JSON 可能已在目标资源里。
@@ -88,6 +97,10 @@
   - 时机：界面实现阶段，把 Android 自定义 ItemDecoration/Canvas 图表（温度折线、趋势图）转换为 ArkUI Canvas、Polyline 或 Shape、且点坐标沿用源端已含顶部留白的映射函数时
   - 情境：源端在同一画布坐标里用 valToY 一类函数（已含 paddingTop 与文字高度）画折线和节点标签；目标把折线画在 Polyline/Shape 上并用 position 定位，标签另用 Text 定位。
   - 例外：点坐标是按图形节点自身区域算的（映射里没有计入顶部留白）时，图形节点上的 position 偏移正是和标签对齐所需，不要删掉；留白只在点坐标和 position 两处中的一处计入
+- [菜单或下拉行的图标要按主题色着色时，用自定义行里的 Image.fillColor，不把 SVG 直传给菜单项](lesson-531fbbbe735c34ea3e26.lesson.md)
+  - 时机：界面实现阶段，为带图标的下拉或菜单行选定承载组件时
+  - 情境：源端菜单或下拉行的图标（drawableStart 或 item 图标）在矢量自身或布局上引用主题色，转换后的 SVG 只有占位色；目标准备用 bindMenu 的 MenuElement 数组或 MenuItem 的 startIcon。
+  - 例外：图标资源自带的颜色就是源端显示色（没有主题着色）时，可直接传给系统菜单
 - [降采样与 EXIF 方向迁到 ImageSource：用 desiredSize 而非 sampleSize，ORIENTATION 的描述字符串映射成角度](lesson-108eabea8042e1daf064.lesson.md)
   - 时机：图片解码与缩略图实现阶段，把 Android inSampleSize 降采样与 ExifInterface 整数方向读取翻译为 image.ImageSource 的 createPixelMap 与 getImageProperty 时
   - 情境：源端按 inSampleSize 算法降采样解码，并以整数读取 EXIF 方向后旋转；目标准备把 sampleSize 直接填进 DecodingOptions，把 getImageProperty(ORIENTATION) 的返回值 Number() 成角度。

@@ -18,7 +18,7 @@ Java 标准库与语言语义到 ArkTS 的等价实现：读行、split/trim、B
   - 例外：规格或决策明确不要求复刻集合迭代序，并在验收中写明；按实际构造的类型判断，不看变量声明成 Set/Map：源端构造的是 LinkedHashSet/LinkedHashMap（默认插入序）时，JS Set/Map 的插入序本来就一致，不改成桶序；TreeSet/TreeMap 按键排序；源端迭代后随即整体排序再输出的，按那次排序复刻即可，不需要桶序工具。
 - [Java/ICU 正则、String/List 方法与 Android 工具类不按形似 JS 内建改写：先列语义差异，不等价就按源实现移植](lesson-0cbafc2ad4096001d0e8.lesson.md)
   - 时机：服务层、模型层与页面逻辑实现阶段，把源码直接调用的 Java 正则、String/List 方法或 Android 平台工具类翻译成 ArkTS 表达式时；规格提取阶段为这些调用写契约时
-  - 情境：源方法体调用的是平台库而不是应用自身代码：Pattern/matches/replaceAll（\\s、\\p{L}、Pattern.quote 交替）、String.split("")、compareToIgnoreCase、List.remove(Object)、android.util.Base64.decode、Uri.parse(path).getPath()、ContentResolver.getType；目标只有 JS RegExp/String/Array 与内建解码可用，写者准备在注释里写“等价/直迁”。 也包括 Kotlin 的 contains/endsWith/startsWith（未传 ignoreCase）、lineSequence().firstOrNull(String::isNotBlank) 一类判定与截取；也包括 String.replaceFirst(…, ignoreCase)、java.net.URL.host、Patterns.WEB_URL.matcher().matches()、io.ktor.http.Url 等依赖库语义的 URL 工具函数，目标准备改用手写正则或 @ohos.url URL（WHATWG 语义）。
+  - 情境：源方法体调用的是平台库而不是应用自身代码：Pattern/matches/replaceAll（\\s、\\p{L}、Pattern.quote 交替）、String.split("")、compareToIgnoreCase、List.remove(Object)、android.util.Base64.decode、Uri.parse(path).getPath()、ContentResolver.getType；目标只有 JS RegExp/String/Array 与内建解码可用，写者准备在注释里写“等价/直迁”。 也包括 Kotlin 的 contains/endsWith/startsWith（未传 ignoreCase）、lineSequence().firstOrNull(String::isNotBlank) 一类判定与截取；也包括 String.replaceFirst(…, ignoreCase)、java.net.URL.host、Patterns.WEB_URL.matcher().matches()、io.ktor.http.Url 等依赖库语义的 URL 工具函数，目标准备改用手写正则或 @ohos.url URL（WHATWG 语义）。也包括对系统选择器返回 URI 的路径做关键字子串判定，以及传给 removeIf、filter 等集合操作的谓词里访问同一列表首元素而函数体没有判空。
   - 例外：规格或差异决策已明确接受对应差异，并写明受影响的输入
 - [Kotlin 严格解析（toIntOrNull、ZonedDateTime.parse、类型化解码）不改写成 parseInt、Date.parse 或 as](lesson-c1e00d34bafe6700a8ca.lesson.md)
   - 时机：数据层与服务层实现阶段，把外部字符串或 JSON 转成数值、时间或类型化对象的 Kotlin 解析调用改写为 ArkTS 时
@@ -30,3 +30,6 @@ Java 标准库与语言语义到 ArkTS 的等价实现：读行、split/trim、B
 - [映射 stackTraceToString() 时用 name: message 首行加 stack 拼装，不单用 ArkTS Error.stack](lesson-71770011d3c29e0c0dc7.lesson.md)
   - 时机：规格提取阶段映射 Throwable.stackTraceToString() 或 printStackTrace 时；崩溃上报与错误日志实现阶段，把捕获到的 ArkTS Error 写成报告文本时
   - 情境：安卓用 Throwable.stackTraceToString() 生成崩溃或错误报告（首行是 Throwable.toString()：异常类全名，消息不为 null 时再接「: 消息」；其后每帧一行 at 栈帧；有被抑制的异常时接 Suppressed: 段，有 cause 时再接 Caused by: 段），报告页显示或复制这段文本；目标经 errorManager 的 onException 或 try/catch 拿到 Error 对象，规格或实现准备把 error.stack 当作同等的完整文本，只在 stack 为空时才用 name 与 message。
+- [源端取 Period 的 days/months/years 时按历法分量实现，不当成总天数](lesson-36a7a395c035412ea18a.lesson.md)
+  - 时机：实现阶段把 LocalDate.until / Period.between 取分量的表达式翻成目标日期运算时；规格提取阶段为这类阈值写契约时
+  - 情境：源码用 a.until(b).days 或 Period.between(a, b).days/months/years/toTotalMonths() 做阈值比较或显示，目标日期类型没有 Period，需要手写日期运算。

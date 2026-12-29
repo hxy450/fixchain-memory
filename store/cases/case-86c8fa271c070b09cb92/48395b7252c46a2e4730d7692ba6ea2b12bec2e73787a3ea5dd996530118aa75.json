@@ -1,0 +1,339 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-86c8fa271c070b09cb92",
+  "created_at": "2026-12-28T02:32:29.334543+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "到点现读数据发的每日通知迁成了一条内容冻结的重复代理提醒",
+  "when": "迁移规划与后台通知实现阶段，为源端“到点执行代码、读库后决定发什么通知”的定时任务选鸿蒙承载方式时",
+  "description": "源端用 WorkManager 自重排的延迟任务（或闹钟接收器）到点查库、按当天筛选分组后拼正文发通知，当天无匹配事件则不发；目标拟交 reminderAgentManager（标题正文在 publishReminder 时给定、到点不回调应用）承载。",
+  "summary": "源端 EventWorker 每天到点现查事件表，按当天和提前提醒天数分组，每组发一条，没有匹配事件时什么也不发，然后排下一次。\n规划者收到的发现摘要已写明它是自重排的一次性任务，并知道通知按组分 ID；规划时只考虑了“应用几天不打开也要每天响”，\n在实施契约里定为 reminderAgentManager 的“每日重复提醒 timeInterval=86400s，取消后按新偏好重排”，\n没有处理正文要在到点时计算这一条（a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L335、L357）。\n实现者随后读了 EventWorker.kt 和规格，写前已意识到重复提醒的正文固定、到点无法重算，仍按契约和派工写成一条重复提醒：\n内容取排程那一刻的第一组通知，无事件时填“没有事件”文案并每天照响，只登记为平台差异\n（agent-a5a75982a4550a2b3.jsonl:L1、L124、L429、L891）。偏差起于规划，经契约和派工传到目标文件。\n之后的经验复核保留了这条冻结提醒，只在代理不可用和 angry bird 模式下加了前台到点定时器，进后台即清掉\n（8af1c003-7822-4a1d-baa3-ffc10267c074.jsonl:L294）。\n用户后果：生日提醒的正文停在上次打开应用或改设置时算出的那份，同一天多组提醒只报第一组，没有事件的日子也弹通知；\n返修时实测该包代理提醒额度为 0（发布报 1700002），应用不在前台时收不到任何生日通知。\n最终修复改为到点现算当天与提前量各组内容并发布，代理提醒按日期逐条登记（最多 30 条），\n代理不可用时用 workScheduler 延迟任务、前台定时器和桌面卡片进程兜底\n（cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L5859、L6767、L15896）。\n",
+  "recommendations": [
+    "规划与规格阶段：把源端到点任务拆成“何时触发”和“到点做什么”（读哪些数据、怎么筛选分组、发几条、什么情况不发）分别写进通知契约；到点内容取决于当时数据的，不能定为一条固定标题正文的重复代理提醒。",
+    "实现阶段：代理提醒可用时，按未来每个应发通知的日期分别算出当日各组内容、逐组登记单次日历提醒，无事的日期不登记，受单应用有效提醒条数上限约束，数据、偏好变化和启动时重排；代理不可用（如 1700002）时用 workScheduler 带 earliestStartTime 且另带一个恒可满足触发条件的任务，到点在扩展进程现读现发并排下一次，前台另加定时器准点发，先持久化下次检查时间避免重复发。workScheduler 会被系统推迟；应用有桌面卡片时可借卡片定时刷新唤起进程顺带做到点检查。",
+    "派工或决策指定的载体装不下源端语义（到点现算、按组多条、无事静默）时，实现者不只登记差异后照做：改用能在到点执行代码的载体，或把冲突交回编排者裁决。",
+    "修订 lesson-5990184d75275f4df4ff（版本 5，增量）：适用情境与做法第一步补一个前提——源端到点代码现读当前数据决定发什么（拼正文、按组发多条、当天无事不发；闹钟接收器或 WorkManager 延迟任务都算）时，代理提醒的标题正文在登记时定死、到点不回调应用，不能用一条重复提醒顶替：按每个应发日期分别算内容登记单次提醒，数据与设置变化、启动时重排；代理不可用时的后台通路另有 workScheduler 延迟任务到点现算现发（会被推迟），不只剩前台定时器。依据：复核会话拿到本条后仍保留单条内容冻结的重复提醒、只加了前台定时器（8af1c003-7822-4a1d-baa3-ffc10267c074.jsonl:L294）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/workers/NotificationScheduler.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl",
+          "at": "2026-12-24T18:02:30Z",
+          "reason": "规划者收到的发现摘要写明 EventWorker 是自重排的一次性任务、通知按组分 ID（同转录 L312）；思考中只按“每天都要响”选了重复提醒（L335），Write 实施契约定为“每日重复提醒 timeInterval=86400s”，把到点现算的任务写成了固定内容的提醒（L357）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/migration-plan.md",
+          "at": "2026-12-24T18:56:36Z",
+          "reason": "交付桥梁：实现者读到的实施契约仍要求用每日重复提醒承接 WorkManager 任务（agent-a5a75982a4550a2b3.jsonl:L17-L18），派工同样要求 publish daily reminder（L1）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/workers/EventWorker.kt",
+          "at": "2026-12-24T18:57:18Z",
+          "reason": "正常输入：实现者读到 doWork 到点查库、分组发送、无匹配不发并排下一次的源码，足以判定固定内容的重复提醒承接不了（agent-a5a75982a4550a2b3.jsonl:L123-L124）。"
+        },
+        {
+          "key": "agent-a5a75982a4550a2b3.jsonl",
+          "at": "2026-12-24T19:23:39Z",
+          "reason": "写前已想明白重复提醒正文固定、到点无法重算（L429），仍按契约写成一条 daysOfWeek 全周的提醒：只取排程时第一组内容，无事件时填空列表文案照响（L891）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 4
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前生日提醒正文停在上次打开应用时算出的那份、多组只报第一组、没事件的日子也弹；实测代理提醒额度为 0，应用不在前台时收不到任何生日通知。",
+    "quote": "应用不在前台时收不到任何生日通知",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "规划者写契约前只见过 memory-guide 对 lesson-5990184d 的一行概述，“每日重复提醒”不在任何经验里（a0c7850d…:L323、L357）；实现者读过 lesson-5990184d（版本 5，agent-a5a75982…:L71）但经验没有要求用重复提醒，做法来自契约与派工；复核会话 8af1c003 拿到 lesson-5990184d、lesson-3937e4d3 后保留了冻结提醒、按做法 4 加前台定时器（8af1c003…:L294），不是偏离起点。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "丢的是事件通知这一项功能：内容过时、缺组、后台收不到，应用其余功能照常。"
+  },
+  "job": "issue-86c8fa271c070b09cb92",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "48395b7252c46a2e4730d7692ba6ea2b12bec2e73787a3ea5dd996530118aa75"
+}

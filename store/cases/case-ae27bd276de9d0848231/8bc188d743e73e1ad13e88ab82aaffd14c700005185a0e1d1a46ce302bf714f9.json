@@ -1,0 +1,402 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-ae27bd276de9d0848231",
+  "created_at": "2026-12-28T02:36:21.821619+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "SDK 里有 ohos.want.action.dial 常量就当成能拉起拨号盘，两处拨号入口实际没有应用接收",
+  "when": "规格提取与实现阶段，把不带号码的 Intent(ACTION_DIAL)（只打开系统拨号盘）翻成鸿蒙拉起方式时",
+  "description": "源端按钮或通知动作用不带 data 的隐式 Intent(ACTION_DIAL) 打开系统拨号盘，打不开时只给应用自己的提示；鸿蒙 SDK 的 wantConstant 声明了同名常量 ohos.want.action.dial。",
+  "summary": "源端两处拨号入口（快捷应用面板的 Dialer 按钮、常驻通知的 Dialer 动作）都是\nIntent(ACTION_DIAL) 不带 data。首迁两处都写成只带 action 的\n{ action: 'ohos.want.action.dial' }。修复会话实测：这个 action 没有任何应用接收\n（aa start 报 10103101 找不到匹配应用，应用日志 dialer failed: No matching ability is found），\n系统联系人应用 com.ohos.contacts 声明的是 ohos.want.action.viewData + scheme tel。\n用户可见后果：快捷面板点拨号只弹“No default dialer app found!”，面板收起，拨号盘打不开。\n通知的 Dialer 动作带着同一个错误 action：首迁时常驻通知因 WantAgent 只能拉起本应用而整条发不出\n（另一问题，不在本卡归因内），返修改成经 EntryAbility 路由、沿用该 action 后才暴露打不开。\n波及面是拨号这一个功能的两个入口，不影响其他按钮。\n偏离分两支。快捷面板：弹窗规格给了 openLink(\"tel:\") 与 ohos.want.action.dial 两个候选，\n并写明要挑实际能打开空拨号盘的那个；实现者没有验证任何一个，直接认定后者是公开系统动作。\n通知按钮：控件探查稿原写“无 ACTION_DIAL 对等”、改走拉起拨号应用，记忆影子复核按“写无对等前先查 d.ts”的经验\n把规格改成“d.ts 里有 ohos.want.action.dial 就映射到它”，迁移计划随之引用；\n通知实现者 grep 到 wantConstant.d.ts 第 52 行的 ACTION_DIAL，记为已验证后照写。\n常量存在只说明名字存在，不说明设备上有接收方。\n最终修复新增 openDialer，用 viewData + 'tel:'，快捷面板和通知按钮路由（EntryAbility）都改用它，\n模拟器上确认能打开系统拨号盘。\n",
+  "recommendations": [
+    "源端是不带号码的 Intent(ACTION_DIAL) 时，写成 startAbility({ action: 'ohos.want.action.viewData', uri: 'tel:' })（系统联系人应用按 viewData + tel 注册拨号盘），失败分支照源端给“没有拨号器”提示；不要只写 { action: 'ohos.want.action.dial' }，本次鸿蒙模拟器上没有应用接收它。规格里的目标列直接给这个 want。",
+    "把隐式 Want 的 action 写成映射结论时，依据是接收方声明而不是 SDK 常量：系统应用 module.json5 skills（bm dump -n 包名）里列有这个 action 和 uri scheme，或 aa start 试拉成功，才写“可用”；wantConstant.d.ts 命中只证明有这个名字。没有设备时记待验证，并同时给出 viewData + 对应 scheme 的写法。",
+    "修订 lesson-9c973e50aaea054facdc（版本 11，增量）：第 2 步“查 d.ts”补一个例外——隐式 Want 的 action 常量（wantConstant 里的动作名）在 d.ts 命中，只证明名字存在，推不出有应用接收，不能据此写“可映射”；要以接收方 skills 声明或 aa start 实拉为准，拉不起时改用系统应用实际声明的 action + uri scheme（例：不带号码打开拨号盘用 ohos.want.action.viewData + 'tel:'，ohos.want.action.dial 找不到匹配应用），也不要因常量拉不起就写无对等。依据：a7efe8ee-0ae9-4fb8-9155-7761cda5f8f7.jsonl:L420；agent-a5a75982a4550a2b3.jsonl:L378-L379、L891；cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L6807。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/sheets/QuickAppsSheet.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/dialogs.md",
+          "at": "2026-12-24T18:56:43Z",
+          "reason": "实现者实际读到：源端是无 data 的 ACTION_DIAL；目标给了 openLink(\"tel:\") / ohos.want.action.dial 两个候选（474 行），未决问题 4 要求挑实际能打开空拨号盘的那个并记录（agent-a17c09e327d66e284.jsonl:L36-L37）。输入没有断定哪个可用。"
+        },
+        {
+          "key": "agent-a17c09e327d66e284.jsonl",
+          "at": "2026-12-24T19:16:45Z",
+          "reason": "读到两个候选后，以“公开系统动作”为由直接选 action.dial，没有查接收方也没有实拉（同转录 L478），Write 出只带 action 的 startAbility 和 catch 提示（L630）。首迁末版该写法保留，用户点拨号只弹“No default dialer app found!”。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "a7efe8ee-0ae9-4fb8-9155-7761cda5f8f7.jsonl",
+          "at": "2026-12-24T18:06:35Z",
+          "reason": "记忆影子复核拿到 lesson-9c973e50（写无对等前查 d.ts），SDK 读取被拒、没查到任何东西，就把控件规格改成“核 d.ts，有 ohos.want.action.dial 就用它 startAbility、不带 uri”（同转录 L269、L347-L356、L420、L467）。判定标准只看常量是否声明，没要求有接收方。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/widgets.md",
+          "at": "2026-12-24T18:56:39Z",
+          "reason": "交付桥梁：通知实现者的读取回执含上述改写后的 §7.6 第 370 行；迁移计划第 128 行同样指向“先核 SDK 的 ohos.want.action.dial 再定映射”（agent-a5a75982a4550a2b3.jsonl:L18、L27）。"
+        },
+        {
+          "key": "agent-a5a75982a4550a2b3.jsonl",
+          "at": "2026-12-24T19:23:45Z",
+          "reason": "按规格 grep wantConstant.d.ts，命中第 52 行 ACTION_DIAL，记为 VERIFIED（同转录 L378-L379），Write 通知 Dialer 按钮的 want 为 action.dial（L891）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/workers/NotificationScheduler.ets",
+          "at": "2026-12-25T06:15:58Z",
+          "reason": "返修会话改通知路由前读到 dialerWantAgent 的 action.dial 及“verified in the SDK d.ts”注释（cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L6660）。"
+        },
+        {
+          "key": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl",
+          "at": "2026-12-25T06:16:37Z",
+          "reason": "把通知拨号改为经 EntryAbility 路由时沿用同一 action（L6677），实测报 No matching ability（L6800、L6807），随后改为 openDialer（viewData + tel:）（L6849）。本节点是沿用与纠正的交接，不是首迁偏差。"
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "force": true,
+          "reason": "返修会话用 Bash 的 sed 打印 NotificationScheduler.ets 的通知发送与按钮构造段，回执含 dialerWantAgent 相关正文（L6658 调用、L6660 回执）。",
+          "evidence": [
+            {
+              "source": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl",
+              "line": 6658
+            },
+            {
+              "source": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl",
+              "line": 6660
+            }
+          ]
+        },
+        {
+          "from": 5,
+          "to": "target",
+          "force": true,
+          "reason": "同一会话用 Bash 内嵌 python 改写 EntryAbility.ets，加入 ACTION_NOTIFICATION_DIAL 分支并 startAbility action.dial，回执 sed 打印出改后的 import（L6677 调用、L6679 回执）。",
+          "evidence": [
+            {
+              "source": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl",
+              "line": 6677
+            },
+            {
+              "source": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl",
+              "line": 6679
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前快捷面板的拨号按钮打不开系统拨号盘，只弹“No default dialer app found!”后收起；常驻通知的拨号动作带同一错误写法，通知能发出后同样打不开。",
+    "quote": "快捷面板点拨号只弹“No default dialer app found!”",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-9c973e50aaea054facdc"
+    ],
+    "memory_detail": "通知按钮分支：复核 a7efe8ee（派给它的经验 3 即 lesson-9c973e50，版本 11，提示 L5）照做法第 2 步“写无对等前查 d.ts”改写 widgets.md §7.6（L269、L420、L467），以“d.ts 有常量”作映射条件，SDK 读取被拒没查成；c35edb03 写进计划第 128 行，实现者 a5a75982 据此 grep 到常量即认定可用（L378-L379、L891）。错在经验原文缺“常量声明不等于有接收方”。快捷面板分支另有原因：记忆介入前弹窗规格就给了两个候选，a17c09e 按它自选且未验证（L478、L630；它读过计划第 128 行，推理未引用），这一支不算照记忆写。核对过的复核：f5528522、8af1c003 未拿到相关经验；持有同一经验的 8d7b71eb 判拨号兜底“已对”（L433），原文认不出这个条件。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "只丢打开拨号盘这一项功能（两个入口），页面与其他按钮照常。"
+  },
+  "job": "issue-ae27bd276de9d0848231",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "8bc188d743e73e1ad13e88ab82aaffd14c700005185a0e1d1a46ce302bf714f9"
+}

@@ -21,7 +21,7 @@
 
 1. 列出页面每个区块的数据来源与源端的更新条件（只在 Success 时更新、失败保留旧值）；目标按区块分别保存结果与错误，不用 a === null || b === null 决定整页错误。
 2. 源端先用缓存或首页数据填充再请求详情时，网关先取缓存构造基础数据，详情失败时返回带缓存内容的结果并轻提示；无缓存时保留页面骨架，缺值以 -- 占位。
-3. XML 里已有的静态文案与图标作为首帧默认值同步渲染；共享快照的加载钩子只合并本来源负责的字段，不新建快照整体替换。
+3. XML 里已有的静态文案与图标作为首帧默认值同步渲染（源端把首个可见帧推迟到数据回调的除外：Fragment 的 postponeEnterTransition 在回调里才解除（事务设了 setReorderingAllowed(true) 才挡得住首帧；Activity 上的同名方法只在以场景转场启动时起作用，从桌面启动的 Activity 靠它挡不住首帧）、或启动画面保持到数据就绪时，会被数据覆盖的默认文案与空状态用户看不到，目标在数据返回前不渲染它们或保持启动窗）；共享快照的加载钩子只合并本来源负责的字段，不新建快照整体替换。
 4. 可选的附属数据（历史、节假日）单独 try/catch，失败或空结果都不覆盖主数据和已有列表。
 5. 整页错误或重试态只绑定列表加载失败且没有可用数据（如列表状态为 Error 且目录为空）；次级动作（权限拒绝、不支持、编码解析失败）用 Toast、提示条或对话框呈现，保留已加载内容可继续操作。
 6. ViewModel 的 catch 不清空已成功的列表，或页面只在成功结果到达时替换数据；刷新失败时已有内容优先，错误以提示条与重试入口显示；刷新加载用局部指示，不用遮住其他分区的全屏遮罩。
@@ -30,7 +30,11 @@
 
 - 逐个模拟 ViewModel 的每个错误值，确认只有首次加载失败且无数据时才显示整页错误
 
-来源支持：6 张卡 · 2 次迁移 · 2 个应用
+来源支持：7 张卡 · 3 次迁移 · 3 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 androidx.fragment:fragment 1.8.9（另比对 1.2.5）、androidx.core:core-splashscreen 1.0.1 的源码包；AOSP android-16.0.0_r1 的 Activity。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 6 步〕Refresh 的 RefreshOptions.refreshing 表示组件是否处于刷新状态，应用没有另设时为 false，支持 $$ 双向绑定；刷新状态下由 Refresh 在自己的刷新区域显示刷新内容（可用 builder 或 refreshingContent 自定义）
+- 〔做法第 3 步〕androidx Fragment.postponeEnterTransition() 之后、startPostponedEnterTransition() 之前，新增、显示、attach 的 Fragment 保持 INVISIBLE；它要求事务设了 setReorderingAllowed(true)（应用没另设时为 false），对 View 为 null 的 Fragment 不起推迟作用
+- 〔做法第 3 步〕Activity.postponeEnterTransition() 只对场景转场起作用：Activity 以 ActivityOptions.makeSceneTransitionAnimation 启动时在 onCreate 里调（到调用 startPostponedEnterTransition() 前不向窗口绘制、窗口透明），或从它打开的页面带场景转场返回时在 onActivityReenter 里调（推迟返回动画）；没有场景转场时（如从桌面启动）调它什么也不做
+- 〔做法第 3 步〕core-splashscreen 的 SplashScreen.setKeepOnScreenCondition：条件在每次请求绘制 Activity 之前于主线程求值，返回 true 时启动画面继续盖着内容
+- 〔做法第 3 步〕windowStage.removeStartingWindow(): Promise<void>（API 14 起，只对应用主窗口）要在 module.json5 的 abilities 标签下配 metadata（name "enable.remove.starting.window"、value "true"）才生效；配了以后 5s 内没调用，系统自动移除启动页；没配时接口不生效，启动页在应用首帧渲染完成后自动移除

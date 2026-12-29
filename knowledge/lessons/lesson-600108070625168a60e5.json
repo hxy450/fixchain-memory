@@ -1,0 +1,71 @@
+{
+ "id": "lesson-600108070625168a60e5",
+ "sdk": {
+  "verified_on": "2026-12-27",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "AndroidX lifecycle-livedata 2.2.0、2.11.0，room-runtime 2.6.1、2.8.2，room-ktx 2.6.1，kotlinx-coroutines-core 1.10.2（均为源码包）"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "原因",
+   "fact": "LiveData.switchMap：上游来新值且变换函数返回另一个 LiveData 实例时，先对旧数据源 removeSource 再订阅新的，旧数据源此后算出的值不进结果 LiveData；返回同一个实例时什么都不换",
+   "source": "androidx.lifecycle:lifecycle-livedata 2.2.0、2.11.0，Transformations#switchMap、MediatorLiveData#removeSource（源码包）",
+   "kind": "依赖库",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因",
+   "fact": "Flow.flatMapLatest（经 transformLatest 实现）和 collectLatest：上游来新值时先取消上一个值的处理协程、join 完再开始新的（flatMapLatest 即取消对上一条内层流的收集），被取消的旧内层流不再送出新值；下游没另接 buffer 改容量时 flatMapLatest 走默认的缓冲通道，取消前已进缓冲、下游还没取走的旧值仍会先到下游。取消是协作式的，处理代码里没有挂起点时要跑完当前一段。",
+   "source": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.10.2，transformLatest、flatMapLatest、ChannelFlowTransformLatest、collectLatest（源码包 https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2-sources.jar）",
+   "kind": "依赖库",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "Room 返回的同一个 LiveData 实例同一时间只有一次查询在算；计算中表又失效时，算完接着重算，循环结束后只把最后一次结果 postValue，同一数据源的旧结果不会盖掉新结果",
+   "source": "androidx.room:room-runtime 2.6.1、2.8.2，RoomTrackingLiveData 的 refresh（源码包）",
+   "kind": "依赖库",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "Room 返回的查询 Flow 在一次收集里逐个执行查询再发射（失效信号先合并再处理：2.6.1 用 CONFLATED 通道，2.8.2 用 conflate().map），结果按查询发起顺序到达，积压的多次失效只补查一次",
+   "source": "androidx.room:room-ktx 2.6.1，CoroutinesRoom#createFlow；androidx.room:room-runtime 2.8.2，room/coroutines/FlowBuilder.kt 的 createFlow（源码包）",
+   "kind": "依赖库",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境",
+   "fact": "relationalStore 的库常驻 4 个读连接和 1 个写连接，没有空闲读连接时会新建读连接执行读操作：先后发起的多个 querySql / query（返回 Promise）可以同时在执行，接口参考没有写它们按调用顺序兑现",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/database/data-persistence-by-rdb-store.md，约束限制；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，querySql",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境",
+   "fact": "RdbStore.on('dataChange') 订阅的是分布式数据库的数据变更（回调给出对端设备 ID）；本进程内要在写入后通知订阅方，可用 on(event, false, callback) 注册自定义事件名、写完调 emit(event)（API 10 起），回调不带任何参数",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，on('dataChange')；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，on；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，emit",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "ArkTS 的 Promise、async/await 是异步并发：异步操作完成后恢复执行，同一时间只有一段代码在运行——取序号、比对序号不需要加锁，但 await 前后之间别的回调可以先执行并改掉序号",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/arkts-utils/async-concurrency-overview.md，异步并发 (Promise和async/await)",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 1 步",
+   "fact": "RdbStore 另有同步查询 querySqlSync / querySync（API 12 起），调用返回时就拿到 ResultSet；文档说明对结果集做复杂、大量循环的操作可能造成 freeze，建议放到 taskpool 线程",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkdata/arkts-apis-data-relationalStore-RdbStore.md，querySqlSync",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [],
+ "dropped_notes": 0
+}

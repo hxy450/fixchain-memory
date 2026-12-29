@@ -1,6 +1,6 @@
 # 按数据来源分区块管理页面状态：单个来源或次级动作失败只影响自己的区块，缓存、已加载内容与静态默认内容保留，整页错误只留给不可恢复的前置条件
 
-ID：`lesson-a82d821385bf8fb3feb0` · 版本：3
+ID：`lesson-a82d821385bf8fb3feb0` · 版本：5
 
 [本主题](index.md)
 
@@ -25,7 +25,7 @@ ID：`lesson-a82d821385bf8fb3feb0` · 版本：3
 
 1. 列出页面每个区块的数据来源与源端的更新条件（只在 Success 时更新、失败保留旧值）；目标按区块分别保存结果与错误，不用 a === null || b === null 决定整页错误。
 2. 源端先用缓存或首页数据填充再请求详情时，网关先取缓存构造基础数据，详情失败时返回带缓存内容的结果并轻提示；无缓存时保留页面骨架，缺值以 -- 占位。
-3. XML 里已有的静态文案与图标作为首帧默认值同步渲染；共享快照的加载钩子只合并本来源负责的字段，不新建快照整体替换。
+3. XML 里已有的静态文案与图标作为首帧默认值同步渲染（源端把首个可见帧推迟到数据回调的除外：Fragment 的 postponeEnterTransition 在回调里才解除（事务设了 setReorderingAllowed(true) 才挡得住首帧；Activity 上的同名方法只在以场景转场启动时起作用，从桌面启动的 Activity 靠它挡不住首帧）、或启动画面保持到数据就绪时，会被数据覆盖的默认文案与空状态用户看不到，目标在数据返回前不渲染它们或保持启动窗）；共享快照的加载钩子只合并本来源负责的字段，不新建快照整体替换。
 4. 可选的附属数据（历史、节假日）单独 try/catch，失败或空结果都不覆盖主数据和已有列表。
 5. 整页错误或重试态只绑定列表加载失败且没有可用数据（如列表状态为 Error 且目录为空）；次级动作（权限拒绝、不支持、编码解析失败）用 Toast、提示条或对话框呈现，保留已加载内容可继续操作。
 6. ViewModel 的 catch 不清空已成功的列表，或页面只在成功结果到达时替换数据；刷新失败时已有内容优先，错误以提示条与重试入口显示；刷新加载用局部指示，不用遮住其他分区的全屏遮罩。
@@ -34,7 +34,7 @@ ID：`lesson-a82d821385bf8fb3feb0` · 版本：3
 
 - 逐个模拟 ViewModel 的每个错误值，确认只有首次加载失败且无数据时才显示整页错误
 
-来源支持：6 张卡 · 2 次迁移 · 2 个应用
+来源支持：7 张卡 · 3 次迁移 · 3 个应用
 
 ## 来源（按需复核）
 
@@ -46,6 +46,8 @@ ID：`lesson-a82d821385bf8fb3feb0` · 版本：3
   卡片版本：`ef6141eac6e6dd96a44719e58853d0990ee71b6458d462216a5373b130dd9b7d`
 - [case-cf6e5b0120e30d1395dd](../../../store/cases/case-cf6e5b0120e30d1395dd/38391e357242521296f476d7f8b406b0b1d14c36cb3dec96dba534b148b73df4.json) · 结论：diagnosis, recommendation:1, recommendation:2
   卡片版本：`38391e357242521296f476d7f8b406b0b1d14c36cb3dec96dba534b148b73df4`
+- [case-d7ceaf559d044043b729](../../../store/cases/case-d7ceaf559d044043b729/f7bae82a3b63ee1332dc903499a1b920996126130400b78fe671bd62d18ed1c4.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`f7bae82a3b63ee1332dc903499a1b920996126130400b78fe671bd62d18ed1c4`
 - [case-dc0bf21d0784e98b919e](../../../store/cases/case-dc0bf21d0784e98b919e/fd8a71744de23d329fd2809dde28fad7d86ac339590872a59a524aa27a17d52f.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`fd8a71744de23d329fd2809dde28fad7d86ac339590872a59a524aa27a17d52f`
 - [case-e7af91622703010ed47f](../../../store/cases/case-e7af91622703010ed47f/1606a31c2627b111959a4580bb12295c719cfa9ccc26511541ff17ee5cab7d86.json) · 结论：diagnosis, recommendation:1

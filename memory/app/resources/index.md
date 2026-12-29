@@ -34,6 +34,9 @@
 - [从 apktool 反编译 APK 转资源时，把 $父名__N 内联片段单独分类；库前缀按父名匹配，写后校验输出文件名只含字母、数字与下划线](lesson-850dc758d337c4780ae9.lesson.md)
   - 时机：资源转换阶段，从反编译 APK 的 res/ 批量生成 media 文件并过滤库资源时
   - 情境：资源源是 apktool 反编译的 APK，drawable 目录里有 aapt 从 animated-vector、animation-list、selector 等拆出的内联子资源 $&lt;父名&gt;__N.xml；转换脚本按原文件名输出 SVG，并用锚定在名称开头的前缀正则跳过库资源。
+- [源端用 &lt;plurals&gt;/getQuantityString 时迁到目标复数资源，不改写成代码表](lesson-ab3c37b6fac0c97ea6a9.lesson.md)
+  - 时机：规划与实现阶段，决定安卓 plurals/getQuantityString 在鸿蒙端放在哪里、怎么取词形时
+  - 情境：源端靠安卓资源框架按 values-&lt;语言&gt;-r&lt;地区&gt; 解析复数文案、没有自己挑语言包的代码；目标端打算以“鸿蒙没有复数资源”为前提用代码表承接。
 - [语言限定目录只放源端 values-&lt;locale&gt; 实际有的资源类型：不为补齐键集审计把 base 的颜色、尺寸、布尔、整数文件复制进语言目录](lesson-f9f923ac13560dc4a114.lesson.md)
   - 时机：资源迁移收口阶段，i18n 或资源完整性审计报告语言目录缺键、缺文件，决定如何补齐时；编写按 base 批量补齐限定目录的脚本时
   - 情境：Android 源的 values-&lt;locale&gt; 通常只有 strings、arrays、plurals；HarmonyOS 目标按语言目录放 element JSON，base 之外还有 horizontal、dark、ldpi 等配置目录覆盖颜色与尺寸；审计脚本以“base 键集合＝每个语言目录键集合”为门槛，findings 列出具体缺失键与所在文件。

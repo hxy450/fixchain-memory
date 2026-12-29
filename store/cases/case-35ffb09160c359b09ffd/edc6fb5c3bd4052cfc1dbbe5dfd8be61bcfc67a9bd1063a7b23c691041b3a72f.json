@@ -1,0 +1,471 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-35ffb09160c359b09ffd",
+  "created_at": "2026-12-28T02:23:28.628898+00:00",
+  "migration_key": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+  "title": "选择器返回的 URI 直接交给只收沙箱路径的 fileIo 读取与复制接口，四种文件导入全部失败",
+  "when": "数据层实现阶段，把源端对用户所选 URI 的 openInputStream（读全文或拷贝到应用私有文件）翻译成 fileIo 调用时",
+  "description": "源端用 GetContent/OpenDocument 取得内容 URI 后读出文本，或把它拷贝覆盖到数据库、应用目录；目标改用 DocumentViewPicker.select，拿到的是授权 URI 字符串，手边有 readTextSync、copyFileSync 这类一步到位接口。",
+  "summary": "实现者写前读到了原版四类备份源码（JSON、CSV、备份恢复都经 contentResolver.openInputStream 读所选文件），也读到规格“结果 URI 同样 openSync 取 fd 读取”。实际写出的 JSON、CSV、.ics 日历导入器用 fileIo.readTextSync(fileUri)，备份恢复用 fileIo.copyFileSync(fileUri, dbFile)，而同一批导出器和备份头校验对选择器 URI 用的是 openSync。readTextSync 的参数是应用沙箱路径，copyFileSync 的 src 只收路径或 fd；两者类型都是 string，编译通过。\n用户后果：四个文件导入入口选中文件后都报导入失败，任何 JSON/CSV/.ics 文件导不进，已导出的备份也恢复不了（导出写入走另一条 openSync 路径，不受本项影响）。交付版在设备上观察到 JSON 导入失败（返修转录 cce7cbcc L4777），其余三条是同一调用方式，返修时按代码一并确认（L4778-L4786）。\n偏差位于规格到实现这一环。首迁后两次影子复核看过这些文件，未改读取方式（其中一次只怀疑 readTextSync 的 BOM 行为）。返修改为先 openSync：文本经 fd 读满后解码，备份用 copyFileSync(source.fd, dbFile)（L4798）；JSON、CSV、备份恢复、.ics 随后在设备上分别走通（L4859、L5038、L5244、L5311）。日历导入之后另按原版改为直接读系统日历（L5411 起），不再读文件。",
+  "recommendations": [
+    "实现阶段：源端对用户所选 URI 做 openInputStream（读全文或拷贝覆盖私有文件）的，目标先 fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY) 取 fd：整读用 statSync(file.fd).size 加 readSync(file.fd) 读满再用 util.TextDecoder 解码，拷贝用 fileIo.copyFileSync(file.fd, 沙箱目标路径)，finally 里 closeSync。不把 URI 传给 readTextSync（参数是应用沙箱路径）或 copyFileSync 的 src（只收路径或 fd）；两处形参都是 string，编译不会拦。",
+    "同一功能组里写出端已按 openSync(uri) 处理选择器返回值时，读入端用同一规则：实参来自选择器或外部 Want 的 fileIo 调用只从 openSync 进入，之后一律传 fd。每种导入格式在设备上经选择器实际选一次文件后再收口，构建通过不能证明读得到。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/JsonImporter.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/preferences/backup/JsonImporter.kt",
+          "at": "2026-12-24T18:07:55.753Z",
+          "reason": "正常输入：源码用 contentResolver.openInputStream(fileUri) 打开所选文件再读全文（agent-a359a4fa9de15802f.jsonl:L96-L97）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "正常输入：实现者 Read 回执里的平台映射段写明 GetContent（selectBackup）改用 DocumentViewPicker.select，“结果 URI 同样 openSync 取 fd 读取”，并要求 URI 原样传入、不去前缀；足以排除把 URI 当路径直接读（agent-a359a4fa9de15802f.jsonl:L112-L113）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:45:15.082Z",
+          "reason": "已读到“结果 URI 同样 openSync 取 fd”，Write 却写成 fileIo.readTextSync(fileUri)，把选择器 URI 当沙箱路径整读；同批导出器里同一类 URI 用的是 openSync(uri)（同转录 L764、L766）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "实现者用一条 Bash cat 多个安卓源码文件，回执返回了 JsonImporter.kt 中打开所选文件的代码，支持写前已读到该源行为。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 96
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 97
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/CsvImporter.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/preferences/backup/CsvImporter.kt",
+          "at": "2026-12-24T18:07:57.904Z",
+          "reason": "正常输入：源码用 contentResolver.openInputStream(fileUri) 打开所选文件再读全文（agent-a359a4fa9de15802f.jsonl:L100-L101）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "正常输入：实现者 Read 回执里的平台映射段写明 GetContent（selectBackup）改用 DocumentViewPicker.select，“结果 URI 同样 openSync 取 fd 读取”，并要求 URI 原样传入、不去前缀；足以排除把 URI 当路径直接读（agent-a359a4fa9de15802f.jsonl:L112-L113）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:45:41.625Z",
+          "reason": "importEventsCsv 写成 const csvString = fileIo.readTextSync(fileUri)，没有按输入要求先 openSync 取 fd（同转录 L776）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "实现者用一条 Bash cat 多个安卓源码文件，回执返回了 CsvImporter.kt 中打开所选文件的代码，支持写前已读到该源行为。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 100
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 101
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/BirdayImporter.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/android/app/src/main/java/com/minar/birday/preferences/backup/BirdayImporter.kt",
+          "at": "2026-12-24T18:08:00.404Z",
+          "reason": "正常输入：源码经 contentResolver.openInputStream(fileUri) 把所选备份拷贝覆盖到数据库文件（agent-a359a4fa9de15802f.jsonl:L104-L105）。"
+        },
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "正常输入：实现者 Read 回执里的平台映射段写明 GetContent（selectBackup）改用 DocumentViewPicker.select，“结果 URI 同样 openSync 取 fd 读取”，并要求 URI 原样传入、不去前缀；足以排除把 URI 当路径直接读（agent-a359a4fa9de15802f.jsonl:L112-L113）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:46:12.848Z",
+          "reason": "同一次 Write 里校验头 16 字节用 openSync(fileUri)，随后恢复数据库却写 fileIo.copyFileSync(fileUri, dbFile)，把 URI 当 src 路径（同转录 L788）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 3,
+          "force": true,
+          "reason": "实现者用一条 Bash cat 多个安卓源码文件，回执返回了 BirdayImporter.kt 中打开所选文件的代码，支持写前已读到该源行为。",
+          "evidence": [
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 104
+            },
+            {
+              "source": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/subagents/workflows/wf_c7adffe9-b70/agent-a359a4fa9de15802f.jsonl",
+              "line": 105
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/birday-shadow-1224/round-001/harmony/entry/src/main/ets/data/backup/CalendarImporter.ets",
+        "since": "2026-12-25T03:06:28.464Z",
+        "at": "2026-12-25T18:40:08.006Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/birday-shadow-1224/round-001/harmony/spec/discovery/settings.md",
+          "at": "2026-12-24T18:08:04.376Z",
+          "reason": "正常输入：实现者 Read 回执里的平台映射段写明 GetContent（selectBackup）改用 DocumentViewPicker.select，“结果 URI 同样 openSync 取 fd 读取”，并要求 URI 原样传入、不去前缀；足以排除把 URI 当路径直接读（agent-a359a4fa9de15802f.jsonl:L112-L113）。"
+        },
+        {
+          "key": "agent-a359a4fa9de15802f.jsonl",
+          "at": "2026-12-24T18:46:32.397Z",
+          "reason": "按实施契约改成从所选 .ics 文件导入时写 const text = fileIo.readTextSync(fileUri)，同样没有按“URI 经 openSync 取 fd”处理选择器返回值（同转录 L796）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前 JSON、CSV、.ics 日历导入和备份恢复在选中文件后都失败，用户无法导入任何文件数据，也无法从自己导出的备份恢复（返修转录 L4777、L4859）。",
+    "quote": "四个文件导入入口选中文件后都报导入失败",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏离写入出自首迁实现代理自己（L766、L776、L788、L796），不是影子复核，写前无经验注入；它见到的记忆只有 memory-guide 摘要与规格引用（L31、L113），内容要求 URI 经 openSync，与偏离相反。起点库 lesson-0ce9fe04eb82e77d219f（版本5，做法2，限保存媒体/文件）和 lesson-2545125c8242ee7f8de9（版本4，做法4，限全盘访问替换场景）含同一平台事实，但适用条件不覆盖读取用户所选导入文件，按无直接相关经验处理；核过该代理或这些文件的复核 84fe26f4、c139a180 均未拿到这两条。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "数据导入与备份恢复这一组入口整组做不成（四种格式），不是单个功能；本项不影响启动、主页面和导出写入，所以不到 A。"
+  },
+  "job": "issue-35ffb09160c359b09ffd",
+  "metadata": {
+    "migration": {
+      "id": "birday-a0c7850d-1d00-44c4-a743-c84ebf8d29ec",
+      "project": "Birday"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "deepseek-v4-pro"
+      ],
+      "client_versions": [
+        "2.1.356"
+      ]
+    },
+    "source_set_id": "sources-80ae23d61c617b1cdcf6",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:17.363Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L50",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L49",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T17:36:27.236Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L66",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec.jsonl:L59",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android",
+        "at": "2026-12-24T17:57:15.682Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L81",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/27d252af-f2bb-4a51-8faf-a936246cfb32.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\android\\app",
+        "at": "2026-12-24T18:02:16.122Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L141",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/ed00d86f-491a-479a-8cb9-7dd62dbbde2f.jsonl:L140",
+        "phase": "generation"
+      },
+      {
+        "name": "android.compile_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "36",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "android.min_sdk",
+        "value": "26",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony",
+        "at": "2026-12-24T19:36:27.867Z",
+        "ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L102",
+        "request_ref": "generation/a0c7850d-1d00-44c4-a743-c84ebf8d29ec/shadow/b8ad659a-ef77-4274-8e9c-8c5984c5b2ed.jsonl:L101",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-25T08:06:32.890Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9549",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9541",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair",
+        "at": "2026-12-25T08:16:10.263Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9828",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L9827",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\birday-shadow-1224\\round-001\\repair\\testime",
+        "at": "2026-12-25T14:14:48.955Z",
+        "ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17389",
+        "request_ref": "repair/cce7cbcc-14da-437c-9069-dcdbeb0a0750.jsonl:L17381",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "d6e25dc4-9ca9-48cf-91bb-500c74b0a74d"
+      ]
+    }
+  },
+  "revision": "edc6fb5c3bd4052cfc1dbbe5dfd8be61bcfc67a9bd1063a7b23c691041b3a72f"
+}

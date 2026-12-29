@@ -1,6 +1,6 @@
 # 列表条目以新对象替换或整表重建时，ForEach/Repeat 键要包含会变且需要显示的字段；要稳定键就改为可观察实例原位更新
 
-ID：`lesson-2e636699fa65aefd63f0` · 版本：17
+ID：`lesson-2e636699fa65aefd63f0` · 版本：18
 
 [本主题](index.md)
 
@@ -34,7 +34,7 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
 
 - 行内状态（如下载完成后的按钮）在设备上不刷新时，检索写入新对象而键不含实例分量的列表
 
-来源支持：17 张卡 · 15 次迁移 · 15 个应用
+来源支持：19 张卡 · 16 次迁移 · 16 个应用
 
 ## 来源（按需复核）
 
@@ -46,6 +46,8 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
   卡片版本：`a7765a890548a14e63417488e2de046a7184835160f5756d207fa393ecde38e8`
 - [case-5184da257133ebcc7073](../../../store/cases/case-5184da257133ebcc7073/20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de.json) · 结论：diagnosis, recommendation:2
   卡片版本：`20baa2487caa323220016f369a11da37593027c3a2e17ce4b261ee9af384c9de`
+- [case-5f52c241385f97930c0d](../../../store/cases/case-5f52c241385f97930c0d/5b17449283c2d66eb67df8839df9f9c739526ac60dcf79bbe7dc3dd23b40c6ec.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`5b17449283c2d66eb67df8839df9f9c739526ac60dcf79bbe7dc3dd23b40c6ec`
 - [case-6433641424658e7834fe](../../../store/cases/case-6433641424658e7834fe/0fe610cf07ec7435d0412ef3e4bc90af6804fa37d9af534ac2368a156a84d3dd.json) · 结论：diagnosis, recommendation:1, recommendation:3
   卡片版本：`0fe610cf07ec7435d0412ef3e4bc90af6804fa37d9af534ac2368a156a84d3dd`
 - [case-64e08dc7b17774a33dd4](../../../store/cases/case-64e08dc7b17774a33dd4/6e610b2eb35617faa0140338ed6290d0635a7df6bad5e45211635f856ddcac42.json) · 结论：diagnosis, recommendation:1
@@ -60,6 +62,8 @@ ForEach 键值不变时复用已有子组件、不再执行条目构建，子组
   卡片版本：`3088e745d9ac16495581074218bd68a4e99a785bba6c38f5311d595dfe39b3d5`
 - [case-83070f20021bd22506a1](../../../store/cases/case-83070f20021bd22506a1/7c1663f93b857c4752dc1178fdf643e395ca82a49ea230002d3d2efa8509b489.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`7c1663f93b857c4752dc1178fdf643e395ca82a49ea230002d3d2efa8509b489`
+- [case-8f46e47376dc2110821a](../../../store/cases/case-8f46e47376dc2110821a/272aa68fde798a5468a8c17126108ec8b3c2d8f0244e053372baeca0e81cb192.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`272aa68fde798a5468a8c17126108ec8b3c2d8f0244e053372baeca0e81cb192`
 - [case-9adfb3721aa4cd0a2409](../../../store/cases/case-9adfb3721aa4cd0a2409/f22911cb4b171eba34da08fee8e845bf76ca9bfc4b8dba058b0616fc6f486492.json) · 结论：diagnosis, recommendation:2
   卡片版本：`f22911cb4b171eba34da08fee8e845bf76ca9bfc4b8dba058b0616fc6f486492`
 - [case-b0c0f14a07fefbd87d63](../../../store/cases/case-b0c0f14a07fefbd87d63/935e29eb5a5f968ed0a52a8342835ef263d331f795e6b75b0b0de26d626da27a.json) · 结论：diagnosis, recommendation:2, recommendation:3

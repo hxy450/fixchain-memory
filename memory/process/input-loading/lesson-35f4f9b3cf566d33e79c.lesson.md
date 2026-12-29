@@ -1,6 +1,6 @@
 # 依据另一文件的返回语义改写调用方前，重读该文件当前版本；编辑回执提示文件已变更或有并发会话时，不沿用旧读取
 
-ID：`lesson-35f4f9b3cf566d33e79c` · 版本：1
+ID：`lesson-35f4f9b3cf566d33e79c` · 版本：2
 
 [本主题](index.md)
 
@@ -22,9 +22,11 @@ ID：`lesson-35f4f9b3cf566d33e79c` · 版本：1
 2. 用户请求范围外发现的问题，先确认当前文件状态以及是否已被其他会话处理；确需修跨文件契约时只在提供方或调用方一侧统一语义，并在两侧注释写明数据是当页还是累计。
 3. 写完分页追加逻辑，用两端当前代码推演第二页：提供方回传的长度与调用方的偏移组合后，确实有新增条目。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-bbf559f408b3536a1e32](../../../store/cases/case-bbf559f408b3536a1e32/fad4193acf5d260911aa4b2214b93718072a1796e3d2a00206b580a337ee9fc9.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`fad4193acf5d260911aa4b2214b93718072a1796e3d2a00206b580a337ee9fc9`
 - [case-ffe997df0a4615dd60b7](../../../store/cases/case-ffe997df0a4615dd60b7/28e4b5f0bd319a36569c2636216659c11ac695cad52a32b31fc271eb72a3b9dc.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`28e4b5f0bd319a36569c2636216659c11ac695cad52a32b31fc271eb72a3b9dc`

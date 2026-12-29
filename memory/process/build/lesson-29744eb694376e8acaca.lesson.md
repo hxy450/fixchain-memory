@@ -1,6 +1,6 @@
 # 编译修复只改报错定位的行与符号，不以删掉功能或语义不同的替代换取通过；必须整文件重写时逐段对照上一版，未报错的写法原样保留
 
-ID：`lesson-29744eb694376e8acaca` · 版本：10
+ID：`lesson-29744eb694376e8acaca` · 版本：11
 
 [本主题](index.md)
 
@@ -24,8 +24,10 @@ ID：`lesson-29744eb694376e8acaca` · 版本：10
 4. 确需删除承载核心行为的调用时，同步改掉仍声称该行为存在的注释与文件头，把行为退化和可替代的平台 API 列为待修项回报，不以“编译通过”收口。
 5. 类型不符时只转换类型、不换数据来源：Resource 赋给只收 string 的字段时，用 resourceManager.getStringSync($r(...).id) 一类写法取当前语言的字符串，或改用接受 Resource 或自定义 builder 的重载；不以枚举名、rawName 等字面串代替本地化文案。要以“源端本来如此”解释改动时，先回读对应源码。
 6. 不把修复按类比扩散到没有报错的文件；基于“未检索到关键字”得出的推断先用一个未报错的同型文件反证。UI DSL 的替代写法在编译门报告里列为需打开页面验证的项。
+7. 报“某类型上不存在某成员”时，不用本地接口加类型断言（如 as Object as 接口）换通过：强转不会在运行时补出成员，调用即抛 TypeError。在 .d.ts 里按整个类体确认成员声明在哪个类（同一文件可含多个类，不凭固定行数的 grep -A 窗口下结论），改调那个类的实例；接手别人写的强转时同样回声明核对，不以注释里“运行时有该方法”为据。
+8. 为补某个类型上缺的属性（如 ApplicationContext 没有 config）时，另取一个有该属性的引用只用来读，原变量、字段和经它发出的调用不动：整体改声明类型或取值对象，会让一行没改的调用换接收方，两种类型的同名成员作用级别可能不同（如两级 Context 的 setColorMode），这就是语义替换。
 
-来源支持：14 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
+来源支持：16 张卡 · 已知 9 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -41,6 +43,10 @@ ID：`lesson-29744eb694376e8acaca` · 版本：10
   卡片版本：`d33ec1731d2992a8a832c7647a08be646889a0bf741f97e0a436087a81e70b73`
 - [case-3b8b620c1c7fa2848a34](../../../store/cases/case-3b8b620c1c7fa2848a34/8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee.json) · 结论：diagnosis, recommendation:4
   卡片版本：`8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee`
+- [case-3f660835fdef22a08b16](../../../store/cases/case-3f660835fdef22a08b16/c362f8f4873a3ff54c2139081b0f0f5dc1adc978afdcd542dbc89d2d810a015c.json) · 结论：diagnosis, recommendation:3
+  卡片版本：`c362f8f4873a3ff54c2139081b0f0f5dc1adc978afdcd542dbc89d2d810a015c`
+- [case-5d52c1e743bceb68ba70](../../../store/cases/case-5d52c1e743bceb68ba70/75942e87b4fd126a84a6f343d1224bea245df773ad4dac88117a2cfbfd0f20b9.json) · 结论：diagnosis, recommendation:2, recommendation:3
+  卡片版本：`75942e87b4fd126a84a6f343d1224bea245df773ad4dac88117a2cfbfd0f20b9`
 - [case-77c6596fcdf362f9e832](../../../store/cases/case-77c6596fcdf362f9e832/8aca699b3f871f098dfd91225778d92edaac79be9d9a8a181cdf70356647e2e8.json) · 结论：recommendation:6
   卡片版本：`8aca699b3f871f098dfd91225778d92edaac79be9d9a8a181cdf70356647e2e8`
 - [case-7ced02d9c41ab6f4919a](../../../store/cases/case-7ced02d9c41ab6f4919a/d8cfe7cab0aaa34b4c440d493a9732152e264b67406ba92f9a85542c62948466.json) · 结论：recommendation:4

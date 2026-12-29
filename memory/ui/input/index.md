@@ -14,6 +14,10 @@
   - 时机：界面实现阶段，移植 Patterns.WEB_URL、Patterns.EMAIL_ADDRESS 等平台正则对用户输入的全串校验（String.matches 或 matcher().matches()）时
   - 情境：源以 String.matches(Patterns.X.pattern()) 做全串校验，目标没有同名 API，需要自行提供正则。
   - 例外：源端用 matcher(text).find() 或 Linkify 一类在文本里查找链接的，是子串查找语义，移植同一正则时不要加首尾锚定；不加源端没有的输入规范化：源端校验和后续传递的都是原始文本（未 trim、未改大小写）时，目标也校验并传递原始文本
+- [AutoCompleteTextView 下拉改 bindPopup：去箭头、与框等宽相贴，行文字照项的 toString](lesson-69b20a3336128f5046d5.lesson.md)
+  - 时机：规格提取与界面实现阶段，把挂适配器的 AutoCompleteTextView 建议下拉实现为 ArkUI 锚定弹层，确定箭头、贴靠、宽度与条目文字时
+  - 情境：源端输入框是 AutoCompleteTextView 或 MaterialAutoCompleteTextView，适配器是对象列表的 ArrayAdapter（可带按某一字段匹配的自定义 Filter），没覆写 getView；目标用 bindPopup 加自定义 builder 弹出建议。
+  - 例外：适配器覆写了 getView 或用自定义行绑定时按该绑定写行内容；源端设了下拉宽度、偏移或背景属性时按设定值
 - [Compose KeyboardOptions 的 keyboardType 与 imeAction 分开迁：Uri 写 InputType.URL](lesson-5fb244473107c44c67ec.lesson.md)
   - 时机：界面实现阶段（含接线时重写输入框），把 Compose TextField 的 KeyboardOptions 转成 ArkUI TextInput 的输入类型与回车键动作时
   - 情境：源端 TextField/OutlinedTextField 传 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next) 一类参数；目标 TextInput 已写 enterKeyType 与 onChange；映射参考的 .type() 条目只列 Normal、Password 等，没有 URL；多个页面可能共用同一个源表单。
@@ -43,6 +47,9 @@
   - 时机：界面实现阶段，把 Compose Material3 RadioButton（或其他圆点式单选标记）迁成 ArkUI Radio、设置选中指示器时
   - 情境：源端单选弹窗或选择列表用 Material3 RadioButton 显示圆点式的选中标记；目标用共享的 Radio 组件，构造只传 value、group，颜色写在 radioStyle 里。
   - 例外：源端选中标记本来就是勾形，或当前决策要求自绘标记时，按源端或决策取 TICK 或 CUSTOM（配 indicatorBuilder）
+- [MaterialButtonToggleGroup 单选切换时只按新选中项改条件，不补一次清空请求](lesson-3bea1e5d4710435b84fd.lesson.md)
+  - 时机：界面实现阶段，翻译单选按钮组的 addOnButtonCheckedListener 时
+  - 情境：源端单选模式的 MaterialButtonToggleGroup 监听里有“!isChecked 且 checkedButtonId == NO_ID 时清除条件”一类分支，写者推断从 A 切到 B 会先经过“无选中”。
 - [OutlinedTextField 转 TextInput 时显式写透明底与四角圆角描边，不沿用 filled 底色或默认灰底](lesson-4f5cd89fdbfff16fab49.lesson.md)
   - 时机：界面实现阶段，把 Compose Material3 OutlinedTextField 转成 ArkUI TextInput，确定容器底色、圆角与描边时
   - 情境：源端用 androidx.compose.material3.OutlinedTextField，源码没有另传 colors、shape，可带 label 与 placeholder；目标 TextInput 不设 backgroundColor、borderRadius 时显示为胶囊形灰色底框，写者可能沿用 filled TextField 的容器底色（material3 1.3.0 起 surfaceContainerHighest，基线浅色 #E6E0E9、深色 #36343B；1.2.1 及以前 surfaceVariant，基线 #E7E0EC、#49454F），或只留目标默认外观、不写描边。
@@ -53,6 +60,10 @@
 - [Spinner 转 ArkUI Select 时同时绑定 selected(索引) 与 value(该项文字)：只设 selected 时按钮不显示当前选项](lesson-2cefa7995528999d02d3.lesson.md)
   - 时机：界面实现阶段，把 Android Spinner 下拉选择器转换为 ArkUI Select 并绑定当前选中状态时
   - 情境：源页面用 Spinner 加 ArrayAdapter（如 simple_spinner_item），以 setSelection 或偏好恢复确定当前项，折叠态直接显示选中项文字；目标 Select 的选中项由页面状态里的索引驱动。
+- [View 体系带 android:hint 的 TextInputLayout：hint 做常显浮动标签，下拉样式补末端箭头](lesson-773aaf04b7ec2bd3b124.lesson.md)
+  - 时机：界面实现阶段，把带 android:hint 的 Material TextInputLayout（含 ExposedDropdownMenu 样式的下拉框）翻成 ArkUI 输入框，决定字段名画在哪、框内有哪些图标时
+  - 情境：源端是 View 体系的 TextInputLayout（OutlinedBox 或 filled），字段名写在 android:hint（写在 TextInputLayout 上或内层 EditText 上都由外层画成浮动标签），有值时仍显示；下拉框用 ExposedDropdownMenu 样式，末端箭头由库样式提供、布局里不写。目标 ArkUI TextInput 只有有值即消失的 placeholder，没有浮动标签和末端图标。
+  - 例外：布局里写 app:hintEnabled="false" 时 TextInputLayout 不画浮动标签，写在 TextInputLayout 上的 android:hint 也不显示，占位只取内层输入框自己的 android:hint
 - [受控值含文本与选区（TextFieldValue）时，选区经 TextAreaController.setTextSelection 落到输入框](lesson-bc79621b279ff82517ab.lesson.md)
   - 时机：公共组件实现阶段，把 Compose 受控输入组件（格式工具栏、插入链接、插图回填）转成 ArkUI 共享组件时
   - 情境：源组件以 TextFieldValue 同时回写文本与选区（工具栏加粗、插入链接后光标落到末尾）；目标 ArkUI TextArea/TextInput 的选区只能经 controller 设置，组件内另有 @Local 记录选区。
@@ -63,6 +74,10 @@
 - [同一数值框既接受键入又接受程序填值时，保存解析按源端解析器的接受范围实现，不按键入过滤收窄：快捷键写入的负哨兵值也要解析通过](lesson-19dd427a29019131b049.lesson.md)
   - 时机：界面实现阶段，为数值输入弹窗写键入过滤与保存解析，且源端另有快捷键或按钮以程序方式向同一字段填值再提交时
   - 情境：源端数值框的键入过滤只允许数字与小数分隔符，另有快捷键（或按钮）把带负号的哨兵值写进同一字段后直接保存；保存时用 Double.parseDouble 一类解析，负数可以通过。目标把键入过滤的字符规则也套在保存解析上。
+- [带图标且子 EditText 写 padding=0dp 的描边 TextInputLayout，框高按图标槽定，不照搬 56dp](lesson-0e230dcb75e2a6c7c116.lesson.md)
+  - 时机：界面实现阶段，把带起始或末端图标的 TextInputLayout OutlinedBox 写成 ArkUI TextInput 组合时
+  - 情境：源布局是 Material 的描边 TextInputLayout，带 startIcon 或 endIcon，子 TextInputEditText 写 android:padding="0dp"。
+  - 例外：子 EditText 保留默认内距时按库默认最小框高处理
 - [把同页多组表单收集为执行请求时，按源执行方法实际读取的控件为每个模式设独立字段，不因同名复用其他表单的槽位](lesson-dee3401b34b8fab1a0fb.lesson.md)
   - 时机：功能实现阶段，把 Android Activity 上多组输入表单的字段收集为服务层执行请求、接到写入或计算方法时
   - 情境：源 Activity 在同一页面持有多组语义相近的输入控件（写块的扇区/块与值块的扇区/块、值块数值与另一模式的数值），各执行方法分别读取自己表单的控件；目标由页面收集参数构造一个请求对象交给共享服务，页面已为各表单建了独立状态。

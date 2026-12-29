@@ -20,10 +20,12 @@
 4. 确需删除承载核心行为的调用时，同步改掉仍声称该行为存在的注释与文件头，把行为退化和可替代的平台 API 列为待修项回报，不以“编译通过”收口。
 5. 类型不符时只转换类型、不换数据来源：Resource 赋给只收 string 的字段时，用 resourceManager.getStringSync($r(...).id) 一类写法取当前语言的字符串，或改用接受 Resource 或自定义 builder 的重载；不以枚举名、rawName 等字面串代替本地化文案。要以“源端本来如此”解释改动时，先回读对应源码。
 6. 不把修复按类比扩散到没有报错的文件；基于“未检索到关键字”得出的推断先用一个未报错的同型文件反证。UI DSL 的替代写法在编译门报告里列为需打开页面验证的项。
+7. 报“某类型上不存在某成员”时，不用本地接口加类型断言（如 as Object as 接口）换通过：强转不会在运行时补出成员，调用即抛 TypeError。在 .d.ts 里按整个类体确认成员声明在哪个类（同一文件可含多个类，不凭固定行数的 grep -A 窗口下结论），改调那个类的实例；接手别人写的强转时同样回声明核对，不以注释里“运行时有该方法”为据。
+8. 为补某个类型上缺的属性（如 ApplicationContext 没有 config）时，另取一个有该属性的引用只用来读，原变量、字段和经它发出的调用不动：整体改声明类型或取值对象，会让一行没改的调用换接收方，两种类型的同名成员作用级别可能不同（如两级 Context 的 setColorMode），这就是语义替换。
 
-来源支持：14 张卡 · 已知 8 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
+来源支持：16 张卡 · 已知 9 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的源码；androidx.compose.ui:ui-text-android 1.10.4。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-36.1 的源码；androidx.compose.ui:ui-text-android 1.10.4。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 3 步〕Text 的 fontWeight 传 number 时合法取值是 100～900、间隔 100，不设时为 400；传超出范围或不合间隔的数值（如 650）时按默认 400 处理（带 options 的重载里，不合间隔的值在 enableVariableFontWeight 为 true 时按传入值）；string 只认数值字符串和 "bold"、"bolder"、"lighter"、"regular"、"medium"
 - 〔做法第 3 步〕ArkUI FontWeight 枚举各成员的实际字重：Lighter 100，Normal 与 Regular 400，Medium 500，Bold 700，Bolder 900；没有对应 300、600 的成员
 - 〔做法第 3 步〕安卓 Compose 的 FontWeight 命名常量对应的数值：Thin 100、ExtraLight 200、Light 300、Normal 400、Medium 500、SemiBold 600、Bold 700、ExtraBold 800、Black 900
@@ -33,3 +35,10 @@
 - 〔做法第 6 步〕StateStyles 的 normal、pressed 等状态字段在声明里是 any 类型，状态值写成什么形式类型检查都不拦
 - 〔做法第 6 步〕stateStyles 的状态值写成属性键值对象（如 pressed: { backgroundColor: $r(...) }）时编译通过，页面渲染时崩溃，报 TypeError undefined is not callable，位置在 $r( 所在列
 - 〔做法第 6 步〕同一 .ets 文件只有一个 @ComponentV2 struct 时，stateStyles 引用本组件的 @Styles 方法（pressed: this.<方法名>）能编译，页面打开、长按都不崩；文件里有两个 @ComponentV2 struct 时，同样的引用编译报 10905203，而以点号开头的内联样式块（pressed: { .backgroundColor(...) }）能编译并正常打开
+- 〔做法第 7 步〕UIContext 本身没有 openCustomDialog、closeCustomDialog：它们声明在同一文件的 PromptAction 类上，经 UIContext.getPromptAction(): PromptAction（API 10 起，组件里用 this.getUIContext() 取 UIContext）拿到实例后调用。用 ComponentContent 的签名是 openCustomDialog<T extends Object>(dialogContent: ComponentContent<T>, options?: promptAction.BaseDialogOptions): Promise<void> 和 closeCustomDialog<T extends Object>(dialogContent: ComponentContent<T>): Promise<void>（API 12 起）；类型从 '@kit.ArkUI' 导入（ComponentContent、PromptAction、promptAction）
+- 〔做法第 7 步〕@ohos.arkui.UIContext.d.ts 一个文件里声明了 UIContext、PromptAction、Router、OverlayManager 等许多类；HarmonyOS 6.1.0 的这份声明里，openCustomDialog 距 PromptAction 的类声明行超过 200 行
+- 〔做法第 7 步〕ArkTS 的类型转换只有 as T 写法；迁移适配规则写明错误的类型转换会导致编译时错误或运行时抛 ClassCastException
+- 〔做法第 7 步〕经 as Object as <本地接口> 把对象强转成它并未实现的接口、接口里声明了对象上没有的方法时，编译通过，运行到调用这个方法才报 TypeError: undefined is not callable，应用崩溃
+- 〔做法第 8 步〕属性 config: Configuration 声明在 UIAbilityContext（API 9 起）、AbilityStageContext、ExtensionContext 上，ApplicationContext 和基类 Context 没有这个属性；Context.getApplicationContext(): ApplicationContext（API 9 起）从任一上下文取应用级上下文
+- 〔做法第 8 步〕setColorMode(colorMode: ConfigurationConstant.ColorMode): void 有两级：ApplicationContext 的（API 11 起）设整个应用，UIAbilityContext 的（API 18 起）设单个 UIAbility，生效优先级是 UIAbility > 应用 > 系统；枚举值 COLOR_MODE_NOT_SET（-1）、COLOR_MODE_DARK（0）、COLOR_MODE_LIGHT（1），ConfigurationConstant 从 '@kit.AbilityKit' 导入；都要在页面加载完成后、在主线程调用
+- 〔做法第 8 步〕卡里鸿蒙模拟器上，应用运行中经 UIAbilityContext.setColorMode 从固定深色或浅色设回 COLOR_MODE_NOT_SET 后，应用不跟随系统深浅色，重启应用才恢复；经 getApplicationContext().setColorMode 设回 COLOR_MODE_NOT_SET 时，切换系统深浅色应用跟随

@@ -35,6 +35,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：界面接线阶段，把开关行接入带 @Param isOn 与 @Event onToggleChange(nextState) 的复用组件，并连到 ViewModel 的开关接口时
   - 情境：源端每个开关点击时翻转自身字段、写偏好并刷新自身图标；目标复用组件在事件里给出下一状态，ViewModel 提供 toggleX() 取反接口，页面本地 @Local 与 ViewModel 各持一份开关值。
   - 例外：ViewModel 里与源端逐开关取反一致的 toggleX() 接口不必删除，只是这类组件的接线不经它取反；开关的持久化键和各行各自的状态绑定照旧保留。
+- [子组件要接收 Context、回调、类实例、Uint8Array 或 PixelMap 时不用 V1 @Prop](lesson-035d45ecf015fb7c8da7.lesson.md)
+  - 时机：界面实现阶段，为自定义组件或 ComponentContent 内容组件决定参数的接收装饰器时
+  - 情境：源端 View、ViewHolder 或弹层直接持有同一个对象引用；目标状态管理 V1 组件要接收含 UIContext、UIAbilityContext、回调或类实例的参数对象，带 Uint8Array 等类型化数组字段的模型（如数据库 BLOB 图片），或 image.PixelMap。
+  - 例外：参数只含基本类型及由它们组成的普通数据、子组件需要一份可单独改的副本时，@Prop 照常可用
 - [子组件要观察父级随状态变化的入参（如由选中 Tab 派生的激活态）时用 @Param 不加 @Once，父级在创建处传入派生表达式](lesson-1ae7e630527153000753.lesson.md)
   - 时机：界面实现与导航壳接线阶段，把源端按当前导航目的地或选中 Tab 触发的子页副作用（离开时关闭搜索、清空输入）接到 ArkUI V2 子组件时
   - 情境：源 Compose 页面以当前导航目的地为 LaunchedEffect 的键，离开该页时发出关闭与清空动作；目标把这一页作为导航壳内的 @ComponentV2 子组件，壳持有选中 Tab 序号，子组件用 @Monitor 等待激活态入参由 true 变为 false。
@@ -75,6 +79,10 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 时机：界面实现阶段，把编辑页的未保存检测（离开前确认、canSafelyExit 一类）从 Compose 翻译到 ArkUI V2 状态时
   - 情境：源端编辑页以 remember(x){ mutableStateOf(x) } 一类写法让编辑状态的初值就是入参对象，修改时整体替换成新列表，再用 !== / === 引用比较判断是否改动；目标用 @Local 数组承载编辑状态，另存一份初始数组，或在新增模式把两者各自初始化为 \[\]。
   - 例外：状态管理 V2 只给 @Local、@Trace 装饰的 Array、Map、Set、Date 加代理；编辑状态是普通 class 实例时不被代理，@Local 与另存的同一个实例做 === 仍成立，这时只需确认两侧取自同一来源，不必改成标志。
+- [源端只在 onConfigurationChanged 里按方向改界面时，目标挂载时不补执行该动作](lesson-ec95bc52fb17a4394b3e.lesson.md)
+  - 时机：界面实现阶段，把源端方向变化回调里改界面状态的逻辑接到目标监听、决定页面挂载时的初始状态时
+  - 情境：源 Activity 以 configChanges（含 orientation、screenSize）接管旋转，页面只在 onConfigurationChanged 里按新方向改控件状态（如横屏收起卡片），视图创建路径只按偏好或默认值初始化；目标用 mediaquery 或窗口尺寸变化监听实现。
+  - 例外：源端视图创建路径本身读取方向，或有 layout-land 变体时，挂载时照源端按当前方向取初始状态
 - [源端只在断连等事件分支写入的占位文本不作状态初值：初值按源端尚未收到事件时的显示（常为空、不绘制）](lesson-ea759569c71526092f2b.lesson.md)
   - 时机：服务层或 ViewModel 实现阶段，为事件驱动的状态显示（外设读数、连接状态行、OSD 文本）确定初值时
   - 情境：源端显示内容只由事件回调写入，例如外设断连时写入“--”一类占位、收到读数时写入数值，字段初始为 null、绘制时跳过；目标把状态声明为带初值的 @Trace/@Local 字段，常量表里已有该占位串。

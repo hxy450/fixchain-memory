@@ -1,4 +1,4 @@
-# 列表行文案由条目字段派生时不在 aboutToAppear 缓存一次：在 build 里现算，或用 @Monitor 随条目与字段重算
+# 列表行随条目字段变化的显示：以 id 为键换新对象时先让新值到达行，不在 aboutToAppear 缓存
 
 ## 何时使用
 
@@ -18,11 +18,11 @@ aboutToAppear 每个组件实例只执行一次。键不变时行实例被保留
 
 ## 做法
 
-1. 源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
+1. 先让新值能到达行：ForEach（或没设 virtualScroll 的 Repeat）只以条目 id 为键、条目换成新对象时，行仍绑旧对象，build 里现算和 @Monitor 都读不到新值（V1 @Prop 同样收不到）——把会变且显示的字段并入键、改为原位改 @Trace 字段，或用设了 virtualScroll 的 Repeat；图标、整行显隐这类由条目字段决定的显示同样适用。之后，源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
 2. 源端用 remember(条目字段) 缓存、或计算较重要保留缓存时，保留首次计算（@Monitor 不对初始值回调），缓存放进 @Local（常规成员变量重新赋值不刷新 UI），再用 @Monitor 同时监听条目本身和该字段路径（写法如 @Monitor('item', 'item.<该字段>')），对象替换与原位改字段走同一个重算方法。
 3. 重算遇到源端不显示的分支（显示开关关闭、计算结果不为正）时清空已缓存的文案，让渲染条件随之隐藏整行，不提前返回留下旧值。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及平台资源和框架源码；依赖库 androidx.compose.runtime:runtime 1.0.0、androidx.compose.runtime:runtime-android 1.13.1（Google Maven 源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔何时使用 / 例外与边界 / 原因〕Repeat<T>(arr) 的 .each(itemGenerator: (repeatItem: RepeatItem<T>) => void)、.key(keyGenerator: (item: T, index: number) => string)、.virtualScroll(virtualScrollOptions?: VirtualScrollOptions)（都 API 12 起）；没写 .key() 时 Repeat 生成随机键值，键值重复时递归生成新键；设了 .virtualScroll() 是懒加载模式，要放在 List、ListItemGroup、Grid、Swiper、WaterFlow 里并配合状态管理 V2；不设是全量加载模式
@@ -40,3 +40,4 @@ aboutToAppear 每个组件实例只执行一次。键不变时行实例被保留
 - 〔做法第 2 步〕@ComponentV2 组件里的 @Monitor 在组件的状态变量初始化完成之后才生效、组件销毁时失效：@Param 的初始值不会触发回调；组件先初始化 @Param 和 @Monitor、再调 aboutToAppear，在 aboutToAppear 里改被监听的属性会触发回调
 - 〔做法第 2、3 步〕@Local（API 12 起）是组件内部状态，必须本地初始化、不能从外部传入；@Local 变量变化时刷新使用它的组件；组件里没加状态装饰器的常规成员变量重新赋值不会被观测，读它的 UI 不刷新
 - 〔做法第 3 步 / 例外与边界〕if/else 条件里用到的状态变量变化、分支结果变了时，先移除此前分支构建的全部子组件，再执行新分支的构建函数添加新组件；条件为假又没有 else 时不创建任何内容；分支结果没变时不做这些步骤
+- 〔做法第 1 步〕V1 @Component 的行组件同样受 ForEach 键值约束：键不变而数组项换成新对象时，ForEach 不重跑该项的子组件生成函数、不把新数据同步给子组件，子组件用 @Prop 或 @ObjectLink 接收的仍是旧对象

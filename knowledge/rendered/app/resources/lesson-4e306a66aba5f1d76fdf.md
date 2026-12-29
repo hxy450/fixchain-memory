@@ -20,7 +20,7 @@
 ## 做法
 
 1. 两组值分开传：viewBox 为 0 0 viewportWidth viewportHeight，width/height 取 dp 值。
-2. 主题属性无法解析时用可见默认色并在映射文档列出，由代码层 fillColor 按主题着色，不写 fill=none。
+2. 主题属性无法解析时用可见默认色并在映射文档列出，由代码层 fillColor 按主题着色，不写 fill=none。这种单色回填只用于需要运行时着色的可见 path 同属一个颜色角色的 vector；根没有 tint、两个及以上可见 path 引用不同主题属性的（如铺满画布的底板加强调色和主体图形），不统一烘成一个占位色（fillColor 会把各元素换成同一色，同一份全路径 SVG 叠几层分别着色也无效）：按颜色角色拆成多份同 viewBox 的 SVG，按源 path 顺序叠放、各设各的 fillColor；颜色只随深浅色变化时，也可把两套解析值逐 path 写进 base 与 dark 两份 SVG、不设 fillColor。逐 path 的 token 只记进映射文档不算交付。
 3. vector 根有 android:tint 时，按 tint 链解析出的颜色替换每个可见 path 的填色（字面 fillColor 也替换），fillAlpha/strokeAlpha 为 0 的 path 保持透明；多态资源（checked/unchecked 等）按状态分别烘焙。
 4. 页面阶段发现资源属转换器的同类缺陷时，回执写明系统性根因，安排全量审计或修正脚本后重跑，不只修当前页引用的文件。
 
@@ -29,11 +29,14 @@
 - 转换脚本自写或怀疑有比例异常时，按同名源 vector 全量比对 viewBox 与 viewport，抽样包含 width 与 viewport 不等的图标
 - 写映射表前逐个读回输出 SVG 的 fill，与登记的解析色比对，不只抽查一两个文件
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：4 张卡 · 3 次迁移 · 3 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-37.0 的平台资源；android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 android-37.0 的平台资源；android-36.1 的源码。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔适用情境 / 原因 / 做法第 1 步〕VectorDrawable 的 android:viewportWidth / viewportHeight 是绘制所在画布（pathData 坐标系）的宽高，android:width / height 是这个 drawable 的固有显示尺寸，两组值互相独立
 - 〔原因 / 做法第 3 步〕Drawable 的默认混合模式 DEFAULT_BLEND_MODE 为 BlendMode.SRC_IN，VectorDrawable 没有另设 android:tintMode 时 tint 按它混合：用 tint 色替换所有可见像素的颜色、保留透明度，字面 fillColor 也被覆盖
 - 〔适用情境 / 做法第 3 步〕平台颜色状态列表 control_checkable_material：不可用时取 colorControlNormal 并乘 disabledAlpha，checked 时取 colorControlActivated，其余取 colorControlNormal
 - 〔做法第 2、3 步〕应用主题没有另设 colorControlActivated、colorControlNormal 时，Theme.Material 下 colorControlActivated 取 ?attr/colorAccent，colorControlNormal 取 ?attr/textColorSecondary
 - 〔做法第 2 步〕Image 的 fillColor 只对 SVG 图生效；不设时不叠加填充色，传无效值时用系统主题默认色
+- 〔做法第 2 步〕同名图片资源分放 resources/base/media 和 resources/dark/media 时，用 $r 取它的 Image 在系统深浅色切换时自动加载对应目录的那份
+- 〔做法第 2 步〕Image.fillColor 把 SVG 里可绘制元素的填充换成同一种颜色。supportSvg2 为 false（默认）时连 fill="none" 的元素也会被填上；supportSvg2(true)（API 21 起，组件创建后不能动态改）时 fill="none" 的元素不填，其余元素照样换成同一色
+- 〔做法第 2、3 步〕Image 解析 SVG 的 8 位十六进制颜色（fill、stroke、stop-color 等）默认按 #ARGB；开启 supportSvg2(true)（API 21 起）后按 SVG 标准的 #RGBA

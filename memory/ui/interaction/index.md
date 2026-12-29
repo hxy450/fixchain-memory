@@ -26,6 +26,10 @@
 - [SwipeToDismissBox 的滑删方向按物理手势和 offset 符号写明，不凭枚举名加“左滑/右滑”注释；未覆写的触发阈值按源依赖版本的库默认值落实](lesson-7f5eba1b969bddfb34dc.lesson.md)
   - 时机：规格提取与界面实现阶段，转写 Material3 SwipeToDismissBox 的滑删方向与触发阈值、在列表行内自定义滑删手势时
   - 情境：源端用 enableDismissFromStartToEnd、EndToStart 等枚举描述方向，背景对齐方向与之配合；rememberSwipeToDismissBoxState 未传 positionalThreshold，触发条件来自库默认、不在源文件里；目标在列表行内用 Stack + PanGesture 一类写法自定义滑删。
+- [onClick 与长按手势同挂一个组件时，长按成功不再回调点击：不加忽略点击标志](lesson-a9a2695d34cae96c80b8.lesson.md)
+  - 时机：界面实现与审查阶段，把同时带点击与长按回调的控件转成 onClick 加长按手势时
+  - 情境：源端同一控件既有点击回调又有返回 true 的 setOnLongClickListener；目标在同一组件上写 onClick 和 .gesture(LongPressGesture(...))，写者担心长按松手后还会触发一次点击。
+  - 例外：两个手势用 parallelGesture 绑定成并行时不在此列
 - [修可侧滑行的按钮点击被内容层拦截时，把调整限定在按钮热区，不把承载滑动手势的整张内容层设为 HitTestMode.None](lesson-6677d286e690407d4af4.lesson.md)
   - 时机：界面缺陷修复阶段，为可侧滑列表行解决展开后操作按钮点击被上层内容拦截的命中冲突时
   - 情境：列表行用 Stack 叠放底层操作按钮与上层内容卡片，卡片以 translate 平移露出按钮，并在同一节点上绑定点击（未展开进详情、已展开则收起）与横向 PanGesture（展开或收起）。

@@ -24,6 +24,10 @@
   - 时机：界面实现阶段，把 Compose Modifier.blur(N.dp) 写成 ArkUI blur 时
   - 情境：源端 blur 半径带 dp，默认 BlurredEdgeTreatment.Rectangle、边缘不淡出；ArkUI blur(value) 的类型注释没有写单位，文档写明模糊半径单位是 px。
   - 例外：源端模糊来自图片加载库的位图变换（如 BlurTransformation 的 radius）而不是 Modifier.blur 时，那个半径作用在解码后的位图上，不是组件滤镜半径，不按本条的 vp2px 换算照搬到 ArkUI blur
+- [ShimmerFrameLayout 的 alpha 作用在内容自身：用 DST_IN 渐变遮罩，不叠白色高光层](lesson-45bc30cff22f0d1136e0.lesson.md)
+  - 时机：规格提取与界面实现阶段，为源端 facebook Shimmer 微光效果决定合成方式、渐变色标与时序时
+  - 情境：源布局用 ShimmerFrameLayout（shimmer_base_alpha、shimmer_highlight_alpha 等属性）包住卡片或行内容，未开 shimmer_colored；ArkUI 没有对应组件，需要自绘扫动动画。
+  - 例外：布局开了 shimmer_colored 时库改用 SRC_IN 合成：shimmer_clip_to_children 为默认 true 时，内容颜色被换成 base/highlight 颜色，结果透明度 = 内容透明度 × 该处颜色的透明度（默认 base 为 30% 白，高亮带外内容只剩约三成不透明度），不是在原内容上叠色；设为 false 时库在子内容之上直接画这层渐变、不按内容形状裁。不论该开关取值，base 段颜色只从 shimmer_base_color 取 RGB、它自带的 alpha 被丢弃（写不透明底色也一样），透明度按 shimmer_base_alpha（未写时 0.3）取。按这一合成方式处理，不套 DST_IN 透明度遮罩
 - [TextView 的 shadowColor/shadowRadius 映射为 Text.textShadow](lesson-2f1af636a29b131071b3.lesson.md)
   - 时机：界面实现阶段，转换带文字阴影的 TextView 时
   - 情境：源 TextView 设 shadowColor 与 shadowRadius，映射参考把它对应到 .shadow()。
