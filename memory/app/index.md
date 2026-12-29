@@ -12,7 +12,6 @@
 - [base-page](base-page/index.md) — Android 业务基类（BaseActivity、BaseBusinessActivity）横切行为迁到组合式 BasePage：生命周期埋点与返回归因、触摸分发与点外收键盘的逐方法映射与逐页接线
 - [bluetooth](bluetooth/index.md) — 蓝牙能力：适配器开关状态的真值、门控与初始加载，分协议连接状态的聚合与成功判定，应用内开关蓝牙的方式，扫描等同步接口的抛错收敛与失败态
 - [camera](camera/index.md) — 相机功能迁移（Camera2 → CameraKit）：会话的输入输出组合、能力探测与拆卸重建，拍照与录像产出链（拍照桥接与多帧、保存与原生缓冲、元数据、限额与缺口下的失败路径），取景控制（手动参数单位、预览居中与拍照旋转）
-- [contacts](contacts/index.md) — 系统联系人的读取（Contact Kit）：查询条件构造、姓名字段缺失与拆分、事件日期类型编号
 - [entry](entry/index.md) — 入口 Ability 与应用级配置：onCreate/onDestroy 中基础设施的显式初始化时机、需要补上的平台级守护，系统配置变化（源 Activity 未声明 configChanges 时的重建语义，含旋转、非托管对话框与 NonConfigurationInstance 取回）在 onConfigurationUpdate 与页面中的承接与跟随系统字号的 configuration，以及 module.json5 中入口 Ability 的 skills（深链、App Links 的 domainVerify）声明、桌面快捷方式（shortcuts）声明与外部 Want 的入口分支；冷启动首帧前按偏好同步恢复主题的时机；进程回收后页面栈恢复（setRestoreEnabled、restoreWindowStage、recoverable）；AndroidManifest 各 intent-filter 到 skills 的逐条映射与入口载荷键；System.exit 式重启迁为 restartApp 并携带界面状态；被第三方拉起并回传结果的入口（terminateSelfWithResult 单一出口）、singleton 入口经 onNewWant 收到的新请求的观察与重放、外部一次性请求在设备就绪回调中消费；setContent 组合副作用与 onCreate 语句的执行先后，配置回调按真实变化把关（应用自设语言会回灌）；外部拉起参数转交给多布尔取 OR 的模式开关时的实参来源；Application 级观察到 Exiting 即关闭窗口的退出观察者，页面取得的控制器实例由页面注入宿主上下文的时点；同一窗口在主入口页与外部入口宿主页之间切换时宿主页的驻留状态
 - [form](form/index.md) — 服务卡片：卡片页可用的事件与写法限制（@form 标注、V1 卡片页的派生值）、由 FormExtensionAbility 取实际尺寸并派生布局档位，以及 form_config 规格、缩放与刷新从源 appwidget-provider 换算
 - [hybrid](hybrid/index.md) — Flutter 与原生混合工程：MethodChannel handler 的方法集合、flutter_boost 宿主页的事件通道、原生路由分流，以及 Flutter pub 插件在 OHOS 上的替代与本地兼容层

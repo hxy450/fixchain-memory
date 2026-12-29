@@ -13,17 +13,13 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [AppStorageV2/PersistenceV2 的 key 只用字母、数字、下划线：不沿用 kebab-case 文件名或点号命名空间，规格键也先校验](lesson-7508ddc52eaf816887f0.lesson.md)
   - 时机：规格提取阶段为跨组件共享状态写 AppStorageV2/PersistenceV2 键名时；状态管理实现阶段，为 AppStorageV2.connect 或 PersistenceV2 共享状态类确定 key 字符串、把规格键名落成键常量，或复用工程已有 key 时
   - 情境：ArkTS V2 工程以 AppStorageV2.connect(Cls, key, creator) 跨页面共享 @ObservedV2 状态；模块文件名采用 kebab-case（如 window-model.ets），状态管理 skill 只给出签名和一致性示例；编译期不校验 key 内容。也包括源端只有成员字段或回调、没有现成存储键，规格作者为新增共享状态自拟“领域.字段”式点号键，实现者按“与规格逐字一致”照抄进 connect 或键常量。
-- [onConfigurationChanged 这类只在变化时触发的回调迁成监听时，建立监听不拿当前值先执行，首显状态照创建路径](lesson-cef14d52815950169ff6.lesson.md)
-  - 时机：界面实现阶段，把源页面的配置变化回调迁成目标监听，决定页面首次显示时是否执行回调里的动作时
-  - 情境：源 Activity 用 android:configChanges 自己处理转屏，页面只在 onConfigurationChanged 里按横竖屏改界面状态（如收起可折叠卡片），创建路径另按持久化偏好恢复、不看当前方向；目标用 mediaquery 一类监听实现。
-  - 例外：源端创建路径（onCreateView、onViewCreated 或布局限定目录）本身按当前方向决定状态时，目标首显同样按当前方向；源端是订阅即回当前值的数据流（StateFlow、LiveData）时，注册处要读一次当前值
 - [共享单例 ViewModel 按规格的键丢弃过期响应，页面各加载入口先做单飞，不写成“新请求取消上一请求”](lesson-c883a0ff96c32dfbd9ba.lesson.md)
   - 时机：页面接线阶段，把 aboutToAppear、Refresh 的 onRefreshing、@Monitor 等多个加载入口接到共享单例 ViewModel 或 Service 时
   - 情境：目标 ViewModel 为单例，run() 对任何新请求先取消上一请求；页面同时存在 aboutToAppear、Refresh（refreshing 初值可能为 true）与切城监听等入口；规格要求按 areaId 一类键丢弃旧城市的迟到响应、一次刷新只产生一次请求。
   - 例外：单飞只合并同一个键的重复调用；切到另一个键（如换城市）的请求不能被在途标志挡掉，要照常发起，旧键的迟到响应按键丢弃。页面级的在途标志只有在页面本身按键区分（每个键一个页面实例）时才等于按键单飞。
 - [列表条目以新对象替换或整表重建时，ForEach/Repeat 键要包含会变且需要显示的字段；要稳定键就改为可观察实例原位更新](lesson-2e636699fa65aefd63f0.lesson.md)
   - 时机：功能实现与页面接线阶段，为可编辑或会重新拉取的列表选定条目更新方式与 ForEach 键时；为消除重建抖动而稳定 ForEach/Repeat 的键时
-  - 情境：列表条目编辑（如改名）后以保留 id 的新对象替换，或操作成功后重新请求列表并整表 setList（id 不变、计数等字段变化）；ArkUI 用 ForEach 渲染，并把条目字段作为子组件的 @Param 传入；源端是 Compose 不设 key 的 forEach 加不可变 copy，或 RecyclerView 整表刷新。也包括分页或 Swiper 的页模型是普通 interface，键原先拼入请求状态与数据导致每次加载都销毁重建（抖动），修复者准备把键缩成只含页标识。也包括 RecyclerView 的 remove+add+notifyItemChanged 被迁成 arr\[pos\] = 新实例、splice 或整表赋值，行内显示取自条目可变字段（下载态、播放态），注释以“@Trace 字段级刷新”代替键检查。也包括源端 removeAllViews 后逐项 inflate 的结果区改成嵌套 ForEach，键只用显示内容拼接（内容可能完全相同，如多个全零数据块），条目是普通 class，每次计算整体重建。也包括源端 DiffUtil 的 areContentsTheSame 或 equals 忽略一部分字段（收藏、备注、下次日期等），点击和长按回调经 getItem(position) 取当前对象，目标用只含 id 的键复用行对象、只在相等判断为假时写入新数据。
+  - 情境：列表条目编辑（如改名）后以保留 id 的新对象替换，或操作成功后重新请求列表并整表 setList（id 不变、计数等字段变化）；ArkUI 用 ForEach 渲染，并把条目字段作为子组件的 @Param 传入；源端是 Compose 不设 key 的 forEach 加不可变 copy，或 RecyclerView 整表刷新。也包括分页或 Swiper 的页模型是普通 interface，键原先拼入请求状态与数据导致每次加载都销毁重建（抖动），修复者准备把键缩成只含页标识。也包括 RecyclerView 的 remove+add+notifyItemChanged 被迁成 arr\[pos\] = 新实例、splice 或整表赋值，行内显示取自条目可变字段（下载态、播放态），注释以“@Trace 字段级刷新”代替键检查。也包括源端 removeAllViews 后逐项 inflate 的结果区改成嵌套 ForEach，键只用显示内容拼接（内容可能完全相同，如多个全零数据块），条目是普通 class，每次计算整体重建。
   - 例外：更新方式是对 @ObservedV2 条目的 @Trace 字段原地赋值，子组件绑定的仍是同一对象，此时可保留只含 id 的键；已有代码是这种写法时，不为套用本条把原位写入改成不可变替换，也不删掉原位 @Trace 写法而不在键里补可变字段；行组件里有自己的 @Local 状态（展开、输入中的文字、动画进度）或重建会抖动时，不把高频变化的字段并入键：用 ForEach 时，键一变整行按新组件重建，这些行内状态回到初值；用 Repeat 时，全量模式下同一次更新里有被删的键，新键就按先进后出接手被删键的旧节点（不新建，只更新 item 和 index），这些行内状态不重新初始化、留着那个旧节点上的值（可能是别的行留下的），没有可接手的旧节点时才新建、回到初值，懒加载模式默认也从空闲节点缓存池取旧节点复用、同样留着旧值；这类列表改用做法第 4 步的原位更新
 - [判定模型字段不需要可观察之前，先读修改它的方法和显示它的界面](lesson-4d1c980bbbd20275f5c3.lesson.md)
   - 时机：数据模型阶段，决定模型字段是否需要 @Trace 或其他可观察包装，或在模型注释里写“静态、不会修改”时
@@ -89,9 +85,6 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [源端用带兜底的访问器取显示值时，目标调用已移植的等价访问器，不改读原始字段再自拟兜底](lesson-1fa08bf929cfced0ff34.lesson.md)
   - 时机：功能接线阶段，把源端刷新函数里的显示赋值（如 text = Manager.getX()）翻译成目标组件状态，或把登录判定与用户名显示映射成身份文案表达式时
   - 情境：源端在某一分支调用带空值兜底的访问器（如已登录但昵称为空时返回“用户{id}”或默认昵称），另一分支才显示“未登录”等占位文案；登录判定来自 token/session。目标侧会话或仓库层保留原始字段（昵称可为空），可能已移植同名兜底方法，组件状态是普通字段，工程里有现成的未登录占位字符串资源。也包括源端经工具类把数值码映射为显示文案（天气码、空气质量、风向）的情形。
-- [源端经 switchMap、flatMapLatest、collectLatest 随条件切换查询时，目标给 Promise 查询编号并丢弃旧结果](lesson-c48e8a4f179846d389b0.lesson.md)
-  - 时机：规格提取与数据层实现阶段，把按搜索词、类型切换的 LiveData/Flow 查询改写成异步查询加回调订阅时
-  - 情境：源端列表由 LiveData/Flow 经 switchMap 一类操作随筛选条件切换查询源；目标用返回 Promise 的数据库查询加观察者回调模拟，条件变化、首次订阅和数据变更重查三处都会发起查询。
 - [源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear](lesson-b3bb0bc33f4caded78a2.lesson.md)
   - 时机：ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时
   - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。

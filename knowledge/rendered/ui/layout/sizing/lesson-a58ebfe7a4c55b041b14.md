@@ -25,7 +25,7 @@ ArkUI 的百分比尺寸在由内容定尺寸的父级里会向上取到最近�
 2. 选中与未选中两态保留同样宽度的描边，未选中用 Color.Transparent，切换时尺寸不变。
 3. 写完 grep width('100%') 与 height('100%')，逐处确认父级有确定尺寸。 需要给行或格子补高度时按源端该行的测量取值：源条目在 GridView/ListView 里时，行高＝条目内容按 UNSPECIFIED 测得的高（wrap_content 图片为密度放大后的固有高）加条目 padding，写在 GridItem/ListItem 上；去 Adapter.getView 的 setLayoutParams 与 padding、条目布局 XML 的 layout_height、内含图片的密度目录与像素尺寸里查。
 4. 行或卡片的铺满背景改用 .background(builder) 画在容器自身，或用列表项自带的滑动操作（ListItem.swipeAction）。
-5. 源端描边只绘制、不改尺寸时，先写明目标盒尺寸由谁决定：能拿到调用方尺寸就把宽高提升到带描边的节点上；尺寸只能由内容决定时，改为叠一层 position({ x: 0, y: 0 }) + hitTestBehavior(HitTestMode.None) 的描边层，它的数值宽高从内容节点的 onSizeChange 回读，不从包着内容节点和描边层的 Stack 上读（首帧会缺描边；文档只把 Row、Column、Flex 写成“设了 position 的子节点不占位”的父组件，没有写 Stack，描边层还按旧尺寸定大小时可能把 Stack 撑住），规格验收写明“描边不改变盒尺寸”。
+5. 源端描边只绘制、不改尺寸时，先写明目标盒尺寸由谁决定：能拿到调用方尺寸就把宽高提升到带描边的节点上；尺寸只能由内容决定时，改用按 onSizeChange 回读的数值宽高叠一层 position({ x: 0, y: 0 }) + hitTestBehavior(HitTestMode.None) 的描边层（首帧会缺描边），规格验收写明“描边不改变盒尺寸”。
 6. 行内交叉轴撑满（如行首竖条、拖拽柄随行高）用 alignSelf(ItemAlign.Stretch) 或明确尺寸；头部背景或遮罩层按源可见区域给显式高度（如工具栏高加头部块），或把背景画在容器自身。源 LinearLayout（含 wrap_content 的 PopupWindow 内容）在交叉轴（竖向的宽、横向的高）为 wrap_content 时，该轴尺寸只由非 match_parent 子项决定（竖向 LinearLayout 取这些子项的最大宽加各自 margin，match_parent 子项只计 margin，再加父 padding，且不小于 minWidth；子项全是 match_parent 时才取它们测得的最大宽），match_parent 子项随后按该尺寸以 EXACTLY 重测；主轴方向不按此算，match_parent 子项照常计入总长度；需要算出数值（弹层宽、自绘子项的测量宽）时按这个顺序，不让 match_parent 子项的偏好尺寸参与父级定宽，自定义 View 的偏好长度只在 AT_MOST/UNSPECIFIED 下生效（指覆写了 onMeasure、按 resolveSize 一类方式取偏好的 View；没覆写 onMeasure 的 View 走 getDefaultSize，AT_MOST 下直接取父给的上限）。
 7. 半模态内容根的 Scroll/Column 不写 height('100%')，由弹层上限约束高度；不写 100% 不等于能滚动：内容 Scroll 还要设非 None 的 edgeEffect，才能在 FIT_CONTENT 弹层里超高后拖动（见 lesson-df1f691759f84ba9e688 第 3 步）。
 8. 被嵌子组件按源布局根节点与各状态容器的 layout_height 映射：wrap_content 不写 height('100%')，空态居中用内容高度或 constraintSize 最小高度；宿主向无高度槽位嵌入组件前，读被嵌组件 build() 根与各状态分支的高度修饰，有百分比高度就先改组件或在槽位按源端尺寸给显式高度，再核对首屏后续区块仍可见。
@@ -35,9 +35,9 @@ ArkUI 的百分比尺寸在由内容定尺寸的父级里会向上取到最近�
 - 源端描边不改尺寸而有疑问时，用 dumpLayout 核对带描边容器的 bounds 与内容子项一致。
 - 行或头部出现整屏高、或弹层被撑到上限时，检索该子树中的 '100%' 高度并确认其父级是否定高
 
-来源支持：16 张卡 · 已知 10 次迁移（部分未记录） · 已知 9 个应用（部分未记录）
+来源支持：14 张卡 · 已知 9 次迁移（部分未记录） · 已知 8 个应用（部分未记录）
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 本次未核安卓和依赖库（新增只涉及鸿蒙）；旧条目沿用此前按 android-36.1 平台资源与源码、appcompat 1.7.1、core 1.13.0、foundation-android 1.10.4 的核实，本次本机无框架源码未重核。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 android-36.1 的平台资源与源码；androidx.appcompat:appcompat 1.7.1（包内资源）；androidx.core:core 1.13.0、androidx.compose.foundation:foundation-android 1.10.4（字节码）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 3 步〕ArkUI 组件尺寸用百分比时，以最近一个设置了固定大小的祖先节点的尺寸为参照计算；父级自身没设宽高、尺寸随内容时，它不是这个参照
 - 〔原因〕设备上横向 Scroll（写 height('auto')）里的 Row 由文字定高，选中格 Stack 里叠一层 width('100%').height('100%') 的指示层时，选中格量得约 299×597vp、整个 Tab 行 356×597vp，首帧只看得到前两项；height('auto') 对 Scroll 不起定高作用
 - 〔原因〕设备上 List 行里没有确定高度的 Stack 放一层 width/height('100%') 的背景 Row 时，ListItem 和背景 Row 都量得 581vp，只剩首行可见；高度自适应的 Row 里写 height('100%') 的子项取的是父级最大约束，不是行内最高兄弟项的高度
@@ -51,7 +51,6 @@ ArkUI 的百分比尺寸在由内容定尺寸的父级里会向上取到最近�
 - 〔做法第 5 步〕onSizeChange 只在布局变化导致组件尺寸改变时触发，是布局过程中的同步回调；回调给的尺寸因计算精度可能与物理尺寸略有差异；在回调里直接改状态变量，可能被并进同时进行的动画
 - 〔做法第 5 步〕position 在组件尺寸测量完成后才作用；父组件是 Row、Column、Flex 时设了 position 的子组件不占位（全部子组件都设了时父组件按 0×0 测算）；Position 类型以父组件内容区左上角为原点；文档另写：父组件没设固定宽高时，按第一个设了固定宽高的祖先做绝对定位；卡里在没设宽高的容器里叠 position({ x: 0, y: 0 }) 的描边层，设备上量得描边层与容器对齐
 - 〔做法第 5 步〕设备上用 .overlay() 承载遮罩层时，层里的 '100%' 不按宿主尺寸解析（约 136vp 对 60vp 的行），而且遮罩层吞掉了内容的横向滑动
-- 〔做法第 5 步〕卡里设备上，内容定高的 Stack 里放一层按 onSizeChange 实测高度定尺寸、并设了 position({ x: 0, y: 0 }) 的遮罩层时，首启的布局树里 Stack 比内容高 132px，稍后才缩回（没有用最小用例单独复现）
 - 〔做法第 6 步〕alignSelf 覆盖父容器的 alignItems，只在 Flex（FlexWrap.NoWrap 时）、Column、Row、DynamicLayout、GridRow 里生效；ItemAlign.Stretch 在不换行的情况下无论子项这一轴是否设了尺寸都拉伸到容器的交叉轴尺寸，换行的 Flex 里拉到当前行最长元素的尺寸
 - 〔做法第 6 步〕LayoutPolicy.matchParent（API 15 起；API 15–19 只有 Row、Column 的宽高支持，API 20 起所有基础组件支持）让组件等于父组件内容区（不含 padding、border）；容器设 wrapContent（API 20 起）且子组件设 matchParent 时，容器先由确定大小的子组件撑开，matchParent 子组件再匹配容器，没有确定大小的子组件时两者都为 0；只在交叉轴设 matchParent 的子组件，API 26 起才参与 Row、Column、Flex 主轴的自适应测量（超出本机 SDK 的 API 23）
 - 〔做法第 4 步〕background(CustomBuilder) 的自定义背景渲染有延迟、不能响应事件、不支持嵌套；它叠在 backgroundColor、backgroundImage 之上（content 为 ResourceColor 或设了 ignoresLayoutSafeAreaEdges 时才在最底层）；content 为 CustomBuilder 时背景不跟随 builder 内容更新而变化（文档另写 API 20 起支持动态更新背景）

@@ -26,13 +26,13 @@
 - [本应用 Activity 声明了某 MIME 的 VIEW intent-filter 时，点该类型文件先路由到应用内页面，其余再交系统打开](lesson-19fcea3969a580d2a3ca.lesson.md)
   - 时机：功能实现阶段，实现文件列表条目点击和“打开方式/按类型打开”的分类型路由时；规格提取阶段写文件打开映射时
   - 情境：安卓文件管理器点击文件或在打开方式里选类型时发 ACTION_VIEW（或经选择器），本应用自己的 Activity（如文本编辑器）在 AndroidManifest 声明了 text/* 等 MIME 的 VIEW intent-filter，所以这些类型在安卓上回到应用内页面；目标里对应的页面是 Navigation 下的 NavDestination。
+- [源端 Fragment 在 onAttach 把宿主强转为 Listener 时，目标页的导航回调不写成默认空实现的可选 @Event](lesson-c45dcbba307e9998b13f.lesson.md)
+  - 时机：页面转换与功能切片实现阶段，把源端由宿主统一接收的导航回调（Listener 接口）落到目标页面组件、而宿主接线可能交给其他任务时
+  - 情境：源 Fragment 在 onAttach 中把宿主 Activity 强转为自定义 Listener，结果、建议、历史等点击都经 listener 打开详情；目标页面被多个宿主挂载（主框架浮层、其他页的浮层、Navigation 路由），写页面的任务只有页面文件写权，宿主接线按流程交给后续任务。
+  - 例外：源端用安全转换（as? Listener）或空检查调用、宿主可以不实现且未实现时点击本就无响应的，照源端保留可选回调。
 - [源端带结果回调的选择器（show(..., 当前值) { result -&gt; 写回 }）改为路由页或弹窗打开时，同一改动接通结果回传并写回当前编辑状态](lesson-14509c64bd43100ce443.lesson.md)
   - 时机：界面实现阶段，把源端带回调的选择弹层（文案库、素材库等）改成 ArkUI Navigation 跳转或弹窗，并接到编辑项时
   - 情境：Android 以 DialogFragment.show(..., 当前值) { result -&gt; 写回控件 } 打开选择器；迁移后调用页 pushPathByName 打开同名目的地，目标页参数类只带初始值，或其加载、选中仍是前向引用。
-- [源端由宿主 Activity 承接子页或弹层的动作（onAttach 强转 Listener 的导航、结果提示）时，目标注入的回调不给空实现缺省](lesson-c45dcbba307e9998b13f.lesson.md)
-  - 时机：页面转换与功能切片实现阶段，把源端由宿主统一接收的导航回调（Listener 接口）落到目标页面组件、而宿主接线可能交给其他任务时；定义弹层、对话框共用的宿主参数对象，以及集成阶段给页面补写它的构造调用时
-  - 情境：源 Fragment 在 onAttach 中把宿主 Activity 强转为自定义 Listener，结果、建议、历史等点击都经 listener 打开详情；目标页面被多个宿主挂载（主框架浮层、其他页的浮层、Navigation 路由），写页面的任务只有页面文件写权，宿主接线按流程交给后续任务。也包括源端对话框确认后直接调 Activity 级提示方法（如 showSnackbar），目标把提示出口做成宿主参数对象的注入回调、由各页面构造时传入。
-  - 例外：源端用安全转换（as? Listener）或空检查调用、宿主可以不实现且未实现时点击本就无响应的，照源端保留可选回调。
 - [源端经深链或带参导航回到列表并指定筛选、目标改为 popToName 回到已挂载的该页时，回退前经它读取的状态入口写入筛选](lesson-402ff95708649629d722.lesson.md)
   - 时机：页面实现与接线阶段，把源端带筛选参数（ID、标签）回到列表的深链或 navigate，迁成 NavPathStack 回退到栈里已有页面时
   - 情境：源端操作完成后（如导入确认）用带参数的深链或 navigate 回到列表目的地，接收端按参数调用状态 setter（如设当前筛选 ID 与标签）；目标列表页已作为 NavDestination 留在栈里，准备用 popToName、popToIndex 回退过去，并把参数对象作为它们的第二个参数传入；列表页的路由参数只在 onReady 里读。

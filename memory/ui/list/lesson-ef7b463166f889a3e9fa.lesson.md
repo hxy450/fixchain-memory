@@ -1,6 +1,6 @@
-# 列表行文案随条目字段变时不在 aboutToAppear 缓存、在 build 现算或用 @Monitor；键只含 ID 又换新对象时先让新值到行
+# 列表行文案由条目字段派生时不在 aboutToAppear 缓存一次：在 build 里现算，或用 @Monitor 随条目与字段重算
 
-ID：`lesson-ef7b463166f889a3e9fa` · 版本：3
+ID：`lesson-ef7b463166f889a3e9fa` · 版本：2
 
 [本主题](index.md)
 
@@ -22,17 +22,15 @@ aboutToAppear 每个组件实例只执行一次。键不变时行实例被保留
 
 ## 做法
 
-1. 先确认新值到得了行：ForEach 或没设 virtualScroll 的 Repeat、键只取条目 ID、数据整体换成新对象时，行仍绑旧对象，现算也读不到，要让键含这些字段、在原对象上改 @Trace 字段，或改用设了 virtualScroll 的 Repeat。源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
+1. 源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
 2. 源端用 remember(条目字段) 缓存、或计算较重要保留缓存时，保留首次计算（@Monitor 不对初始值回调），缓存放进 @Local（常规成员变量重新赋值不刷新 UI），再用 @Monitor 同时监听条目本身和该字段路径（写法如 @Monitor('item', 'item.<该字段>')），对象替换与原位改字段走同一个重算方法。
 3. 重算遇到源端不显示的分支（显示开关关闭、计算结果不为正）时清空已缓存的文案，让渲染条件随之隐藏整行，不提前返回留下旧值。
 
-来源支持：3 张卡 · 2 次迁移 · 2 个应用
+来源支持：2 张卡 · 1 次迁移 · 1 个应用
 
 ## 来源（按需复核）
 
 - [case-15cee0eefd89b6b32277](../../../store/cases/case-15cee0eefd89b6b32277/11a8a45a83ab24b8ae8c2ca10a87d17ff5ecf11c5393fd275c8b6c0a35d9cfd5.json) · 结论：diagnosis, recommendation:1
   卡片版本：`11a8a45a83ab24b8ae8c2ca10a87d17ff5ecf11c5393fd275c8b6c0a35d9cfd5`
-- [case-6418f6a96737d8a1ecd5](../../../store/cases/case-6418f6a96737d8a1ecd5/9aa7824d2564e01aaefe6b496c6319fef0980a2202a2b1b9b121a61d970379bf.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`9aa7824d2564e01aaefe6b496c6319fef0980a2202a2b1b9b121a61d970379bf`
 - [case-fbc0c6ee8b7e907689a7](../../../store/cases/case-fbc0c6ee8b7e907689a7/74e3539cca4580f801a360b0b3a0866b9b83c6da3230d728884e3bd2d70b6d06.json) · 结论：diagnosis, recommendation:1
   卡片版本：`74e3539cca4580f801a360b0b3a0866b9b83c6da3230d728884e3bd2d70b6d06`

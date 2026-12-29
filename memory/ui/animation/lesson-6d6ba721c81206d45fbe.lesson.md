@@ -1,6 +1,6 @@
 # 帧时钟动画（Animatable、ValueAnimator）改自驱 ticker 时，时间分数取“当前帧时间 − 起始时间”再套源端插值：后台停帧、回前台按真实流逝追平（无限重复的 Animator 除外），不钳制单次增量
 
-ID：`lesson-6d6ba721c81206d45fbe` · 版本：6
+ID：`lesson-6d6ba721c81206d45fbe` · 版本：5
 
 [本主题](index.md)
 
@@ -26,15 +26,11 @@ Compose 动画的播放时间等于帧时间减起始时间：后台不出帧只
 
 - 对追平语义有疑问时，取一段 10s 的进度，运行 3s 后退后台 4s 再回前台：进度应约为 0.7，而不是停在 0.3 附近。
 
-来源支持：4 张卡 · 3 次迁移 · 3 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
-- [case-0141b92b006e04991020](../../../store/cases/case-0141b92b006e04991020/aee46386abf5330752d667bf2ac3ad84625ecfdd5d6e76dd1fd14e466d5d77c8.json) · 结论：diagnosis, recommendation:2
-  卡片版本：`aee46386abf5330752d667bf2ac3ad84625ecfdd5d6e76dd1fd14e466d5d77c8`
 - [case-34903093a988aad52061](../../../store/cases/case-34903093a988aad52061/9ce51b00db4b76919a643adb63a75905e441215ab6c6f8938e97d1e8b378a26a.json) · 结论：diagnosis, recommendation:3, recommendation:4
   卡片版本：`9ce51b00db4b76919a643adb63a75905e441215ab6c6f8938e97d1e8b378a26a`
-- [case-4d62a7b1fe62e9ec0fe1](../../../store/cases/case-4d62a7b1fe62e9ec0fe1/e3b96f60fcb30f72b9ab1654f7b961433f23ed5ad094d7b13775c7ccfbb939c9.json) · 结论：diagnosis, recommendation:1
-  卡片版本：`e3b96f60fcb30f72b9ab1654f7b961433f23ed5ad094d7b13775c7ccfbb939c9`
 - [case-cfbbc44d6d4ed0b9c289](../../../store/cases/case-cfbbc44d6d4ed0b9c289/c2012f29d0290d86127639c149d879881250abf3cd263700fe3e822e05e03277.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
   卡片版本：`c2012f29d0290d86127639c149d879881250abf3cd263700fe3e822e05e03277`

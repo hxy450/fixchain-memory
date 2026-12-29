@@ -6,10 +6,6 @@ ArkUI V2 自定义组件的成员声明：装饰器是否带括号、@BuilderPar
 
 ## 本级经验
 
-- [@Component 子组件收含 UIContext、Uint8Array 或 PixelMap 的对象时不用 @Prop 深拷贝：按引用接收](lesson-17fe266bd86bed9b2589.lesson.md)
-  - 时机：界面实现阶段，拆出列表行、弹窗内容等 @Component（状态管理 V1）子组件，决定用哪种装饰器接收参数对象、实体或图片对象时
-  - 情境：子组件参数对象里带 UIContext、UIAbilityContext 等宿主句柄（组件经它的 resourceManager 取文字，常见于 ComponentContent 加 wrapBuilder 的弹窗），或实体带 Uint8Array 等类型化数组字段（源端是 ByteArray 一类图片数据）、由它解码的 PixelMap。
-  - 例外：参数只含基本类型、字符串及其数组时不涉及
 - [V2 组件成员装饰器裸写（@Local/@Param/@Once/@Event），@BuilderParam 的默认值只引用 @Builder 函数或方法](lesson-8b145360b447a10d52ef.lesson.md)
   - 时机：界面实现阶段，在 @ComponentV2 自定义组件里声明 @Event 回调、@BuilderParam 插槽和状态字段时
   - 情境：组件要向宿主暴露交互回调、提供带空默认的可选内容插槽；派工或 skill 只列出装饰器名单，写者准备凭记忆给装饰器补括号，或用箭头函数作插槽默认值；生成期不编译。

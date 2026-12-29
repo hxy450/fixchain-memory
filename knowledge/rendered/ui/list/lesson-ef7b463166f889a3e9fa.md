@@ -1,4 +1,4 @@
-# 列表行文案随条目字段变时不在 aboutToAppear 缓存、在 build 现算或用 @Monitor；键只含 ID 又换新对象时先让新值到行
+# 列表行文案由条目字段派生时不在 aboutToAppear 缓存一次：在 build 里现算，或用 @Monitor 随条目与字段重算
 
 ## 何时使用
 
@@ -18,13 +18,13 @@ aboutToAppear 每个组件实例只执行一次。键不变时行实例被保留
 
 ## 做法
 
-1. 先确认新值到得了行：ForEach 或没设 virtualScroll 的 Repeat、键只取条目 ID、数据整体换成新对象时，行仍绑旧对象，现算也读不到，要让键含这些字段、在原对象上改 @Trace 字段，或改用设了 virtualScroll 的 Repeat。源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
+1. 源端每次组合都现算的表达式（没有 remember），目标写在 build 或 @Builder 里直接读 this.item 的当前字段，点击回调同样按当前字段决定动作；不先存进 aboutToAppear 算好的字段。
 2. 源端用 remember(条目字段) 缓存、或计算较重要保留缓存时，保留首次计算（@Monitor 不对初始值回调），缓存放进 @Local（常规成员变量重新赋值不刷新 UI），再用 @Monitor 同时监听条目本身和该字段路径（写法如 @Monitor('item', 'item.<该字段>')），对象替换与原位改字段走同一个重算方法。
 3. 重算遇到源端不显示的分支（显示开关关闭、计算结果不为正）时清空已缓存的文案，让渲染条件随之隐藏整行，不提前返回留下旧值。
 
-来源支持：3 张卡 · 2 次迁移 · 2 个应用
+来源支持：2 张卡 · 1 次迁移 · 1 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及平台资源和框架源码；依赖库 androidx.compose.runtime:runtime 1.0.0、runtime-android 1.13.1（此前按源码包核实、本次未重核）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及平台资源和框架源码；依赖库 androidx.compose.runtime:runtime 1.0.0、androidx.compose.runtime:runtime-android 1.13.1（Google Maven 源码包）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔何时使用 / 例外与边界 / 原因〕Repeat<T>(arr) 的 .each(itemGenerator: (repeatItem: RepeatItem<T>) => void)、.key(keyGenerator: (item: T, index: number) => string)、.virtualScroll(virtualScrollOptions?: VirtualScrollOptions)（都 API 12 起）；没写 .key() 时 Repeat 生成随机键值，键值重复时递归生成新键；设了 .virtualScroll() 是懒加载模式，要放在 List、ListItemGroup、Grid、Swiper、WaterFlow 里并配合状态管理 V2；不设是全量加载模式
 - 〔适用情境 / 做法第 2 步〕Compose remember(key1) { calculation }：这个调用点首次进入组合时计算一次并缓存；之后每次重组只在 key1 与上一次组合时的值不相等（==）时重新计算，相等时直接返回缓存值；不带 key 的 remember { } 只在进入组合时计算；调用点离开组合又重新进入（如 LazyColumn 的列表项滚出又滚回）时缓存不保留、重新计算；Compose runtime 1.0.0 与 1.13.1 相同
 - 〔例外与边界 / 原因〕aboutToAppear?(): void 在创建自定义组件的新实例之后、执行它的 build() 之前调用；在其中改状态变量，改动在随后执行的 build() 里生效；@Reusable / @ReusableV2 组件从复用缓存重新加入节点树时触发的是 aboutToReuse，不是 aboutToAppear
