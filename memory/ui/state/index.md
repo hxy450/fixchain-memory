@@ -6,6 +6,9 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 
 ## 本级经验
 
+- [@ObservedV2 类的单例不写 static instance = new 本类()：这样建出的实例改 @Trace 字段界面不刷新](lesson-a1ce4269c33b338d6ac8.lesson.md)
+  - 时机：架构契约或公共组件实现阶段，为全局可观察状态（@ObservedV2 类）决定单例的创建与取得方式时
+  - 情境：用 @ObservedV2 单例承载运行中会变的应用级状态（窗口安全区与尺寸、深浅色、提示条占位高度等），靠其中 @Trace 字段刷新已在屏上的界面，或靠类内 @Monitor 通知非界面消费者。
 - [@ObservedV2 视图模型里供 build 调用的 getter 读到的字段，只要运行时会被重新赋值就加 @Trace，private 字段同样](lesson-52a6e668d559bfa6320f.lesson.md)
   - 时机：ViewModel 与页面接线阶段，为 @ObservedV2 视图模型新增供页面标题、按钮文字、显隐等 UI 使用的 getter，或把页面 UI 改为调用这类 getter 时
   - 情境：页面 build 中直接调用视图模型的 getter（如取首页标题的方法）渲染工具栏标题、快捷按钮或侧栏项；getter 读取的字段由偏好读取、导航方法或回调在运行时重新赋值；同类其他 UI 状态已加 @Trace，被读字段是 private 且未加装饰。源端在偏好变更或返回首页时调用 setTitle 一类方法刷新。

@@ -1,0 +1,421 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-29424b197d2c2fba1532",
+  "created_at": "2026-12-27T12:10:24.137525+00:00",
+  "migration_key": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+  "title": "在类自己的静态初始化器里创建 @ObservedV2 单例，之后改字段界面不刷新、@Monitor 不触发",
+  "when": "架构契约或公共组件实现阶段，为全局可观察状态（@ObservedV2 类）决定单例的创建与取得方式时",
+  "description": "用 @ObservedV2 单例承载运行中会变的应用级状态（窗口安全区与尺寸、深浅色、提示条占位高度等），依靠其中 @Trace 字段刷新已在屏上的界面，或依靠类内 @Monitor 通知非界面消费者。",
+  "summary": "架构代理的派工要求给出全局对象与取得方式、主题访问 API；它写契约骨架时把 AppTheme 写成\n`static readonly instance: AppTheme = new AppTheme();`，即在类自身的静态初始化器里建实例，随后在 spec/architecture.md 约定界面状态用 @ObservedV2 + @Trace。\n主题与公共组件代理读到 architecture.md 和这份骨架后，保留该写法重写 AppTheme，并在类内加 @Monitor('isDark') 通知系统栏监听者，\n又用同一写法新建 WindowInsets、SnackbarState。三个单例带着这一写法进入首迁交付；冷启动读到的初值是对的，只有启动后再改值时出问题。\n返修在设备上观察到：旋转后主页不切双栏、侧边安全区不更新（首迁包 4/4 次仍为单栏）；应用内切换深浅色后当前页状态栏图标不变色，\n要进下一页才变。首测首迁包时，位置页在“位置已添加”提示条消失后按钮仍停在抬高处：首迁的 hidden() 已把 occupiedHeight 清零，\n这次写入没有通知到界面（返修转录 L630–L633、L918 的 L08；源端位置页按钮不随提示条移动）。\n最终修改：三处都改为私有静态字段加 `static get instance()` 首次访问时创建。仅改 WindowInsets 这一处后，同一组旋转 4/4 次正确切成双栏。\nisDark 另改为只经 `setDark()` 写入并直接回调监听者（替代未触发的 @Monitor），EntryAbility、ThemeManager、Widgets 的直接赋值随之改调用。\n波及范围：首迁交付中 WindowInsets.instance 出现在 20 个文件（顶栏、Scaffold、对话框、首页、详情、搜索等公共组件与页面），\nAppTheme.instance 14 个、SnackbarState.instance 4 个。不涉及已保存数据。\n",
+  "recommendations": [
+    "架构契约与公共组件阶段：@ObservedV2 类的单例不写 `static (readonly) instance = new 本类()`。静态初始化器在类装饰器施加完成之前执行，这样建出的实例改 @Trace 字段不刷新界面、类内 @Monitor 不触发。写成 `private static shared: X | null = null;` 加 `static get instance()`，首次访问时创建。",
+    "规定全局对象取得方式的契约作者，把惰性创建写进骨架代码与契约说明（下游会照抄骨架）。落盘前逐个检查 @ObservedV2 类的类体里有没有 `static … = new 本类名(`。",
+    "有设备时在启动之后改一次值再看已在屏上的界面（旋转窗口、应用内切深浅色、弹一次提示条并等它消失），确认读该值的界面随之更新和复位，期望表现以源端为准；冷启动显示正确不能说明该单例会通知。没有设备时只能靠上一条静态检查。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/ui/theme/AppTheme.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "agent-a1b701e86acc471e7.jsonl",
+          "at": "2026-12-26T16:08:20.433Z",
+          "reason": "架构代理。派工要求给出全局对象与取得方式、主题访问 API；用脚本写出 AppTheme 骨架时写成 static readonly instance = new AppTheme()，类带 @ObservedV2/@Trace。最初的偏差写法（同转录 L3、L357）。",
+          "problem": true
+        },
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/spec/architecture.md",
+          "at": "2026-12-26T16:23:46.161Z",
+          "reason": "主题代理实际读到的契约：界面状态用 @ObservedV2 + @Trace（agent-a46b4f30da7547d85.jsonl:L20-L21）。要求本身正确；没有写单例应在何时创建。"
+        },
+        {
+          "key": "agent-a46b4f30da7547d85.jsonl",
+          "at": "2026-12-26T16:30:38.899Z",
+          "reason": "主题代理。读过现有 AppTheme 骨架后整文件重写，保留静态初始化器单例，并新增 @Monitor('isDark') 作为系统栏监听的唯一触发点（同转录 L52、L194）；这样建出的实例上该监视器没有触发。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": "target",
+          "force": true,
+          "reason": "Bash 内的 python 脚本写出 ui/theme/AppTheme.ets 全文，含静态初始化器单例。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-a1b701e86acc471e7.jsonl",
+              "line": 357
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-a1b701e86acc471e7.jsonl",
+              "line": 358
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 3,
+          "to": "target",
+          "force": true,
+          "reason": "Bash 内的 python 脚本整文件重写 AppTheme.ets，保留静态单例并加 @Monitor。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 194
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 195
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/ui/common/composables/Insets.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/spec/architecture.md",
+          "at": "2026-12-26T16:23:46.161Z",
+          "reason": "实际读到的契约：界面状态用 @ObservedV2 + @Trace（agent-a46b4f30da7547d85.jsonl:L20-L21）。"
+        },
+        {
+          "key": "agent-a46b4f30da7547d85.jsonl",
+          "at": "2026-12-26T16:32:43.224Z",
+          "reason": "新建 WindowInsets：窗口尺寸与安全区用 @Trace 字段并由窗口事件更新，单例却写成 static readonly instance = new WindowInsets()，之后的更新不通知界面（同转录 L214）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "Bash heredoc 写出 ui/common/composables/Insets.ets 全文。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 214
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 215
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/ui/common/snackbar/SnackbarState.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/spec/architecture.md",
+          "at": "2026-12-26T16:23:46.161Z",
+          "reason": "实际读到的契约：界面状态用 @ObservedV2 + @Trace（agent-a46b4f30da7547d85.jsonl:L20-L21）。"
+        },
+        {
+          "key": "agent-a46b4f30da7547d85.jsonl",
+          "at": "2026-12-26T16:38:08.563Z",
+          "reason": "新建 SnackbarState：@Trace occupiedHeight 供悬浮按钮避让提示条，单例写成 static readonly instance = new SnackbarState()（同转录 L338）。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "Bash heredoc 写出 ui/common/snackbar/SnackbarState.ets 全文。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 338
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_0f159dc6-a45/agent-a46b4f30da7547d85.jsonl",
+              "line": 339
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "“实例早于装饰器安装”是返修代理的解释，旋转场景有只改创建时机前后对照支持；@Monitor 不触发归到同一原因是推断，改成惰性创建后没有再还原 @Monitor 复验（返修保留了 setDark 直接回调）。",
+    "按钮停在抬高处是首迁包首测看到的；返修另改了 SnackbarContainer 写占位高度的时机（不属本项），它与单例写法各自的贡献未单独拆分。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/entryability/EntryAbility.ets",
+      "reason": "返修只把 AppTheme.instance.isDark 直接赋值改成 setDark()，是 AppTheme 单例问题的随改接线；原直接赋值本身没有独立的生成偏差。"
+    },
+    {
+      "key": "entry/src/main/ets/ui/theme/ThemeManager.ets",
+      "reason": "同上：随 setDark() 改调用，无独立偏差。"
+    },
+    {
+      "key": "entry/src/main/ets/remoteviews/Widgets.ets",
+      "reason": "同上：随 setDark() 改调用，无独立偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "B",
+    "score": 8,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前旋转后主页不切双栏、侧边安全区留白不随之更新；在外观设置页切深浅色后状态栏图标不变色；位置页提示条消失后按钮仍停在抬高处（返修转录 L2456、L630–L633、L918、L4946）。",
+    "quote": "旋转后主页不切双栏、侧边安全区不更新",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "偏离写入是首迁架构代理与主题代理自己写的，早于影子复核对它们的改动；本趟无写前注入。起点库没有讲静态初始化创建 @ObservedV2 实例不通知的经验（lesson-f80ae7c3747420ef16f7 讲类声明顺序的编译错误，机制不同）。架构代理的复核会话 05790734 在同一 AppTheme 上又加了 @Trace 字段，未发现此问题，也未拿到相关经验。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "三个公共状态封装的变更通知失效，实测波及主页旋转后的布局、外观设置页状态栏、位置页按钮复位三处页面，按共享组件或公共封装出错、波及两个以上页面判 B。"
+  },
+  "job": "issue-29424b197d2c2fba1532",
+  "metadata": {
+    "migration": {
+      "id": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+      "project": "BreezyWeather"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.358"
+      ]
+    },
+    "source_set_id": "sources-8e60a1e9205d91b52828",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T18:26:33.329Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L191",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L190",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.4",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T20:49:09.814Z",
+        "ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L126",
+        "request_ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L116",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "6f312f87-9097-480b-a6f1-e3793a2eaa9e"
+      ]
+    }
+  },
+  "revision": "dcbd3619e51104252f4e1f5f1abe71e42d36733ff88bdc5cc65b4766fd4fe473"
+}

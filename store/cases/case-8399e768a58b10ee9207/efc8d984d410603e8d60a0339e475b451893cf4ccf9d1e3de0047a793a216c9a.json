@@ -1,0 +1,320 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-8399e768a58b10ee9207",
+  "created_at": "2026-12-27T12:12:50.385791+00:00",
+  "migration_key": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+  "title": "把系统带回备份当成进程被回收：强停后恢复旧页面，回收后重复 loadContent 又丢页面栈",
+  "when": "入口装配阶段，为 UIAbility 实现进程回收后的页面栈恢复、决定什么情况算系统回收和恢复回调里做什么时",
+  "description": "源应用靠 savedInstanceState、导航容器或任务栈在系统回收进程后重建页面，强停后按冷启动；目标用 setRestoreEnabled、restoreWindowStage、onWindowStageRestore 与 Navigation recoverable 实现。",
+  "summary": "原生成子代理交回时，目标侧没有任何页面恢复处理。随后的记忆影子复核会话收到恢复类经验\nlesson-b0405a29415547485ecb（版本 3），读了 MainActivity.onCreate(savedInstanceState)，新建 ProcessRestore.ets 并接线 EntryAbility。\n它写的注释已说明“强停、划掉、更新、崩溃后按冷启动”，经验附带的平台事实也给了“aa force-stop 后退出原因为 NORMAL”，\n但判定写成了“abilityRecoveryRestart 为 true，或原因是 PERFORMANCE_CONTROL，或 RESOURCE_CONTROL”，\n照的是经验做法第 2 步的“或恢复启动标记判定”。强停后系统同样带回备份并置该标记，于是强停后再启动停在位置列表页而不是首页。\n同一会话又按做法第 3 步让 onWindowStageRestore 调用 loadUi，再次 loadContent 同一入口页：系统回收后系统已设好的页面栈被丢掉，\n只回到位置列表页，进不到原来所在的设置子页。两处都原样进入首迁交付（a297bfc）。\n返修在模拟器上实测：强停（aa force-stop 与系统设置“强行停止”）为 lastExitReason=2、lastExitDetailInfo.pid=-1、标记为 true；\n内存回收为 7（LowMemoryKill）。先把判定改成退出原因优先（FIX-22），并在页面内容已存在时只做窗口设置、不再 loadContent；\n之后发现内核用信号 9 直接杀进程时系统记的原因不是 LowMemoryKill，FIX-22 把它误判为冷启动，FIX-25 改为\n崩溃、无响应、更新、用户请求按冷启动，其余有备份且有退出记录（pid>0）按回收。最终版下强停回首页、LowMemoryKill 回收后回到原设置页；\n信号 9 这条路径改后 9 次重试都没有再碰上，未实测复现。\n",
+  "recommendations": [
+    "判定“系统回收”时，不要用恢复启动标记（want.parameters 的 abilityRecoveryRestart）或 APP_RECOVERY 单独判定：强行停止后再启动同样为真。要结合 lastExitReason 与退出记录区分强停（实测 reason NORMAL、pid -1），并把 restoreWindowStage 也放在这个判定之后。",
+    "onWindowStageRestore 里先确认系统是否已设好页面内容（getMainWindowSync().getUIContext() 能取到）：有内容只做窗口设置，取不到才 loadContent；再次加载会丢掉恢复好的页面栈。",
+    "最小检查：停在二级以下页面后退到后台，分别做强制停止和内存不足回收再启动；前者应回首页，后者应回到原页面并能逐级返回。",
+    "修订 lesson-b0405a29415547485ecb（版本 3，纠错）：做法第 2 步“PERFORMANCE_CONTROL、RESOURCE_CONTROL）或恢复启动标记判定”不成立。恢复启动标记和 launchReason APP_RECOVERY 只说明系统带回了备份，强行停止后再启动同样为真，不能单独判为回收。改为：原因是 PERFORMANCE_CONTROL 或 RESOURCE_CONTROL 按回收；崩溃、无响应、更新、用户请求按冷启动；其余（含 NORMAL）只在有恢复标记且 lastExitDetailInfo.pid>0（有退出记录）时按回收，强停没有退出记录（pid -1）。只有按回收判定时才调用 restoreWindowStage。附带事实“正常启动（startAbility 或点图标）时不触发恢复”对强停后的启动不成立。",
+    "修订 lesson-b0405a29415547485ecb（版本 3，纠错）：做法第 3 步“实现 onWindowStageRestore 加载同一入口页”会丢掉系统恢复好的页面栈。改为：onWindowStageRestore 中主窗口 getUIContext() 能取到（内容已由备份设好）时只做窗口级设置，取不到时才 loadContent 入口页。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/ui/navigation/ProcessRestore.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/android/app/src/main/kotlin/org/breezyweather/ui/main/MainActivity.kt",
+          "at": "2026-12-26T19:37:38.481Z",
+          "reason": "正常输入：影子会话读到 onCreate(savedInstanceState) 按是否首启分支（shadow/695901e2…jsonl:L529-L530），源端靠框架在回收后重建；强停后是新任务，按冷启动。"
+        },
+        {
+          "key": "695901e2-5d7f-4b90-8f47-0df55c6d35df:main",
+          "at": "2026-12-26T19:41:55.000Z",
+          "reason": "记忆影子复核会话（核对 aacbb9dbf42a4e8de）收到 lesson-b0405a29 版本 3（同转录 L6 经验 6）。L693 写 reclaimed = 恢复启动标记 || PERFORMANCE_CONTROL || RESOURCE_CONTROL，照做法第 2 步的“或恢复启动标记判定”，强停因此被当成回收；注释里却写着强停按冷启动。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    },
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/android/app/src/main/kotlin/org/breezyweather/ui/main/MainActivity.kt",
+          "at": "2026-12-26T19:37:38.481Z",
+          "reason": "正常输入：影子会话读到 onCreate(savedInstanceState) 的重建入口（shadow/695901e2…jsonl:L529-L530），源端回收后回到原页面。"
+        },
+        {
+          "key": "695901e2-5d7f-4b90-8f47-0df55c6d35df:main",
+          "at": "2026-12-26T19:41:55.000Z",
+          "reason": "同一影子会话在 L703 新增 onWindowStageRestore 并调用 loadUi（loadContent 'pages/Index'），照 lesson-b0405a29 做法第 3 步的“实现 onWindowStageRestore 加载同一入口页”；回收后恢复好的页面栈被新加载的页面盖掉。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "D",
+    "score": 3,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前强制停止后再启动停在位置列表页而不是首页；系统回收内存后只回到位置列表页，原来所在的设置子页丢失，要重新点进去（返修转录 L8577、L8696、L8735）。",
+    "quote": "只回到位置列表页，进不到原来所在的设置子页",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-b0405a29415547485ecb"
+    ],
+    "memory_detail": "偏离写入由记忆影子会话 695901e2 完成（核对 aacbb9dbf42a4e8de，L6 收到 lesson-b0405a29415547485ecb 版本 3）：L693 照做法第 2 步“或恢复启动标记判定”，L703 照做法第 3 步“实现 onWindowStageRestore 加载同一入口页”。两处错在经验原文，不是 worker 提醒；原生成代理写前没有任何恢复实现。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "主操作都能做成、数据不丢，但回收或强停后落到错误页面，用户要多操作几步回到原处或首页。"
+  },
+  "job": "issue-8399e768a58b10ee9207",
+  "metadata": {
+    "migration": {
+      "id": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+      "project": "BreezyWeather"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.358"
+      ]
+    },
+    "source_set_id": "sources-8e60a1e9205d91b52828",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T18:26:33.329Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L191",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L190",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.4",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T20:49:09.814Z",
+        "ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L126",
+        "request_ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L116",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "6f312f87-9097-480b-a6f1-e3793a2eaa9e"
+      ]
+    }
+  },
+  "revision": "efc8d984d410603e8d60a0339e475b451893cf4ccf9d1e3de0047a793a216c9a"
+}

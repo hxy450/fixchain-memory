@@ -1,0 +1,73 @@
+{
+ "id": "lesson-a1ce4269c33b338d6ac8",
+ "sdk": {
+  "verified_on": "2026-12-29",
+  "docs_commit": "66aca759e969d05e5d6a0269a6201d15dad105d4",
+  "docs_date": "2026-12-13",
+  "harmony": "HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）",
+  "android": "不涉及"
+ },
+ "changes": [],
+ "entries": [
+  {
+   "step": "原因",
+   "fact": "用鸿蒙 SDK 里 ets-loader 自带的 TypeScript（4.9.5-r4）按它 tsconfig 的 experimentalDecorators、target es2021 转译时，类体里 static 属性的初始化（含 new 本类()）排在成员装饰器（@Trace）和类装饰器（@ObservedV2）的调用之前执行：这样建出的实例在构造时两个装饰器都还没有施加，字段是构造函数里的普通赋值。",
+   "source": "DevEco Studio 的 ets-loader，node_modules/typescript/lib/typescript.js（transpileModule：实转一个带 static 实例的 @ObservedV2 类得到上述顺序）；DevEco Studio 的 ets-loader，tsconfig.json（experimentalDecorators、target）",
+   "kind": "鸿蒙接口",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "原因",
+   "fact": "ArkTS 的静态字段在类首次被加载时按声明顺序初始化（静态初始化块穿插其间按顺序执行）；写在静态字段初值里的 new 表达式在类加载时就执行，与代码何时第一次读这个字段无关。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/quick-start/arkts-language-guide-classes.md，构造函数",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "适用情境",
+   "fact": "@ObservedV2 类里只有 @Trace 装饰的属性在变化时刷新绑定它的界面，未用 @Trace 装饰的成员用在界面上不会触发刷新；@Trace 只能用在 @ObservedV2 装饰的 class 里，这样的类要经 new 实例化后才具备被观测变化的能力（API 12 起）。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-observedV2-and-trace.md，使用限制；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-observedV2-and-trace.md，观察变化",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "原因",
+   "fact": "设备上看到：@ObservedV2 类在自身 static 属性初始化器里 new 出的单例，冷启动读到的初值正确，启动之后修改它的 @Trace 字段时已显示的界面不刷新——旋转后依赖窗口尺寸的单栏/双栏布局不切换、侧边安全区不更新，提示条占位高度清零后读它的按钮停在抬高处。",
+   "source": "卡里上机实测（case-29424b197d2c2fba1532）",
+   "kind": "卡里验证",
+   "origin": "沿用并复核"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "设备上看到：上述方式建出的 @ObservedV2 单例里声明的类内 @Monitor，启动后改被监听字段时回调没有触发（应用内切换深浅色后当前页状态栏图标不变色，进入下一页才变）；它是否与实例创建时机同一原因没有单独对照。",
+   "source": "卡里上机实测（case-29424b197d2c2fba1532）",
+   "kind": "卡里验证",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "@Monitor 可写在 @ObservedV2 类或 @ComponentV2 组件里，在类里只能监听到 @Trace 装饰的属性；新旧值按 === 比较、不相等才回调，一次事件里多次改同一属性时拿初始值和最终值比较；文档把它定义为状态变量修改的异步监听（API 12 起）。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-monitor.md，概述；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-monitor.md，在\\@ObservedV2装饰的类中使用\\@Monitor",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "类中定义的 @Monitor 在类实例创建完成后才生效（晚于 constructor），constructor 里对被监听属性的赋值不会触发回调；它随实例销毁而失效，而实际销毁要等垃圾回收，所在组件销毁后回调仍可能被触发。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-monitor.md，类中\\@Monitor对变量监听的生效及失效时间",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  },
+  {
+   "step": "做法第 2 步",
+   "fact": "同一个类里对同一属性写多个 @Monitor 时只有最后定义的那个生效；监听整个数组时改其中一项不会被监听到，Array、Map、Set、Date 的 API 调用引起的变化也监听不到（API 26 起可用通配符路径监听，超出本机 SDK 的 API 23）。",
+   "source": "https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-monitor.md，限制条件；https://gitcode.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/state-management/arkts-new-monitor.md，概述",
+   "kind": "鸿蒙接口",
+   "origin": "新查"
+  }
+ ],
+ "device_todo": [
+  "单例改为首次访问时创建后，类内 @Monitor 回调是否触发：在启动后改一次被监听字段，看回调日志（卡里保留了写入方法直接回调，未复验）。"
+ ],
+ "dropped_notes": 0
+}

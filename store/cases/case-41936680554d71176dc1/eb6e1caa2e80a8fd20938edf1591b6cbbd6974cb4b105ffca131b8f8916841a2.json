@@ -1,0 +1,314 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-41936680554d71176dc1",
+  "created_at": "2026-12-27T12:11:55.946815+00:00",
+  "migration_key": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+  "title": "固定尺寸服务卡片按手写估算高度缩放、缩放节点又受卡片高度约束，内容仍被裁切",
+  "when": "服务卡片实现阶段，决定怎样让 Android RemoteViews 布局放进固定尺寸卡片（缩放系数从哪来、缩放挂在哪个节点）时",
+  "description": "源端是可自由拉伸的 RemoteViews 小组件，内容按字号、图标等叠成多行；目标是只有固定几档尺寸的 ArkTS 服务卡片，内容高于卡片时打算整体缩小显示。",
+  "summary": "首迁卡片代理写前已经明确卡片只有固定尺寸、超高内容要整体缩小；也在读卡片编译白名单 common_attrs.json 时\n拿到过 scale、clip、onSizeChange 都可用于卡片（agent-a2d5cd8a6b0647912.jsonl:L168-L169）。\n它写出的却是：FormExtensionAbility 侧的 CardFit 按布局名手写估算内容高度（字号×1.35 加固定常数），\n除卡片高度得到 card.fit（同转录 L426）；WidgetCardView 只把这个数挂成 .scale()，被缩放的 Column\n放在 height('100%') 的 Stack 里、没有自己的高度，也不量实际渲染出的内容（同转录 L447）。\n该代理自报缩小依据是“按估算高度”、且未上机（L625）。首迁交付保留了这套结构。\n返修时在鸿蒙卡片库里逐个看到：今日卡 1×2 只剩温度和小图标，天气描述与地点时间不见；\n默认 2×4 的“今日+一周”底部温度被切掉；时钟竖排的底部内容被切掉\n（repair L3145-L3163 截图与 L3159、L3174 记录）。\n裁切有两个来源：估算和实际排版高度对不上（返修者结论：靠估算高度和标称尺寸不准）；\n另按 ArkUI 布局语义推断，受父高度约束的 Column 以卡片高度为缩放中心，超出部分仍向下溢出。\n最终改法：内容放进高 1000vp 的测量容器取自然高度，用 onSizeChange 量卡片高和内容高，\n缩放系数取两者之比（估算值只用于首帧），外层 Stack 加 clip（repair L3216、L3229）；\n复拍后返修记录为“裁切全部消除”（L3232、L3247）。\n",
+  "recommendations": [
+    "卡片实现阶段，固定尺寸卡片要把超高内容整体缩小时，缩放系数按渲染后的实测值算：卡片根节点和内容节点各挂 onSizeChange（API 12 起支持 ArkTS 卡片），系数取 min(1, 可用高度/内容高度)；按字号行高手写的估算最多用于首帧。",
+    "同时让被缩放的内容节点能取到自然高度、缩放中心落在卡片中心：内容节点不能被卡片高度约束（例如外面套一个比任何卡片都高的测量容器并居中），卡片根节点裁剪；只改系数不改这一层，底部仍可能出卡。",
+    "按每种样式在所支持的最小尺寸档核对内容完整可见；写时无法上机就把具体样式×尺寸登记为待验证项，不用基于估算公式的单测代替。",
+    "修订 lesson-7ad5a7d149de5bcec7da（版本 2，纠错）：原因第一句“onAreaChange 等通用尺寸事件的 SDK 注释不带 @form，编译会拒绝”把范围说大了；应限定为 onAreaChange 不带 @form，而 onSizeChange（API 12 起）带 @form，可在卡片页读取组件实测尺寸。其余关于卡片尺寸由 FormExtensionAbility 下发的做法不变。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/form/card/WidgetCardView.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/ets/build-tools/ets-loader/form_components/common_attrs.json",
+          "at": "2026-12-26T17:03:07.935Z",
+          "reason": "正常输入：生成者写前 cat 卡片编译白名单，返回的通用属性里有 scale、clip、layoutWeight、constraintSize、onSizeChange，说明卡片页可以实测组件尺寸（agent-a2d5cd8a6b0647912.jsonl:L168-L169）。"
+        },
+        {
+          "key": "agent-a2d5cd8a6b0647912.jsonl",
+          "at": "2026-12-26T17:17:25.799Z",
+          "reason": "先写 CardFit 用字号×1.35 加常数估算各布局高度并算出 card.fit（L426），再写 WidgetCardView 只以 .scale(card.fit) 缩放受卡片高度约束的 Column，没有量实际内容（L447-L448）；要让内容在固定尺寸内完整可见，这两步都不成立。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2,
+          "force": true,
+          "reason": "Bash 进入 ets-loader 目录执行 cat form_components/common_attrs.json，回执返回该文件内容（含 scale、clip、onSizeChange），发生在偏离写入之前。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-a2d5cd8a6b0647912.jsonl",
+              "line": 168
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-a2d5cd8a6b0647912.jsonl",
+              "line": 169
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": "target",
+          "force": true,
+          "reason": "同一 Bash 调用里以 cat > WidgetCardView.ets 的 heredoc 整份写出该卡片视图（含 .scale(card.fit) 结构），回执正常返回。",
+          "evidence": [
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-a2d5cd8a6b0647912.jsonl",
+              "line": 447
+            },
+            {
+              "source": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-a2d5cd8a6b0647912.jsonl",
+              "line": 448
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "没有单独实验区分估算误差与缩放节点受高度约束各占多少裁切量；后者是依据布局语义和截图形态（顶部留白、底部被切）的推断。"
+  ],
+  "unresolved_targets": [],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "修复前多种桌面卡片在固定尺寸下内容不全：今日卡 1×2 缺天气描述和地点时间，默认 2×4 的今日+一周底部温度被切，时钟竖排底部被切（repair L3145-L3163）。",
+    "quote": "默认 2×4 的“今日+一周”底部温度被切掉",
+    "memory_caused": "否",
+    "memory_caused_lessons": [],
+    "memory_detail": "生成者写前自读过 lesson-7ad5a7d149de5bcec7da、lesson-bc48518f40742add0054（L46-L49），两条只讲取卡片尺寸和 form_config，没有要求估算内容高度；偏离写入出自首迁代理，非复核会话。复核 0fb576c3 拿到前者判“已对”、e3e06bb6 只调图标字号并给估算补增量，两者经验的适用情境都不含“超高内容缩放”。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "桌面卡片这一项功能的信息显示不全，卡片仍能出现、主温度和点击可用，没有整组功能不可用。"
+  },
+  "job": "issue-41936680554d71176dc1",
+  "metadata": {
+    "migration": {
+      "id": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+      "project": "BreezyWeather"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.358"
+      ]
+    },
+    "source_set_id": "sources-8e60a1e9205d91b52828",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T18:26:33.329Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L191",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L190",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.4",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T20:49:09.814Z",
+        "ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L126",
+        "request_ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L116",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "6f312f87-9097-480b-a6f1-e3793a2eaa9e"
+      ]
+    }
+  },
+  "revision": "eb6e1caa2e80a8fd20938edf1591b6cbbd6974cb4b105ffca131b8f8916841a2"
+}

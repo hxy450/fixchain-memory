@@ -90,6 +90,9 @@
 - [源端用图标字体（如 FontAwesome 字形配 Typeface）画单色、随主题着色的图标时，目标保持单色并接当前主题色，不写成彩色 emoji](lesson-0ea432edac8ae0836592.lesson.md)
   - 时机：界面实现阶段，为文字旁的小图标（频率、提醒等副标题图标）选择目标承载方式与颜色时
   - 情境：源端 TextView 设置图标字体 Typeface，文本是字体里的字形码点（如日历、铃铛），颜色取当前主题的对比色属性；规格可能已写“映射为系统符号或 SVG”。目标写者在 Text 里放了 📅、🔔 一类 emoji 并设 fontColor。
+- [界面里画应用自身图标时，不把 layered_image 名字交给 Image：它是分层图标描述文件，不是图片](lesson-79459b567aa0cfe5be46.lesson.md)
+  - 时机：界面/主题实现阶段，为应用内界面要显示的应用自身图标（源端 applicationInfo.loadIcon 或 @mipmap/ic_launcher）选定目标资源、把资源名交给 Image 时
+  - 情境：源端在应用内界面（如图标包/提供方列表、关于页）把应用启动图标当图片画出来；目标工程 resources/base/media 下同时有 app.json5 应用图标用的 layered_image.json（内容为 layered-image 前景/背景引用的 JSON 描述文件）和普通图标图片文件，界面按资源名经 $r('app.media.&lt;名&gt;') 交给 Image。
 - [移植自适应尺寸公式时把参照基数（如按 6 周计算的参考格高）写成独立常量，不用当前布局的实际值替换](lesson-f395cbdf6742a7f4c761.lesson.md)
   - 时机：界面实现阶段，把源端自绘视图的自适应行高、字号等公式移植到目标 Canvas 时
   - 情境：源端在自动行高模式下用固定参考值（如 6 周月份的格高）反推每格事件区高度并保证最少可见行数；目标按当月实际周数（5 或 6 周）平分格高，同一行高在 5 周月份应多显示行。

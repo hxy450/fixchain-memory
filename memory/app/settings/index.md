@@ -24,6 +24,9 @@
 - [带开关的文本偏好（文本键加伴随开关键，如 key_switch）迁移时，确定时写文本并按是否为空写开关，绑定从伴随键读回，父页摘要由两者派生](lesson-b87b399e9c16e10aa481.lesson.md)
   - 时机：设置页实现与接线阶段，迁移带开关的文本偏好、父页动态摘要，以及按页面条目 key 批量加载、保存的设置仓库时
   - 情境：源端自定义偏好用 key 存文本、key 加后缀（如 _switch）存启用开关：对话框点确定时按文本是否为空置开或置关，绑定时按伴随键读回，父页 setSummaryProvider 由开关与文本共同派生；目标用通用行组件和按页面条目 key 批量加载的设置仓库。
+- [应用用 setColorMode 覆盖自身后仍要显示系统当前深浅色时，读 uiAppearance.getDarkMode()，不读应用侧配置](lesson-653b7f0762ca133ba1d8.lesson.md)
+  - 时机：界面实现阶段，把源端读取系统深浅色设置的界面文字（如“跟随系统（亮色/暗色）”）接到鸿蒙读取接口时
+  - 情境：源端用 UiModeManager.nightMode 一类系统级接口显示系统当前深浅色；目标应用提供应用内深浅色选项，用 ApplicationContext.setColorMode 覆盖自身颜色模式，仍要在界面上显示不受该覆盖影响的系统值。
 - [源端 SharedPreferences.Editor 累积 put 后一次 commit 的流程（恢复、导入），目标先暂存、全部校验通过后再 put 并 flush：preferences.putSync 立即改共享实例，中途失败不能留下部分写入](lesson-24bc4929b771a9a33ef4.lesson.md)
   - 时机：数据层实现阶段，迁移 Editor 批量写入后 commit/apply 的恢复或导入流程时
   - 情境：源端遍历输入逐键 editor.putX，遇到未知键或格式错误时抛出，末尾才 commit；目标准备逐键 putSync 到共享 preferences 实例。

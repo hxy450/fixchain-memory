@@ -22,7 +22,7 @@
   - 情境：源端用 ACTION_INSERT_OR_EDIT 一类 Intent 加 extras 把名片字段交给系统联系人编辑器；目标改用 contact.addContactViaUI，SDK d.ts 把 Contact、Name、PhoneNumber、Email 声明为 class，Contact 的字段全部可选，Name.fullName、PhoneNumber.phoneNumber、Email.email 为必填；输入既有带姓名、电话、邮箱的名片，也有没有可预填字段、源端只打开空白表单的名片（如空 MECARD）。
 - [workScheduler 的 WorkInfo 至少设一个触发条件：源端为过校验设的占位约束不能直接删，改用可满足的条件](lesson-0209c9301fab579b4f0d.lesson.md)
   - 时机：规格提取、平台 API 查证与实现阶段，把 Android JobScheduler/WorkManager 后台任务映射为 HarmonyOS workScheduler 的 WorkInfo 契约并调用 startWork 时
-  - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。
+  - 情境：源端后台更新任务没有业务约束，或只为通过调度器校验设了占位约束（如 JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)，Android 5.0–9（API 21–28）上没有任何约束时 build 抛 IllegalArgumentException（no constraints），Android 10（API 29）起允许无约束的任务）；目标用 WorkSchedulerExtensionAbility，WorkInfo 只写 workId、bundleName、abilityName、isRepeat、isPersisted、earliestStartTime。 也包括源端周期任务的 Constraints 带 requiresBatteryNotLow（常由“低电量时停用后台刷新”一类默认开启的设置决定），目标用 batteryStatus 或 batteryLevel 表达。
 - [为 user_grant 权限补 reason 时写授权前的用途说明，不拿拒绝提示类现成串](lesson-e78c55c8bbc2e4227df0.lesson.md)
   - 时机：实现或编译修复阶段，在 module.json5 为 user_grant 权限补 reason、决定它引用哪条字符串资源时
   - 情境：源端 Android 清单只声明权限、没有申请理由文字；目标 user_grant 权限必须写 reason 与 usedScene；目标 string.json 里有键名带 permission 或权限名的现成源端字符串。
@@ -75,7 +75,7 @@
   - 例外：项目 compatibleSdkVersion 低于项目 SDK 中 PiPWindow 相关接口的 @since；决策已批准应用内替代（如应用内紧凑模式），此时按决策实现并登记差异；源端按页面或运行状态禁止进入画中画（如只在计时进行中才进入、另有阻止标志）时，setAutoStartEnabled 跟着同一条件开关，不改成全局恒开；源端的画中画设置开关同样保留，关掉时不自动进入
 - [源端 Material You 动态取色迁到 HarmonyOS：用 wallpaper.getColors 探测并取种子生成明暗配色、订阅 colorChange，失败回退源端固定配色；该接口已弃用，决策写明风险](lesson-9769c8f754044944d3ad.lesson.md)
   - 时机：规格决策与主题层实现阶段，迁移源端 DynamicColors 主题或 dynamicLightColorScheme/dynamicDarkColorScheme（Android 12+ 才启用、否则回退固定配色）与“动态配色”设置项时
-  - 情境：也包括 View 体系主题继承 DynamicColors 库主题或样式引用 @android:color/system_accent*、源端没有固定回退分支。源主题在 SDK_INT &gt;= S 且设置开启时使用壁纸取色配色，否则用固定的 light/dark scheme；设置页有动态配色开关。目标公开 SDK 的 @ohos.wallpaper（@kit.BasicServicesKit 导出）提供 getColors(WallpaperType) 与 on('colorChange')；getColors 自 API 9 标记弃用，替代接口不在公开 SDK 中。
+  - 情境：也包括 View 体系主题继承 DynamicColors 库主题或样式引用 @android:color/system_accent*、源端没有固定回退分支。源主题在 SDK_INT &gt;= S 且设置开启时使用壁纸取色配色，否则用固定的 light/dark scheme；设置页有动态配色开关。目标公开 SDK 的 @ohos.wallpaper（@kit.BasicServicesKit 导出）提供 getColors(WallpaperType) 与 on('colorChange')；getColors 自 API 9 标记弃用，替代接口不在公开 SDK 中。 也包括 XML 主题在 values-v31 / values-night-v31 里把 colorBackground、colorSurface 指向 system_neutral 的不同档位，而 values / values-night 里两者同色，资源转换时要决定导出哪一套。
   - 例外：审批在“降级为固定配色”与“弃用接口 + 回退”之间选了前者，此时设置项按决策呈现并登记差异；取色只换色板的来源：源端固定的 light/dark 两套配色原样保留作回退，不删、不改值；用明色板还是暗色板仍按源端原来的深浅色判断（跟随系统或应用的深浅色设置），不因接入取色改掉；选了“降级为固定配色”时，开关与偏好写入照留、配色保持源端固定色板；源端不支持时给用户的反馈（如提示不支持动态取色）不因降级省掉，按决策正文写进规格验收与实现分支（如开启时提示平台不支持），实现者接线前读到决策正文，不只看决策索引
 - [源端 await 分享结果再提示时，systemShare 的 show() 只代表面板已拉起：按 shareCompleted/dismiss 结算成功与取消](lesson-9abd54b8acda9f2b1983.lesson.md)
   - 时机：平台能力实现阶段，把源端会等待用户结果的分享调用映射为目标 API，并安排其后的成功/失败提示时

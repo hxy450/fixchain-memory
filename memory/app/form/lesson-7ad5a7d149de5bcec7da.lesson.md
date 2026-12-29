@@ -1,6 +1,6 @@
 # 服务卡片按实际宽高选布局：由 FormExtensionAbility 取尺寸下发，V1 卡片页的派生值写成普通方法
 
-ID：`lesson-7ad5a7d149de5bcec7da` · 版本：2
+ID：`lesson-7ad5a7d149de5bcec7da` · 版本：3
 
 [本主题](index.md)
 
@@ -18,7 +18,7 @@ ID：`lesson-7ad5a7d149de5bcec7da` · 版本：2
 
 ## 原因
 
-卡片页可用的事件与组件受限：onAreaChange 等通用尺寸事件的 SDK 注释不带 @form，编译会拒绝；只按离散规格一档对一形态时，档位与源端宽度阈值不一定对应。来源中 V1 卡片页 struct 的 get 访问器在转译产物里不存在，运行时取到 undefined，卡片恒走默认分支（修复者查看编译产物确认，未在其他 SDK 版本复核）。
+卡片页可用的事件与组件受限：onAreaChange 的 SDK 注释不带 @form，编译会拒绝（onSizeChange 自 API 12 起带 @form，卡片页可以用它读组件实测尺寸）；只按离散规格一档对一形态时，档位与源端宽度阈值不一定对应。来源中 V1 卡片页 struct 的 get 访问器在转译产物里不存在，运行时取到 undefined，卡片恒走默认分支（修复者查看编译产物确认，未在其他 SDK 版本复核）。
 
 ## 做法
 
@@ -31,9 +31,11 @@ ID：`lesson-7ad5a7d149de5bcec7da` · 版本：2
 
 - 派生值是否生效有疑问时，查编译产物中该方法仍在，或在卡片加日志确认档位随尺寸变化。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
+- [case-41936680554d71176dc1](../../../store/cases/case-41936680554d71176dc1/eb6e1caa2e80a8fd20938edf1591b6cbbd6974cb4b105ffca131b8f8916841a2.json) · 结论：diagnosis, recommendation:4
+  卡片版本：`eb6e1caa2e80a8fd20938edf1591b6cbbd6974cb4b105ffca131b8f8916841a2`
 - [case-77c6596fcdf362f9e832](../../../store/cases/case-77c6596fcdf362f9e832/8aca699b3f871f098dfd91225778d92edaac79be9d9a8a181cdf70356647e2e8.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`8aca699b3f871f098dfd91225778d92edaac79be9d9a8a181cdf70356647e2e8`

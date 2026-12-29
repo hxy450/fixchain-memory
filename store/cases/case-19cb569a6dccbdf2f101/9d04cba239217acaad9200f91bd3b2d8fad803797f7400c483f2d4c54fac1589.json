@@ -1,0 +1,297 @@
+{
+  "schema": "migloop-case/4",
+  "id": "case-19cb569a6dccbdf2f101",
+  "created_at": "2026-12-27T12:13:07.221192+00:00",
+  "migration_key": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+  "title": "“电量不低”约束从 BATTERY_STATUS_OKAY 改成 batteryLevel 阈值，后台刷新要等电量变化才触发",
+  "when": "实现与经验复核阶段，把 WorkManager/JobScheduler 的“电量不低”约束（setRequiresBatteryNotLow）写成 workScheduler WorkInfo 的电量触发条件时",
+  "description": "源端后台周期任务的 Constraints 带 requiresBatteryNotLow（常由“低电量时停用后台刷新”一类默认开启的设置决定），目标用 workScheduler.WorkInfo 的 batteryStatus 或 batteryLevel 表达。",
+  "summary": "源端 WeatherUpdateJob 的周期任务要求 requiresBatteryNotLow = settings.ignoreUpdatesWhenBatteryLow，该设置默认 true。\n首迁实现写的是 batteryStatus = BATTERY_STATUS_OKAY，这一处是对的。\n交回后的经验复核会话拿到“WorkInfo 至少设一个触发条件”的经验，经验附带的平台事实写 BATTERY_STATUS_OKAY 的触发条件是\n“从低电恢复到正常电量”、batteryLevel 是“电量高于或等于它时触发”。复核会话据前一句把 OKAY 读成一次性事件，\n认为周期刷新可能长期不触发，改成 work.batteryLevel = 16（阈值按 Android 默认 15% 告警推定；读鸿蒙 SDK 声明被权限拒绝，\n没有核实运行行为，也没上机）。偏差就在这次复核写入。\n外部返修在模拟器（电量 100%）上看到：任务登记为 BATTERY_LEVEL&0，不就绪；也就是默认设置下任务要等电量变化才会触发，\n满电接电源时刷新会一直被压住（推断），定时后台天气刷新因此等不到执行。返修改回 BATTERY_STATUS_OKAY，\n日志出现 BATTERY_STATUS&1,firstTrigger 并随即启动任务（返修转录 L9886、L10071）；同时改了 WorkSpec.signature()，\n让已按旧条件登记的任务重新登记。\n",
+  "recommendations": [
+    "实现与复核阶段：源端 setRequiresBatteryNotLow(true) 写成 WorkInfo.batteryStatus = workScheduler.BatteryStatus.BATTERY_STATUS_OKAY，不用 batteryLevel 阈值代替；系统在登记时就按当前电池状态判断 batteryStatus，而 batteryLevel 要到下一次电量变化才比较（本次在鸿蒙模拟器上观察到）。",
+    "复核阶段：改掉一个现有的触发条件之前，要有运行行为的依据；只凭枚举说明里的“从低电恢复”推断它是一次性事件、又读不到 SDK 或上不了机时，保留原写法并登记为待上机核实。",
+    "能上机时，在电量正常且不变化的设备上登记任务，从 WORK_SCHEDULER 日志确认每个条件都显示已满足（如 BATTERY_STATUS&1），而不只看 startWork 不抛错。",
+    "修订 lesson-0209c9301fab579b4f0d（版本 4，纠错）：原文平台事实只写 BATTERY_STATUS_OKAY“触发条件是从低电恢复到正常电量”、batteryLevel“电量高于或等于它时触发”，做法第 1 步也没写电量约束怎么映射，读者会以为前者是一次性事件、后者是登记即判的状态条件。应在做法第 1 步写明：源端 setRequiresBatteryNotLow(true) 映射为 batteryStatus: BATTERY_STATUS_OKAY，电量正常时登记即满足；不用 batteryLevel 阈值代替，它登记时不比较、要等下一次电量变化（模拟器实测 BATTERY_LEVEL&0 不就绪）。"
+  ],
+  "graphs": [
+    {
+      "target": {
+        "key": "C:/runs/breezy-1226/round-001/harmony/entry/src/main/ets/background/WorkGateway.ets",
+        "since": "2026-12-26T20:45:09.032Z",
+        "at": "2026-12-27T02:37:29.244Z"
+      },
+      "nodes": [
+        {
+          "key": "C:/runs/breezy-1226/round-001/harmony/android/app/src/main/kotlin/org/breezyweather/background/weather/WeatherUpdateJob.kt",
+          "at": "2026-12-26T18:39:04.232Z",
+          "reason": "正常输入：复核会话的读取回执含周期任务 Constraints(requiredNetworkType = CONNECTED, requiresBatteryNotLow = settings.ignoreUpdatesWhenBatteryLow)，即要表达的是“电量不低”这一状态约束（5e649c23-8e52-4f2f-9d34-5c72c425559b.jsonl:L204-L205）。"
+        },
+        {
+          "key": "5e649c23-8e52-4f2f-9d34-5c72c425559b.jsonl",
+          "at": "2026-12-26T18:45:47.451Z",
+          "reason": "经验复核会话。写前读到 WorkGateway.ets 里首迁写的 BATTERY_STATUS_OKAY，派工里的经验 8 附带事实称 OKAY 的触发条件是“从低电恢复到正常电量”（同转录 L6）；读 workScheduler 声明被权限拒绝（L393-L394）。它判断“开启低电量时不更新后，OKAY 实际是从低电恢复事件，周期刷新可能长期不触发”（L446），随后把该分支改成 work.batteryLevel = 16（L613、L615-L616）。正确的状态约束在这一步被换成登记时不比较的阈值条件。",
+          "problem": true
+        }
+      ],
+      "edges": [
+        {
+          "from": 1,
+          "to": 2
+        },
+        {
+          "from": 2,
+          "to": "target"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    "batteryLevel 在电量变化后的后续周期是否保持满足、以及真机上的行为没有观察到；本卡只据模拟器上的登记状态。"
+  ],
+  "unresolved_targets": [
+    {
+      "key": "entry/src/main/ets/background/WorkPlan.ets",
+      "reason": "返修只把 signature() 里的电量项改名，让已按旧条件登记的任务重新登记；是本项返修的配套改动，该文件没有独立的生成偏差。"
+    }
+  ],
+  "impact_assessment": {
+    "level": "C",
+    "score": 6,
+    "score_table": "v1",
+    "rubric": "v5",
+    "judged_by": "build-cards",
+    "impact": "默认设置（低电量时停用后台刷新开启）下，定时后台天气刷新登记后要等电量数值变化才触发；满电接电源时一直不刷新（推断）。返修模拟器实测任务停在 BATTERY_LEVEL&0。",
+    "quote": "默认设置下任务要等电量变化才会触发",
+    "memory_caused": "是",
+    "memory_caused_lessons": [
+      "lesson-0209c9301fab579b4f0d"
+    ],
+    "memory_detail": "偏离写入是经验复核会话 5e649c23（核对代理 aaa8edeacfe35a784）所写：照 lesson-0209c9301fab579b4f0d（版本 4，派工里的经验 8，L6 送达）所附事实“BATTERY_STATUS_OKAY = 1，触发条件是从低电恢复到正常电量”推出 OKAY 是一次性事件（L446），改成 batteryLevel = 16（L615-L616），终报第 8 行记为按经验 8 修改（L775）。错在经验原文的平台事实与做法缺项，不是召回 worker 的提醒。另一复核会话 7b1ce9c7 也拿到该经验，写入后读到 batteryLevel 版本仍判已对（L487、L1278）：经验没写电量约束映射，认不出这一处。",
+    "scope_unstated": false,
+    "inferred": false,
+    "reason": "丢的是定时后台刷新这一项功能，在默认设置和电量不变化的条件下等不到执行，应用内手动刷新不受影响，判 C。"
+  },
+  "job": "issue-19cb569a6dccbdf2f101",
+  "metadata": {
+    "migration": {
+      "id": "breezyweather-345c5d89-41a9-4b29-a112-ee7644a6d09c",
+      "project": "BreezyWeather"
+    },
+    "observed_in_materials": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "client_versions": [
+        "2.1.358"
+      ]
+    },
+    "source_set_id": "sources-8e60a1e9205d91b52828",
+    "environment": [
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T15:42:31.478Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L59",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c.jsonl:L58",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src",
+        "at": "2026-12-26T15:50:14.892Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L95",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_c99009ba-7b0/agent-ae4c56faaf26b999b.jsonl:L93",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets\\common",
+        "at": "2026-12-26T16:40:44.213Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L77",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/6a7ff729-ed22-464c-8525-03d20f034e5d.jsonl:L76",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T16:57:18.857Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L82",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_167734fe-557/agent-af12c7a97cc5fef4c.jsonl:L79",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.kotlin",
+        "value": "2.5.0",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.agp",
+        "value": "9.5.3",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "libraries.compose_bom",
+        "value": "2026.12.00",
+        "basis": "configuration",
+        "artifact": "libs.versions.toml",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\android\\app\\src\\main\\kotlin\\org\\breezyweather\\ui\\main\\adapters\\main\\holder",
+        "at": "2026-12-26T17:10:14.433Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L266",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L265",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "harmonyos.compatible_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build-profile.json5",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony\\entry\\src\\main\\ets",
+        "at": "2026-12-26T17:12:48.622Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L306",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/shadow/8dc39841-152a-4a58-b5c2-f421e436dbb1.jsonl:L305",
+        "phase": "generation"
+      },
+      {
+        "name": "android.target_sdk",
+        "value": "6.1.0(23)",
+        "basis": "configuration",
+        "artifact": "build.gradle",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T18:26:33.329Z",
+        "ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L191",
+        "request_ref": "generation/345c5d89-41a9-4b29-a112-ee7644a6d09c/subagents/workflows/wf_372ce74c-680/agent-afb05e07bc2785df0.jsonl:L190",
+        "phase": "generation"
+      },
+      {
+        "name": "toolchain.gradle",
+        "value": "9.9.4",
+        "basis": "configuration",
+        "artifact": "gradle-wrapper.properties",
+        "cwd": "C:\\runs\\breezy-1226\\round-001\\harmony",
+        "at": "2026-12-26T20:49:09.814Z",
+        "ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L126",
+        "request_ref": "repair/7b23fd59-36cc-4ee6-99d1-f48629c4d24c.jsonl:L116",
+        "phase": "repair"
+      }
+    ],
+    "card_tool_version": "0.10.12",
+    "analysis": {
+      "platforms": [
+        "claude-code"
+      ],
+      "models": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6"
+      ],
+      "root_session_ids": [
+        "6f312f87-9097-480b-a6f1-e3793a2eaa9e"
+      ]
+    }
+  },
+  "revision": "9d04cba239217acaad9200f91bd3b2d8fad803797f7400c483f2d4c54fac1589"
+}

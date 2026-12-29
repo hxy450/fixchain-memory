@@ -8,7 +8,7 @@
 
 - [Compose AlertDialog 改自绘遮罩面板时，遮罩取 Activity 主题的窗口变暗量，面板限在平台默认对话框宽内](lesson-4f1badb72b1ff2cd3628.lesson.md)
   - 时机：界面实现与视觉返修阶段，把 Compose Material3 AlertDialog 或 Compose Dialog 改成页内 Stack 遮罩加自绘面板（或 openCustomDialog），确定遮罩浓度、面板宽度和点外、返回关闭时；同一宿主页承载多个对话框、要共用遮罩与宽度写法时
-  - 情境：源端调用 Compose AlertDialog 或 Dialog，没传 DialogProperties 或只用默认值，调用处没有遮罩色和面板宽度：背景变暗由 Android 对话框窗口提供，面板宽度受平台默认对话框宽限制。页面规格只写对话框结构与显示条件；目标在同一宿主页用 Stack 叠遮罩与多个面板，首个弹窗写下的遮罩色和左右边距容易被其他弹窗照搬。
+  - 情境：源端调用 Compose AlertDialog 或 Dialog，没传 DialogProperties 或只用默认值，调用处没有遮罩色和面板宽度：背景变暗由 Android 对话框窗口提供，面板宽度受平台默认对话框宽限制。页面规格只写对话框结构与显示条件；目标在同一宿主页用 Stack 叠遮罩与多个面板，首个弹窗写下的遮罩色和左右边距容易被其他弹窗照搬。 也包括目标自绘卡片里的标题、滚动内容或按钮行写 width('100%')，而 openCustomDialog 没给 width。
   - 例外：源端 DialogProperties 设了 usePlatformDefaultWidth = false，或给对话框内容传了宽度修饰符时，面板宽按源端设置算，不套做法第 3 步。；源端 DialogProperties 设了 scrimAlpha（androidx.compose.ui 的 ui-android 1.13.0 版本起才有）时，变暗量取这个值。
 - [Compose AlertDialog 改自绘面板时按槽内组件还原操作区：Button 实心胶囊、TextButton 透明，按内容宽靠末端，不补取消钮](lesson-84d25014c6ee68a884a2.lesson.md)
   - 时机：界面实现与视觉返修阶段，把 Compose Material3 AlertDialog 的 confirmButton、dismissButton 与 title 槽迁成 ArkUI 自绘面板的操作区和标题，确定按钮外观、宽度、排列与标题位置时；复用同页已有弹窗的底栏写法时

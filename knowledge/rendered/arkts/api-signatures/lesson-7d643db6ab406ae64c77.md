@@ -30,14 +30,14 @@
 
 - 不确定时查编译中间产物：出现 this.xxx.bind(this)()，且该 builder 内部调用了与子组件成员同名的 this.yyy() 或读取页面独有的状态，即有错绑风险。
 
-来源支持：6 张卡 · 6 次迁移 · 5 个应用
+来源支持：7 张卡 · 7 次迁移 · 6 个应用
 
-已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-28（提交 3ff2f720）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
+已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 不涉及。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 5 步〕@BuilderParam 装饰的变量只能用 @Builder 函数初始化；尾随闭包里的内容也被当作 @Builder 函数传给 @BuilderParam
 - 〔原因 / 做法第 1 步〕把 this.componentBuilder 直接传给子组件的 @BuilderParam 时，builder 执行时 this 指向子组件；传 (): void => { this.componentBuilder() } 时，箭头函数的 this 指向宿主（父组件），读到的是父组件的状态
 - 〔原因 / 做法第 1 步〕@ComponentV2 装饰的自定义组件中 @BuilderParam 的 this 指向与 @Component 相同：直接传方法引用时指向子组件，箭头函数包装时指向父组件
 - 〔做法第 1、2 步〕用尾随闭包初始化 @BuilderParam 时，子组件有且仅有一个 @BuilderParam 接收它，且该 @BuilderParam 方法不能有参数；这种写法下该自定义组件不支持通用属性
-- 〔原因 / 做法第 5 步〕设备上普通箭头闭包体内直接实例化自定义组件、作为 @BuilderParam 内容传入时，编译通过，冷启动首次渲染即崩溃，报 TypeError: class constructor cannot called without 'new'
+- 〔原因 / 做法第 5 步〕设备上普通箭头闭包体内直接实例化自定义组件、作为 @BuilderParam 内容传入时，编译通过，首次渲染到这段内容时即崩溃（内容在首屏时是冷启动时，在别的页面上时是打开那一页时），报 TypeError: class constructor cannot called without 'new'
 - 〔原因 / 做法第 3、4 步〕设备上以 content: this.xxx 方法引用传入、builder 内读父组件列表状态时，运行时 this 指向接收它的子组件，读取 items.length 抛 TypeError；编译和只匹配写法的测试都能通过，进入该页才暴露
 - 〔原因〕设备上方法引用写法的 builder 内调用与子组件 @BuilderParam 同名的 this.xxx() 时，调用解析成子组件自己的成员，形成自调用，运行时报 RangeError: Stack overflow，编译照常通过
 - 〔例外与边界〕CustomBuilder 的声明是 declare type CustomBuilder = (() => any) | void（API 8 起），任何无参箭头函数都满足这个类型，类型检查不区分箭头闭包和 @Builder 引用，写成箭头闭包也能编译通过；用它作参数的组件属性方法有 bindMenu(content: Array<MenuElement> | CustomBuilder, options?: MenuOptions)（API 7 起）、bindMenu(isShow: boolean, content: Array<MenuElement> | CustomBuilder, options?: MenuOptions)（API 11 起）、bindContextMenu(content: CustomBuilder, responseType: ResponseType, options?: ContextMenuOptions)（API 8 起）、bindContextMenu(isShown: boolean, content: CustomBuilder, options?: ContextMenuOptions)（API 12 起）、bindSheet(isShow: boolean, builder: CustomBuilder, options?: SheetOptions)（API 10 起），都在 CommonMethod 上
