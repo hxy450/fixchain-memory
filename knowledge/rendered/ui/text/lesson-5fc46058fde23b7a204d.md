@@ -19,7 +19,7 @@
 3. 源端用格式串资源拼标签时，目标格式化同名资源（含前缀与换行），模型里的接口名、枚举原值不直接显示；目标平台缺某个分项（如逐接口类型：@ohos.net.connection 只能按处于连接状态的网络（NetHandle）取网卡名和承载类型，不在其中的网卡取不到）时，沿用源端的回退推断规则（如按接口名前缀推断类型、回环优先）生成同一语义，不以原始字段顶替。
 4. 规格或派工把显示值交给其他单元回填时，在对接点写明量纲、换算系数、小数位与格式资源，或把源端 UI 格式化文件列入可读范围，不只写 bps、network 这类简写。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-12-13（提交 66aca759）；安卓 源码 android-36.1（java.text.NumberFormat、java.text.DecimalFormat、android.content.res.Resources）。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔原因 / 做法第 2 步〕安卓 java.text.NumberFormat 的 setMaximumFractionDigits(n) 设小数部分最多显示 n 位（小于 0 按 0）；小数尾零只补到 minimumFractionDigits 位；max 设得比 min 小时 min 跟着降到 max，setMinimumFractionDigits 设得比 max 大时 max 跟着升。DecimalFormat 的这两个位数也由模式定：小数点后 0 的个数是最少位，0 与 # 合计是最多位（如 "#,#00.0#" 为最少 1 位、最多 2 位）；getCurrencyInstance 得到的格式器按该货币的小数位数（Currency.getDefaultFractionDigits）调整这两个位数

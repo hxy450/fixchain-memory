@@ -25,6 +25,10 @@
   - 时机：规格提取阶段整理图片加载管线与设置位归属时；界面实现阶段把经应用自定义全局 ImageLoader 加载的 Coil AsyncImage 映射为 ArkUI Image 时
   - 情境：Android 图片组件经应用的 ImageLoaderFactory 或 Coil.setImageLoader 加载，默认 loader 设 placeholder、error、crossfade 并只装部分解码器，autoPlayGifs 一类设置位切换到带 GIF 解码器的 loader；默认 loader 还可能装网络拦截器，按偏好与网络状态改写请求（如「仅 WiFi 加载图片」开启且当前网络计费时只读缓存）。目标用 ArkUI Image（默认播放动图）与 alt 实现。
   - 例外：只对动图源取首帧，静态图照常用 Image；设置位打开、或界面本来就用带 GIF 解码器的 loader 时，直接用 Image 播放，Image 会在节点不可见时自行停止动画，不需要另写暂停逻辑；用 ImageSource 取首帧时 DecodingOptions.index 不写就是第 0 帧，不需要另设
+- [Material 圆形进度指示器被布局拉大时线宽随尺寸放大：strokeWidth 按比例换算，不照抄 trackThickness](lesson-d53ad03abaa949261db9.lesson.md)
+  - 时机：界面实现与规格提取阶段，把 Material CircularProgressIndicator 换成 ArkUI 环形 Progress、确定直径与线宽时
+  - 情境：源布局的 CircularProgressIndicator 在 ConstraintLayout 里用 0dp 约束（可加比例）或 match_parent（ConstraintLayout 自身该方向不是 wrap_content 时）、或在 RelativeLayout 里用两侧对齐规则撑到远大于默认 indicatorSize（40dp），布局里常只写很小的 trackThickness、没写 indicatorSize；目标用 Progress 的 ProgressType.Ring。
+  - 例外：控件该方向没有被 RelativeLayout 两侧对齐规则定长，且是 wrap_content，或在 FrameLayout、LinearLayout、RelativeLayout 里写 match_parent、固定 dp、layout_weight，或在 ConstraintLayout 里写固定 dp 时，实际边长仍是 indicatorSize + 2×indicatorInset（另加 padding），比例为 1，各尺寸按原值使用，不按布局里写的边长放大
 - [ShapeableImageView 带 android:padding 时，裁剪形状和描边画在扣掉内距的矩形上](lesson-fa6353dd8744eaa10f81.lesson.md)
   - 时机：界面实现阶段，把带内距和描边的圆形或圆角 ShapeableImageView 落成 ArkUI 节点尺寸时
   - 情境：源 ShapeableImageView 同时设 android:padding 与 strokeWidth 或 shapeAppearance，目标准备在视图边长的节点上设 borderRadius、border。
@@ -68,6 +72,9 @@
 - [源 vector 图标转 SVG 由 Image 加载、不手绘 Path；fillColor 只换填充，带描边的另行着色](lesson-14333ce552ba39d456f2.lesson.md)
   - 时机：界面实现阶段，把 ImageButton、Toolbar 导航图标或 layer-list 图层里的 vector drawable 落到 ArkUI 按钮或自定义工具栏时
   - 情境：源图标是 vector drawable（viewport 24×24，路径常为黑色基础填充，由外层 vector 或控件的 tint 着成白色），可能作为 layer-list 上层按等量 inset 叠在 oval 圆底上，或由 AppCompat 主题提供为返回箭头；目标准备把 pathData 抄进 Path().commands，配 fill 与 scale 绘制，并在多个页面复用同一片段。也包括带 strokeColor 的 vector（如圆点背景）经 tint/backgroundTint 整枚着色，目标准备写 Image(svg).fillColor。
+- [源布局引用自定义 View 画图表或色带时：先读它的 onDraw 定坐标轴与形状，不凭区块名和数据字段自拟](lesson-f793d418d33101e9c710.lesson.md)
+  - 时机：界面实现阶段，为由自定义 View 绘制的图表、色带或时间轴确定形状、坐标轴和尺寸时
+  - 情境：页面模块里只看得到 Interactor、Mapper、ViewData 和适配器的 setData；条目布局 XML 声明了项目自定义 View（可能位于另一个模块），画法写在它的 onDraw 里。
 - [源码调用项目自定义图片组件时先读组件定义（含被父级自定义 Layout 放置时）：CircleShape + Crop 译为 Cover + borderRadius(边长/2) 并确认裁剪生效，不以裸 Image + Contain 代替](lesson-9dcd69d2824702310959.lesson.md)
   - 时机：页面转换与巡检修复阶段，把 Compose 页面里的自定义图片组件调用翻译为 ArkUI Image，确定形状、裁剪与填充方式时；把 Compose 自定义 Layout（measurables、Constraints.fixed、placeRelative）转写为 ArkUI Stack/position，为被放置的子组件落定形状时
   - 情境：Compose 页面通过项目自定义组件（ui/components 下的 XxxImage 一类）渲染图片，shape = CircleShape、contentScale = Crop 写在组件定义里，调用点只传资源与 size/modifier；页面规格只写图片尺寸；目标端的共享组件可能尚未生成，或页面选择内联 Image。也包括父级自定义 Layout 以 Constraints.fixed 给共享图片组件指定尺寸和位置、容器再裁掉溢出，形状写在子组件定义里，同页另一处也调用同一组件。

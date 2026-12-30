@@ -1,6 +1,6 @@
 # 显示值按源端渲染它的 UI 代码与格式资源生成：换算系数、小数位与标签拼接不凭字段名、单位标签或模型原始字段推算
 
-ID：`lesson-5fc46058fde23b7a204d` · 版本：2
+ID：`lesson-5fc46058fde23b7a204d` · 版本：3
 
 [本主题](index.md)
 
@@ -23,11 +23,13 @@ ID：`lesson-5fc46058fde23b7a204d` · 版本：2
 3. 源端用格式串资源拼标签时，目标格式化同名资源（含前缀与换行），模型里的接口名、枚举原值不直接显示；目标平台缺某个分项（如逐接口类型：@ohos.net.connection 只能按处于连接状态的网络（NetHandle）取网卡名和承载类型，不在其中的网卡取不到）时，沿用源端的回退推断规则（如按接口名前缀推断类型、回环优先）生成同一语义，不以原始字段顶替。
 4. 规格或派工把显示值交给其他单元回填时，在对接点写明量纲、换算系数、小数位与格式资源，或把源端 UI 格式化文件列入可读范围，不只写 bps、network 这类简写。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-3a3ed1716b58b75b605f](../../../store/cases/case-3a3ed1716b58b75b605f/872ca1904b98c225839214aebb48916fde3ce5049a3dde8efcecb856461b061a.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`872ca1904b98c225839214aebb48916fde3ce5049a3dde8efcecb856461b061a`
+- [case-5071b2d0a6e48e567840](../../../store/cases/case-5071b2d0a6e48e567840/4471970c7b9b11b0cc29d1b9e460e230670d43c5bd6a6ffb2b689a1aed7fe736.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`4471970c7b9b11b0cc29d1b9e460e230670d43c5bd6a6ffb2b689a1aed7fe736`
 - [case-9c2ffd5a7f6d86fda16d](../../../store/cases/case-9c2ffd5a7f6d86fda16d/acea728e833f3739651e87eee78aee40317a75f027c46fead3b661e7d2ca564d.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`acea728e833f3739651e87eee78aee40317a75f027c46fead3b661e7d2ca564d`

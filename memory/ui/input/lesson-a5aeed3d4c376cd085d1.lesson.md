@@ -1,6 +1,6 @@
 # 金额类输入可含小数时不用 InputType.Number：按源端解析函数选择允许小数点的输入方式
 
-ID：`lesson-a5aeed3d4c376cd085d1` · 版本：2
+ID：`lesson-a5aeed3d4c376cd085d1` · 版本：4
 
 [本主题](index.md)
 
@@ -18,15 +18,17 @@ InputType.Number 按纯数字输入处理，小数点无法输入；源端能输
 
 ## 做法
 
-1. 先从源端读输入约束（inputType、maxLength）与解析函数（toDoubleOrNull/toIntOrNull）确定允许字符；可含小数时用支持小数点的类型（如 InputType.NUMBER_DECIMAL，API 11 起提供，只允许数字和一个小数点、不支持负数，源端允许负数时改用 inputFilter）或普通文本加 onChange 规范化（单个小数点、限定小数位、去多余前导零）。
+1. 先从源端读输入约束（inputType、maxLength）与解析函数（toDoubleOrNull/toIntOrNull）确定允许字符；可含小数时用支持小数点的类型（如 InputType.NUMBER_DECIMAL，API 11 起提供，只允许数字和一个小数点、不支持负数，源端允许负数时改用 inputFilter）；源端 inputType 本就没限定数字时也可用普通文本加 onChange 规范化（单个小数点、限定小数位、去多余前导零），源端写了 numberDecimal 的框保留数字键盘类型，不退回 InputType.Normal；同时允许负数的仍用 InputType.NUMBER_DECIMAL、另设放行数字、小数点和负号的 inputFilter（设了 inputFilter 且内容非空时 type 自带的文本过滤失效，只许一个小数点、负号只许一个且只能在首位都要另行校验保证），并在框旁给切换正负号的入口（键盘带不带负号键声明和文档都没写）。
 
 ## 可选检查
 
 - 需要确认时，在真机键入 66.2、22.63 一类值确认小数点可输入。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
 - [case-0d37e50dbb1a2e0a9bee](../../../store/cases/case-0d37e50dbb1a2e0a9bee/b78601f2246c922ec863192d1614a57824ae4fc3d848f26c9cff76d55e0d0f54.json) · 结论：diagnosis, recommendation:1
   卡片版本：`b78601f2246c922ec863192d1614a57824ae4fc3d848f26c9cff76d55e0d0f54`
+- [case-4d0b7b330e14aa2573f3](../../../store/cases/case-4d0b7b330e14aa2573f3/2af884b26e5195750c5eae205f86cada8f0aff6697341a8e2b611b697401e65b.json) · 结论：recommendation:1
+  卡片版本：`2af884b26e5195750c5eae205f86cada8f0aff6697341a8e2b611b697401e65b`

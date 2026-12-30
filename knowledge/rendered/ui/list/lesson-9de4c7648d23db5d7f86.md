@@ -22,7 +22,7 @@ Android 列表同时有多类 holder：普通项的外观来自 holder 运行时
 2. 只属于某一类的背景 drawable 只用在该类分支；共用 Builder 按 holder 类型取外观参数，不写死一套。参照兄弟页面的卡片实现时只借结构，圆角、描边、底色逐项回到本页源码核对。
 3. 规格准备阶段，列表页的布局清单（如 layout_sources、recycler_item_layouts）包含各类 item 布局及其动态 inflate 的预览布局，不只登记某一类。
 
-来源支持：1 张卡 · 1 次迁移 · 1 个应用
+来源支持：2 张卡 · 2 次迁移 · 2 个应用
 
 已核实的平台事实（核实时用的是 HarmonyOS 6.1.0（API 23，SDK 6.1.0.105）；OpenHarmony 文档 master 2026-11-21（提交 e42bd18a）；安卓 androidx.cardview:cardview 1.0.0。和具体应用无关，直接用，不用再查；其中的默认值只在应用自己的主题、样式、清单和代码没有另设时成立，应用有没有另设要到应用里看）：
 - 〔做法第 1 步〕应用和主题没有另设 cardCornerRadius（也没改 cardViewStyle）时，CardView 取 Base.CardView 样式里的 cardview_default_radius，即 2dp（androidx.cardview 1.0.0）

@@ -20,8 +20,8 @@
 - [服务卡片用字符串键传类别、卡片页 switch 选资源时，提供方与卡片页引用同一组键常量](lesson-afeacd3c5fa3f4b1ad87.lesson.md)
   - 时机：服务卡片实现阶段，编写提供方的卡片数据构造与卡片页按类别选资源的分支时
   - 情境：源端按同一个类型枚举分别选一套或多套资源（如大占位图与列表小图标）；目标把类型压成字符串经 formBindingData 下发，卡片页用带 default 分支的 switch 选 $r，键值在两个文件里各写字面量，或两套资源共用一个键函数。
-- [桌面“编辑”拉起的卡片配置 UIAbility，用 want.parameters 的 'formId' 取卡片 ID](lesson-65d7bad8f32401e9b37d.lesson.md)
-  - 时机：规格提取与服务卡片实现阶段，把小部件配置 Activity 映射到 formConfigAbility 指向的 UIAbility、从启动 Want 取被编辑卡片 ID 时
+- [桌面“编辑”拉起的卡片配置 UIAbility：formConfigAbility 写 ability:// 加 ability 名（不拼包名），用 want.parameters 的 'formId' 取卡片 ID](lesson-65d7bad8f32401e9b37d.lesson.md)
+  - 时机：规格提取与服务卡片实现阶段，把小部件配置 Activity 映射到 formConfigAbility 指向的 UIAbility、填写 form_config.json 的 formConfigAbility 取值、从启动 Want 取被编辑卡片 ID 时
   - 情境：源端小部件带配置 Activity（从 intent 的 EXTRA_APPWIDGET_ID 取实例号，取不到就结束），目标用 form_config.json 的 formConfigAbility 指向一个 UIAbility 承接桌面长按卡片菜单里的“编辑”。 也包括多种卡片共用一个配置入口、打开哪种配置页按卡片名区分。
 - [源小部件用 ListView/GridView 列出全部数据时，卡片页用 List 全量渲染，不自设行数上限](lesson-3f3dfba54100e286d29d.lesson.md)
   - 时机：规格提取、迁移计划与服务卡片实现阶段，为 RemoteViews 集合小部件确定卡片页承载方式与下发条数时

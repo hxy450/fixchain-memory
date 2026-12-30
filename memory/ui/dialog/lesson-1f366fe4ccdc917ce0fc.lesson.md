@@ -1,6 +1,6 @@
 # 源弹窗按它实际加载的布局 XML、函数全文或依赖库模板逐控件还原并接通配置回调，不以行为代码、相邻弹窗外壳、通用确认弹窗或现成文案代替
 
-ID：`lesson-1f366fe4ccdc917ce0fc` · 版本：15
+ID：`lesson-1f366fe4ccdc917ce0fc` · 版本：16
 
 [本主题](index.md)
 
@@ -25,7 +25,7 @@ ID：`lesson-1f366fe4ccdc917ce0fc` · 版本：15
 5. 源弹窗由 Helper 或配置对象生成时，把配置字段与回调逐项列成清单（标题、说明条目、勾选控件及两态图、链接色与协议链接、同意与拒绝分支），按字段表达的语义落实：勾选两态图对应协议确认状态，链接回调与链接色对应可点击的服务/隐私协议文本，每个回调绑定到控件 onClick 与路由。重写正文或操作区前先与目标 onClick 逐项对账，替换文案时不删除仍未实现的入口；目标页已存在而 URL 提供者在后续切片时，仍绑定点击并留下指向负责切片的前向引用，不把链接降级为只改字色的静态文字。
 6. 配置字段不等于版面：库渲染弹窗的分区、文案与操作区以依赖库为准，从 build.gradle 定位库坐标，解包其 AAR 的 res/layout 与 values/strings，或取实机截图，再按其结构实现。暂时取不到时，不把条目数组等数据直接展开成独立分区、不自拟按钮文案、不自定简化形态，把未核的文案与面板几何列为待截图或真机核对的差异写进报告，不标为“Android 原文”。规格提取阶段为会弹出库弹窗的页面补一节弹层结构：源调用锚点、全部配置字段、“布局由依赖库提供”及结构基准来源，每个交互回调写成验收条目并在导航表登记去向页（如各协议链接 → WebView 页）；上下文压缩后再写这类 UI 先重开对应源码片段。
 
-来源支持：20 张卡 · 已知 11 次迁移（部分未记录） · 已知 11 个应用（部分未记录）
+来源支持：22 张卡 · 已知 12 次迁移（部分未记录） · 已知 12 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -35,10 +35,14 @@ ID：`lesson-1f366fe4ccdc917ce0fc` · 版本：15
   卡片版本：`d660500b37882fc3453e127921975b97636206ac29ffebd57c0bf2ec32d4e1b1`
 - [case-25eda5cb37177902877b](../../../store/cases/case-25eda5cb37177902877b/9710bf1e58a428e53cb16411843c300d498300abc09359d15676509951bf994c.json) · 结论：recommendation:4
   卡片版本：`9710bf1e58a428e53cb16411843c300d498300abc09359d15676509951bf994c`
+- [case-2bf39e3fe40a3c3fc4fc](../../../store/cases/case-2bf39e3fe40a3c3fc4fc/a10952e32815b9b6ebc6858ecd72166d50ac1d369b15d23cae8332524f2a744a.json) · 结论：diagnosis, recommendation:1, recommendation:4
+  卡片版本：`a10952e32815b9b6ebc6858ecd72166d50ac1d369b15d23cae8332524f2a744a`
 - [case-33e573eb45a893e750aa](../../../store/cases/case-33e573eb45a893e750aa/bafb1d7d9243e34613eed1a6ac4dfc4cd00cfa383042b77cb46b413c5e61a99b.json) · 结论：diagnosis, recommendation:1
   卡片版本：`bafb1d7d9243e34613eed1a6ac4dfc4cd00cfa383042b77cb46b413c5e61a99b`
 - [case-3c0f4820c78f8ffd4da0](../../../store/cases/case-3c0f4820c78f8ffd4da0/d86f53bd361332cd9441c99671759f426147bb4e9f1326697c20fac86bd9e6d9.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`d86f53bd361332cd9441c99671759f426147bb4e9f1326697c20fac86bd9e6d9`
+- [case-5527cd2351af0799ed4b](../../../store/cases/case-5527cd2351af0799ed4b/0f53c56f995a6df6ee73d8f0768f65019afbb68d1c4f0f48d02e6acba6d69488.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`0f53c56f995a6df6ee73d8f0768f65019afbb68d1c4f0f48d02e6acba6d69488`
 - [case-614499de7942f7f8a1dd](../../../store/cases/case-614499de7942f7f8a1dd/cc907aa2363e48d52dd7c7241c9d8653820062fc61cab9d834455a1a07fa1da7.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`cc907aa2363e48d52dd7c7241c9d8653820062fc61cab9d834455a1a07fa1da7`
 - [case-630eaafbf9b1994f82c1](../../../store/cases/case-630eaafbf9b1994f82c1/f09580b6bede19fc0c2c9f5743285a45426a2c60c9c1481bf9737b8a9896cf31.json) · 结论：diagnosis, recommendation:1

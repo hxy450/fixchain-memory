@@ -1,6 +1,6 @@
 # 转换滚动区时只把源滚动容器内的子节点放进 Scroll/List，固定头部留在外面；weight 剩余区里与列表叠放的空态放在有确定高度的区域内居中
 
-ID：`lesson-46a0d7f239efac925d33` · 版本：4
+ID：`lesson-46a0d7f239efac925d33` · 版本：5
 
 [本主题](index.md)
 
@@ -24,7 +24,7 @@ ID：`lesson-46a0d7f239efac925d33` · 版本：4
 4. 规格写滚动容器的转换决策时写明滚动范围：哪些区域固定、距顶多少，哪些随滚动；不只写组件映射。
 5. 视觉校验发现顶部区块位置偏差时，先查它是否处在滚动容器内（内容不足一屏时最明显），层级错误就改层级，不用 padding 偏移补偿。
 
-来源支持：3 张卡 · 3 次迁移 · 3 个应用
+来源支持：4 张卡 · 4 次迁移 · 4 个应用
 
 ## 来源（按需复核）
 
@@ -34,3 +34,5 @@ ID：`lesson-46a0d7f239efac925d33` · 版本：4
   卡片版本：`50987a7873f6384682d971b93d6d8b5b72bfb9df63177f678f9870771ad36b26`
 - [case-6147579e732da7b69f07](../../../../store/cases/case-6147579e732da7b69f07/5c88e1ba7338069ce218e7cc81f8a414889ea98bcd04e0f4b8d5e02e69e2125b.json) · 结论：diagnosis, recommendation:1, recommendation:3, recommendation:4
   卡片版本：`5c88e1ba7338069ce218e7cc81f8a414889ea98bcd04e0f4b8d5e02e69e2125b`
+- [case-960e1257c15395bfda38](../../../../store/cases/case-960e1257c15395bfda38/c9b2b3c7a570be9ce4c18d278e23cc2f75b17f478111921f5731c600763e974c.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`c9b2b3c7a570be9ce4c18d278e23cc2f75b17f478111921f5731c600763e974c`

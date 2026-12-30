@@ -113,6 +113,9 @@
   - 时机：规格提取与列表实现阶段，为分页列表确定触底自动追加加载的触发机制、且源端按末项可见这类状态条件（而不是滚动事件回调）触发时
   - 情境：源列表用状态派生条件触发追加加载（如 derivedStateOf{最后可见项下标 == 总项数−1} 且不在重试态时 LaunchedEffect 执行一次），条件在首屏未铺满、数据变化或重试态变化后也会重新成立；目标平台另有 List.onReachEnd 这类滚动到底事件。
   - 例外：List 里用 ListItemGroup 分组时，一个 ListItemGroup 在 onScrollIndex 里整体只占一个索引：判定末项用的总项数按 List 的直接子项（组、头尾项）计，不能拿数据条数和 end 比较。
+- [源网格在代码里按屏宽算列数、余宽平分到左右内边距时，按实测宽算同样内边距，不用 Flex 居中](lesson-f96437cb24e2a817f2ff.lesson.md)
+  - 时机：界面实现阶段，把固定单元的 RecyclerView 网格迁成 ArkUI 换行布局、决定整行在容器内的水平位置时
+  - 情境：网格单元尺寸固定，列数与左右内边距不在 XML 里，而由 Fragment/ViewDelegate 代码按屏宽计算（设 spanCount 并 updatePadding）；目标准备用 Flex wrap 一类换行容器承载。
 - [滚动中计算条目可见比例或离顶最近的可见项时，用 onVisibleAreaChange 加即时位置查询，不用 onAreaChange](lesson-0c2a39eb29e0ea76fb22.lesson.md)
   - 时机：列表界面实现阶段，把 onGloballyPositioned/boundsInWindow 一类随滚动变化的可见性计算（自动播放、曝光）迁到 ArkUI 时
   - 情境：源端在 LazyColumn 条目上用 onGloballyPositioned + boundsInWindow 在滚动中计算可见比例并选最近项自动播放；目标准备在条目上挂 onAreaChange。

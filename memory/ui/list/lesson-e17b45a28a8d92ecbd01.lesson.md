@@ -1,6 +1,6 @@
 # 多类型 Adapter 承载的页面按全部 item 布局和 handleXxx 分支建区块：默认态、文案模板与附属子卡都来自绑定代码
 
-ID：`lesson-e17b45a28a8d92ecbd01` · 版本：1
+ID：`lesson-e17b45a28a8d92ecbd01` · 版本：2
 
 [本主题](index.md)
 
@@ -22,7 +22,7 @@ ID：`lesson-e17b45a28a8d92ecbd01` · 版本：1
 2. 逐个 handleXxx 抄录 setText 的文案模板和全部分支、visibility 控制的子卡、默认选中态；默认分支就是首屏形态，切换控件要真正切换渲染内容。删除旧骨架入口前，先找到它在源端对应的完整区块并用等价组件替换。
 3. 源 RecyclerView 与根容器没有背景、头图在下层时，目标滚动内容层保持透明，只给各卡片设置自身背景。
 
-来源支持：2 张卡 · 1 次迁移 · 1 个应用
+来源支持：3 张卡 · 2 次迁移 · 2 个应用
 
 ## 来源（按需复核）
 
@@ -30,3 +30,5 @@ ID：`lesson-e17b45a28a8d92ecbd01` · 版本：1
   卡片版本：`85a1663a41aa1342a7a8fe0f293925516a37c50a39b05192f65c4e25fb36bd60`
 - [case-5d12548f9d559985c27d](../../../store/cases/case-5d12548f9d559985c27d/bf995abaec72cd49c646291b4aed7854bc4d2cb2b099443e2690a99d68a09969.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3, recommendation:4
   卡片版本：`bf995abaec72cd49c646291b4aed7854bc4d2cb2b099443e2690a99d68a09969`
+- [case-ae5d9aaa8d87aedbdbe8](../../../store/cases/case-ae5d9aaa8d87aedbdbe8/3e6d32f298ec4c4fdd6315d68cbbf1878d8258058958d61cd2a2dd82de2fb618.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`3e6d32f298ec4c4fdd6315d68cbbf1878d8258058958d61cd2a2dd82de2fb618`

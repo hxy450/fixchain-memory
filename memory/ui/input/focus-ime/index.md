@@ -31,6 +31,10 @@
   - 时机：界面实现阶段，编写用 openCustomDialog 打开弹窗的公共宿主或封装、决定打开前如何处置页面焦点时
   - 情境：源端用 AlertDialog 一类对话框，页面有输入框，用户收起键盘（输入框仍持焦点）后点按打开对话框；目标以 openCustomDialog（经 uiContext.getPromptAction() 调用）承载，TextInput 保持 enableKeyboardOnFocus 缺省值。
   - 例外：源端关闭对话框后本来就要弹出键盘
+- [进页即聚焦的输入框在 if/ForEach 动态挂载的组件里时，挂载后 requestFocus](lesson-0adc36aee758fa342481.lesson.md)
+  - 时机：界面实现阶段，决定源页面“进页即聚焦输入框（并弹键盘）”在 ArkUI 里由什么触发时
+  - 情境：源页面由代码对输入框调 requestFocus/showSoftInput（如仅新建态）；目标输入框位于自建路由栈、覆盖层等用 if/ForEach 挂到已显示页面上的自定义组件里，不是随 Page、NavDestination、弹窗这类层级页面首次展示。
+  - 例外：输入框随新创建的层级页面（Page、NavDestination、弹窗等）首次展示时，用 defaultFocus 指定默认焦点即可
 - [首屏输入框按源端平台缺省获焦时，在窗口获焦后再 requestFocus：冷启动窗口激活晚于首屏查询，提前请求不会拉起输入法](lesson-9d42548ee3c075de3330.lesson.md)
   - 时机：界面实现阶段，为首屏含输入框的页面落实冷启动初始焦点与软键盘时；源端声明隐藏键盘的 stateHidden 类时不拉起输入法
   - 情境：源端靠平台缺省给第一个可获焦的 EditText 焦点并自动弹键盘（源码没有 requestFocus/showSoftInput），获焦条件随数据分支变化（如列表为空时）；目标为 NavDestination 页 + TextInput，ArkUI 不会自动给输入框焦点。前提是源端 Activity 的 windowSoftInputMode 没有声明键盘状态（或为 stateUnspecified），系统才会在窗口获焦时自行决定弹出键盘；声明了 stateHidden 或 stateAlwaysHidden 时源端进入页面不弹键盘，这条的“拉起输入法”不适用，目标仍要给焦点时设 enableKeyboardOnFocus(false)。

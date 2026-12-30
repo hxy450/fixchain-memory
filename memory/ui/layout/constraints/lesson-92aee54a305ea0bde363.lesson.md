@@ -1,6 +1,6 @@
 # Stack 中内容尺寸的子项按 alignContent 定位：子项自身的 .align() 不改变它在父容器中的位置，需要的对齐用满尺寸容器或显式 position
 
-ID：`lesson-92aee54a305ea0bde363` · 版本：12
+ID：`lesson-92aee54a305ea0bde363` · 版本：13
 
 [本主题](index.md)
 
@@ -32,7 +32,7 @@ Stack 按 alignContent（或 Stack 自身的 align，二者后设置的生效）
 - 沿用了映射参考或先例中的定位写法时，检索 .align(Alignment.，逐个确认它要的是内容对齐还是在父容器中的位置
 - 标题栏同时打开返回与右侧入口并用较长标题预览，确认三者不重叠、标题在两侧槽位之间居中
 
-来源支持：12 张卡 · 9 次迁移 · 8 个应用
+来源支持：13 张卡 · 10 次迁移 · 9 个应用
 
 ## 来源（按需复核）
 
@@ -58,5 +58,7 @@ Stack 按 alignContent（或 Stack 自身的 align，二者后设置的生效）
   卡片版本：`95a2ab2a748a85fcfc543ebc5a09bf117fc5e8fa875683a36a91768370543427`
 - [case-e0adc5d4d6bbbfaae37c](../../../../store/cases/case-e0adc5d4d6bbbfaae37c/66c679dfc8efcb65fd998d77feedd24e2c82c4aeee8e6681077f3c243886705b.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:3
   卡片版本：`66c679dfc8efcb65fd998d77feedd24e2c82c4aeee8e6681077f3c243886705b`
+- [case-e4a34858e050eeef8411](../../../../store/cases/case-e4a34858e050eeef8411/11cadea095f96d7997e605b0d8a1fa424b8efe048309c66e415ae3657014ae04.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`11cadea095f96d7997e605b0d8a1fa424b8efe048309c66e415ae3657014ae04`
 - [case-f749e3c70af1100c90d9](../../../../store/cases/case-f749e3c70af1100c90d9/5352a0a19bb13a1b8140b16239b5d325d6b2aab98cb9153a3963ee900e305b9b.json) · 结论：recommendation:3, recommendation:4
   卡片版本：`5352a0a19bb13a1b8140b16239b5d325d6b2aab98cb9153a3963ee900e305b9b`

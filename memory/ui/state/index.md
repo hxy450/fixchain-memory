@@ -16,6 +16,13 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [AppStorageV2/PersistenceV2 的 key 只用字母、数字、下划线：不沿用 kebab-case 文件名或点号命名空间，规格键也先校验](lesson-7508ddc52eaf816887f0.lesson.md)
   - 时机：规格提取阶段为跨组件共享状态写 AppStorageV2/PersistenceV2 键名时；状态管理实现阶段，为 AppStorageV2.connect 或 PersistenceV2 共享状态类确定 key 字符串、把规格键名落成键常量，或复用工程已有 key 时
   - 情境：ArkTS V2 工程以 AppStorageV2.connect(Cls, key, creator) 跨页面共享 @ObservedV2 状态；模块文件名采用 kebab-case（如 window-model.ets），状态管理 skill 只给出签名和一致性示例；编译期不校验 key 内容。也包括源端只有成员字段或回调、没有现成存储键，规格作者为新增共享状态自拟“领域.字段”式点号键，实现者按“与规格逐字一致”照抄进 connect 或键常量。
+- [build 读普通对象或全局偏好时，版本号自增不会重算它：每个取值点读同一状态变量](lesson-1552ac48371fd1b5d7fa.lesson.md)
+  - 时机：界面实现阶段，用 @State/@Prop 版本号或全局刷新承接源端的观察者回调与设置订阅，决定 build 里的派生列表、条件分支和偏好怎样取值时
+  - 情境：目标的数据或偏好放在模块级普通对象、单例或私有缓存字段里；build、@Builder 或它们调用的方法直接读取（ForEach 数据源、if 分支、列数与方向、主题色），期望页内切换、点收藏或设置页改值后靠版本号自增、app.refresh() 一类全局刷新重画；源端靠观察者、订阅或通知当前页换内容，目标页常驻不重建。
+  - 例外：build 读的本来就是状态变量或 @Trace 字段时不涉及；数据在 @ObservedV2 模型里的给被读字段加 @Trace 并直接读，不另设版本号或本地副本
+- [主数据与对比数据共用带缓存的计算方法时，缓存键用显式分组标识](lesson-f51ad5ae3a79bcf52e4c.lesson.md)
+  - 时机：界面实现阶段，给页面里按入参现算的统计、分组方法补缓存、决定缓存键和取数来源时
+  - 情境：源端对主数据和对比数据各算一套图表与指标；目标把两组数组放在 @State 里，用同一方法计算并按组缓存，准备用 rows === this.rows 一类数组引用比较判断当前是哪一组。
 - [共享单例 ViewModel 按规格的键丢弃过期响应，页面各加载入口先做单飞，不写成“新请求取消上一请求”](lesson-c883a0ff96c32dfbd9ba.lesson.md)
   - 时机：页面接线阶段，把 aboutToAppear、Refresh 的 onRefreshing、@Monitor 等多个加载入口接到共享单例 ViewModel 或 Service 时
   - 情境：目标 ViewModel 为单例，run() 对任何新请求先取消上一请求；页面同时存在 aboutToAppear、Refresh（refreshing 初值可能为 true）与切城监听等入口；规格要求按 areaId 一类键丢弃旧城市的迟到响应、一次刷新只产生一次请求。
@@ -96,6 +103,9 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
 - [源端用带兜底的访问器取显示值时，目标调用已移植的等价访问器，不改读原始字段再自拟兜底](lesson-1fa08bf929cfced0ff34.lesson.md)
   - 时机：功能接线阶段，把源端刷新函数里的显示赋值（如 text = Manager.getX()）翻译成目标组件状态，或把登录判定与用户名显示映射成身份文案表达式时
   - 情境：源端在某一分支调用带空值兜底的访问器（如已登录但昵称为空时返回“用户{id}”或默认昵称），另一分支才显示“未登录”等占位文案；登录判定来自 token/session。目标侧会话或仓库层保留原始字段（昵称可为空），可能已移植同名兜底方法，组件状态是普通字段，工程里有现成的未登录占位字符串资源。也包括源端经工具类把数值码映射为显示文案（天气码、空气质量、风向）的情形。
+- [源页只在 onPause 停定时刷新时，弹层盖住不算隐藏；停刷新不下发 0 哨兵](lesson-0094ecc1379ae932d62a.lesson.md)
+  - 时机：界面实现或宿主整合阶段，决定页面切走、被子页或弹层盖住时是否停定时刷新、向页面下发什么时间值时
+  - 情境：源页面在 onResume/onPause 启停定时刷新，按当前时间减开始时刻显示时长或进度；目标由单一宿主用 @Prop 等向各页下发当前时间，页面上有底部弹层、对话框等盖住后仍可见的浮层。
 - [源页面在每次可见时、或由事件订阅与结果回调触发的重新加载，要迁成可见性回调或订阅：Navigation 根页、Tab 内容或经 router 返回的 @Entry 页在子页返回时不会再走 aboutToAppear](lesson-b3bb0bc33f4caded78a2.lesson.md)
   - 时机：ViewModel 与页面接线阶段，决定目标页由哪些入口触发数据重新加载时；流程闭环阶段从该页新增 push 子流程时；把 Activity 的 onStart/onResume 初始化与只在页面可见时接收的监听映射到 NavDestination 生命周期时；把 Fragment 的 onViewCreated 初始化分配到 NavDestination 生命周期时
   - 情境：源 Fragment 用 EventBus @Subscribe（登录成功、记录变化等）和 ActivityResult 回调重拉数据；目标页是 Navigation 下常驻的根内容或 Tab 页，登录、详情等子页用 pushPathByName 覆盖后 pop 返回；工程已有会话状态与应用事件总线。 也包括列表页经 router.pushUrl 打开新增/编辑页，对方保存后 router.back 返回，列表数据只在 aboutToAppear 拉取。也包括源 Activity 在 onStart/onResume 每次可见时重读 Intent、重建列表或校验目录，目标挂在一次性的 onReady/aboutToAppear；以及只应在页面可见时接收的监听（如 NFC 标签监听）挂在 aboutToAppear/aboutToDisappear，被覆盖的页面仍在接收。 也包括源 ViewModel 把 Room DAO 的 Flow/LiveData（经 combine、stateIn、asLiveData）交给 Fragment 持续观察，子页改了同一份数据、返回即反映，目标改成 aboutToAppear 一次读取或只订阅本页操作。也包括页签宿主首访时压栈、回访时用 moveToTop 把已入栈的页签页移回栈顶（页面实例复用、不重建），进页加载只写在 aboutToAppear。也包括源页面由 NavHostFragment 导航图或 replace + addToBackStack 承载：被另一个 Fragment 页换下时视图销毁、返回时重跑 onViewCreated（盖上来的是对话框目的地、DialogFragment、Activity 或用 add 叠加的 Fragment 时，视图不销毁、不重跑），里面按偏好决定按钮、图层、传感器来源的语句等于每次返回重读一次；目标 NavPathStack 常驻页面实例，返回不再执行。
@@ -122,7 +132,7 @@ ArkUI V2 状态刷新与订阅：@Builder 参数（含异步重赋值的数组�
   - 例外：目标保持与源端相同的挂载结构（条件渲染的子组件自己持有状态、每次显示新建实例），重建语义已自然保留；derivedStateOf 读的是会变的 State（如动画进度）时，它随这些 State 更新；目标写成依赖对应状态变量的 @Computed 或 getter 是对的，不按「首次组合求值一次」改成缓存——只把其中捕获的普通参数、一次性判定按首次求值处理
 - [迁移按状态切换的显示时同时迁移 setVisibility 分支：该状态下隐藏的控件不渲染，显示的区块要实现](lesson-43a9050245b1afa165bf.lesson.md)
   - 时机：界面实现与巡检修复阶段，迁移登录态等状态下控件的显示内容与显隐时；把 ViewHolder.bind 中的 setVisibility 逻辑移植到共享行组件时
-  - 情境：源端 Fragment 按登录态等状态对多个控件 setVisibility（如登录后隐藏用户名、显示签到区），部分 setText 被注释；目标 ArkTS 按状态条件渲染；工程可能有显隐或绑定检查器报告源控件丢失。
+  - 情境：源端 Fragment 按登录态等状态对多个控件 setVisibility（如登录后隐藏用户名、显示签到区），部分 setText 被注释；目标 ArkTS 按状态条件渲染；工程可能有显隐或绑定检查器报告源控件丢失。 也包括固定操作按钮在布局里常驻、只有点击回调对空值提前返回（如未选任何值时点收藏无效）。 也包括页面由多个内容块拼成分区，分区只在块列表为空时省略，各块或子控件另按范围长度一类参数分别隐藏。
   - 例外：每个状态的显隐以 Fragment、ViewHolder/Adapter 里运行时的 setVisibility 分支为准，XML 里的 visibility 只是初值；做法第 4 步「invisible 容器在任何状态都占位」只在代码没有把它改成 GONE 时成立。；目标用 .visibility(Visibility.None) 隐藏源端 GONE 的控件，与条件不渲染一样不占位，不必改写成 if 分支；源端 INVISIBLE 的对应 Visibility.Hidden，不能用这两种不占位的写法。
 - [随状态变化的控件参数不作 @Builder 值参，改为内联读取状态或用 @ComponentV2 子组件的 @Param](lesson-8d2979542fa2cd65150c.lesson.md)
   - 时机：界面实现阶段（页面转换与公共组件抽取），以及返修或按源端几何重写已有页面时，为源端带状态参数的子控件、多个同构开关行或数据文字选择 ArkUI 复用写法时；用 Repeat 渲染列表（由 LazyForEach 或 RecyclerView 改写，懒加载或全量模式）并拆出条目 @Builder 时

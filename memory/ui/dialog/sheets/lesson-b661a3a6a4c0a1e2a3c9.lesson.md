@@ -1,6 +1,6 @@
 # 多个相互独立的底部弹层不在同一组件上链式 bindSheet：分别挂到不同节点，或用一个 bindSheet 按类型切换内容
 
-ID：`lesson-b661a3a6a4c0a1e2a3c9` · 版本：2
+ID：`lesson-b661a3a6a4c0a1e2a3c9` · 版本：3
 
 [本主题](index.md)
 
@@ -26,11 +26,15 @@ ID：`lesson-b661a3a6a4c0a1e2a3c9` · 版本：2
 
 - 写完页面后用 rg -n 'bindSheet\(' 核对每个弹层状态变量各有唯一生效的绑定。
 
-来源支持：2 张卡 · 2 次迁移 · 2 个应用
+来源支持：4 张卡 · 3 次迁移 · 3 个应用
 
 ## 来源（按需复核）
 
+- [case-9a01508075a945995f8b](../../../../store/cases/case-9a01508075a945995f8b/fa94d20c331be16ee29e39692ddefaba68a6cc8ccdfa14725cf01f8156f48d64.json) · 结论：diagnosis, recommendation:1
+  卡片版本：`fa94d20c331be16ee29e39692ddefaba68a6cc8ccdfa14725cf01f8156f48d64`
 - [case-c4e5b6ca6da92a568d18](../../../../store/cases/case-c4e5b6ca6da92a568d18/7ffc9ed8885b7f081081756ba6526f50c45f75c62a96f565f4fd0491c3c01167.json) · 结论：diagnosis, recommendation:1
   卡片版本：`7ffc9ed8885b7f081081756ba6526f50c45f75c62a96f565f4fd0491c3c01167`
 - [case-c7c5aa055fe76d9864b6](../../../../store/cases/case-c7c5aa055fe76d9864b6/b7fe2914d7520341086c7fc40c88d3ece795b5e168aff62d6973a0085421cee3.json) · 结论：diagnosis, recommendation:1, recommendation:2, recommendation:4
   卡片版本：`b7fe2914d7520341086c7fc40c88d3ece795b5e168aff62d6973a0085421cee3`
+- [case-e22b542152c92844966f](../../../../store/cases/case-e22b542152c92844966f/7f15ae2804f4aa34847e866b9f35bcb0ac58ff10f27e77e24565831f79d2ec94.json) · 结论：diagnosis, recommendation:1, recommendation:2
+  卡片版本：`7f15ae2804f4aa34847e866b9f35bcb0ac58ff10f27e77e24565831f79d2ec94`

@@ -1,6 +1,6 @@
 # 沿用已生成页面、兄弟任务的写法或已有解析函数前，回到源码核对该片段的语义
 
-ID：`lesson-e9c6e8ef1b29a6fe9c26` · 版本：23
+ID：`lesson-e9c6e8ef1b29a6fe9c26` · 版本：24
 
 [本主题](index.md)
 
@@ -35,7 +35,7 @@ ID：`lesson-e9c6e8ef1b29a6fe9c26` · 版本：23
 
 - 对齐既有页面后，用契约关键值（目标页名、数值、状态参数）检索本次改动处，确认没有只停留在样式层。
 
-来源支持：66 张卡 · 已知 21 次迁移（部分未记录） · 已知 20 个应用（部分未记录）
+来源支持：67 张卡 · 已知 22 次迁移（部分未记录） · 已知 21 个应用（部分未记录）
 
 ## 来源（按需复核）
 
@@ -73,6 +73,8 @@ ID：`lesson-e9c6e8ef1b29a6fe9c26` · 版本：23
   卡片版本：`8f4ccc89c925d1946e75c49339a8eebe2ec2feed5ce4cdd4cdc5a3d0ee059eee`
 - [case-45230e39613edd881823](../../../store/cases/case-45230e39613edd881823/e2b43bb1161ddb4e4cc752c5c779c5b029c5900b74ab4df46608ed55fbfd390a.json) · 结论：recommendation:5
   卡片版本：`e2b43bb1161ddb4e4cc752c5c779c5b029c5900b74ab4df46608ed55fbfd390a`
+- [case-4be691bdebc8589136d1](../../../store/cases/case-4be691bdebc8589136d1/9cf2945adfee9dfe43aa5e03f3664dfbefc01952d4ff4139245d666d82bb0df1.json) · 结论：diagnosis, recommendation:2
+  卡片版本：`9cf2945adfee9dfe43aa5e03f3664dfbefc01952d4ff4139245d666d82bb0df1`
 - [case-4fcc5b67ed9185e18044](../../../store/cases/case-4fcc5b67ed9185e18044/3e1ffaf8aa33f419dc54f5f8cb7964803182c7655d3644942dab38cebfa6c6d7.json) · 结论：recommendation:2
   卡片版本：`3e1ffaf8aa33f419dc54f5f8cb7964803182c7655d3644942dab38cebfa6c6d7`
 - [case-502236d33abfbc31bb74](../../../store/cases/case-502236d33abfbc31bb74/c4cd3920460c2bbb35b149c91e1cd5e3ee33ecc4b7649ebdd5a893bc131343e8.json) · 结论：diagnosis, recommendation:2
